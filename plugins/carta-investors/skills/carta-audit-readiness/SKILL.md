@@ -41,7 +41,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.69.42</carta-plugin>
+<carta-plugin>carta-investors:7.69.44</carta-plugin>
 
 # Audit readiness
 

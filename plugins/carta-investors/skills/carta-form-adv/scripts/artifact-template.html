@@ -209,8 +209,10 @@ function warningBanner(html, marginBottom) {
 // number with no symbol: a missing currency is never defaulted to another one.
 function fmtMoney(n, currency) {
   if (n == null || n === '') return '—';
-  const v = Number(n);
+  let v = Number(n);
   if (!Number.isFinite(v)) return '—';
+  // Amounts show whole units, so anything under half a unit is zero, never a signed zero like (€0).
+  if (Math.abs(v) < 0.5) v = 0;
   const code = normCurrency(currency);
   if (code) {
     try {
@@ -265,7 +267,7 @@ function initTabs() {
 // their own group. Order: currency codes A-Z, the no-currency group last.
 const ROLLUP_KEYS = [
   'regulatory_aum', 'fair_market_value', 'cash', 'other_assets', 'total_gross_assets',
-  'unfunded_commitments', 'total_borrowings_outstanding', 'net_asset_value',
+  'unfunded_commitments', 'total_borrowings_outstanding', 'other_liabilities', 'net_asset_value',
 ];
 function computeFirmRollups() {
   const groups = new Map();
@@ -277,6 +279,7 @@ function computeFirmRollups() {
     ROLLUP_KEYS.forEach(k => { r[k] += f[k] || 0; });
   });
   if (!groups.size) groups.set(null, emptyRollup(null));
+  groups.forEach(r => { r.net_assets = r.total_gross_assets - r.total_borrowings_outstanding - r.other_liabilities; });
   return [...groups.values()].sort(byCurrency);
 }
 
@@ -432,8 +435,11 @@ function renderFirmTab() {
             <tr class="total-row"><td>Total Gross Assets</td><td class="num">${fmtMoney(r.total_gross_assets, r.currency)}</td><td></td></tr>
             <tr><td>+ Unfunded commitments</td><td class="num">${fmtMoney(r.unfunded_commitments, r.currency)}</td><td class="src">Commitment − contributions</td></tr>
             <tr class="total-row"><td>= Regulatory AUM</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td></td></tr>
-            <tr><td>Borrowings (LOC outstanding)</td><td class="num">${fmtMoney(r.total_borrowings_outstanding, r.currency)}</td><td class="src">Accounts 2000–2999 (negated)</td></tr>
+            <tr><td>− Borrowings (LOC outstanding)</td><td class="num">${fmtMoney(r.total_borrowings_outstanding, r.currency)}</td><td class="src">Accounts 2000–2099 (negated)</td></tr>
+            <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td><td class="src">Accounts 2100–2999 (negated). Not part of regulatory AUM</td></tr>
+            <tr class="total-row"><td>= Net assets per balance sheet</td><td class="num">${fmtMoney(r.net_assets, r.currency)}</td><td class="src">Gross assets − borrowings − other liabilities</td></tr>
             <tr><td>Total NAV</td><td class="num">${fmtMoney(r.net_asset_value, r.currency)}</td><td class="src">From NAV calculations</td></tr>
+            <tr><td>Difference</td><td class="num">${fmtMoney(r.net_assets - r.net_asset_value, r.currency)}</td><td class="src">Net assets per balance sheet − Total NAV. Ask your fund admin if it is large</td></tr>
           </tbody>
         </table>
       </div>`).join('');
