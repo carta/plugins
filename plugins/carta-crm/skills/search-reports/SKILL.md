@@ -17,7 +17,7 @@ model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.23</carta-plugin>
+<carta-plugin>carta-crm:1.20.24</carta-plugin>
 
 ## Overview
 
