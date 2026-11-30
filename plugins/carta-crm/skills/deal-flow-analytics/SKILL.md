@@ -1,178 +1,153 @@
 ---
 name: deal-flow-analytics
 description: >
-  Aggregates recent deal flow in the Carta CRM into a dealmaker-facing report,
-  auto-discovering which fields matter for this tenant's schema. Use this
-  skill when the user says things like "deal flow analytics", "analyze our
-  deal flow", "review deals added in the last 12 months", "who introduced
-  most of our deals", "breakdown of deals by sector", "where is our deal flow
-  coming from", or "/deal-flow-analytics". Defaults to a trailing-12-month
-  window but accepts any date range or dimension the user specifies. Returns
-  counts and concentration callouts per dimension, not a list of individual
-  deals — use search-deals for that.
+  Publishes the organization's recent deal flow as a live page: deals added per month and
+  breakdowns by stage, source, region, deal lead and each custom field worth reporting on, with
+  a concentration callout. The page reads the numbers from Carta each time it opens, so it is
+  current whenever it is opened. Use this skill when the user says things like "deal flow
+  analytics", "analyze our deal flow", "review deals added in the last 12 months", "who
+  introduced most of our deals", "breakdown of deals by sector", "where is our deal flow
+  coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
+  dimension, not a list of individual deals: use search-deals for that.
 allowed-tools:
-  - mcp__carta__crm_call_tool
-  - mcp__claude_ai_Carta__crm_call_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-  - Read
-  - Write
-version: 1.0.0
+  # The only source for a connector's name
+  - list_connectors
+  # The organization the published title names. Its answer also confirms the connector answers.
+  - mcp__carta__get_current_user
+  - mcp__claude_ai_Carta__get_current_user
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
+  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/scripts/build_live_page.py" *)
+  - Artifact
+  - ToolSearch
+version: 2.0.0
 model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.24</carta-plugin>
+<carta-plugin>carta-crm:1.20.25</carta-plugin>
 
-## Overview
+# Deal Flow Analytics
 
-Every tenant configures its own custom deal fields, so the dimensions worth
-reporting on differ per org. Discover them at runtime instead of assuming a
-fixed list, then aggregate with `crm:aggregate_deals` — never tally deals by
-hand from `crm:search_deals`.
+Publishes the page as **`Deal Flow Analytics - <Organization>`**, icon **📈**.
 
-`aggregate_deals` groups by **one field at a time**. Cover multiple
-dimensions with multiple calls, not one call with multiple `group_by` values.
+**This skill never reads deal data and never copies any.** The page fetches the analytics from
+Carta when someone opens it, in one call. Do not call `aggregate_deals`, `get_deal_fields` or
+`search_deals` here.
 
-## Step 1 — Discover and classify fields
+## Voice
 
-```
-crm_call_tool({ "name": "crm:get_deal_fields", "arguments": {} })
-```
+Never mention the template, the script, tool names, files, paths or this skill. Progress lines
+speak in the user's words: "Setting up your page", "Publishing the page".
 
-Classify every field using its `type` alone — no probing needed:
+## Budget
 
-- **Groupable** (`dropdown`, `multiselect`, `boolean`, or a standard `set`
-  field like `stage`, `tags`, `people.*`, `dealLead`) — the value space is
-  bounded by the field's `options` list, so it's always safe to
-  `aggregate_deals` on directly.
-- **Continuous** (`number`, `input`, `textarea`, `datepicker`, or a
-  relational reference like `company`/`contacts-list`) — unbounded values.
-  **Never `group_by` these** — on this plugin's test tenant, fields like
-  `EBITDA`, `ARR`, and `Team_size` returned 100+ distinct groups each and
-  nearly hit the response size limit that broke a city-level location query.
-- **Free-text standard fields** (`company.company_location`,
-  `company.company_industry`, or any other standard field of type `text`) —
-  same unbounded risk as Continuous, but always relevant, so they don't get
-  excluded by fill rate. Group by them, then roll the raw values up
-  client-side (e.g. city → country) before presenting — never show the raw
-  breakdown. Do **not** put these in an unconditional "always include" list;
-  classify them by type like everything else.
+At most **four** turns with tool calls before the page appears: the opening turn (Step 0), Step 1,
+Step 3 and Step 4. Step 2 applies what the opening turn read and makes no call. Add no other call. When a failure is not one this skill names, stop and tell the user
+what came back. Do not retry with a variation.
 
-Always keep `stage` and `added_date` as the fixed core — both are bounded,
-standard fields safe to group on directly regardless of tenant.
+## The grant, and why it is this narrow
 
-## Step 2 — Fill-rate check
+The page declares `crm_read_tool` and nothing else. **Every viewer of the URL inherits that
+grant**, and a non-empty `capabilities` object replaces the stored one on every republish.
+`crm_read_tool` cannot write. Do **not** add `crm_call_tool`: it reaches every write, and a
+viewer of a URL must not have that.
 
-**Groupable fields:** the `aggregate_deals` call from Step 3 already returns
-fill rate for free — `totalCount` minus the null/no-`_id` group. No extra
-call needed.
+## Step 0: Opening turn
 
-**Continuous fields:** don't call `aggregate_deals` per field. Pull one
-shared sample instead:
+In the turn that opens this skill, make these calls in parallel:
+
+- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` (the plugin's own
+  `references/`, not this skill's). Do not search for it.
+- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
+  `references/`, not this skill's). Do not search for it. Step 2 applies it.
+- `ToolSearch` to load `get_current_user`, because the Carta tools may be deferred.
+- `ToolSearch` with `select:Artifact`, because `Artifact` may be deferred. This is the load the
+  artifact gate asks for.
+
+Follow the artifact gate before Step 1.
+
+## Step 1: Find the published page, the organization and the connector
+
+In ONE turn, as parallel calls:
 
 ```
-crm_call_tool({ "name": "crm:search_deals", "arguments": { "limit": 30 } })
+Artifact({action: "list", scope: "mine", limit: 50})
 ```
 
-For each continuous field, compute fill rate as the share of sampled deals
-whose `fields.<fieldId>` is present and non-null. One call covers every
-continuous field — bounded payload regardless of cardinality.
+plus `get_current_user`, for its organization, and `list_connectors`, for Step 2. If
+`get_current_user` fails or names no organization, leave the organization out and carry on.
 
-**Exclude any field below 15% fill rate.** For fields landing between 15–25%
-(the ambiguous band — above the cutoff but not reliably estimated by sample),
-don't trust the sample — `search_deals` defaults to
-recently-active deals first, which can massively overstate a rarely-used
-field's true fill rate. Confirmed on this test tenant: a 20-deal sample
-estimated one field at 25% filled when the true org-wide rate was 3%. For any
-field in that band, re-check with a single `aggregate_deals` call on just
-that field and use its exact `totalCount` instead of the sample estimate.
+Look for an artifact titled exactly **`Deal Flow Analytics - <Organization>`** (with no
+organization, **`Deal Flow Analytics`**). An artifact for a different organization is not a
+match. Keep its `url`.
 
-List excluded fields in a short "excluded — low coverage" line rather than
-dropping them silently.
+**It is there, its label is `Live deal flow analytics`, and the user did not ask for a
+rebuild:** the page is live, so it is already current. Go to Step 5 with that `url` and publish
+nothing. A rebuild is asked for with words like "rebuild", "republish", "redeploy" or "update
+the template".
 
-## Step 3 — Aggregate
+**A match with any other label, or a label the list does not show,** is a snapshot from before
+the page was live, or cannot be told from one. Go on to Step 2 and redeploy it in place at the
+kept `url`.
 
-For `stage`, every groupable custom field that passed Step 2, and every
-free-text standard field (with rollup), filtered to the date window:
+**No match:** go on to Step 2 and omit `url` on the first publish.
+
+## Step 2: The connector's name
+
+Apply the connector gate read in Step 0. Make no call of your own. Take the name from the Step 1
+`list_connectors` answer, and ask the user when several connectors match. The Step 1
+`get_current_user` call is the confirmation call the gate asks for: when it answered, the
+connector answers.
+
+When there is no Carta connector, or `get_current_user` did not answer, do not stop and do not
+ask: use `Carta`, publish the page anyway, and say so in Step 5. The page then tells each viewer
+to add the Carta connector, and it works once they do.
+
+## Step 3: Write the page
+
+Run this as its own command on one line, with the script path exactly as written and every
+argument quoted. Chain nothing before or after it. Do not search for the script.
 
 ```
-crm_call_tool({
-  "name": "crm:aggregate_deals",
-  "arguments": {
-    group_by: ["<field_id>"],
-    filters: [
-      { field_id: "added_date", operator: "between", value: ["<start> 00:00:00", "<end> 23:59:59"] }
-    ]
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/scripts/build_live_page.py" --connector "<connector display name>" --organization "<organization>" --out "<outputs-directory>/deal-flow-analytics-<slug>.html"
+```
+
+`<slug>` is the organization lowercased with non-alphanumerics collapsed to `-`, or `analytics`
+with no organization. Leave `--organization` out when there is none.
+
+## Step 4: Publish
+
+`url` is the only difference between a first publish and a redeploy.
+
+```
+Artifact({
+  file_path: "<outputs-directory>/deal-flow-analytics-<slug>.html",
+  url: "<url from Step 1 — omit entirely on a first publish>",
+  description: "Your deal flow: deals added per month and breakdowns by stage, source, region, deal lead and custom fields.",
+  favicon: "📈",
+  label: "Live deal flow analytics",
+  capabilities: {
+    mcp: {
+      servers: [
+        {
+          server: "<connector display name>",
+          tools: ["crm_read_tool"]
+        }
+      ]
+    }
   }
 })
 ```
 
-Ignore the `dealInfo` key in each group — it's a static org-default sample,
-not part of the aggregation. For continuous fields that passed the fill-rate
-check, report fill rate only (e.g. "Revenue: 95% filled") — don't attempt a
-full distribution unless the user explicitly asks to drill into one.
+> **No `title` here.** The tool takes it from the file's `<title>` tag. **Omit `favicon` on a
+> redeploy**, so the tab keeps its icon.
 
-For free-text standard fields, roll the raw grouped values up to a coarser
-level client-side before presenting (e.g. `company.company_location` city
-values → country) — show the top 5–8 rolled-up values and collapse the rest
-into "Other".
+## Step 5: Reply
 
-Two different `_id`s can resolve to the same name (duplicate contacts) — combine
-their counts and flag the duplicate rather than under-reporting the person's total.
-For unresolved contact/user IDs, call `crm:fetch_contact_by_id` on the top few only.
+Give the user the URL and say what the page does:
 
-If the user asks for one specific dimension, only aggregate that one — skip
-the full discovery pass.
-
-## Step 4 — Present
-
-Render the report as an HTML dashboard using
-`${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/assets/dashboard-template.html`
-— don't hand-build markdown tables, and don't reference the template by a bare
-relative path (it resolves from the user's cwd, not the plugin directory).
-Copy the template to a new file, then edit only the `DATA` object at the
-bottom of its `<script>`:
-
-- `dateRange` — the date range label, e.g. "Jul 2025 – Jul 2026 · 167 deals".
-- `headline` — the single most notable finding, one sentence (a
-  concentration, a low fill rate, or a pipeline health issue like a stage
-  distribution skewed toward Dead).
-- `excluded` — field labels dropped in Step 2, each with its fill rate.
-
-CRM field values are untrusted — a tenant's dropdown option, tag, or company
-name could contain arbitrary text. When writing any string into the `DATA`
-object, if it contains the literal substring `</script`, insert a `\` before
-the `/` (`<\/script`) so it can't prematurely close the surrounding `<script>`
-block. The template's own rendering code already HTML-escapes every value it
-displays — this only protects the file you're writing.
-- `fields` — one entry per dimension: `{ label, total, filled, values }`,
-  `values` ranked descending, top 5–8 entries + an `"Other"` entry if there's
-  a long tail (matched case-insensitively and rendered in a de-emphasized
-  color, not the series color).
-
-The template renders the dimension cards immediately below the header, with
-`headline` and `excluded` in a footer at the bottom of the page — the
-narrative/caveats come after the data, not before it. Don't reorder this.
-
-Don't touch the CSS, the rendering functions, or the categorical color
-tokens — those are validated (see the `dataviz` skill) and shared across
-every report this skill produces, so results look consistent run to run.
-Tell the user the file path so they can open it themselves — this skill
-doesn't have `Bash` in `allowed-tools`, so it can't launch a browser directly.
-
-Offer to save any dimension as a CRM report:
-
-```
-crm_call_tool({
-  "name": "crm:create_report",
-  "arguments": {
-    name: "Deal Flow Analytics — <window>",
-    entityType: "deal",
-    filters: [{ field_id: "added_date", operator: "between", value: [...] }],
-    groupBy: ["<dimension field_id>"]
-  }
-})
-```
-
-One `groupBy` per saved report (same one-field constraint as `aggregate_deals`)
-— offer one per dimension the user wants to keep, and surface each `url` inline.
+- It reads **live**: opening it, or its Refresh button, shows the current numbers for the
+  trailing 12 months.
+- It **cannot write** to their CRM.
+- Anyone they share it with reads this organization's deal flow through it. Say this plainly.
+- When Step 2 found no connector: the page asks each viewer to add the Carta connector.

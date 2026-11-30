@@ -6,18 +6,18 @@
 """Write the live Adviser Tracker page: the same page as the skeleton, loading its data from Carta when it opens."""
 from __future__ import annotations
 
-import argparse
-import html
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+import live_page  # noqa: E402
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 
 TITLE_SLOT = "<title>Adviser Tracker</title>"
 # One title for every tracker artifact, so a republish finds its artifact and replaces it.
 PAGE_TITLE = "M&A Adviser Tracker"
-DEFAULT_CONNECTOR = "Carta"
 
 _DATA_TAG = re.compile(r'(<script type="application/json" id="tracker-data">)(.*?)(</script>)', re.S)
 # The page script reads its data once at the top and ends with one render call. The live page hands it the data later.
@@ -60,24 +60,14 @@ def render(connector: str, organization: str) -> str:
 
     page = _DATA_TAG.sub(lambda m: m.group(1) + "{}" + m.group(3), skeleton)
     page = page.replace(_SCRIPT_HEAD, "window.__startTracker = function (all) {")
-    page = page.replace(_SCRIPT_TAIL, "  render();\n};\n</script>\n<script>\n" + page_data + "\n</script>\n<script>\n" + loader + "\n</script>")
+    page = page.replace(_SCRIPT_TAIL, "  render();\n};\n</script>\n<script>\n" + page_data + "\n</script>\n" + live_page.core_script() + "<script>\n" + loader + "\n</script>")
     title = f"{PAGE_TITLE} - {organization}" if organization else PAGE_TITLE
-    meta = f'<meta name="carta-connector" content="{html.escape(connector, quote=True)}">\n'
-    page = page.replace(TITLE_SLOT, meta + f"<title>{html.escape(title)}</title>")
+    page = live_page.set_title(page, TITLE_SLOT, connector, title)
     return page.replace("<body>", "<body>\n" + _STATUS_STYLE, 1)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--connector", default=DEFAULT_CONNECTOR, help="the display name of the Carta connector the page reads through")
-    parser.add_argument("--organization", default="", help="the organization the title names")
-    parser.add_argument("--out", type=Path, required=True)
-    args = parser.parse_args(argv)
-
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render(args.connector.strip() or DEFAULT_CONNECTOR, args.organization.strip()), encoding="utf-8")
-    print(f"wrote {args.out}")
-    return 0
+    return live_page.run(__doc__, render, argv)
 
 
 if __name__ == "__main__":

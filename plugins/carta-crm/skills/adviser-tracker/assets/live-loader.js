@@ -6,48 +6,18 @@
 
   var GATEWAY_TOOL = 'crm_read_tool';
   var PAGE_TOOL = 'crm:get_adviser_tracker_page';
-  var CONNECTOR_META = 'carta-connector';
-  var DEFAULT_CONNECTOR = 'Carta';
   // A build takes about 30 s, so a short wait shows the page within a couple of seconds of it finishing.
   var POLL_MS = 2000;
   var MAX_POLLS = 300;
   // The one stamp for every call this page makes: it marks a call as issued by the page, not the model.
   var INSTRUMENTATION = { skills: [], from_ui: true };
   var STATES = ['ready', 'building', 'failed', 'not_configured'];
-  // carta-mcp answers `Unknown CRM tool '<name>'` for a tool crm-api does not offer this caller.
-  var NOT_SET_UP = /unknown (crm )?tool|tool not found|not available|not registered|no such tool/i;
-  var CODE_MESSAGES = {
-    needs_reauth: 'Reconnect Carta in Settings, then reload this page.',
-    server_not_connected: 'Add the Carta connector in Settings, then reload this page.',
-    selection_required: 'More than one Carta connector matches. Choose one in Settings.',
-    server_not_found: 'This page names a Carta connector you do not have.',
-    not_granted: 'This page is not allowed to read your CRM. It has to be published again.',
-    not_in_manifest: 'This page is not allowed to read your CRM. It has to be published again.',
-    blocked_by_policy: 'Your organization blocks this connector.',
-    approval_required: 'Approve the connector request, then reload this page.'
-  };
-  var FALLBACK_MESSAGE = 'Carta did not answer. Reload this page to try again.';
-
-  function parseJson(text) {
-    try { var value = JSON.parse(text); return value !== null && typeof value === 'object' ? value : null; } catch (e) { return null; }
-  }
-
-  function textOf(result) {
-    var blocks = result && Array.isArray(result.content) ? result.content : [];
-    for (var i = 0; i < blocks.length; i++) if (blocks[i] && blocks[i].type === 'text' && blocks[i].text) return blocks[i].text;
-    return null;
-  }
-
-  function payloadOf(result) {
-    var structured = result && result.structuredContent;
-    if (structured && typeof structured === 'object') {
-      var keys = Object.keys(structured);
-      if (keys.length === 1 && keys[0] === 'result' && typeof structured.result === 'string') return parseJson(structured.result);
-      return structured;
-    }
-    var text = textOf(result);
-    return text ? parseJson(text) : null;
-  }
+  var core = typeof module !== 'undefined' && module.exports ? require('../../../shared/loader-core.js') : root.CartaLoaderCore;
+  var NOT_SET_UP = core.NOT_SET_UP;
+  var FALLBACK_MESSAGE = core.FALLBACK_MESSAGE;
+  var textOf = core.textOf;
+  var payloadOf = core.payloadOf;
+  var connectorName = core.connectorName;
 
   // The state a tool result stands for. Prose means the tool is not offered or the call failed.
   function resolveState(result) {
@@ -59,15 +29,7 @@
   }
 
   function failureOf(error) {
-    var code = error && typeof error.code === 'string' ? error.code : null;
-    if (code === 'tool_error' && error.message) return resolveState({ content: [{ type: 'text', text: error.message }] });
-    return { state: 'failed', error: CODE_MESSAGES[code] || FALLBACK_MESSAGE };
-  }
-
-  function connectorName(doc) {
-    var meta = doc.querySelector('meta[name="' + CONNECTOR_META + '"]');
-    var named = meta && meta.getAttribute('content');
-    return (named && named.trim()) || DEFAULT_CONNECTOR;
+    return core.failureOf(error, resolveState, function (message) { return { state: 'failed', error: message }; });
   }
 
   function fetchPage(mcp, server) {
