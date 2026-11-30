@@ -270,8 +270,8 @@ def split_tiers(rows: list[dict], year: int) -> dict:
     return {"1": ranked[:cut], "2": ranked[cut:]}
 
 
-def build_data(payload: object, as_of: dt.date, notice: str | None) -> dict:
-    """The tool output plus `asOf`, `notice` and `tiersByYear`, the shape the skeleton reads."""
+def build_data(payload: object, as_of: dt.date) -> dict:
+    """The tool output plus `asOf` and `tiersByYear`, the shape the skeleton reads."""
     if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
         raise fail("result_invalid", "the result has no `rows` list")
     window = payload.get("window")
@@ -287,7 +287,6 @@ def build_data(payload: object, as_of: dt.date, notice: str | None) -> dict:
         "title": title,
         "window": {"from": window["from"], "to": window["to"]},
         "asOf": as_of.isoformat(),
-        "notice": notice,
         "tiersByYear": {str(year): split_tiers(rows, year) for year in range(window["from"], window["to"] + 1)},
         "rows": rows,
     }
@@ -377,18 +376,16 @@ def apply_logo_answer(data: dict, answer: object) -> dict:
 
 MANDATE_VIEW = ("mandate", "By mandate")
 PEOPLE_VIEW = ("dealPeople", "By introducer & adviser")
-PEOPLE_NOTICE = "Banks are counted from the introducers and advisers on each deal. A deal counts for the bank where one of them works today."
-PEOPLE_DROPPED = "The introducer and adviser view is not shown."
 
 
 def drop_people_view(data: dict, detail: str) -> dict:
-    """`data` with the fixed notice line. The detail goes to stderr for the agent, not into the page."""
+    """`data` without a people view. The detail goes to stderr for the agent, not into the page."""
     print(f"people view dropped: {detail}", file=sys.stderr)
-    return add_notice(data, PEOPLE_DROPPED)
+    return data
 
 
 def with_people_view(data: dict, people_raw: str, as_of: dt.date) -> dict:
-    """`data` plus a `views` list when the people result is sound, else `data` with a notice line.
+    """`data` plus a `views` list when the people result is sound, else `data` alone.
 
     A people result that fails the same checks as the main result, has no rows, or does not share the
     main window is dropped. The Mandate page is still built.
@@ -403,7 +400,7 @@ def with_people_view(data: dict, people_raw: str, as_of: dt.date) -> dict:
 def with_people_payload(data: dict, payload: object, as_of: dt.date) -> dict:
     """`with_people_view` for a people result that is already parsed."""
     try:
-        people = build_data(payload, as_of, PEOPLE_NOTICE)
+        people = build_data(payload, as_of)
     except SystemExit as exc:
         return drop_people_view(data, str(exc))
     if not people["rows"]:
@@ -435,14 +432,14 @@ def expand_build_view(view: object, tenant: object, title: object) -> dict:
     return {"tenant": tenant, "title": title, "window": view["window"], "rows": rows, "checksum": view.get("checksum")}
 
 
-def build_from_answer(raw: str, as_of: dt.date, notice: str | None) -> dict:
+def build_from_answer(raw: str, as_of: dt.date) -> dict:
     """The page data of a finished build answer: the Mandate view, the people view unless it failed, and the logos."""
     answer = parse_result(raw)
     if not isinstance(answer, dict) or answer.get("status") != "done":
         status = answer.get("status") if isinstance(answer, dict) else None
         raise fail("build_not_done", f"the build answer has status {status!r}, not 'done'")
     tenant, title = answer.get("tenant"), answer.get("title")
-    data = build_data(expand_build_view(answer.get("mandate"), tenant, title), as_of, notice)
+    data = build_data(expand_build_view(answer.get("mandate"), tenant, title), as_of)
     people = answer.get("people")
     if isinstance(people, dict) and "error" in people:
         data = drop_people_view(data, str(people["error"]))
@@ -456,10 +453,6 @@ def build_from_answer(raw: str, as_of: dt.date, notice: str | None) -> dict:
     if answer.get("logos") is not None:
         data = apply_logo_answer(data, answer["logos"])
     return data
-
-
-def add_notice(data: dict, line: str) -> dict:
-    return {**data, "notice": f"{data['notice']} {line}" if data["notice"] else line}
 
 
 def render(data: dict) -> str:
@@ -476,7 +469,7 @@ def build_from_files(args: argparse.Namespace) -> dict:
     """The page data of a split run's saved result, people result and logos answer."""
     if not args.result:
         raise fail("no_result", "pass --build or --result")
-    data = build_data(parse_result(args.result.read_text(encoding="utf-8")), args.as_of, args.notice)
+    data = build_data(parse_result(args.result.read_text(encoding="utf-8")), args.as_of)
     if args.people_result:
         try:
             people_raw = args.people_result.read_text(encoding="utf-8")
@@ -498,7 +491,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--result", type=Path, help="the saved adviser tracker result")
     parser.add_argument("--people-result", type=Path, help="the saved result of the introducer and adviser call, for a second view")
     parser.add_argument("--logos", type=Path, help="the saved answer of the logos call, for banks whose result carries no logo")
-    parser.add_argument("--notice", help="one line shown above the table, such as a check that disagreed")
     parser.add_argument("--as-of", type=dt.date.fromisoformat, default=dt.date.today(), help="the date the data is as of (default today)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -506,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.build:
         if args.result or args.people_result or args.logos:
             raise fail("no_result", "pass --build alone, or --result with its optional files")
-        data = build_from_answer(args.build.read_text(encoding="utf-8"), args.as_of, args.notice)
+        data = build_from_answer(args.build.read_text(encoding="utf-8"), args.as_of)
     else:
         data = build_from_files(args)
     args.out.parent.mkdir(parents=True, exist_ok=True)

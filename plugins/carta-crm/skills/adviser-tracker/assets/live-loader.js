@@ -75,26 +75,29 @@
       .then(resolveState, failureOf);
   }
 
-  // The Mandate view's one line naming the deal field it counts through. The server's answer leaves out
-  // a null field, so a missing bankField means no field qualifies.
-  function fieldNotice(page) {
-    var field = page.bankField;
-    if (field && typeof field.label === 'string' && field.label) return 'Deals are counted through the ' + field.label + ' field.';
-    return 'No bank field qualifies, so deals are counted from every company field.';
-  }
-
   function sleep(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
-  var api = { resolveState: resolveState, failureOf: failureOf, connectorName: connectorName, fetchPage: fetchPage, fieldNotice: fieldNotice };
+  var api = { resolveState: resolveState, failureOf: failureOf, connectorName: connectorName, fetchPage: fetchPage };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   var doc = root.document;
   var status = doc.getElementById('live-status');
+  // The page's own first-paint markup is the one copy of the placeholder.
+  var PLACEHOLDER = status.innerHTML;
+
+  // Loading and building draw text-free placeholders. Only a state the viewer can act on says anything.
+  function showPlaceholder() {
+    status.hidden = false;
+    status.setAttribute('aria-label', 'Loading');
+    status.innerHTML = PLACEHOLDER;
+  }
 
   function show(title, message, withReload) {
     status.hidden = false;
+    status.removeAttribute('aria-label');
     status.innerHTML = '';
     var box = doc.createElement('div');
+    box.className = 'box';
     var heading = doc.createElement('h1');
     heading.textContent = title;
     var text = doc.createElement('p');
@@ -106,7 +109,9 @@
       button.type = 'button';
       button.textContent = 'Try again';
       button.addEventListener('click', function () { root.location.reload(); });
-      box.appendChild(button);
+      var action = doc.createElement('p');
+      action.appendChild(button);
+      box.appendChild(action);
     }
     status.appendChild(box);
   }
@@ -127,7 +132,7 @@
   }
 
   function showReady(page) {
-    var data = root.TrackerPageData.withMonograms(root.TrackerPageData.buildPageData(page.answer, String(page.asOf).slice(0, 10), fieldNotice(page)), page.answer);
+    var data = root.TrackerPageData.withMonograms(root.TrackerPageData.buildPageData(page.answer, String(page.asOf).slice(0, 10)), page.answer);
     status.hidden = true;
     root.__startTracker(data);
     showRefresh(page.asOf);
@@ -141,13 +146,13 @@
       }
       if (page.state === 'failed') return show('The adviser tracker could not load', String(page.error || FALLBACK_MESSAGE), true);
       if (polls >= MAX_POLLS) return show('The adviser tracker is still building', 'It is taking longer than expected. Reload this page in a few minutes.', true);
-      show('Building your adviser tracker', 'This takes about a minute the first time. This page updates by itself.', false);
+      showPlaceholder();
       return sleep(POLL_MS).then(function () { return load(mcp, server, polls + 1); });
     });
   }
 
   function start() {
-    show('Loading your adviser tracker', 'One moment.', false);
+    showPlaceholder();
     var claude = root.claude;
     if (!claude || typeof claude.use !== 'function') return show('Cannot reach Carta', 'Open this page from claude.ai.', false);
     return claude.use('mcp').then(function (mcp) {

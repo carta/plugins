@@ -1,13 +1,11 @@
 // Turns the answer of crm-api's get_adviser_tracker_page into the data the page renders from.
 // crm-api computes every number and splits the tiers, which this script shows as they came. The rest
-// follows scripts/build_tracker.py (build_from_answer) rule for rule: rows, the people view, notices
+// follows scripts/build_tracker.py (build_from_answer) rule for rule: rows, the people view
 // and logos. The answer comes straight from the server, so there is no copy to check and no checksum test.
 (function (root) {
   'use strict';
 
   var STRENGTHS = ['strong', 'moderate', 'weak'];
-  var PEOPLE_NOTICE = 'Banks are counted from the introducers and advisers on each deal. A deal counts for the bank where one of them works today.';
-  var PEOPLE_DROPPED = 'The introducer and adviser view is not shown.';
   var VIEWS = [['mandate', 'By mandate'], ['dealPeople', 'By introducer & adviser']];
   // The tile is a square with rounded corners; the logo sits inset in a square SVG, contained.
   var TILE_UNITS = 64, TILE_INSET = 6;
@@ -175,7 +173,7 @@
     return months;
   }
 
-  function buildData(payload, asOf, notice) {
+  function buildData(payload, asOf) {
     if (!isObject(payload) || !Array.isArray(payload.rows)) throw fail('result_invalid', 'the result has no `rows` list');
     var window = payload.window;
     windowMonths(window);
@@ -187,7 +185,6 @@
       title: isString(payload.title) && payload.title ? payload.title : 'M&A Adviser Tracker',
       window: { from: window.from, to: window.to },
       asOf: asOf,
-      notice: notice,
       tiersByYear: tiers,
       rows: rows
     };
@@ -211,18 +208,14 @@
 
   function sameWindow(a, b) { return a.from === b.from && a.to === b.to; }
 
-  function addNotice(data, line) {
-    return Object.assign({}, data, { notice: data.notice ? data.notice + ' ' + line : line });
-  }
-
   function dropPeopleView(data, detail) {
     console.warn('people view dropped: ' + detail);
-    return addNotice(data, PEOPLE_DROPPED);
+    return data;
   }
 
   function withPeople(data, payload, asOf) {
     var people;
-    try { people = buildData(payload, asOf, PEOPLE_NOTICE); } catch (error) { return dropPeopleView(data, error.message); }
+    try { people = buildData(payload, asOf); } catch (error) { return dropPeopleView(data, error.message); }
     if (!people.rows.length) return dropPeopleView(data, 'it has no banks');
     if (!sameWindow(people.window, data.window)) return dropPeopleView(data, 'its years differ');
     return Object.assign({}, data, {
@@ -262,10 +255,10 @@
   }
 
   // `answer` is the `answer` of a ready page; `asOf` is a YYYY-MM-DD date.
-  function buildPageData(answer, asOf, notice) {
+  function buildPageData(answer, asOf) {
     if (!isObject(answer)) throw fail('result_invalid', 'the page answer is not an object');
     var tenant = answer.tenant, title = answer.title;
-    var data = buildData(expandBuildView(answer.mandate, tenant, title), asOf, notice === undefined ? null : notice);
+    var data = buildData(expandBuildView(answer.mandate, tenant, title), asOf);
     var people = answer.people;
     if (isObject(people) && 'error' in people) {
       data = dropPeopleView(data, String(people.error));

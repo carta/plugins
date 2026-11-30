@@ -21,7 +21,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/20px var(--sans)}
 .tile img{width:100%;height:100%;display:block}
 .tile.sm{width:28px;height:28px;border-radius:4px}
 .tile.blank{border:1px solid var(--line);background:var(--card)}
-.notice{background:var(--ink-color-global-feedback-warning-subtle);border:1px solid var(--yellow);border-left:4px solid var(--yellow);padding:12px 16px;margin-bottom:16px;font-size:14px}
 .insight{margin:0 0 16px;padding:12px 16px;background:var(--ink-color-global-feedback-info-subtle);border:1px solid var(--ink-color-global-brand-blue-30);border-left:4px solid var(--ink-color-global-border-focus-default);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:0;padding:24px;margin-bottom:24px}
 .card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px 16px;flex-wrap:wrap}
@@ -119,7 +118,6 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
 <div class="page">
  <svg class="carta-logo" role="img" aria-label="Carta" fill="none" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg"><rect x="0.64" y="0.64" width="62.72" height="30.72" stroke="currentColor" stroke-width="1.28"/><path d="M8.4 16.62C8.4 13.42 11.1 11.53 13.53 11.53C15.27 11.53 16.9 12.19 17.76 13.69L16.14 14.63C15.86 14.21 15.48 13.86 15.03 13.62C14.58 13.39 14.08 13.26 13.57 13.27C12.14 13.27 10.44 14.38 10.44 16.59C10.44 18.8 12.06 19.93 13.7 19.93C14.84 19.93 15.79 19.3 16.35 18.32L18.01 19.08C17.07 20.78 15.39 21.68 13.44 21.68C10.98 21.67 8.4 19.79 8.4 16.62L8.4 16.62ZM23.94 21.68C25.29 21.68 26.56 21.08 27.22 20.22V21.4H29.23V11.78H27.22V12.97C26.6 12.1 25.29 11.53 23.94 11.53C20.98 11.53 18.92 13.68 18.92 16.6C18.92 19.52 21 21.68 23.94 21.68V21.68ZM24.13 13.36C25.99 13.36 27.26 14.74 27.26 16.6C27.26 18.47 25.99 19.85 24.13 19.85C22.28 19.85 20.96 18.45 20.96 16.57C20.96 14.68 22.28 13.36 24.13 13.36V13.36ZM40.01 13.69H37.93V11.77H40.03V9.26H42.1V11.77H44.2V13.69H42.1V21.4H40.01V13.69ZM49.96 21.68C51.32 21.68 52.59 21.08 53.25 20.22V21.4H55.26V11.78H53.25V12.97C52.62 12.1 51.32 11.53 49.96 11.53C47.01 11.53 44.94 13.68 44.94 16.6C44.94 19.52 47.03 21.68 49.96 21.68V21.68ZM50.16 13.36C52.01 13.36 53.29 14.74 53.29 16.6C53.29 18.47 52.01 19.85 50.16 19.85C48.31 19.85 46.99 18.45 46.99 16.57C46.99 14.68 48.3 13.36 50.16 13.36V13.36ZM33.77 21.39H31.69V11.77H33.6V13.56C34.07 12.5 34.78 11.8 35.94 11.75C36.18 11.74 36.41 11.75 36.65 11.77L36.62 13.7C34.96 13.7 33.77 14.59 33.77 17.07V21.4H33.77L33.77 21.39Z" fill="currentColor"/></svg>
  <div class="brand" id="brand"></div>
- <div id="notice"></div>
  <p class="insight" id="insight" hidden></p>
  <section class="card" id="card-table"></section>
  <section class="card tier-card" id="card-years-1"></section>
@@ -142,7 +140,6 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
   "to": 2026
  },
  "asOf": "2026-10-13",
- "notice": null,
  "tiersByYear": {
   "2024": {
    "1": [
@@ -4744,15 +4741,11 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
     data = next;
     state.view = key;
     renderHeader();
-    renderNotice();
     renderInsight();
     renderTable(state.year);
     renderYearCharts(false);
     renderMonthChart(false);
     el('brand').querySelector('[data-view="' + key + '"]').focus();
-  }
-  function renderNotice() {
-    el('notice').innerHTML = data.notice ? '<div class="notice">' + esc(data.notice) + '</div>' : '';
   }
   function renderInsight() {
     var text = headline(state.year);
@@ -5024,7 +5017,6 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
 
   function render() {
     renderHeader();
-    renderNotice();
     renderInsight();
     renderTable(state.year);
     renderYearCharts(true);

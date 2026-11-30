@@ -11,14 +11,11 @@ description: >
 allowed-tools:
   # The only source for a connector's name
   - list_connectors
-  # The fallback confirmation call for the connector, and the organization the published title names.
-  - mcp__carta__welcome
-  - mcp__claude_ai_Carta__welcome
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
+  # The organization the published title names.
   - mcp__carta__get_current_user
   - mcp__claude_ai_Carta__get_current_user
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
-  # The warm-up and confirmation call: it starts the server's build when none is stored, and returns the state only.
+  # The warm-up call: it starts the server's build when none is stored, and returns the state only.
   - mcp__carta__crm_read_tool
   - mcp__claude_ai_Carta__crm_read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_read_tool
@@ -30,7 +27,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.21</carta-plugin>
+<carta-plugin>carta-crm:1.20.22</carta-plugin>
 
 # Adviser Tracker
 
@@ -53,15 +50,14 @@ grant**, and a non-empty `capabilities` object replaces the stored one on every 
 `crm_read_tool` cannot write. Do **not** add `crm_call_tool`: it reaches every write, and a
 viewer of a URL must not have that.
 
-## Step 0: Gate
+## Step 0: Gate, and load the tools
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` (the plugin's own
-`references/`, not this skill's). Do not search for it.
+In ONE turn, as parallel calls: read `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` and
+`${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own `references/`, not
+this skill's; do not search for them), and load `crm_read_tool` and `get_current_user` with one
+tool search. The Carta tools may be deferred.
 
 ## Step 1: Start the build, and find the published tracker and the organization
-
-The Carta tools may be deferred. Load `crm_read_tool` and `get_current_user` with one tool search
-in the same turn that opens this skill.
 
 Then in ONE turn, as parallel calls, make these four calls:
 
@@ -100,14 +96,13 @@ kept `url`. Publishing again is always safe.
 
 ## Step 2: The connector's name
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
-`references/`, not this skill's). Do not search for it. Follow it: take the name from the Step 1
-`list_connectors` answer, and ask the user when several connectors match. The Step 1 page call is
-the confirmation call the gate asks for: when it answered, with any state, the connector answers.
-Only when it failed, confirm with one `welcome` call.
+Follow the connector gate you read in Step 0: take the name from the Step 1 `list_connectors`
+answer, and ask the user when several connectors match. The Step 1 page call is the confirmation
+call the gate asks for. Make no other confirmation call. Whether that call answered never changes
+the name: a connected Carta entry in the list always supplies it.
 
-When there is no Carta connector, or the confirmation call does not answer, do not stop and do
-not ask: use `Carta`, publish the page anyway, and say so in Step 5. The page then tells each
+When `list_connectors` shows no Carta connector, including the empty list Cowork returns, do not
+stop and do not ask: use `Carta`, publish the page anyway, and say so in Step 5. The page then tells each
 viewer to add the Carta connector, and it works once they do.
 
 ## Step 3: Write the page

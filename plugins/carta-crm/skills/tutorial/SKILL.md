@@ -26,7 +26,7 @@ model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.21</carta-plugin>
+<carta-plugin>carta-crm:1.20.22</carta-plugin>
 
 # Carta CRM Tutorial
 
@@ -518,7 +518,7 @@ summary of it. Say one line first:
 
 > Here is your own CRM Home.
 
-The `home` skill routes a user with no recent activity back to this tutorial. That
-check reads activity recorded by the calls this walkthrough just made, so it does not
-send the user round again. If the Home reports it is not switched on for this
+The `home` skill offers this tutorial to a user with no recent activity. That check
+reads activity recorded by the calls this walkthrough just made, so it does not offer
+the tutorial again. If the Home reports it is not switched on for this
 organization, say so plainly and end the tutorial there.
