@@ -53,8 +53,12 @@ MIXED_CURRENCY_NOTE = (
     "shown per currency. " + MIXED_CURRENCY_ACTION
 )
 NO_CURRENCY_LABEL = "No currency set"
-# The group of LPs whose partner_country is empty; the HTML guide uses the same wording.
 NO_COUNTRY_LABEL = "No country on file"
+INVESTOR_LIST_SHEET = "Investor List"
+# The LP residency groups, named the same on Firm Overview, Investor List and in the HTML guide
+# (its RESIDENCY map). NO_COUNTRY_LABEL is the group of LPs whose partner_country is empty.
+RESIDENCY_LABELS = {"us": "US persons", "non_us": "Non-US persons", "no_country": NO_COUNTRY_LABEL}
+RESIDENCY_ORDER = {key: i for i, key in enumerate(RESIDENCY_LABELS)}
 # Carta does not record whether a fund's assets are managed with discretion, so Item 5.F's
 # non-discretionary figure is fixed at 0. The HTML template carries the same wording.
 NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
@@ -214,7 +218,7 @@ def kv(ws, row, label, value, is_carta=True, val_col=2):
 
 # ── Sheet builders ───────────────────────────────────────────────────────────
 
-def build_legend(wb, firm_name, reporting_date):
+def build_legend(wb, firm_name, reporting_date, has_investor_list):
     ws = wb.create_sheet("Legend")
     hdr(ws, 1, [""], col_widths=[6, 30, 60])
 
@@ -231,17 +235,22 @@ def build_legend(wb, firm_name, reporting_date):
         ws.cell(row=row, column=3, value=desc)
 
     ws.cell(row=8, column=1, value="Sheets").font = BOLD
-    for i, (name, desc) in enumerate([
+    sheets = [
         ("Firm Overview",         "Items 5.D, 5.F, 5.H — regulatory AUM and non-US client %"),
         ("Per-Fund Detail",       "Schedule D §7.B.(1) — balance sheet, NAV, capital activity, investor counts per fund"),
         ("Investor Demographics", "US vs. non-US breakdown and entity type breakdown per fund"),
+    ]
+    if has_investor_list:
+        sheets.append((INVESTOR_LIST_SHEET, "Item 5.H — each LP with its country on file, US / non-US group and LP NAV"))
+    sheets += [
         ("Asset Composition",     "Schedule D §5.K.(1) — FMV by asset class"),
         ("Manual Fields",         "All fields requiring manual IARD entry, organized by ADV item"),
-    ], 9):
+    ]
+    for i, (name, desc) in enumerate(sheets, 9):
         ws.cell(row=i, column=2, value=name).font = BOLD
         ws.cell(row=i, column=3, value=desc)
 
-    ws.cell(row=15, column=1, value="Data caveats").font = Font(bold=True, color="B45309")
+    ws.cell(row=16, column=1, value="Data caveats").font = Font(bold=True, color="B45309")
     for i, text in enumerate([
         "Non-US % (Item 5.H) is approximate — based on partner_country field in Carta. Verify completeness before filing.",
         "Investor counts: 'point-in-time' = as of reporting date. 'Snapshot' = current state; verify against subscription register.",
@@ -249,7 +258,7 @@ def build_legend(wb, firm_name, reporting_date):
         "Fund type classification is derived from investment_strategy_code — confirm legal classification with counsel.",
         "Regulatory AUM = Gross Assets + Unfunded Commitments (balance sheet method, per SEC instructions for private fund advisers).",
         "Each fund's amounts are in that fund's reporting currency. Carta does not convert currencies: firm-level amounts are subtotals per currency, never one cross-currency total.",
-    ], 16):
+    ], 17):
         ws.cell(row=i, column=2, value=f"• {text}")
 
 
@@ -358,9 +367,9 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         pct_nav = "See per-currency NAV below"
 
     for label, count, pct_c, pct_n in [
-        ("US persons",          us_lp,      us_lp / known * 100 if known else None,      None),
-        ("Non-US persons",      non_us_lp,  non_us_lp / known * 100 if known else None,  pct_nav),
-        (NO_COUNTRY_LABEL,      no_country, None, None),
+        (RESIDENCY_LABELS["us"],         us_lp,      us_lp / known * 100 if known else None,      None),
+        (RESIDENCY_LABELS["non_us"],     non_us_lp,  non_us_lp / known * 100 if known else None,  pct_nav),
+        (RESIDENCY_LABELS["no_country"], no_country, None, None),
     ]:
         ws.cell(row=row, column=1, value=label).font = BOLD
         carta_count(ws, row, 2, count); carta_pct(ws, row, 3, pct_c)
@@ -545,6 +554,26 @@ def build_investor_demographics(wb, funds, demos):
         value="⚠ Country detection is approximate. Partners with no country on file are excluded from the US/non-US %.").font = ITALIC
 
 
+def build_investor_list(wb, lp_detail):
+    """One row per LP per fund currency (Query 6), filterable. NAV stays in its own currency."""
+    ws = wb.create_sheet(INVESTOR_LIST_SHEET)
+    hdr(ws, 1, ["Currency", "Investor", "Country on file", "Residency", "LP NAV"],
+        col_widths=[16, 40, 22, 20, 22])
+    rows = sorted(lp_detail, key=lambda r: (
+        currency_sort_key(norm_currency(r.get("reporting_currency"))),
+        RESIDENCY_ORDER.get(r.get("residency"), len(RESIDENCY_ORDER)),
+        -(to_number(r.get("lp_nav")) or 0), (r.get("partner_name") or "").casefold()))
+    for row, r in enumerate(rows, 2):
+        cur = norm_currency(r.get("reporting_currency"))
+        carta(ws, row, 1, currency_label(cur))
+        carta(ws, row, 2, fmt_val(r.get("partner_name")))
+        carta(ws, row, 3, fmt_val(r.get("partner_country")))
+        carta(ws, row, 4, RESIDENCY_LABELS.get(r.get("residency"), fmt_val(r.get("residency"))))
+        carta_money(ws, row, 5, r.get("lp_nav"), cur)
+    ws.auto_filter.ref = f"A1:E{len(rows) + 1}"
+    ws.freeze_panes = "A2"
+
+
 def build_asset_composition(wb, rollups):
     ws = wb.create_sheet("Asset Composition")
     hdr(ws, 1, [""], col_widths=[50, 22, 20])
@@ -660,10 +689,13 @@ def main():
     wb = Workbook()
     wb.remove(wb.active)
 
-    build_legend(wb, firm_name, reporting_date)
+    lp_detail = data.get("lp_detail")
+    build_legend(wb, firm_name, reporting_date, bool(lp_detail))
     build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency)
     build_per_fund_detail(wb, funds)
     build_investor_demographics(wb, funds, demos)
+    if lp_detail:
+        build_investor_list(wb, lp_detail)
     build_asset_composition(wb, rollups)
     build_manual_fields(wb)
 

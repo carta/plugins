@@ -75,6 +75,14 @@
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .total-row td { font-weight: 600; background: var(--surface-underlay); }
 
+    /* ── Drill-down: investors behind a table row ───────────────────── */
+    .drill-btn { background: none; border: none; padding: 0; font: inherit; color: var(--info-strong); cursor: pointer; text-align: left; }
+    .drill-btn:hover { text-decoration: underline; }
+    .drill-caret { display: inline-block; width: 1em; }
+    .drill-row > td { background: var(--surface-underlay); padding: 8px 16px 12px; }
+    .drill-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border-subtle); background: var(--surface-bg); }
+    .drill-scroll table th { position: sticky; top: 0; }
+
     /* ── Badges ──────────────────────────────────────────────────────── */
     .badge { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
     .badge-carta { background: var(--info-subtle); color: var(--info-strong); }
@@ -128,6 +136,7 @@
       .page { padding: 0; max-width: 100%; }
       body { font-size: 12px; }
       .metric-value { font-size: 20px; }
+      .drill-row { display: none !important; }
     }
   </style>
 </head>
@@ -383,6 +392,63 @@ function renderMetrics() {
     </div>`).join('');
 }
 
+// ── Investor drill-down for the Item 5.H tables ────────────────────────────
+// `lp_detail` (Query 6) has one row per LP per fund currency. Each US / non-US / no-country row
+// opens to the investors behind it. Without `lp_detail` the rows are plain labels.
+// The Excel generator's RESIDENCY_LABELS uses the same wording.
+const RESIDENCY = { us: 'US persons', non_us: 'Non-US persons', no_country: 'No country on file' };
+
+function getLpDetail() {
+  if (!Array.isArray(DATA.lp_detail)) return null;
+  return DATA.lp_detail.map(r => ({
+    id: r.partner_id, name: r.partner_name, country: r.partner_country, residency: r.residency,
+    firmCountry: r.firm_partner_country, firmResidency: r.firm_residency,
+    currency: normCurrency(r.reporting_currency), nav: r.lp_nav,
+  }));
+}
+
+// A table cell label that opens the panel `panelId`; a plain label when there is nothing to open.
+function drillLabel(panelId, label, hasRows) {
+  if (!hasRows) return label;
+  return `<button type="button" class="drill-btn" aria-expanded="false" aria-controls="${panelId}" onclick="toggleDrill(this)">` +
+    `<span class="drill-caret" aria-hidden="true">▸</span>${label}</button>`;
+}
+
+function toggleDrill(btn) {
+  const open = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!open));
+  document.getElementById(btn.getAttribute('aria-controls')).hidden = open;
+  btn.querySelector('.drill-caret').textContent = open ? '▸' : '▾';
+}
+
+// The hidden table row that holds an investor table, spanning `colspan` columns.
+function drillPanel(panelId, colspan, rows) {
+  if (!rows.length) return '';
+  const body = rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.country)}</td><td class="num">${r.nav}</td></tr>`).join('');
+  return `<tr class="drill-row" id="${panelId}" hidden><td colspan="${colspan}"><div class="drill-scroll"><table>
+            <thead><tr><th>Investor</th><th>Country on file</th><th class="num">LP NAV</th></tr></thead>
+            <tbody>${body}</tbody></table></div></td></tr>`;
+}
+
+// One row per investor for the count table, in the one group Query 3 counts it in (its country
+// across every fund), so an LP in funds of two currencies is listed once with each currency's NAV.
+function investorsByCount(detail, residency) {
+  const byId = new Map();
+  detail.filter(r => r.firmResidency === residency).forEach(r => {
+    if (!byId.has(r.id)) byId.set(r.id, { name: r.name, country: r.firmCountry, navs: [] });
+    byId.get(r.id).navs.push(fmtMoney(r.nav, r.currency));
+  });
+  return [...byId.values()].sort((a, b) => compareNames(a.name, b.name))
+    .map(r => ({ name: r.name, country: r.country, nav: r.navs.join(' · ') }));
+}
+
+// The investors of one currency, largest NAV first.
+function investorsByNav(detail, residency, currency) {
+  return detail.filter(r => r.residency === residency && r.currency === currency)
+    .sort((a, b) => (b.nav || 0) - (a.nav || 0) || compareNames(a.name, b.name))
+    .map(r => ({ name: r.name, country: r.country, nav: fmtMoney(r.nav, r.currency) }));
+}
+
 // ── Tab 1: Firm Overview ──────────────────────────────────────────────────
 function renderFirmTab() {
   const rollups = computeFirmRollups();
@@ -411,19 +477,29 @@ function renderFirmTab() {
   // 5.H NAV: one row set per currency from Query 4. Without it the cells show "—".
   const navRowsData = getLpNavRows();
   const labelNav = navIsPerCurrency(navRowsData);
+  const detail = getLpDetail();
   const navRows = navRowsData.length ? navRowsData.map(n => {
-    const label = currencySuffix(n.currency, labelNav);
-    return `
-            <tr><td>US persons${label}</td><td class="num">${fmtMoney(n.us, n.currency)}</td><td class="num">${fmtPct(n.pct_us)}</td></tr>
-            <tr><td>Non-US persons${label}</td><td class="num">${fmtMoney(n.non_us, n.currency)}</td><td class="num">${fmtPct(n.pct_non_us)}</td></tr>
-            <tr><td>No country on file${label}</td><td class="num">${fmtMoney(n.no_country, n.currency)}</td><td class="num">—</td></tr>`;
-  }).join('') : `
-            <tr><td>US persons</td><td class="num">—</td><td class="num">—</td></tr>
-            <tr><td>Non-US persons</td><td class="num">—</td><td class="num">—</td></tr>
-            <tr><td>No country on file</td><td class="num">—</td><td class="num">—</td></tr>`;
+    const suffix = currencySuffix(n.currency, labelNav);
+    const line = (residency, amount, share) => {
+      const investors = detail ? investorsByNav(detail, residency, n.currency) : [];
+      const panelId = `drill-nav-${residency}-${n.currency || 'none'}`;
+      return `
+            <tr><td>${drillLabel(panelId, RESIDENCY[residency] + suffix, investors.length > 0)}</td><td class="num">${fmtMoney(amount, n.currency)}</td><td class="num">${share}</td></tr>
+            ${drillPanel(panelId, 3, investors)}`;
+    };
+    return line('us', n.us, fmtPct(n.pct_us)) + line('non_us', n.non_us, fmtPct(n.pct_non_us)) + line('no_country', n.no_country, '—');
+  }).join('') : Object.keys(RESIDENCY).map(k =>
+    `<tr><td>${RESIDENCY[k]}</td><td class="num">—</td><td class="num">—</td></tr>`).join('');
   const navMissingWarning = navRowsData.length ? '' : warningBanner(
     `<strong>LP NAV is not shown.</strong> The data file is missing the <code>lp_nav_by_currency</code>
         block. Run Query 4 to populate it. NAV is never added up across currencies.`, 12);
+
+  const countRow = (residency, count, share) => {
+    const investors = detail ? investorsByCount(detail, residency) : [];
+    const panelId = `drill-count-${residency}`;
+    return `<tr><td>${drillLabel(panelId, RESIDENCY[residency], investors.length > 0)}</td><td class="num">${fmtNum(count)}</td><td class="num">${share}</td></tr>
+            ${drillPanel(panelId, 3, investors)}`;
+  };
 
   // Balance sheet components: one table per currency.
   const balanceTables = rollups.map(r => `
@@ -496,9 +572,9 @@ function renderFirmTab() {
         <table>
           <thead><tr><th>Residency</th><th class="num">LP Count</th><th class="num">% of LP Investors</th></tr></thead>
           <tbody>
-            <tr><td>US persons</td><td class="num">${fmtNum(usLPs)}</td><td class="num">${fmtPct(pctUsCount)}</td></tr>
-            <tr><td>Non-US persons</td><td class="num">${fmtNum(nonUsLPs)}</td><td class="num">${fmtPct(pctNonUsCount)}</td></tr>
-            <tr><td>No country on file</td><td class="num">${fmtNum(noCtry)}</td><td class="num">—</td></tr>
+            ${countRow('us', usLPs, fmtPct(pctUsCount))}
+            ${countRow('non_us', nonUsLPs, fmtPct(pctNonUsCount))}
+            ${countRow('no_country', noCtry, '—')}
           </tbody>
         </table>
       </div>

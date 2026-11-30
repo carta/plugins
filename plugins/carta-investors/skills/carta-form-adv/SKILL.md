@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.69.45</carta-plugin>
+<carta-plugin>carta-investors:7.70.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -114,13 +114,14 @@ Each run records each checkpoint at most once, and exactly one of `skill_finishe
 
 ### Step 3 — Run the queries (silently)
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the SQL. Execute all five queries in order via `read_tool({"name": "dwh__execute__query", "arguments": {"sql": "..."}})`:
+Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the SQL. Execute all six queries in order via `read_tool({"name": "dwh__execute__query", "arguments": {"sql": "..."}})`:
 
 1. **Query 1** — per-fund AUM, fund detail, capital activity, point-in-time portfolio composition.
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets).
 3. **Query 3** — firm-level **distinct** LP aggregates (Items 5.D, 5.H). This block is **required**: the generators read distinct LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
 4. **Query 4** — LP NAV by fund reporting currency (Item 5.H). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
 5. **Query 5** — funds left out: each Fund/SPV whose `vintage_date` is after the reporting date, with its name and `vintage_date`. Run it with the others. It is not stored in the data file: its rows are the funds Queries 1–4 leave out, and Step 5 and Fund Scope Disambiguation name them to the user. No rows is normal and means no fund was left out.
+6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.H tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
 **Do not echo raw rows or render markdown tables** of the results.
 
