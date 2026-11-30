@@ -294,6 +294,7 @@ function getLpNavRows() {
       total: r.total_lp_nav ?? null,
       non_us: r.non_us_lp_nav ?? null,
       us: r.us_lp_nav ?? null,
+      no_country: r.no_country_lp_nav ?? null,
       pct_us: pctNonUs != null ? 100 - Number(pctNonUs) : null,
       pct_non_us: pctNonUs ?? null,
     };
@@ -414,10 +415,12 @@ function renderFirmTab() {
     const label = currencySuffix(n.currency, labelNav);
     return `
             <tr><td>US persons${label}</td><td class="num">${fmtMoney(n.us, n.currency)}</td><td class="num">${fmtPct(n.pct_us)}</td></tr>
-            <tr><td>Non-US persons${label}</td><td class="num">${fmtMoney(n.non_us, n.currency)}</td><td class="num">${fmtPct(n.pct_non_us)}</td></tr>`;
+            <tr><td>Non-US persons${label}</td><td class="num">${fmtMoney(n.non_us, n.currency)}</td><td class="num">${fmtPct(n.pct_non_us)}</td></tr>
+            <tr><td>No country on file${label}</td><td class="num">${fmtMoney(n.no_country, n.currency)}</td><td class="num">—</td></tr>`;
   }).join('') : `
             <tr><td>US persons</td><td class="num">—</td><td class="num">—</td></tr>
-            <tr><td>Non-US persons</td><td class="num">—</td><td class="num">—</td></tr>`;
+            <tr><td>Non-US persons</td><td class="num">—</td><td class="num">—</td></tr>
+            <tr><td>No country on file</td><td class="num">—</td><td class="num">—</td></tr>`;
   const navMissingWarning = navRowsData.length ? '' : warningBanner(
     `<strong>LP NAV is not shown.</strong> The data file is missing the <code>lp_nav_by_currency</code>
         block. Run Query 4 to populate it. NAV is never added up across currencies.`, 12);

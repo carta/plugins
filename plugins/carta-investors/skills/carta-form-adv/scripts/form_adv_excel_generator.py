@@ -53,6 +53,8 @@ MIXED_CURRENCY_NOTE = (
     "shown per currency. " + MIXED_CURRENCY_ACTION
 )
 NO_CURRENCY_LABEL = "No currency set"
+# The group of LPs whose partner_country is empty; the HTML guide uses the same wording.
+NO_COUNTRY_LABEL = "No country on file"
 # Carta does not record whether a fund's assets are managed with discretion, so Item 5.F's
 # non-discretionary figure is fixed at 0. The HTML template carries the same wording.
 NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
@@ -275,11 +277,12 @@ def _firm_lp_aggregates(firm_aggregates, demos):
 
 
 def _nav_rows(lp_nav_by_currency):
-    """Query 4 rows normalised to {currency, total, non_us, pct}. Never summed across
+    """Query 4 rows normalised to {currency, total, us, non_us, no_country, pct}. Never summed across
     currencies. The non-US amount and share are Query 4's, over LPs with a country on file;
     a NULL share stays None and shows "—"."""
     rows = [{"currency": norm_currency(r.get("reporting_currency")),
-             "total": r.get("total_lp_nav"), "non_us": r.get("non_us_lp_nav"),
+             "total": r.get("total_lp_nav"), "us": r.get("us_lp_nav"),
+             "non_us": r.get("non_us_lp_nav"), "no_country": r.get("no_country_lp_nav"),
              "pct": r.get("pct_non_us_lp_nav")}
             for r in lp_nav_by_currency or []]
     rows.sort(key=lambda r: currency_sort_key(r["currency"]))
@@ -288,7 +291,7 @@ def _nav_rows(lp_nav_by_currency):
 
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency):
     ws = wb.create_sheet("Firm Overview")
-    hdr(ws, 1, [""], col_widths=[42, 22, 18, 38])
+    hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22])
 
     fund_count = len(funds)
     mixed = len(rollups) > 1
@@ -357,7 +360,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     for label, count, pct_c, pct_n in [
         ("US persons",          us_lp,      us_lp / known * 100 if known else None,      None),
         ("Non-US persons",      non_us_lp,  non_us_lp / known * 100 if known else None,  pct_nav),
-        ("Country not on file", no_country, None, None),
+        (NO_COUNTRY_LABEL,      no_country, None, None),
     ]:
         ws.cell(row=row, column=1, value=label).font = BOLD
         carta_count(ws, row, 2, count); carta_pct(ws, row, 3, pct_c)
@@ -368,17 +371,18 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     row += 1
-    sect(ws, row, "Item 5.H — LP NAV by currency", 4); row += 1
-    hdr(ws, row, ["Currency", "Total LP NAV", "Non-US LP NAV", "% of LP NAV (non-US)"]); row += 1
+    sect(ws, row, "Item 5.H — LP NAV by currency", 6); row += 1
+    hdr(ws, row, ["Currency", "Total LP NAV", "US LP NAV", "Non-US LP NAV",
+                  NO_COUNTRY_LABEL, "% of LP NAV (non-US)"]); row += 1
     if nav_rows:
         for n in nav_rows:
             ws.cell(row=row, column=1, value=currency_label(n["currency"])).font = BOLD
-            carta_money(ws, row, 2, n["total"], n["currency"])
-            carta_money(ws, row, 3, n["non_us"], n["currency"])
-            carta_pct(ws, row, 4, n["pct"]); row += 1
+            for col, key in enumerate(["total", "us", "non_us", "no_country"], 2):
+                carta_money(ws, row, col, n[key], n["currency"])
+            carta_pct(ws, row, 6, n["pct"]); row += 1
     else:
         ws.cell(row=row, column=1, value="All funds").font = BOLD
-        for col in (2, 3, 4):
+        for col in range(2, 7):
             carta_count(ws, row, col, None)
         row += 1
         warn_banner(ws, row,
@@ -510,7 +514,7 @@ def build_per_fund_detail(wb, funds):
 def build_investor_demographics(wb, funds, demos):
     ws = wb.create_sheet("Investor Demographics")
     hdr(ws, 1, [
-        "Fund", "US LPs", "Non-US LPs", "No Country", "% Non-US (count)",
+        "Fund", "US LPs", "Non-US LPs", NO_COUNTRY_LABEL, "% Non-US (count)",
         "% Non-US (NAV)", "Individuals", "Corporate/LLC", "Trust/Foundation",
         "Pension/Retirement", "Fund Investors",
     ], col_widths=[36, 12, 12, 12, 16, 16, 14, 16, 18, 18, 14])
