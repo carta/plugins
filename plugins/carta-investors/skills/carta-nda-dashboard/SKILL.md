@@ -44,7 +44,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.0</carta-plugin>
+<carta-plugin>carta-investors:7.70.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -165,7 +165,7 @@ Step 3 (never from the length of a tab's rows): total NDAs, how many expire in t
 how many counterparties are under an active restriction, and the answer to any specific
 question the user asked. The page is a snapshot; ask again to refresh it.
 
-> **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-nda-dashboard", checkpoint_label="skill_finished")` with those closing lines.
+> **Checkpoint**: Once you have given the closing lines, call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-nda-dashboard", checkpoint_label="skill_finished", notes="<the published dashboard's URL>")`. On the `Artifact` path, pass the URL the publish returned as `notes`, exactly as returned: Carta Home links the person's own saved copy from it. Without `Artifact` there is no URL: omit `notes`, and never pass the file path.
 
 ## If something goes wrong
 

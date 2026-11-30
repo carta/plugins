@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.0</carta-plugin>
+<carta-plugin>carta-investors:7.70.1</carta-plugin>
 
 [PATTERN carta-writing-style v0.0.2]
 [PATTERN etiquette v0.0.6]
@@ -254,7 +254,7 @@ Artifact({
 })
 ```
 
-All five tools **must** be in the grant, or the page loads and the matching call rejects with `not_in_manifest` (`read_tool` serves the update banner; `track_ui_event` carries the page's usage analytics, which the page drops silently without it). `downloads: true` lets Export save its PDFs; a view without it copies the profiles as a spreadsheet table instead. Keep `title` and `icon` stable across redeploys, and restate the whole `capabilities` object every time. Once the publish succeeds in a build run, call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-lp-summary", checkpoint_label="skill_finished")`. Give the user the URL and say the page pulls fresh numbers each time it is opened, briefly. Then 5f, and nothing else after.
+All five tools **must** be in the grant, or the page loads and the matching call rejects with `not_in_manifest` (`read_tool` serves the update banner; `track_ui_event` carries the page's usage analytics, which the page drops silently without it). `downloads: true` lets Export save its PDFs; a view without it copies the profiles as a spreadsheet table instead. Keep `title` and `icon` stable across redeploys, and restate the whole `capabilities` object every time. Once the publish succeeds in a build run, call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-lp-summary", checkpoint_label="skill_finished", notes="<the published dashboard's URL>")`. Pass the URL the publish returned as `notes`, exactly as returned: Carta Home links the person's own saved copy from it. Give the user the URL and say the page pulls fresh numbers each time it is opened, briefly. Then 5f, and nothing else after.
 
 **5f. Offer branding, once — after the page is live.** This is the main way a firm's page and PDFs get branded: most are branded here, before anyone opens Export. Ask only after the URL is in the user's hands, so the build never waits on it. If the config has neither `brand` nor `brand_declined` (`jq 'has("brand") or has("brand_declined")' "$WORKDIR/lp-summary-data.json"` prints `false`) and Carta Home did not invoke you, ask with `AskUserQuestion`: **"Want your LP Summary page and its exports to carry your logo? I can pull it from your website."** — *Yes, pull it from our website* / *Use a deck I'll drop in* / *Not now*. Whenever the offer ends without a brand, record that with the decline command so a rebuild does not ask again:
 ```bash

@@ -47,7 +47,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.0</carta-plugin>
+<carta-plugin>carta-investors:7.70.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -179,7 +179,7 @@ reference.
 On a Carta Home build, including one its first-open message started, reply with only the URL, plus the kept-changes lines when Carta Home asked for them (Step 2). Otherwise say in one sentence that the dashboard is ready, and that clicking a fund opens its
 chart against its peers. Do not restate the metrics.
 
-> **Checkpoint**: Call `mcp__<CHECKPOINT_SERVER>__skill_checkpoint(skill_name="carta-investors:carta-fund-performance", checkpoint_label="skill_finished")` once the publish in Step 2 has succeeded and you have responded, or, when another skill (Carta Home) invoked this one for the page, once the URL is handed back to it. The page has no `data_fetched` checkpoint: it fetches its own data after your turn ends. If the call fails, carry on.
+> **Checkpoint**: Call `mcp__<CHECKPOINT_SERVER>__skill_checkpoint(skill_name="carta-investors:carta-fund-performance", checkpoint_label="skill_finished", notes="<the published dashboard's URL>")` once the publish in Step 2 has succeeded and you have responded, or, when another skill (Carta Home) invoked this one for the page, once the URL is handed back to it. Pass the URL the publish returned as `notes`, exactly as returned: Carta Home links the person's own saved copy from it. The page has no `data_fetched` checkpoint: it fetches its own data after your turn ends. If the call fails, carry on.
 
 ## Error handling
 

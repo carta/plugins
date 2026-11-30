@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.0</carta-plugin>
+<carta-plugin>carta-investors:7.70.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -334,7 +334,7 @@ finds this firm's existing page, so keep both as written here.
 Keep `favicon` stable across redeploys, and restate the whole `capabilities` object every
 time: a non-empty object replaces the stored grant, so a tool left out is revoked.
 
-> **Checkpoint**: Call `mcp__<CHECKPOINT_SERVER>__skill_checkpoint(skill_name="carta-investors:carta-soi", checkpoint_label="skill_finished")` once the publish in Step 5 has succeeded, with the firm from Step 1 still the active context. Carta Home reads it to offer "Open my dashboard" for that firm. A run that falls back to the text summary, or fails to publish, does not record it.
+> **Checkpoint**: Call `mcp__<CHECKPOINT_SERVER>__skill_checkpoint(skill_name="carta-investors:carta-soi", checkpoint_label="skill_finished", notes="<the published dashboard's URL>")` once the publish in Step 5 has succeeded, with the firm from Step 1 still the active context. Pass the URL the publish returned as `notes`, exactly as returned: Carta Home links the person's own saved copy from it. Carta Home reads it to offer "Open my dashboard" for that firm. A run that falls back to the text summary, or fails to publish, does not record it.
 
 ### Step 6 — Confirm to the user
 
