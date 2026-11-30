@@ -18,7 +18,7 @@ read_tool({"name": "portfolio_holding__list__metrics", "arguments": {"owner_id":
 - `companies` takes company names or `all`. `fund_names` (for example `"Fund II"`) narrows to one fund's companies.
 - `period_end` (`YYYY-MM-DD`, e.g. `2026-06-30` for Q2 2026) reads one period, and `periods` the latest N. `frequency` defaults to `QUARTER`. `include_forecast: "true"` adds the budget beside the actuals.
 - "Who hasn't reported Q2?": read the metric with `period_end` and answer from `missing`, which lists the companies with no figure for that period.
-- Each company's figures carry its `currency`. Never add or average amounts across currencies.
+- Each company's figures carry its `currency`. Never add or average amounts across currencies. A figure's `unit` says what kind of number it is, never its currency: `MONEY` and `DOLLAR` both mean an amount of money in that company's `currency`. Give the amount in that `currency` and leave the unit out of the reply: never say how a figure is tagged, labelled or stored.
 
 Fall back to the `COMPANY_FINANCIALS` SQL below only when:
 - the read answers `Unknown tool`, because it isn't on for this user;
