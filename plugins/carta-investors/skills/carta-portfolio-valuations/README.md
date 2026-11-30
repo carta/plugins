@@ -33,6 +33,7 @@ These individual single-valuation flows are reachable directly on dive-in.
 - **`references/dive-in/edit-financials-view.md`** — opens the `portfolio_valuations:view:edit_financials` financials view when the user wants to enter the financials by hand (option 3 of the financials entry options): current cash and debt, then historical and forecast revenue and EBITDA; the view saves the changes itself.
 - **`references/dive-in/audit-notes.md`** — drafts narrative rationales for the user to copy into audit workpapers.
 - **`references/dive-in/ship.md`** — verifies prerequisites and marks the single candidate as FINAL via `mutate:candidate`.
+- **`references/dive-in/post-to-soi.md`** — checks whether the valuation can post to the SOI from here (`get:configuration`), moves a Draft to In review, and asks the user which Fund Admin asset class each unlinked holding posts to (`get:holding_mappings`, `get:soi_match_holdings`); the choices are made here and entered in the Match step of **Post to SOI** on the valuation's page.
 
 ### Shared
 

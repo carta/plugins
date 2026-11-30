@@ -7,8 +7,8 @@ description: >-
   edits a valuation's commentary, or updates the EV / company value ("work on my valuations today",
   "review our portfolio valuations", "run all my Q2 valuations", "which companies need new
   valuations", "open MangoCart's draft valuation", "set the company value for MangoCart", "batch
-  valuations", "auto-run valuations", "PWERM", "probability-weighted valuation", "weight upside and
-  downside"). DO NOT TRIGGER for 409A or cap table valuations; a read-only valuation, MOIC, FMV or
+  valuations", "auto-run valuations", "post to the SOI", "PWERM",
+  "probability-weighted valuation", "weight upside and downside"). DO NOT TRIGGER for 409A or cap table valuations; a read-only valuation, MOIC, FMV or
   history lookup that changes nothing (carta-explore-data, carta-valuation-history); goal-seeking
   the EV to a target; or turning the valuation tool on for a firm. Use carta-valuations-excel when a
   workbook is open in Excel.
@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.11</carta-plugin>
+<carta-plugin>carta-investors:7.70.13</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -478,8 +478,8 @@ it in exactly two flows, once per valuation:
   user has asked to allocate. A bulk run makes the same check once per
   company whose confirmed plan names an allocation method
   (`references/bulk/bulk-runner.md`, **Allocation method**).
-- **Step 0 of a Post to SOI**, when the user has asked to post this
-  valuation to the SOI. The one response answers whether posting
+- **Step 0 of a Post to SOI** (`references/dive-in/post-to-soi.md`),
+  when the user has asked to post this valuation to the SOI. The one response answers whether posting
   through Carta is on for the user (`soiPostingThroughMcpEnabled`),
   whether this version can post (`soiPostBlockedReason`), and the ids
   the later steps take (`firmUuid`, `corporationUuid`,
@@ -1196,6 +1196,7 @@ offering to open the updated valuation (**Writes**).
 | "upload/attach a document", "add the DCF workbook", "list documents", "what's attached to this valuation", "download a document", "get me the backsolve file" | `references/dive-in/documents.md` |
 | "goal seek", "tune the EV to {target}", "open the GPC dashboard" | Solving backwards from a target value isn't something this skill does. Say so plainly in one line, then offer what it can do: set the company value directly (`references/dive-in/set-approaches.md`, Custom Value) or work the GPC multiples by hand (`references/dive-in/gpc-analysis.md`). Don't invent a solver, and don't iterate multiples yourself trying to land on the number. |
 | "show fund holdings", "fund breakdown" | The **global interrupt** (top of Routing). |
+| "post to the SOI", "post this valuation to the SOI", "push the marks to the SOI" | `references/dive-in/post-to-soi.md`. Its Step 0 is the post's one `get:configuration` call. Posting doesn't finalize, so don't route it to `ship.md`. |
 | "finalize", "mark as final", "ship it" | `references/dive-in/ship.md` (requires a positive EV and holdings value — verified inline) |
 | "delete this valuation" | `references/dive-in/ship.md` → **Delete a valuation** (requires an explicit `YES` before the call). |
 | "I'm done", "let's move on", "back to the list", "back to the results" | Leave this valuation: stop the Step 2.5c checklist. If the user came from a bulk run and asks for the list, re-show it refreshed (`references/bulk/bulk-results.md` Step 4). Otherwise ask what they'd like to do next. |
