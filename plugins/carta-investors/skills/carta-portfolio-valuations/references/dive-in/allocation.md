@@ -31,8 +31,9 @@ candidate.
 
 **Run Gate 0 only when the user has asked to allocate** ("run
 allocation", "allocate to share classes", "compute holdings value", or a
-named methodology). Never call `get:configuration` for a recap, a
-question, or ahead of time.
+named methodology). SKILL.md § When to call `get:configuration` lists
+every place that calls it; a recap, a question or a call made ahead of
+time is never one of them.
 
 **`config.allocationMethodologies` is the only source for what this
 candidate can run** — never infer it from the target kind (`isLlc`,

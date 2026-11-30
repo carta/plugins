@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.9</carta-plugin>
+<carta-plugin>carta-investors:7.70.10</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -467,6 +467,29 @@ endpoints. **Do not pattern-match or guess.** Specifically, when calling
 | `portfolio_valuations__get__configuration`, and the four Niagara commands (`compute__niagara_waterfall`, `get__niagara_waterfall`, `compute__niagara_opm`, `get__niagara_opm`) | `valuation_id` (snake_case) — the valuation's **integer** id, the `valuationId` on a `list:projects` candidate. These take it **alone**: no `ownerId`, no `project_id`, no `candidate_id`. Both `get__niagara_*` polls additionally require `groupingMethod` (camelCase, `BY_INTEREST_HOLDER` or `BY_INTEREST_TYPE`) and 400 without it. |
 
 Using a wrong name returns a validation error.
+
+### When to call `get:configuration`
+
+`get:configuration` is a heavy read: it checks waterfall access for
+every corporation, Niagara eligibility and the SOI posting setup. Call
+it in exactly two flows, once per valuation:
+
+- **Allocation Gate 0** (`references/dive-in/allocation.md`), when the
+  user has asked to allocate. A bulk run makes the same check once per
+  company whose confirmed plan names an allocation method
+  (`references/bulk/bulk-runner.md`, **Allocation method**).
+- **Step 0 of a Post to SOI**, when the user has asked to post this
+  valuation to the SOI. The one response answers whether posting
+  through Carta is on for the user (`soiPostingThroughMcpEnabled`),
+  whether this version can post (`soiPostBlockedReason`), and the ids
+  the later steps take (`firmUuid`, `corporationUuid`,
+  `valuationDate`). Don't call it again later in the same post: Fund
+  Admin checks again when it publishes, which covers a read gone
+  stale.
+
+Never call it anywhere else: not for a recap, a question or the
+checklist, not ahead of time on the chance the user allocates or posts,
+and not as a background probe.
 
 ## Writes — save, then show what was saved
 
@@ -1163,7 +1186,7 @@ offering to open the updated valuation (**Writes**).
 | "work on Backsolve", "run backsolve", "select a backsolve share class", "solve for equity value", "override the backsolve value", "make an equity adjustment", "adjust the equity value" | `references/dive-in/backsolve/backsolve.md` (requires `backsolve` enabled; if not, read `set-approaches.md` first — an override/adjustment request on an already-computed candidate enters at that file's **Entry point: equity adjustment**, after its `templateType` check, which goes on to Step 5) |
 | "how is the backsolve calculated", "explain the backsolve math", "how do we arrive at this value", "walk me through the backsolve numbers", "how does backsolve work", "how is the equity value derived", "show me the formulas", "show me the math" | `references/dive-in/backsolve/backsolve-explained.md` (only enter on explicit "explain / how is it calculated / show me the formulas" phrasing — do NOT enter for requests to configure or run backsolve) |
 | "create an Excel spreadsheet for the backsolve", "export backsolve to Excel", "give me the backsolve in a spreadsheet" | `references/dive-in/backsolve/backsolve-excel.md` — the file writes directly into the current sheet when Claude for Excel is active and says so plainly otherwise |
-| "run waterfall / OPM / CSE", "allocate to share classes", "compute holdings value" | `references/dive-in/allocation.md`, for every target kind. Its Gate 0 decides which methodologies to offer; don't call `get:configuration` here or for any other row. Requires a positive EV; if zero or negative, say so and route to `set-approaches.md`. Pass `valuationId` along with the usual ids. |
+| "run waterfall / OPM / CSE", "allocate to share classes", "compute holdings value" | `references/dive-in/allocation.md`, for every target kind. Its Gate 0 decides which methodologies to offer; don't call `get:configuration` from this row — § When to call `get:configuration` names every place that does. Requires a positive EV; if zero or negative, say so and route to `set-approaches.md`. Pass `valuationId` along with the usual ids. |
 | "probability-weighted valuation", "PWERM", "weight an upside and a downside", "blend the scenarios", "70/30 on these outcomes" | `references/dive-in/pwerm.md` — one candidate holding several weighted scenarios, blended into one value. Takes precedence over the `add-candidate.md` row whenever the outcomes are to be weighted together rather than compared side by side; that file's opening section settles an ambiguous ask. |
 | "add a scenario", "add a stretch case", "change the weights", "make the downside 40%", "drop the upside case", "change the downside exit value", "the base case should be {N}" — on a candidate that already has weighted scenarios | `references/dive-in/pwerm.md` § **Changing an existing PWERM candidate**. It checks the candidate's status first: a FINAL one is locked and only Carta staff can reopen it. |
 | "add another scenario", "create a Version 2", "what if {X}" | `references/dive-in/add-candidate.md` — separate versions to compare. For outcomes weighted into one blended value, use the PWERM row above. |
