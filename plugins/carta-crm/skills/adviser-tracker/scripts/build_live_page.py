@@ -25,22 +25,22 @@ _SCRIPT_HEAD = "(function () {\n  var all = JSON.parse(document.getElementById('
 _SCRIPT_TAIL = "  render();\n})();\n</script>"
 
 _STATUS_STYLE = """<style>
-#live-status { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg); font: 14px/20px var(--sans); color: var(--ink); text-align: center; }
+#live-status { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: var(--ink-spacing-global-vertical-large) var(--ink-spacing-global-horizontal-large); background: var(--bg); font: var(--ink-font-global-size-body-1)/var(--ink-font-global-leading-body-1) var(--sans); color: var(--ink); text-align: center; }
 #live-status[hidden], #live-refresh[hidden] { display: none; }
-#live-status .box { width: 100%; max-width: 440px; padding: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
-#live-status h1 { font: 400 24px/32px var(--serif); margin: 0 0 8px; }
-#live-status p { margin: 0 0 16px; color: var(--muted); }
+#live-status .box { width: 100%; max-width: 440px; padding: var(--ink-spacing-global-vertical-xlarge) var(--ink-spacing-global-horizontal-xlarge); background: var(--card); border: 1px solid var(--line); border-radius: var(--ink-size-global-radius-flat); }
+#live-status h1 { font: var(--ink-font-global-weight-heading-1) var(--ink-font-global-size-display-1)/var(--ink-font-global-leading-display-1) var(--serif); margin: 0 0 var(--ink-spacing-global-vertical-xsmall); }
+#live-status p { margin: 0 0 var(--ink-spacing-global-vertical-normal); color: var(--muted); }
 #live-status p:last-child { margin-bottom: 0; }
-#live-status button, #live-refresh button { font: 500 14px/20px var(--sans); padding: 6px 16px; border: 1px solid var(--ink-color-global-border-default); border-radius: 4px; background: var(--card); color: var(--ink); cursor: pointer; }
+#live-status button, #live-refresh button { font: 500 var(--ink-font-global-size-body-1)/var(--ink-font-global-leading-body-1) var(--sans); padding: var(--ink-spacing-global-vertical-xxsmall) var(--ink-spacing-global-horizontal-normal); border: 1px solid var(--ink-color-global-border-default); border-radius: var(--ink-size-global-radius-subtle); background: var(--card); color: var(--ink); cursor: pointer; }
 #live-status button:hover, #live-refresh button:hover { background: var(--ink-color-global-surface-lightgray-hover); }
-#live-status .bars { display: grid; gap: 12px; width: 100%; max-width: 720px; }
-#live-status .bars span { display: block; height: 20px; border-radius: 4px; background: var(--ink-color-global-surface-lightgray-hover); animation: live-pulse 1.4s ease-in-out infinite; }
-#live-status .bars span:nth-child(1) { width: 40%; height: 32px; }
+#live-status .bars { display: grid; gap: var(--ink-spacing-global-vertical-small); width: 100%; max-width: 720px; }
+#live-status .bars span { display: block; height: var(--ink-font-global-leading-small-1); border-radius: var(--ink-size-global-radius-subtle); background: var(--ink-color-global-surface-lightgray-hover); animation: live-pulse 1.4s ease-in-out infinite; }
+#live-status .bars span:nth-child(1) { width: 40%; height: var(--ink-spacing-global-vertical-xlarge); }
 #live-status .bars span:nth-child(3) { width: 85%; }
 #live-status .bars span:nth-child(4) { width: 70%; }
 @keyframes live-pulse { 50% { opacity: .45; } }
-#live-refresh { position: fixed; right: 16px; bottom: 16px; z-index: 50; padding: 6px 8px 6px 12px; border-radius: 4px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--ink-shadow-popover); font: 12px/20px var(--sans); color: var(--muted); }
-#live-refresh button { padding: 2px 10px; margin-left: 4px; }
+#live-refresh { position: fixed; right: var(--ink-spacing-global-horizontal-normal); bottom: var(--ink-spacing-global-vertical-normal); z-index: 50; padding: var(--ink-spacing-global-vertical-xxsmall) var(--ink-spacing-global-horizontal-xsmall) var(--ink-spacing-global-vertical-xxsmall) var(--ink-spacing-global-horizontal-small); border-radius: var(--ink-size-global-radius-subtle); background: var(--card); border: 1px solid var(--line); box-shadow: var(--ink-shadow-popover); font: var(--ink-font-global-size-small-1)/var(--ink-font-global-leading-small-1) var(--sans); color: var(--muted); }
+#live-refresh button { padding: 0 var(--ink-spacing-global-horizontal-small); margin-left: var(--ink-spacing-global-horizontal-xsmall); }
 </style>
 <div id="live-status" role="status" aria-label="Loading"><div class="bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>
 <div id="live-refresh" hidden></div>

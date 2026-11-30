@@ -104,24 +104,25 @@ guessed at.
 |-------|----------------|
 | `get-angles` | "how can I get introduced to [company]", "who do I know at [company]", "find intro angles into [company]", "warm intro to [company]", "any connections at [domain]" |
 
-Finds your best way into a company you have no relationship with, and then sets it up:
+Finds your best way into a company you have no relationship with:
 
 > "How can I get introduced to Tunic Pay?"
 
-It resolves the company's domain, reads your network overlap alongside your own firm's history
-with that domain, and ranks the routes by whether they can actually be walked — a contact you
-know who overlapped in tenure with a Director beats a stranger who shared an employer with the
-CEO but never at the same time. You get an interactive route map, a drafted introduction
-request to the connector, and the option to have Claude create the email draft, log the request
-on the deal, and add the target to the CRM.
+It resolves the company's domain, then asks Carta CRM for the Angles view of that company
+and reads your own firm's history with it. The server ranks the routes and scores each one out of 5, so a contact you know who overlapped in
+tenure with a Director beats a stranger who shared an employer with the CEO but never at the
+same time. The view draws every route. Claude adds a short answer: who to talk to, why, and the
+route score with its band (Weak, Medium or Strong).
 
 **Two things it deliberately does.** It tells you when a colleague is already in conversation
 with the company, so you don't ask a near-stranger for an intro into an account your own firm
 is working. And it stops rather than padding the list when no genuinely warm route exists.
 
-**Where the map appears.** As an interactive artifact wherever your host renders one; in Claude
-Code, as an HTML file you can open in a browser. The follow-through actions run as buttons in
-the panel where the host supports it, and in the conversation everywhere else.
+**What it does not do.** It does not draft an email or create a contact. When the company is not
+in your CRM, it asks before it adds the company, and adds it once.
+
+**Where the view appears.** Wherever your host renders Carta CRM views. When your organization
+has no Angles view, you get the same answer as text.
 
 ## Data & Privacy
 
