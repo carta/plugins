@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.2</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -55,151 +55,72 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "What happens to the convertible notes if we raise at $10/share?"
 - "Show me the conversion math for all outstanding instruments"
 
-## Prerequisites
+## Inputs
 
-You need:
-1. The company. Do not call `list_accounts` or ask which company before the first read: Carta finds the company. Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `corporation_id` (Carta uses the user's only company). On an error, and for later calls, follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it). Its reads are cap table reads: reuse `meta.company.id` on later calls.
-2. Round terms — user must provide at least a **pre-money valuation** or **price per share**
+1. The company. Do not call `list_accounts` or ask which company before the first read: Carta finds the company. Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `company` (Carta uses the user's only company). On an error, and for later calls, follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it). Reuse `meta.company.id` on later calls.
+2. The round: the **pre-money valuation** and the **new money** the round raises, in the company's currency. Optional: the unissued option pool the round targets, as a percent of the post-round fully diluted shares.
 
-## Data Retrieval
+Check both terms before any Carta call. If the pre-money valuation or the new money is missing, your first tool call is one `AskUserQuestion` for both: "What pre-money valuation and how much new money should I use for the round?" A pre-money valuation alone is not enough: never guess the new money or send a placeholder such as 0. If the user has only a price per share, go to **Fallback** at that price.
 
-> The server defaults to `detail=summary` for list commands. This skill needs individual records, so `"detail": "full"` is passed explicitly.
+## Step 1: Carta's round model
 
-- `read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id, "detail": "full"}})` — SAFEs + convertible notes
-- `read_tool({"name": "cap_table__list__ownership", "arguments": {"corporation_id": corporation_id, "size": 100}})` — current fully diluted count
-- `read_tool({"name": "cap_table__list__valuations", "arguments": {"type": "409a", "corporation_id": corporation_id}})` — current FMV (for reference)
-
-## Key Fields
-
-From convertible instruments:
-- `is_debt`: false = SAFE, true = convertible note
-- `dollar_amount`: principal investment amount
-- `price_cap`: valuation cap
-- `discount_percent`: discount rate (e.g. `"20.00"` = 20%)
-- `interest_rate`: annual interest rate (notes only)
-- `total_with_interest`: principal + accrued interest (use this for note conversions)
-- `has_most_favored_nation_clause`: MFN SAFE — converts at best subsequent terms
-- `status_explanation`: filter to "Outstanding" only
-
-## Workflow
-
-### Step 0: AI Computation Gate
-
-Before the first Carta read, call `AskUserQuestion` with the **AI computation** question in **Gates**. This applies to every request this skill handles, also a pro forma round or a request with all round terms given.
-
-### Step 1: Gather Instrument Data
-
-Fetch all three data sources **in a single turn** (parallel tool calls) — do NOT fetch them sequentially. Use only these reads. Do not use `search_tools` to find other commands, such as a conversion or pro forma compute command: this skill does the math in Step 2.
+Only with both terms from the user, call `cap_table__compute__conversion`. Send every amount as a decimal string with no symbol or commas:
 
 ```
-read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id, "detail": "full"}})
-read_tool({"name": "cap_table__list__ownership", "arguments": {"corporation_id": corporation_id, "size": 100}})
-read_tool({"name": "cap_table__list__valuations", "arguments": {"type": "409a", "corporation_id": corporation_id}})
+read_tool({"name": "cap_table__compute__conversion", "arguments": {"company": <corporation_id>, "pre_money_valuation": "<pre_money_valuation>", "new_money": "<new_money>", "size": 100}})
 ```
 
-- Convertible notes: SAFEs + notes (filter to `status_explanation: "Outstanding"`). The response holds one page of rows. While `has_next` is `true`, call again with the `page` and `page_size` from `next`, and add the `instruments` of each page:
-  ```
-  read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id, "detail": "full", "page": <next.page>, "page_size": <next.page_size>}})
-  ```
-  `count`, `active_count`, `total_invested`, `by_status` and `by_type` cover only one page. Calculate totals from the rows of all pages.
-- Ownership by share class: get current fully diluted share count from `summary.total_fully_diluted` (a decimal string; it covers all pages)
-- 409A valuations: current FMV for context. Rows are newest first; the current FMV is the first row with `status: "active"`, and `price` is `{amount, currency}`
+- Add `option_pool_percent` ("10" is 10%) only when the user gave a pool target. Add `as_of` (YYYY-MM-DD) only for a close date that is not today: notes accrue interest to it.
+- Carta does the math with the same calculator as a round model in the Carta app: one row per outstanding SAFE or note, and the round in `summary`. While `has_next` is `true`, call again with `after` set to `next` and add the rows. `summary` covers all rows.
+- Do not compute shares, prices or ownership yourself, and do not read the SAFEs, notes or ownership for this. This answer is Carta data: it needs no AI computation question and no Claude's analysis label.
 
-### Step 2: Conversion Math
+When this call gives `workflow_unavailable`, the company's Carta plan does not include round modeling. Say so in plain words and give the link in the error's `fix` when it has one, then go to **Fallback**.
 
-#### SAFE Conversion
+## Fallback: Claude's analysis
 
-For each SAFE, compute shares under both methods, use the one giving MORE shares:
+Only after Step 1 gave `workflow_unavailable`, or for a price per share with no pre-money valuation.
 
-**Cap conversion:**
-```
-cap_price = valuation_cap / pre_money_fully_diluted_shares
-shares = investment_amount / cap_price
-```
-
-**Discount conversion:**
-```
-discount_price = round_price_per_share * (1 - discount_rate)
-shares = investment_amount / discount_price
-```
-
-**No cap, no discount (MFN):**
-- Converts at the round price (or the best terms of a subsequent SAFE)
-```
-shares = investment_amount / round_price_per_share
-```
-
-#### Convertible Note Conversion
-
-Same as SAFE but:
-- Use `total_with_interest` (principal + accrued interest) instead of investment amount
-- If `interest_rate` and `maturity_date` are available and `total_with_interest` is not, calculate:
-  ```
-  years = (conversion_date - issue_date) / 365
-  total = principal * (1 + interest_rate * years)
-  ```
-
-## Gates
-
-**Required inputs**: pre-money valuation or price per share. If missing, call `AskUserQuestion` before proceeding. The company is not an input to ask for: it comes from Prerequisites (omitted, a name, or `meta.company.id`).
-
-AskUserQuestion("What pre-money valuation or price per share should I use for the conversion calculation?")
-
-**AI computation**: Yes — converts SAFE and note investment amounts into equity shares using cap/discount math.
-Before you fetch data or compute, call `AskUserQuestion` (never plain text) with: "No saved Carta model matches these terms. I can compute SAFE and note conversion shares using AI — this would be Claude's analysis, not Carta data. Would you like me to proceed?" If the user says no, stop: no output, no fallback. If the user says yes, label the output as **Output label** below says.
-
-**Subagent prohibition**: Do NOT delegate this skill to a background agent if the round terms are missing, or before the company is resolved. A subagent cannot call `AskUserQuestion`. If the round terms are absent, stop and ask the user directly first.
+1. Call `AskUserQuestion` (never plain text) with: "Carta's round model can't run for this request. I can compute SAFE and note conversion shares using AI — this would be Claude's analysis, not Carta data. Would you like me to proceed?" If the user says no, stop: no output, no fallback.
+2. Fetch these in one turn (parallel calls). While the convertible notes response has `has_next`, call it again with the `page` and `page_size` from `next`. Read ownership once: its `summary.total_fully_diluted` covers all pages.
+   ```
+   read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": <corporation_id>, "detail": "full"}})
+   read_tool({"name": "cap_table__list__ownership", "arguments": {"corporation_id": <corporation_id>, "size": 100}})
+   ```
+   Use only rows with `status_explanation: "Outstanding"`. The pre-money fully diluted shares are the ownership `summary.total_fully_diluted`.
+3. For each SAFE or note, compute the shares at the cap and at the discount and use the method that gives more shares:
+   - Round price = pre-money valuation / pre-money fully diluted shares, or the price the user gave.
+   - Cap price = `price_cap` / pre-money fully diluted shares. Discount price = round price × (1 − `discount_percent` / 100). No cap and no discount: the round price.
+   - Shares = amount / price. The amount is `dollar_amount` for a SAFE and `total_with_interest` for a note.
+4. Say that this math treats every cap as pre-money and adds no option pool increase, and that MFN SAFEs (`has_most_favored_nation_clause`) may take better terms.
 
 ## Presentation
 
-**Format**: Per-instrument table + summary block
+Lead with the round price per share and the total conversion shares. Then one table, largest conversion first:
 
-**BLUF lead**: Lead with the round price per share and total conversion shares before showing the per-instrument breakdown.
+| Instrument | Investor | Amount | Interest | Cap | Discount | Price set by | Price/share | Shares | Post-round % |
+|---|---|---|---|---|---|---|---|---|---|
+| SAFE-1 | Investor A | $500,000 | — | $6M (post) | 20% | Cap | $0.60 | 833,333 | 4.21% |
 
-**Sort order**: By conversion shares descending (largest conversion first).
+Then the round: pre-money and post-money valuation, new money, pre-round and post-round fully diluted shares, option pool increase, and the shares the new money buys. From Step 1, read them from `summary`; `price_source` is the term that set the price (`valuation_cap` is Cap, `discount` is Discount), and `cap_type` says whether the cap is pre-money or post-money.
 
-**Output label**: All AI-computed output must be prefixed with the disclaimer below.
+- Read the currency from each amount. A SAFE or note in another currency than the round shows in its own currency; never add amounts in different currencies.
+- State the conversion date (`meta.as_of`, or today).
+- From the Fallback only, start the answer with: "⚠️ **Claude's analysis** — computed from cap table data, not from Carta's round model. Verify with counsel before relying on these numbers."
+- End with: actual results depend on the legal documents; recommend review by counsel.
 
-### Per-Instrument Table
+## Gates
 
-| Instrument | Investor | Amount | Accrued Interest | Total | Cap | Discount | Method Used | Price/Share | Shares |
-|-----------|----------|--------|-----------------|-------|-----|----------|-------------|-------------|--------|
-| SAFE-1 | Investor A | $500,000 | — | $500,000 | $6M | 20% | Cap | $0.60 | 833,333 |
-| SAFE-2 | Investor B | $250,000 | — | $250,000 | $8M | — | Cap | $0.80 | 312,500 |
-| CN-1 | Investor C | $500,000 | $240,164 | $740,164 | $8M | 20% | Discount | $0.88 | 840,914 |
+**Required inputs**: the pre-money valuation and the new money (see **Inputs**).
 
-### Summary
+**AI computation**: only in **Fallback**. Step 1 is Carta's math and is not gated.
 
-```
-Round price per share: $1.10
-Pre-money fully diluted: 10,000,000 shares
+**Subagent prohibition**: Do NOT delegate this skill to a background agent while the round terms are missing or before the company is resolved. A subagent cannot call `AskUserQuestion`.
 
-SAFE conversions: 1,145,833 shares ($750,000 invested)
-  - Effective avg price: $0.65/share (41% discount to round price)
-
-Note conversions: 840,914 shares ($500,000 principal + $240,164 interest)
-  - Effective avg price: $0.88/share (20% discount to round price)
-
-Total conversion shares: 1,986,747
-Post-conversion fully diluted: 11,986,747
-```
-
-> ⚠️ **Claude's analysis** — computed from cap table data, not from a saved Carta model. Verify with counsel before relying on these numbers.
-
-## Error Handling
+## Errors
 
 | Situation | What to do |
 |---|---|
-| No SAFE or note matches a label (`not_found`) | Match the label in the Step 1 rows. If no row matches, ask the user with `AskUserQuestion` which instrument they mean. |
-| Response too large on another read (for example pro forma models) | Use only the three reads in Step 1. Page the convertible notes with `next`. |
-| 403, `role_required` or access denied | Say the user's role can't see this company's SAFEs and notes. Do not retry. |
+| `invalid_argument` from Step 1 | Read `field` and `fix`, ask the user for that value with `AskUserQuestion`, and call again once. |
+| No outstanding SAFEs or notes | Say Carta has no outstanding SAFEs or notes to convert. |
+| `role_required`, 403 or access denied | Say the user's role can't see this company's SAFEs and notes. Do not retry, and do not go to **Fallback**. |
 | Company error | Follow *Company errors* in `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md`. |
-
-## Caveats
-
-- Always show which conversion method (cap vs discount) was more favorable and used
-- If a SAFE has both cap and discount, compute both and pick the one yielding more shares
-- For MFN SAFEs, note that they take the best terms of any subsequent SAFE
-- Accrued interest on notes can significantly increase the conversion amount — always account for it
-- State the assumed conversion date (today or the round close date)
-- This is an estimate — actual results depend on legal documents. Recommend review by counsel.

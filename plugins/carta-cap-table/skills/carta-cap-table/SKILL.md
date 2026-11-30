@@ -1,18 +1,18 @@
 ---
 name: carta-cap-table
 description: >-
-  Answer quick questions about one company's cap table, like who owns what. Holds
-  Carta's rules for every cap table answer, and the commands for a single fact or a
-  short answer: one stakeholder, the largest grants or holders, totals of grants,
-  certificates, RSUs, SARs, CBUs, SAFEs, convertible notes or option plans, and rights
-  and preferences. Use when asked "who owns the most", "what percentage of the company
-  do I own", "how many shares does [name] hold", "how many options are outstanding",
-  "how many options are left in the pool", "what is the fully diluted share count", or
-  when no other carta-cap-table skill matches. Also answers total, indirect or
-  look-through ownership through a holding entity (trust, Stichting, SPV, holdco or fund):
-  "direct and indirect holders", "who ultimately owns 25%", "beneficial owners". For
-  every row of a list, a table, a report or a file, for ownership by holder group
-  (founders, investors, employees) and for the liquidation seniority stack, use
+  Answer quick questions about one company's cap table. Holds Carta's rules for every
+  cap table answer, and the commands for a single fact or a short answer: one
+  stakeholder, the largest grants or holders, totals of grants, certificates, RSUs,
+  SARs, CBUs, SAFEs, convertible notes or option plans, rights and preferences, and each
+  holder's payout at an exit value. Use when asked "who owns the most", "what percentage
+  of the company do I own", "how many shares does [name] hold", "how many options are
+  outstanding", "how many options are left in the pool", "what is the fully diluted
+  share count", or when no other carta-cap-table skill matches. Also answers total,
+  indirect or look-through ownership through a holding entity (trust, Stichting, SPV,
+  holdco or fund): "direct and indirect holders", "who ultimately owns 25%", "beneficial
+  owners". For every row of a list, a table, a report or a file, for ownership by holder
+  group (founders, investors, employees) and for the liquidation seniority stack, use
   carta-reporting.
 user-invocable: false
 model: inherit
@@ -35,7 +35,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.2</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -72,6 +72,7 @@ Call `read_tool` with one command. One call answers most questions.
 | Option plans and pool | `cap_table__list__equity_plans`; one plan's terms and pour-overs: `cap_table__get__equity_plan` | `size` (up to 100) |
 | Rights and preferences | `cap_table__get__rights_and_preferences` | |
 | Total, indirect or look-through ownership through a holding entity | `cap_table__list__ownership`, once per entity | see "Total, indirect or look-through ownership" |
+| What each share class and holder gets at an exit value | `cap_table__compute__waterfall` | `exit_value` (decimal string) |
 
 ```
 read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <corporation_id>, "ordering": "-quantity", "detail": "minimal", "page_size": 20}})
@@ -84,6 +85,14 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   has across all types and call `AskUserQuestion` once whether to list them. On yes, call
   each offered action. Never count them in what the holder owns.
 - For counts and totals, use `detail: "summary"` where the command has it.
+- For an exit or sale at a value, run `cap_table__compute__waterfall` once per value. Call
+  `cap_table__get__task` with its `task_id` until `done` is true, at most 3 times; then say
+  the run is still running. When its `status` is `failed`, `partially_failed` or `canceled`,
+  quote its error and stop. Else read
+  `cap_table__list__waterfall_payouts` with the `task_id`. On `workflow_unavailable`, say the
+  company's Carta plan does not include exit waterfall modeling and give the link in the
+  error's `fix`. On `role_required`, say exit waterfalls need an editor role on the company.
+  Never compute payouts yourself.
 - For "largest" or "top N", use `ordering`, `page_size` and `detail: "minimal"`. Never
   page through every row to sort or count: large companies time out.
 - For data not in this table, call `search_tools` with a short description of the data,
@@ -156,9 +165,10 @@ one cap table alone.
 
 **Required inputs**: none before the first read. The company comes from "Find the company".
 
-**AI computation**: only for figures that Carta has not saved (pro forma, dilution,
-conversion, projections). Total or indirect ownership through a holding entity is not
-gated: follow "Total, indirect or look-through ownership". For the others, before you fetch
+**AI computation**: only for figures that Carta has not saved and cannot compute (pro
+forma, dilution, projections). Exit payouts come from `cap_table__compute__waterfall`; SAFE
+and note conversion follows carta-conversion-calculator. Total or indirect ownership
+through a holding entity is not gated: follow "Total, indirect or look-through ownership". For the others, before you fetch
 data or compute them, call `AskUserQuestion` (never plain text) with: "No saved Carta model matches these terms. I can compute [X] using
 AI — this would be Claude's analysis, not Carta data. Would you like me to proceed?" If the
 user says no, stop: no output, no fallback.

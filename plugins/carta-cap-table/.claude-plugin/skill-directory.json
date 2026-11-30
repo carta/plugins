@@ -83,12 +83,12 @@
     "name": "SAFE & note conversion",
     "order": 30,
     "prompts": [
-      "How would the outstanding SAFEs and notes for {{COMPANY}} convert at $2.50 per share?",
+      "How would the outstanding SAFEs and notes for {{COMPANY}} convert in an $8M round at a $32M pre-money?",
       "If we raise a $10M round at a $60M pre-money valuation, how many shares do our SAFEs convert into?"
     ],
     "whatsNewCopy": {
       "headline": "See how your SAFEs and notes convert next round",
-      "body": "Reads every SAFE and note on your Carta cap table and works out each one's conversion shares at your round price, caps and discounts included."
+      "body": "Converts every SAFE and note on your cap table with Carta's round model, where your plan includes it: shares, price and ownership for each."
     }
   },
   "carta-field-definitions": {
