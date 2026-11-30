@@ -528,6 +528,8 @@ Read `international_valuations.active` — already filtered to live valuations s
    the holder's tax position. Put both to the admin as one item and use their answer.
 4. **`active` is empty but `history` isn't** → say when cover ended (the lapsed
    `expiration_date`) rather than just "none on file", and ask for the price.
+5. **`active` and `history` are both empty** → this is `valuation.no_active_fmv`: ask no price.
+   Give the link or the 409A offer that [Blockers](#blockers--act-on-them-first) names for it.
 
 **If the section is missing** — a US-only corp can be refused it, since it is permissioned
 separately, in which case it comes back `null` in `errors`. Fall back to the `valuations_409a`
