@@ -241,13 +241,17 @@ answers, the reply is these parts, in this order, and no other text:
 2. "N things need you, in the card above.", with N the number of items. Then look in
    `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
    a field with `required` false, not `hidden` and with no `default_value`, that no row fills).
-   Name that field to yourself. Only when you can name one, add " Ask me if you also want
+   Only `field_spec` names one: a field that a fields file or payload-reference.md calls
+   optional is none. Name that field to yourself. Only when you can name one, add " Ask me if you also want
    optional details." to that line: the card never posts when it is done, so the user may go
    straight to Issue. When every field has `required` true or a `default_value`, you can name
-   none: the line ends at "in the card above.", with no other words. The text names no item,
+   none: the line ends at "in the card above.", with no other words but part 3's. The text names no item,
    no field of an item and no value an item asks about, also in a sentence after the count line:
    the card holds them, once.
-3. The close, as [§ 12](#12-end-every-turn-that-wrote) says. It is the last line of the reply.
+3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
+   Write no other sentence about the save or the draft, such as "The draft set is saved". Where
+   the issuance app shows, end the line before the close with " Nothing is issued yet.": that
+   close does not say it, and the `issue them` close does.
 
 ```
 **What I drafted**
@@ -309,10 +313,10 @@ these parts, in this order, and no other text:
 2. "Saved your N answers.", with N the saved answers only. With none, leave the line out.
 3. While items are open, this line word for word, with only N changed: "N things still need
    you. Say when, and I'll ask again." Nothing goes between its two sentences. Else § 8.
-4. The close.
+4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
-Outside § 8's review, the reply names no item, field, value or check message: the user just saw
-them in the questions.
+Outside § 8's review, the reply names no item, field, value or check message, and lists no item
+after the part 3 line: the user just saw them in the questions, and "Say when" asks them again.
 
 ```
 **What I drafted**

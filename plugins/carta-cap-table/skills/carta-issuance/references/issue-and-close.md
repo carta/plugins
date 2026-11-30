@@ -157,7 +157,8 @@ After each save or issue, tell the user in plain words:
 
 - **What changed in Carta.** For example: "Saved 3 option grant drafts" or "Issued 3 option grants".
 - **What is still a draft.** A draft is not on the cap table. After a save only, say "Nothing is
-  issued yet."
+  issued yet.", except in the reply of [companion-surface.md § 6](companion-surface.md#the-reply):
+  there its part 3 says where.
 - **Who Carta notified, after an issue only.** Name only the people in the issue result
   ([§ On success](#on-success)) or in `issue_summary.sentence` once `issue_state` is `done`.
   After a save, Carta has notified nobody: say nothing about notifications.
