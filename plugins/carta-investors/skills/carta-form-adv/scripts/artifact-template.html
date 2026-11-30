@@ -45,10 +45,11 @@
     .hdr-logo svg { width: 64px; height: auto; display: block; }
 
     /* ── Metric cards ────────────────────────────────────────────────── */
-    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 28px; }
-    .metric { border: 1px solid var(--border-subtle); padding: 16px 20px; }
+    /* Each card is as wide as its figure needs (flex-basis: auto); a card that no longer fits on the row moves to the next line. */
+    .metrics { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 28px; }
+    .metric { flex: 1 1 auto; min-width: 180px; max-width: 100%; border: 1px solid var(--border-subtle); padding: 16px 20px; }
     .metric-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-subtle); margin-bottom: 6px; }
-    .metric-value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-default); }
+    .metric-value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-default); white-space: nowrap; }
     .metric-note { font-size: 11px; color: var(--text-subtle); margin-top: 4px; }
 
     /* ── Tabs ────────────────────────────────────────────────────────── */
@@ -417,9 +418,6 @@ function renderFirmTab() {
   const navMissingWarning = navRowsData.length ? '' : warningBanner(
     `<strong>LP NAV is not shown.</strong> The data file is missing the <code>lp_nav_by_currency</code>
         block. Run Query 4 to populate it. NAV is never added up across currencies.`, 12);
-  const navSummary = navRowsData.length
-    ? navRowsData.map(n => `<strong>${fmtPct(n.pct_non_us)}</strong>${currencySuffix(n.currency, labelNav)}`).join(', ')
-    : '<strong>—</strong>';
 
   // Balance sheet components: one table per currency.
   const balanceTables = rollups.map(r => `
@@ -484,7 +482,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Item 5.H — Non-US Clients ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">Based on <code>partner_country</code> field in Carta. Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
+      <div class="section-sub">Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Residency</th><th class="num">LP Count</th><th class="num">% of LP Investors</th></tr></thead>
@@ -503,10 +501,6 @@ function renderFirmTab() {
           </tbody>
         </table>
       </div>
-      <p style="font-size:12px;color:var(--text-subtle);">
-        For Item 5.H, SEC asks what % of regulatory AUM comes from non-US clients.
-        Approximate share of LP NAV from non-US investors: ${navSummary}.
-      </p>
     </div>
 
     <div class="section">
