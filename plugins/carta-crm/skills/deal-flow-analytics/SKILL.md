@@ -24,7 +24,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.25</carta-plugin>
+<carta-plugin>carta-crm:1.20.26</carta-plugin>
 
 # Deal Flow Analytics
 
@@ -41,8 +41,9 @@ speak in the user's words: "Setting up your page", "Publishing the page".
 
 ## Budget
 
-At most **four** turns with tool calls before the page appears: the opening turn (Step 0), Step 1,
-Step 3 and Step 4. Step 2 applies what the opening turn read and makes no call. Add no other call. When a failure is not one this skill names, stop and tell the user
+A live page that already exists opens after **one** turn with tool calls (Step 0). A first publish
+takes **three**: Step 0, Step 3 and Step 4. Step 1 and Step 2 apply what Step 0 read and make no
+call. When a tool is deferred, add the one turn Step 0 names. Add no other call. When a failure is not one this skill names, stop and tell the user
 what came back. Do not retry with a variation.
 
 ## The grant, and why it is this narrow
@@ -54,37 +55,36 @@ viewer of a URL must not have that.
 
 ## Step 0: Opening turn
 
-In the turn that opens this skill, make these calls in parallel:
-
-- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` (the plugin's own
-  `references/`, not this skill's). Do not search for it.
-- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
-  `references/`, not this skill's). Do not search for it. Step 2 applies it.
-- `ToolSearch` to load `get_current_user`, because the Carta tools may be deferred.
-- `ToolSearch` with `select:Artifact`, because `Artifact` may be deferred. This is the load the
-  artifact gate asks for.
-
-Follow the artifact gate before Step 1.
-
-## Step 1: Find the published page, the organization and the connector
-
-In ONE turn, as parallel calls:
+In the turn that opens this skill, make these calls in parallel and nothing else:
 
 ```
 Artifact({action: "list", scope: "mine", limit: 50})
 ```
 
-plus `get_current_user`, for its organization, and `list_connectors`, for Step 2. If
-`get_current_user` fails or names no organization, leave the organization out and carry on.
+- `get_current_user`, for its organization. If it fails or names no organization, leave the
+  organization out and carry on.
+- `list_connectors`, for Step 2.
+- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` and
+  `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
+  `references/`, not this skill's). Do not search for them.
+
+When `Artifact` or `get_current_user` is deferred, replace each deferred call with one
+`ToolSearch` that loads both (`select:Artifact`, and `get_current_user`). In the next turn, make
+every call it replaced (the list call, `get_current_user`, or both), in parallel. That turn
+counts toward the Budget.
+
+## Step 1: Find the published page
 
 Look for an artifact titled exactly **`Deal Flow Analytics - <Organization>`** (with no
 organization, **`Deal Flow Analytics`**). An artifact for a different organization is not a
 match. Keep its `url`.
 
 **It is there, its label is `Live deal flow analytics`, and the user did not ask for a
-rebuild:** the page is live, so it is already current. Go to Step 5 with that `url` and publish
-nothing. A rebuild is asked for with words like "rebuild", "republish", "redeploy" or "update
-the template".
+rebuild:** the page is live, so it is already current. Go to Step 5 with that `url`. Make no
+other call: no build and no publish. Do not apply the gates read in Step 0.
+
+A rebuild is asked for with words like "rebuild", "republish", "redeploy" or "update the
+template".
 
 **A match with any other label, or a label the list does not show,** is a snapshot from before
 the page was live, or cannot be told from one. Go on to Step 2 and redeploy it in place at the
@@ -92,12 +92,12 @@ kept `url`.
 
 **No match:** go on to Step 2 and omit `url` on the first publish.
 
-## Step 2: The connector's name
+## Step 2: The gates and the connector's name
 
-Apply the connector gate read in Step 0. Make no call of your own. Take the name from the Step 1
-`list_connectors` answer, and ask the user when several connectors match. The Step 1
-`get_current_user` call is the confirmation call the gate asks for: when it answered, the
-connector answers.
+Apply the artifact gate and the connector gate read in Step 0. Make no call of your own. Take
+the name from the Step 0 `list_connectors` answer, and ask the user when several connectors
+match. The Step 0 `get_current_user` call is the confirmation call the connector gate asks for:
+when it answered, the connector answers.
 
 When there is no Carta connector, or `get_current_user` did not answer, do not stop and do not
 ask: use `Carta`, publish the page anyway, and say so in Step 5. The page then tells each viewer
