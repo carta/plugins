@@ -143,18 +143,20 @@ Once each:
    is `{name, document_type, …}`: its file name, its type (one of the type's
    [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
    - A file with a `file_id`: `file_id`.
-   - A file under 10 KB (`wc -c` below `10240`): before the rows, a `draft_set_sources`
-     call of its own with only that entry in `files`: `file_content_base64` the whole output of
-     `base64 < <path> | tr -d '\n'` pasted unchanged, never retyped or shortened, and
-     `sha256` from `shasum -a 256 <path>`. One file's bytes per call (more come through cut).
-     Its result's `filed` gives the `file_id` later calls send.
-   - A file of 10 KB or more, before the rows: `cap_table:mutate:upload_url` with `filename`,
-     then send the file, `fields` first:
-     `curl -sS -o /dev/null -w '%{http_code}' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
-     S3 answers `204`; then one `cap_table:create:library_document` with `corporation_id`,
-     `name`, `document_type` and `file_key`, whose `document` is the `file_id`.
-   A file neither way can file (no command reads it, or the upload is not `204`)
-   has `{name}` alone ([§ 10](#10-follow-through) names it). A `not_filed` file is
+   - Every other file, before the rows: one `cap_table:mutate:upload_url` with every such
+     file's name in `filenames` (20 a call), then one Bash command that sends each file to its `uploads`
+     entry's `url`, `fields` first, and prints each status:
+     `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
+     Then one `draft_set_sources` call with only `files`: each file S3 answered `204` for, with
+     `file_key`, its `uploads` entry's `key`. Its result's `filed` gives the `file_id` later
+     calls send.
+   - A file whose upload was not `204`, under 10 KB (`wc -c` below `10240`): before the rows, a
+     `draft_set_sources` call of its own with only that entry in `files`: `file_content_base64`
+     the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged, never retyped or
+     shortened, and `sha256` from `shasum -a 256 <path>`. One file's bytes per call (more come
+     through cut). Its result's `filed` gives the `file_id` later calls send.
+   A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
+   or more) has `{name}` alone ([§ 10](#10-follow-through) names it). A `not_filed` file is
    sent again, up to twice, as its `reason` says.
    A document source is `{file: <key>, page, quote}`, with `alternatives` `[{file, page, quote,
    value}]` when documents disagree; any other source is `{kind, label, note}`. Leave out empty
@@ -502,7 +504,8 @@ With no app host, confirm and issue one set at a time, each with its own revisio
 
 Close as the skill does, and say where the files went: "the 5 source files are in Issuance
 documents", adding "and corporate documents" when one was filed as `Document`. Name any file not
-filed, say in one line why, and ask the user to upload it to Issuance documents. On a card host, one `view_remote_inline`
+filed, say in one line why (if its upload could not run, as `upload_url`'s `post_blocked` says,
+else its `not_filed` reason), and ask the user to upload it to Issuance documents. On a card host, one `view_remote_inline`
 with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: suggestions` and 2 or
 3 of the `items` ({id, title}) below. Elsewhere, one line naming them. A tap is only a chat
 message; act on it:
