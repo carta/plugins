@@ -1,10 +1,10 @@
 ---
 name: carta-portfolio-alerts
 description: >-
-  Flag what needs attention across your portfolio, like expiring 409As. Finds items
-  across portfolio companies that are expiring soon, maturing soon, running low, or
-  otherwise at risk. Surfaces what needs attention now, not what the data looks like in
-  general.
+  Flag what needs attention at one company or across your portfolio, like expiring 409As,
+  unfiled 83(b) elections, Rule 701 room or a red-flag scan. Finds items that are expiring
+  soon, maturing soon, running low, or otherwise at risk. Surfaces what needs attention
+  now, not what the data looks like in general.
 when_to_use: >-
   Use when asked what needs attention today across the portfolio or the cap tables,
   for portfolio alerts, risks or a red-flag scan, to run a portfolio health check or
@@ -39,7 +39,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.5</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
