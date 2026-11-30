@@ -32,6 +32,7 @@ Assign each company to the **first** matching bucket (priority order):
 |---|---|
 | `newRound` | `hasCorpCapTable && latestValuation != null && newFinancingRound != null` |
 | `draft` | `hasCorpCapTable && hasCorpCapTableAccess && latestValuation.status == "DRAFT"` |
+| `inReview` | `hasCorpCapTable && hasCorpCapTableAccess && latestValuation.status == "IN_REVIEW"` |
 | `final` | `hasCorpCapTable && hasCorpCapTableAccess && latestValuation.status == "FINAL"` |
 | `noValuation` | `(hasCorpCapTable && hasCorpCapTableAccess && latestValuation == null) \|\| (isLlc == true && latestValuation == null)` |
 | `noAccess` | `hasCorpCapTable && !hasCorpCapTableAccess` |
@@ -42,7 +43,7 @@ Companies with `hasCorpCapTable == false` (and `isLlc == false`) are excluded en
 
 ## Step 3: Suggest a default approach per company
 
-For each company in buckets `newRound`, `draft`, `final`,
+For each company in buckets `newRound`, `draft`, `inReview`, `final`
 and `noValuation`, derive a suggested approach using the
 priority order below. Never suggest for `noAccess` companies.
 
@@ -51,7 +52,7 @@ priority order below. Never suggest for `noAccess` companies.
 | Priority | Condition | Suggested approach |
 |---|---|---|
 | 1 | Company has one or more events (`newFinancingRound`, `newTenderOffer`, `newShareTransfer`) | Determined by the event with the **latest date** — see event date comparison rules below |
-| 2 | `draft` bucket (no events) | Carry forward the existing draft approach (display label, no copy flag) |
+| 2 | `draft` or `inReview` bucket (no events) | Carry forward the existing approach (display label, no copy flag) |
 | 3 | `final` bucket (no events) | Carry forward existing approach (display label) |
 | 4 | `noValuation` bucket | _(blank — ask user)_ |
 
@@ -86,8 +87,8 @@ Then render **two labelled sections**:
 
 ### Existing valuations
 
-Companies in buckets `newRound`, `draft`, `final` — sorted: draft/new-round newest `latestValuation.date`
-first, then the rest alphabetically.
+Companies in buckets `newRound`, `draft`, `inReview`, `final` — sorted:
+draft/in-review/new-round newest `latestValuation.date` first, then the rest alphabetically.
 
 | # | Company | Last Val. Date | Status | Suggested Approach | Suggested Date |
 |---|---|---|---|---|---|
@@ -96,7 +97,7 @@ Columns:
 - **#** — row number (runs as one sequence across both sections)
 - **Company** — suffix `[C]` if `isCartaCompany == true` (e.g., `MangoCart, Inc. [C]`)
 - **Last Val. Date** — `latestValuation.date` formatted `YYYY-MM-DD`
-- **Status** — `Draft` or `Final`
+- **Status** — `Draft`, `In review` or `Final`
 - **Suggested Approach** — display label from Step 3. For Post-Money rows show the pre-filled EV inline: `Post-Money (243.7M)`. For copy-from-previous rows show: `GPC (copy)` (or whichever approach + copy). Blank cell if no suggestion.
 - **Suggested Date** — today's date as default (`YYYY-MM-DD`)
 

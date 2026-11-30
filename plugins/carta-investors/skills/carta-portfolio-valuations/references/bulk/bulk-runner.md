@@ -23,9 +23,9 @@ plain text (same open-ended copy as `SKILL.md` Step 2.3).
 
 Build dynamically from non-empty buckets only:
 
-- Two buckets: `"**{N_eligible}** companies eligible — {N_draft} draft, {N_no_val} with no valuation."`
-- One bucket: `"**{N_eligible}** companies eligible — {N_X} {label}."` 
-- No buckets: `"**{firm_name}**'s eligible companies all have non-draft valuations."`
+- Two or more buckets: `"**{N_eligible}** companies eligible — {N_draft} draft, {N_in_review} in review, {N_no_val} with no valuation."`, leaving out each empty bucket's count.
+- One bucket: `"**{N_eligible}** companies eligible — {N_X} {label}."`
+- No buckets: `"**{firm_name}**'s eligible companies all have final valuations."`
 
 #### Suggest the two paths (plain text, open-ended)
 
@@ -49,6 +49,7 @@ covers the two headline paths and common freeform paraphrases.
 |---|---|
 | Bulk-create (e.g. "bulk", "create drafts", "run them", "do the ones that need it") | All eligible companies → Step 3.4 confirm prose |
 | "just the drafts", "work on drafts" | Draft bucket → Step 3.4 confirm prose |
+| "just the in-review ones", "the ones in review" | In review bucket → Step 3.4 confirm prose |
 | "the no-val ones", "run new valuations" | No-val bucket → Step 3.4 confirm prose |
 | Dive into one (e.g. "dive in", "take a closer look") | Go to **Step 2.5 (dive into one)** in `SKILL.md` — ask which company in prose if not named |
 | "pick specific companies", "let me choose", row numbers | Step 3.5 row-number picker |
@@ -76,6 +77,7 @@ Tailor the lead-in to the routed intent:
 | Routed intent | Lead-in |
 |---|---|
 | Draft | "I'll reopen these **{N} draft valuations**:" |
+| In review | "I'll reopen these **{N} valuations in review**:" |
 | No-val (all) | "I'll start new valuations for these **{N} companies** (no prior valuation):" |
 | No-val (filtered to named matches) | "I'll start new valuations for **{N} companies** you named:" |
 | Mixed (e.g. draft + named additions) | "I'll work on these **{N} companies**:" |
@@ -126,7 +128,7 @@ If the user hasn't yet provided row numbers, ask in prose:
 Resolve the row numbers against the numbered companies from Step 3.2.
 Per Step 3.2, row numbers run as a **single sequence across the events
 groups and the valuation groups** (Recent financing rounds / tender
-offers / share transfers, plus Draft valuation, Final valuation, and No
+offers / share transfers, plus every valuation group of `SKILL.md` Step 3.2's **Classify each company**, and No
 valuation). The **No cap table access** and **No cap table** groups carry
 no row numbers and are not pickable here. Each numbered entry holds
 `corporationId`, `name`, and (later) the per-company config.

@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.8</carta-plugin>
+<carta-plugin>carta-investors:7.70.9</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -755,8 +755,8 @@ at **Step 4** once Step 1 completes (skip Step 3).
 ## Fund Holdings (cross-flow capability)
 
 Reached from the **global interrupt** above. Fund holdings exist only
-for a **finalized (`status: FINAL`)** valuation; drafts have no committed
-allocation to report against.
+for a **finalized (`status: FINAL`)** valuation; a draft, in review or
+archived one has no committed allocation to report against.
 
 ### Step F1: Resolve target company + valuation date
 
@@ -778,9 +778,10 @@ from the dashboard data, or a fresh `get:valuation` mid dive-in:
 
 - **Status is `FINAL`** → proceed to **Step F3** with that company +
   valuation date.
-- **Status is `DRAFT`, or there is no valuation at all** → do **not**
-  run the query. Tell the user plainly, e.g.:
-  > Fund holdings can only be viewed for a **finalized** valuation — this one is still a draft.
+- **Status is `DRAFT`, `IN_REVIEW` or `ARCHIVED`, or there is no
+  valuation at all** → do **not** run the query. Tell the user plainly,
+  naming the status it has:
+  > Fund holdings can only be viewed for a **finalized** valuation — this one is {still a draft / in review / archived}.
   Then list that company's finalized valuations (`list:projects`,
   candidates with `status == "FINAL"`) and ask which one they'd like to
   see:
@@ -1011,7 +1012,7 @@ Render in plain text using this structure:
 - Bulk-create draft valuations — open the runner across all companies that need one
 
 **📊 Analyze**
-- _(if final or draft bucket non-empty)_ Dig into a specific holding — compare approaches, see comp multiples, check DLOM
+- _(if final, in review or draft bucket non-empty)_ Dig into a specific holding — compare approaches, see comp multiples, check DLOM
 - _(if final bucket non-empty)_ Which holdings are most overdue for a refresh?
 - _(if new-events bucket non-empty)_ How does the new round for {first company in new-events bucket} affect our valuation?
 
@@ -1131,7 +1132,7 @@ Then silently call `get:valuation`, `get:approaches` and `get:financials`
 > - **Company value:** {companyValue} — {one-line note if an approach is contributing $0 / dragging the value}
 > - **Financials:** {populated / all periods blank — note the DLOM impact if blank}
 > - **Cap table:** {accessible / not accessible on this candidate}
-> - **Status:** {Draft / Final}
+> - **Status:** {Draft / In review / Final / Archived}
 
 No link in the recap (**No dashboard links**). Keep it to these lines; omit one only if it
 genuinely doesn't apply.
@@ -1398,10 +1399,14 @@ one of these based on the first condition it meets (priority order):
 | Label | Condition |
 |---|---|
 | Draft valuation | `latestValuation != null && latestValuation.status == "DRAFT"` |
+| In review valuation | `latestValuation != null && latestValuation.status == "IN_REVIEW"` |
 | Final valuation | `latestValuation != null && latestValuation.status == "FINAL"` |
 | No valuation | `(hasCorpCapTable == true && latestValuation == null && hasCorpCapTableAccess == true) \|\| (isLlc == true && latestValuation == null)` |
 | No cap table access | `hasCorpCapTable == true && hasCorpCapTableAccess == false` |
 | No cap table | `hasCorpCapTable == false AND isLlc == false` |
+
+There is no Archived group: `latestValuation` is a project's Final, In review or Draft candidate,
+never an archived one.
 
 **Events sections** — rendered independently, each showing all companies matching its condition:
 
@@ -1452,7 +1457,7 @@ Use `date`, `operationType`, `quantity`, `pricePerShare` from `newShareTransfer`
 Format quantity with locale comma separators; format price per share as a decimal number.
 Show `—` for price per share when null (non-sale transfers).
 
-Companies in events sections **also appear in their valuation group** (Draft or Final)
+Companies in events sections **also appear in their valuation group** (a status row of **Classify each company**)
 with normal row numbers — the events tables are separate sections, not a replacement.
 
 **Approach signals** — after all events tables, if any company appears in one or more events
@@ -1490,7 +1495,7 @@ pro-forma cap table."*
 
 Sort within each group:
 - Events groups (Recent financing rounds, Recent tender offers, Recent share transfers): alphabetical by company name
-- Valuation groups (Draft valuation, Final valuation): newest `latestValuation.date` first
+- Valuation groups (every status row of **Classify each company**): newest `latestValuation.date` first
 - No valuation: alphabetical by company name
 - No cap table access: alphabetical
 
@@ -1508,11 +1513,12 @@ Then, if any companies have `hasCorpCapTable == false AND isLlc == false`, print
 
 #### Derive bucket lists for Step 3.3 (silent)
 
-After rendering, silently capture four derived lists into context —
+After rendering, silently capture five derived lists into context —
 these power Step 3.3's prose suggestions:
 
 - **New events** — companies appearing in any events section (Recent financing rounds, Recent tender offers, Recent share transfers). A company with multiple event types is counted once.
 - **Draft** — companies in the Draft valuation group (draft valuation in progress, no new events).
+- **In review** — companies in the In review valuation group (valuation under review, no new events).
 - **No valuation** — companies in the No valuation group (no valuation yet, accessible cap table).
 - **Final** — companies in the Final valuation group (final valuation, no new events).
 

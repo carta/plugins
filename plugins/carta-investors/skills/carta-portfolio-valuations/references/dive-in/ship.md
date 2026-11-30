@@ -25,8 +25,9 @@ before continuing — do not narrate the calls in chat.
 
 Call `get:valuation`, then check:
 
-1. **Status is not already FINAL.** Read `candidateStatus` from the
+1. **Status is `DRAFT` or `IN_REVIEW`.** Read `candidateStatus` from the
    response. If it is already `FINAL`, do not finalize again — see Step 2A.
+   If it is `ARCHIVED`, it can't be finalized — see Step 2D.
 2. **Company value is positive.** Read `companyValue.amount`. If zero,
    negative, null or missing, prerequisite fails — see Step 2B.
 3. **Holdings value is positive.** Read `valueOfHoldings.amount` (not
@@ -79,6 +80,19 @@ Ask:
 
 Wait for the reply, then follow the selected option.
 
+### 2D. Archived
+
+Carta archives a project's other candidates when one of them is
+finalized, and no status change brings an archived one back. Don't offer
+the manual fallback: the valuation's page can't finalize it either.
+
+> "**{candidate name}** on **{company name}**'s **{valuation date}**
+> valuation was archived when another version was finalized, so it can't
+> be finalized. Only Carta staff can bring it back, by un-finalizing that
+> version."
+
+Then return control.
+
 ## Step 3: Finalize
 
 Finalize waits for an explicit yes (SKILL.md **Exceptions: finalize and
@@ -93,14 +107,16 @@ it" or "ship it". Write the values out in full:
 >
 > Finalize it?"
 > 1. **Yes, finalize**
-> 2. **No, keep it as a draft**
+> 2. **No, keep it {as a draft / in review}**
 
 Wait for the reply. Only an explicit yes continues. Anything else
-cancels: say the valuation was left as a draft and return control.
+cancels: say the valuation was left {as a draft / in review} and return
+control.
 
 On yes, re-run Step 1's `get:valuation` first. The user can finalize on the
-dashboard's valuation page too, so it may already be FINAL by now. If it is,
-don't call the write: show the Step 2A message and stop. Otherwise call:
+dashboard's valuation page too, so it may already be FINAL by now, or
+ARCHIVED because another version was. If so, don't call the write: show the
+Step 2A or Step 2D message and stop. Otherwise call:
 
 ```json
 call_tool({
