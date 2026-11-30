@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.4</carta-plugin>
 
 # Manage securities
 
@@ -106,9 +106,10 @@ user's words first: "RSU" or "restricted stock unit" is
 "incentive unit" is `piu`, "warrant" is `warrant`, and "certificate", "share certificate" or
 "stock certificate" is `certificate`, and so are "shares" or "stock" when they name the security
 itself (as in "ES-123 (Shares)"), never as a count ("100 shares") or inside another type's name
-("stock option", "restricted stock unit"). "Units" alone is not a type word. A type word gives
+("stock option", "restricted stock unit"). "Units" alone is not a type word. A singular type word gives
 the type of only the label after it: in "certificate CS-1 and ES-12", ES-12 gets its type from
-its prefix. With no
+its prefix. A plural type word gives the type of every label in the list after it: in "RSUs
+RSU-01 and ES-228", both are `rsu`. With no
 type word, a `CN-` or `SAFE-` label is a `convertible_note`, an `RSU-` label is an `rsu`, a `PIU-`
 label is a `piu`, a `SAR-` or `UAR-` label is a `sar`, a `CBU-` label is a `cbu` and an `ES-` label
 is an `option_grant`. A prefix is only a first guess, not a type the user named: `CBU-3` starts as
@@ -322,7 +323,10 @@ security, and show one table in the chat.
    this change on <company name>?"** (for an edit, name the latest preview's `revision`: **"Apply
    this change on <company name> (revision N)?"**), with the company name of [§ Calls](#calls),
    options **"Apply"** (first) and **"Not now"**. When it is the first question
-   of several changes, start it with the split sentence of [§ Several changes](#several-changes).
+   of several changes, the split sentence of [§ Several changes](#several-changes) comes first
+   and the approval after it, never the other way round: *"These are two changes, an edit of
+   certificate PA-24 and an edit of option grant ES-220. I'll apply them one at a time, starting
+   with PA-24. Apply this change on Meetly (revision 1)?"*
    In the Apply option's
    `preview`, put the one line of step 5 while the Change page app shows the edit's thread (the
    app has no **Apply**), else the step 5 table. When `how_to_reply` names an approval card and no
@@ -381,9 +385,11 @@ period change takes grants of one type, up to the cap in
 reasons are separate changes. Run each change as its own pass through steps 1 to 8, and say the
 split first, with the type of each security: *"These are two changes, an edit of certificate CS-1
 and a cancel of option grant ES-12. I'll apply them one at a time, starting with CS-1."* Put this
-sentence at the start of the first `AskUserQuestion` question, or of your message when there is no
-question: text before a tool call is hidden. Say it also when a bootstrap or a preview blocks one
-of the changes. Each pass
+sentence at the start of the run's first `AskUserQuestion` question, whatever that question asks
+(a missing input, a type or the approval), or of your message when there is no question: text
+before a tool call is hidden, so a split said there does not count. Say it also when a bootstrap
+or a preview blocks one of the changes, before the block: *"These are two changes, a transfer of
+certificate PA-24 and a transfer of certificate CS-24. CS-24 can't be transferred: ..."*. Each pass
 has its own bootstrap and its own thread, as [§ Flow](#flow) step 4 says, never an earlier
 pass's. Each exercise request is its own pass too, from the same list.
 
