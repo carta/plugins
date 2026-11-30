@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.1</carta-plugin>
+<carta-plugin>carta-investors:7.70.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -757,7 +757,7 @@ Lead each request with the entry's `prompt` sentence, then the same context ever
 
 Tell each one the firm is already settled, hand it its existing URL from Step 2, and hand
 it the home URL — the one Step 4 returned, or Step 2's when Step 4 was skipped. The
-dashboard stamps that URL into its "Back to Home" link; without it the link stays hidden.
+dashboard stamps that URL into its "Back to Carta Home" link; without it the link stays hidden.
 E.g. for the `soi` entry:
 
 > <the entry's `prompt`>

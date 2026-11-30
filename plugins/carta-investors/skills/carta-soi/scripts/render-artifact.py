@@ -25,7 +25,7 @@ Usage:
 funds, dead duplicate records), so Carta Home does not flag them as missing from this page.
 
 --home-url is the Carta Home artifact that built this page; it becomes the
-"Back to Home" link. Without it the link stays hidden.
+"Back to Carta Home" link. Without it the link stays hidden.
 
 The template is resolved relative to this file, so callers only locate the script.
 

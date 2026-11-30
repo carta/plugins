@@ -1,6 +1,6 @@
 {
   "carta-fund-performance": {
-    "version": "1.0.0",
+    "version": "1.0.1",
     "headline": "Fund Performance now reads Carta through its current tools. Rebuild it so it keeps loading as Carta's connector changes."
   },
   "carta-home-build": {
@@ -12,7 +12,7 @@
     "headline": "The page now opens on your latest finalized quarter, and an As of menu beside the title switches to any earlier quarter."
   },
   "carta-soi": {
-    "version": "1.4.12",
+    "version": "1.4.13",
     "headline": "SOI now has an Investment Cash Flows tab: every dated investment, proceed and terminal value behind Deal IRR, grouped by company and fund, following the same fund, as-of and exited filters."
   },
   "carta-workhub-build": {

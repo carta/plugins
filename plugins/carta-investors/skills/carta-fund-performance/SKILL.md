@@ -47,7 +47,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.1</carta-plugin>
+<carta-plugin>carta-investors:7.70.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -120,7 +120,7 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-performance/scripts/render-artif
 ```
 
 When Carta Home gives you its own URL, append
-`--home-url "<carta_home_url>"` so the page's "Back to Home" link points there. Without it
+`--home-url "<carta_home_url>"` so the page's "Back to Carta Home" link points there. Without it
 the link stays hidden.
 
 The script prints the absolute path it wrote. If it fails, show the error and stop. Never

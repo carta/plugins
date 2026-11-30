@@ -70,6 +70,7 @@
       /* Info feedback (for What's New banner) */
       --ink-color-global-feedback-info-subtle:       light-dark(#EAF0F8, #122948);
       --ink-color-global-link-default:               light-dark(#285DA3, #8BABD6);
+      --ink-color-global-link-hover:                 light-dark(#1A3E6D, #4176BC);
       /* Feedback semantics — both deliberately depart from Ink's own values.
          Ink ships feedback-positive-strong single-valued at green-70 (#2D9E90)
          and negative-strong at red-70/red-40. As SMALL TEXT those miss WCAG AA
@@ -161,9 +162,10 @@
     .back-to-home {
       display: inline-flex; align-items: center; gap: 4px; margin-bottom: 16px;
       font-size: 13px; font-weight: 500; line-height: 1.4;
-      color: var(--ink-color-global-text-subtle); text-decoration: none; cursor: pointer;
+      color: var(--ink-color-global-link-default); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
     }
-    .back-to-home:hover { color: var(--ink-color-global-text-default); }
+    .back-to-home:hover { color: var(--ink-color-global-link-hover); }
+    .perf-container:has(.back-to-home:not([hidden])) { padding-top: 20px; }
     .back-to-home[hidden] { display: none; }
     .perf-header { margin-bottom: 24px; }
     .perf-header-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
@@ -716,7 +718,7 @@
   <div class="perf-container">
     <div id="update-banner-slot"></div>
     <!-- Only shown when Carta Home built this page (see the standalone bootstrap below) -->
-    <a class="back-to-home" id="perf-home-btn" hidden>&larr; Back to Home</a>
+    <a class="back-to-home" id="perf-home-btn" hidden>&larr; Back to Carta Home</a>
     <div class="perf-header">
       <div class="perf-header-top">
         <svg class="carta-logo" role="img" aria-label="Carta" width="64" height="32" viewBox="0 0 64 32" fill="none" xmlns="http://www.w3.org/2000/svg">

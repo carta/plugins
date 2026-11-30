@@ -44,6 +44,7 @@
       --ink-color-global-border-focus-default:        light-dark(#285DA3, #8BABD6);
       --ink-color-global-border-focus-light:          light-dark(#C0D1E9, #1A3E6D);
       --ink-color-global-link-default:                light-dark(#285DA3, #8BABD6);
+      --ink-color-global-link-hover:                  light-dark(#1A3E6D, #4176BC);
       --ink-color-global-feedback-negative-subtle:    light-dark(#FFEEEF, #401018);
       --ink-color-global-feedback-negative-strong:    light-dark(#E52431, #FAD9D7);
       --ink-color-global-feedback-positive-strong:    light-dark(#2D9E90, #2D9E90);
@@ -110,8 +111,9 @@
     /* The page fills the window: the header stays, each pane scrolls on its own. */
     .app { height: 100vh; display: flex; flex-direction: column; }
     .top { position: relative; z-index: 5; padding: 40px var(--local-page-x) 0; box-shadow: inset 0 -1px 0 var(--ink-color-global-border-subtle); background: var(--ink-color-global-surface-background-default); display: flex; flex-direction: column; gap: 16px; transition: padding var(--fold), gap var(--fold), box-shadow var(--fold); }
-    .back-to-home { align-self: flex-start; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--ink-color-global-text-subtle); text-decoration: none; cursor: pointer; }
-    .back-to-home:hover { color: var(--ink-color-global-text-default); }
+    .back-to-home { align-self: flex-start; font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--ink-color-global-link-default); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+    .back-to-home:hover { color: var(--ink-color-global-link-hover); }
+    .top:not(.is-collapsed):has(.back-to-home:not([hidden])) { padding-top: 20px; }
     .back-to-home[hidden] { display: none; }
     .carta-logo { display: block; width: 64px; height: 32px; color: var(--ink-color-global-text-default); }
     /* The logo is the Branding menu's button. Open, the header's logo row lets the menu and the
@@ -713,7 +715,7 @@
   <div class="app">
     <header class="top">
       <div id="update-banner-slot"></div>
-      <a class="back-to-home" id="back-to-home" hidden>&larr; Back to Home</a>
+      <a class="back-to-home" id="back-to-home" hidden>&larr; Back to Carta Home</a>
       <div class="fold brand-fold"><div><div class="brand-row menu-wrap" id="brand">
         <button class="brand-btn" type="button" data-menu="template" aria-haspopup="dialog" aria-expanded="false" aria-label="Branding: Carta"><svg class="carta-logo" role="img" aria-label="Carta" width="64" height="32" viewBox="0 0 64 32" fill="none" xmlns="http://www.w3.org/2000/svg">
         <rect x="0.64" y="0.64" width="62.72" height="30.72" stroke="currentColor" stroke-width="1.28"/>
