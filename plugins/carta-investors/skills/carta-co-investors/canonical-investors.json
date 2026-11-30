@@ -64,7 +64,8 @@
     {
       "canonical": "Founders Fund",
       "patterns": [
-        "%Founders Fund%"
+        "Founders Fund%",
+        "The Founders Fund%"
       ]
     },
     {

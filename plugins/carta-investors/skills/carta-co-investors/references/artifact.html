@@ -1321,7 +1321,11 @@
     function vehicleMatchers(names) {
       return names
         .filter(Boolean)
-        .map(v => { const norm = normalizeName(v); return { norm, stem: usableStem(norm) }; })
+        .map(v => {
+          const norm = normalizeName(v);
+          const stem = usableStem(norm);
+          return { norm, stem, stemKey: stem === null ? null : compactName(stem) };
+        })
         .filter(m => m.norm);
     }
 
@@ -1442,7 +1446,7 @@
         norm === v.norm ||
         norm.startsWith(v.norm + ' ') ||
         (multiWord && v.norm.startsWith(norm + ' ')) ||
-        (stem !== null && stem === v.stem)
+        (stem !== null && compactName(stem) === v.stemKey)
       );
     }
 
