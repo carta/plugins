@@ -17,11 +17,13 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Ledger path | `debt/list/<CORP_ID>/` | `options/rsa/list/<CORP_ID>/` | `warrants/list/<CORP_ID>/` | `options/list/rsus/<CORP_ID>/` | `options/list/sars/<CORP_ID>/` | `options/list/cbus/<CORP_ID>/` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
-| Never recommend | a note block, a valuation cap, a discount, an interest rate | a purchase price | a warrant block, a share class, a prefix, an exercise price | a plan, a tax filing status | a plan, a base price | a plan, a share class, a base value or threshold |
+| Never recommend | a note block, a valuation cap, a discount, an interest rate, a maturity | a purchase price | a warrant block, a share class, a prefix, an exercise price | a plan, a tax filing status | a plan, a base price | a plan, a share class, a base value or threshold |
 
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else
-`issued`. After an RSA set issues, say each holder may file an 83(b) election with the IRS within
-30 days of the issue date: the holder files it, not Carta.
+`issued`. Its payment columns follow [certificate-fields.md § Payment](certificate-fields.md#payment)'s
+common-class rule: one "How the holder paid" question, then only the matching amount. For a US
+company, give the 83(b) note of [certificate-fields.md § Tax notes](certificate-fields.md#tax-notes),
+in *What I drafted* and again after the set issues.
 
 An RSU has no price: never ask for a 409A. Each RSU row stays a draft until a board admin
 approves it in a board consent: say so, and offer to draft an amended consent. When Issue or the
@@ -39,6 +41,18 @@ date (column `maturityDate`, save key `maturity_date`) as well as the principal:
 it is a `needs_input` cell, though `field_spec` does not list it. A SAFE has no maturity date:
 never ask for one.
 
+A warrant row's expiration date (column `expirationDate`, save key `expiration_date`) is
+required with no default. With none given, its item is a `pick_one` of three options labelled
+`<N> years · <YYYY-MM-DD>`, each the issue date plus N years: 10 years first, recommended with
+`detail` `The most common term`, then 5 and 7 years. The user may type another. Its `body` asks the user to check the warrant agreement: *"Expiry: 10 years after the
+issue date (<date>), the most common term. Is that what the warrant agreement says? Or 5 or 7
+years?"*
+
+A note row's maturity date, when it is a gap, is a `pick_one` of 12, 18, 24 and 36 months after
+the issue date, none recommended. A SAFE row with a valuation cap takes the post-money
+`price_cap_type` from `field_spec` `values` unless the files or prompt say pre-money: say so in
+*What I drafted*.
+
 A CBU is a unit of value paid in cash, not a share. Each row takes a `base_value`, or a
 `threshold_value` and its `threshold_value_type`, never both. A phantom CBU changes no share
 count. Never ask for an exercise price, a 409A or an option pool for a CBU.
@@ -49,12 +63,18 @@ A note or warrant set needs its block before the run's § 5 saves it. When the t
 sends you here:
 
 1. Ask for every term the files and prompt don't give, in one chat message, and end the turn;
-   with none missing, go to step 2. Never suggest a term or offer a value of your own: the terms
-   are the user's.
+   with none missing, go to step 2. The terms are the user's: never pick one. Offer these
+   choices, with no default, for a term you ask:
+   - interest rate: 6, 8 or 10%;
+   - discount: 10, 15, 20, 25 or 30% (*"20% is the most common"*);
+   - board approval date: today, or another date the user names.
+
+   A valuation cap gets no choices. A discount over 50% needs one more question before step 2:
+   an "80% discount rate" usually means 20% off the price.
    - Note block, `cap_table:mutate:create_note_block`: `name`; `note_type`, the one the user
      named (`safe`, `convertible_debt` or `convertible_equity`); `interest_cash`; and only the
-     terms the user gives, such as `price_cap`, `discount_percent` and `interest_rate` (a debt
-     note needs it). A SAFE sends `interest_cash` false and no interest terms.
+     terms the user gives, such as `price_cap`, `discount_percent`, `interest_rate` (a debt note
+     needs it) and `board_approval_date` (send none the user or the files do not give). A SAFE sends `interest_cash` false and no interest terms.
    - Warrant block, `cap_table:mutate:create_warrant_block`: `name`; `share_class`, an `id` from
      `cap_table:list:share_classes` (a `read_tool` call), never a name; `prefix`; `exercise_price`; and
      `board_approval_date` when the user gives it.

@@ -79,6 +79,66 @@ value): "Has determined 144 date" →
 
 ---
 
+## Exemption
+
+When `field_spec` requires `exemption` and gives no `default_value` (a private US company), fill
+each row's from its share class first, then its holder's relationship (`issue_date_relationship`,
+matched case-insensitively), and only with a value `field_spec` `values` lists. Rule 701 covers
+only equity given for work, so it is never filled on a purchase of preferred shares:
+
+| Class and relationship | `exemption` |
+|---|---|
+| a preferred class (`is_common` false), any relationship | `Section 4(a)(2)` |
+| a common class, `Investor` or `Founder` | `Section 4(a)(2)` |
+| a common class, `Employee`, `Executive`, `Officer`, `Consultant`, `Advisor` or `Board member` | `Rule 701` |
+| a common class, any other relationship or none | a `needs_input` cell, with no option recommended |
+
+Its source is `company_setup`, its `note` the reason (*"Ana is an employee"*, *"a purchase of
+preferred shares"*). A value the user
+or the files give wins. Say it in one line of *What I drafted*, for each exemption the set uses:
+*"Exemption: Rule 701. Ana is an employee. Investors and founders take Section 4(a)(2). Ask your
+counsel if you are not sure."* Each row follows its own class and holder, so two rows can get different exemptions: name
+both. With a `default_value` (outside the US, `Non-U.S.`), send it unless the user or the files
+give another: a row saved blank takes `Section 4(a)(2)`. With no `exemption` in `field_spec`,
+send none.
+
+---
+
+## Payment
+
+The payment columns (`cash_paid`, `value_of_ip_transferred`, `other_consideration`,
+`debt_canceled`) are optional. Fill the ones the files or prompt give. Then:
+
+- **Preferred class** (`is_common` false), with a price and a quantity and no payment given: fill
+  `cash_paid` with price × quantity, rounded to cents, as a `company_setup` source, and say so in
+  one line of *What I drafted*: *"Cash paid: <currency> <amount>, the price × the quantity. If
+  <holder> converted a SAFE or a note, tell me and I will record it as debt canceled."* The
+  currency is the row's `currency`. When the files or prompt name a SAFE, a note or a conversion,
+  fill nothing and ask the question below instead.
+- **Common class**, an RSA ([other-types.md](other-types.md)), and a preferred row that names a
+  conversion, with no payment given: at
+  [companion-surface.md § 8](companion-surface.md#the-optional-columns-once-per-set)'s optional
+  columns, the payment columns are one option, "How the holder paid". Picked, ask one question
+  per row: *"How did <holder> pay for the shares: cash, a converted SAFE or note, services, IP or
+  something else?"*, then ask only the matching amount: cash, `cash_paid` (offer price × quantity
+  when both are known); a converted SAFE or note, `debt_canceled`; IP, `value_of_ip_transferred`;
+  something else, `other_consideration`. Services needs no amount. Each amount you show or ask
+  for is in the row's `currency`: write it as `<currency> <amount>`.
+
+---
+
+## Tax notes
+
+For a US company, say each in one line, in *What I drafted* and again after the issue:
+
+- A row with a vesting schedule: *"<Holder> may file an 83(b) election with the IRS within 30
+  days after the issue date. The holder files it, not Carta. Ask your counsel."* It is optional.
+
+For a UK company, after the issue: *"File form SH01 at Companies House within one month after the
+allotment."*
+
+---
+
 ## Certificate row
 
 Fill literally, under [engine.md § Row templates](engine.md#row-templates)'s rule: every slot
@@ -99,7 +159,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
     "rule_144_date":           <user as MM/DD/YYYY, or omit>,     # US restricted (CharField — MM/DD/YYYY only); never the issue date; a gap: companion-surface.md § 5
     "legend_id":               <legend.id>,                       # US — NEVER body
-    "exemption":               "Section 4(a)(2)",                 # US — default
+    "exemption":               <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
     "dividend_accrual_start_date": <user or omit>,               # only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
     "notes":                   <user or omit>,                    # optional
@@ -107,8 +167,8 @@ holds a value before review, and a `None` or empty is a skill bug.
     "vesting_start_date":      <issue_date as MM/DD/YYYY or omit>, # only when vesting_template is set (non-milestone)
     "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
     "prefix_number":           <user or omit>,                    # optional — server auto-numbers if omitted
-    "cash_paid":                <user or omit>,                    # optional
-    "debt_canceled":           <user or omit>,                    # optional
+    "cash_paid":                <user, price × quantity on a preferred class with no conversion named, or omit>,  # optional — § Payment
+    "debt_canceled":           <user, a converted SAFE or note, or omit>,  # optional — § Payment
     "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
 }
 ```

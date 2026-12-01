@@ -38,7 +38,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `quantity` | always, except on an `INVESTED_CAPITAL` class | positive number | Read the class's `quantity_semantics` — see [PBO quantity](#pbo-quantity) |
 | `law_firm_price` | paid issuances | decimal | Up to 50 decimal places. `0` allowed for LLC corporations (rejected with *"Value must be greater than 0"* for non-LLC corps) |
 | `legend_id` | US issuers | int | **Never send `legend` body** |
-| `exemption` | US issuers | enum | Default `Section 4(a)(2)` |
+| `exemption` | when `field_spec` has it | enum | The `field_spec` `default_value` when it has one (`Non-U.S.` outside the US), else from the share class, then the holder's relationship — see [certificate-fields.md § Exemption](certificate-fields.md#exemption) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Free-form strings raise `ValueError` |
 | `cash_paid` | optional | decimal ≥ 0 | |
 | `debt_canceled` | optional | decimal ≥ 0 | |
@@ -108,9 +108,9 @@ issuance. Do not add percentages to unit counts.
 |---|---|---|---|
 | `prefix` | always | string (1–10 chars) | The **unit class** prefix. **NOT `share_class` / `share_class_id`** |
 | `quantity` | always, except on an `INVESTED_CAPITAL` class | positive number | Read the class's `quantity_semantics` — see [PBO quantity](#pbo-quantity) |
-| `threshold_value` | always | decimal ≥ 0, ≤ 12 dp | The value the unit shares above. Defaults to the last PIU's, shown with its source for the user to confirm ([piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type)) — a `0` is valid and must survive |
+| `threshold_value` | always | decimal ≥ 0, ≤ 12 dp | The value the unit shares above. The user gives it; the last PIU's is only a hint ([piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type)) — a `0` is valid and must survive |
 | `threshold_value_type` | always | enum | `Unit` or `Overall` only — see [Picklists](#picklists) |
-| `exemption` | always | enum | Unconditionally required, unlike a certificate's. Default `Section 4(a)(2)` |
+| `exemption` | always | enum | Unconditionally required, unlike a certificate's. The `field_spec` `default_value`: `Rule 701`, or `Non-U.S.` outside the US ([piu-fields.md § Exemption](piu-fields.md#exemption)) |
 | `option_plan` | **optional** | plan pk **as a string** | Empty issues off the unit class's own authorized total; set issues off the plan's pool. The plan's share class must match `prefix`. See the gotchas below |
 | `document_set_id` | conditional | int | Server fills `purchase_agreement_doc` + `equity_incentive_plan_doc` from it. Required only when the issuer's properties demand the documents |
 | `vesting_template` | opt-in | int | Certificate posture — defaults to none |
@@ -156,9 +156,13 @@ import's label, not a draft value: the save drops it and stores `INDIVIDUAL`.
 
 If user gives an unfamiliar value, ask them to pick from this list — never guess.
 
-**`exemption`** (federal, US issuers). The blank default differs by security type: a certificate
-and a PIU fall back to `Section 4(a)(2)` (the shared `DraftIssuableMixin` default), an option
-grant to `Rule 701`. On a PIU the field is *unconditionally* required, unlike a certificate's.
+**`exemption`** (federal). A row saved blank takes the draft model's default:
+`Section 4(a)(2)` for a certificate and a PIU (the shared `DraftIssuableMixin` default), `Rule
+701` for an option grant. So a certificate and a PIU send the `field_spec` `default_value` when
+it has one ([piu-fields.md § Exemption](piu-fields.md#exemption)), and a certificate whose
+`field_spec` requires one with no default takes the one its share class and holder's
+relationship give ([certificate-fields.md § Exemption](certificate-fields.md#exemption)). On a PIU the field is
+*unconditionally* required, unlike a certificate's.
 
 - `Section 4(a)(2)`, `Section 4(a)(1-1/2)`, `Section 4(a)(7)`
 - `Rule 144`, `Rule 701`

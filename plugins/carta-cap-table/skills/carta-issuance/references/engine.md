@@ -337,7 +337,7 @@ standalone command, except `valuations_409a`, which is `{count, current_409a, hi
   a PIU has no legend and no exercise price. Threshold value types are not a section: they are
   the fixed pair `Unit` / `Overall`. `draft_set_init` carries the issuer's `thresholdNoun`
   (`"hurdle"` on the growth-shares preset), `isLLC` and `lastThresholds`, the threshold of the
-  newest PIU per unit class that the threshold default reads.
+  newest PIU per unit class: the threshold type default and the value hint read it.
 
 Every section is fetched server-side in parallel, so `stakeholder_names` and
 `include_bootstrap` cost no extra wall-clock — they remove round trips rather than adding them.

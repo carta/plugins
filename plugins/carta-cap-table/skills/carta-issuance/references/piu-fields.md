@@ -26,10 +26,10 @@ holds a value before review, and a `None` or empty is a skill bug.
     "prefix":                  <unit_class.prefix>,               # always — NOT share_class
     "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
     "currency":                <corp currency, e.g. "USD">,       # always
-    "threshold_value":         <user | last PIU's, confirmed>,    # always — see § Threshold value and type
-    "threshold_value_type":    "Unit" | "Overall",                # always — the same row as the value
+    "threshold_value":         <user>,                            # always — never the last PIU's; see § Threshold value and type
+    "threshold_value_type":    "Unit" | "Overall",                # always — user, else the last PIU's
     "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
-    "exemption":               "Section 4(a)(2)",                  # always — US default
+    "exemption":               <field_spec default_value>,        # always — Rule 701, or Non-U.S. outside the US; see § Exemption
     "option_plan":             <plan.id as str or OMIT>,          # optional — omit = off the unit class
     "board_approval_date":     <user, YYYY-MM-DD, or omit>,       # optional — no pending state
     "document_set_id":         <doc_set.id or omit>,              # see Document set below
@@ -121,23 +121,30 @@ recompute `available_quantity`.
 
 ### Threshold value and type
 
-**The default is the last PIU's, and the user confirms it.** The threshold is a term of the
-grant: a wrong one is a wrong security, and unlike a wrong quantity it looks entirely plausible
-on the ledger. It usually tracks the company's value on the grant date, so the last PIU's
-threshold can be stale.
+**The user gives the value. The last PIU's value is only a hint.** The threshold is a term of the
+grant: it must be at least the company's value on the issue date, or the grant can be taxable.
+The last PIU's threshold was set on another day, so it is often stale.
 
 - A value and type the user or the files give always win. When they give only one of the two,
   ask for the other; never fill it from the last PIU.
 - When they give neither, read `issuance_init`'s `draft_set_init.lastThresholds`: one row per
   unit class, the newest issued PIU that has a threshold, newest first. Take the row whose
-  `shareClassPrefix` is the row's unit class, else the first row. Take its `thresholdValue` and
-  `thresholdValueType` together, never one without the other.
-- Say where it comes from before the review: *"<Noun>: <currency> <value> <per unit | overall>,
-  from <label> issued <issueDate>. Keep it, or give another?"* The noun is `thresholdNoun`,
-  title-cased; the currency is the row's `currency`; *per unit* is `Unit`, *overall* is
-  `Overall`. Name the PIU by its `label`, never an id. A default the user has not seen is not
-  confirmed. On the companion page, the card's threshold items do this ([companion-surface.md § The card](companion-surface.md#the-card)).
-- No row, or no `lastThresholds`: ask, as for any required field.
+  `shareClassPrefix` is the row's unit class, else the first row.
+  - Its `thresholdValueType` fills the type, a `company_setup` source named for that PIU.
+  - The value is a `needs_input` cell, asked in the unit of that type, so the number the user
+    gives matches the type saved beside it. Its question gives the last value only as a hint:
+    - `Overall`: *"Your last PIU used a <noun> of <currency> <value> for the whole company on
+      <issueDate>. What is the company value on the issue date? The <noun> must be at least that
+      value, or the grant can be taxable."*
+    - `Unit`: *"Your last PIU used a <noun> of <currency> <value> per unit on <issueDate>. What is
+      the value per unit on the issue date? The <noun> must be at least that value, or the grant
+      can be taxable."*
+
+    The noun is `thresholdNoun`; the currency is the row's `currency` (leave it out when the row
+    has none). Never offer the last value as an option to keep: on the card the item is a
+    `type_value` with no `options`. On the companion page,
+    the card's threshold item asks it ([companion-surface.md § The card](companion-surface.md#the-card)).
+- No row, or no `lastThresholds`: ask the value and the type, as for any required field.
 
 - `threshold_value` — a decimal, `>= 0`, at most 12 decimal places. A genuine `0` is
   valid (the unit shares in value from the first dollar) and must survive serialization.
@@ -156,6 +163,20 @@ threshold can be stale.
 `thresholdNoun` — `"threshold"` by default, `"hurdle"` on the UK growth-shares preset.
 Title-case it and use it in every label and review column. Default to "threshold" when the
 section is absent, and stamp it on each row as the review-only `threshold_noun`.
+
+### Exemption
+
+Send the `field_spec` `default_value` for `exemption`: Rule 701 for a US company, as for every
+equity grant for pay, and `Non-U.S.` outside the US. A value the user or the files give wins. Say
+the reason in one line of *What I drafted*: *"Exemption: Rule 701. A PIU is equity pay for an
+employee or service provider. Ask your counsel if you are not sure."* With no `default_value`,
+the exemption is a `needs_input` cell.
+
+### Tax note
+
+After the issue, for a US company, say in one line: *"Holders often file a protective 83(b)
+election within 30 days after the issue date. The holder files it, not Carta. Ask your
+counsel."* It is optional.
 
 ### Board approval
 

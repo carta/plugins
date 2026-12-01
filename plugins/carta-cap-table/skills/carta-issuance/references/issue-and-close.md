@@ -144,6 +144,12 @@ issue, the issue date in long form (`Month D, YYYY`).
 | Issued, grant (mixed) | as above, but *"N option grants (X ISOs, Y NSOs) issued on …"* |
 | Issued, PIU | *"N \<unit class\> profits interest units issued on \<company\> — \<issue date\>. Open \<company\>'s profits interest ledger in Carta — link text *\<company\>'s profits interest ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>` — to see the new units."* |
 
+After the issued line, add the type's tax notes, one line each: the 83(b) note for a US early
+exercise grant ([option-grant-fields.md § Tax note](option-grant-fields.md#tax-note)), for
+certificates with vesting and the UK SH01 note ([certificate-fields.md § Tax
+notes](certificate-fields.md#tax-notes)), and the protective 83(b) note for PIUs
+([piu-fields.md § Tax note](piu-fields.md#tax-note)). RSAs: [other-types.md](other-types.md).
+
 Every link above builds on `BASE_URL` — the `base_url` from `get_current_user`, recorded in
 [Step 2](engine.md#step-2--command-names-and-base_url) — so a demo, sandbox or
 test session links into the environment it actually wrote to.

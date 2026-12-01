@@ -118,3 +118,9 @@ answer decides the row's shape: a pending grant has no issue date.
   to draft a board consent for them.
 
 Render the review's Board approval cell as `Pending — needs board approval` when `true`.
+
+### Tax note
+
+A US grant with `early_exercise` true: say in one line of *What I drafted* and again after the
+issue, *"If <holder> exercises early, they may file an 83(b) election with the IRS within 30 days
+after the exercise. The holder files it, not Carta. Ask your counsel."* It is optional.
