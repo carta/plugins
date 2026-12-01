@@ -29,9 +29,9 @@
 | Regulatory AUM | Computed | Gross Assets + Unfunded Commitments | Item 5.D, 5.F |
 | Net Asset Value | MONTHLY_NAV_CALCULATIONS | ending_total_nav | Sched D §7.B.(1): NAV; Form PF |
 | # Beneficial Owners (per fund) | PARTNER_MONTHLY_NAV_CALCULATIONS | distinct partner_id at month_end_date | Sched D §7.B.(1) Q.13 |
-| # Beneficial Owners (firm) | Query 3 firm_aggregates | distinct partner_id across funds | Item 5.D, 5.H — firm-level distinct LP count |
-| % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.H |
-| LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.H |
+| # LP records (firm) | Query 3 firm_aggregates | distinct partner_id across funds; an investor in several funds usually has a different partner_id in each, so this is an upper bound on distinct investors | Item 5.D, 5.F.(3) — firm-level LP count |
+| % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) |
+| LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) |
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
 | Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
@@ -264,6 +264,8 @@ portfolio_summary AS (
 fund_detail AS (
     SELECT
         '7.B.(1) Fund Detail'                                                           AS form_adv_section,
+        -- The generators match each fund to its Query 2 row by this id.
+        f.fund_uuid,
         f.fund_name,
         -- Per-fund reporting currency. Every amount in this row is denominated in it.
         -- NULL means the fund admin hasn't set a currency in Carta — surface as-is so
@@ -471,7 +473,7 @@ SELECT
             THEN pc.partner_id END), 0),
     1)                                                                     AS pct_non_us_lp_investors,
 
-    -- Point-in-time NAV by US vs. Non-US (Item 5.H input)
+    -- Point-in-time NAV by US vs. Non-US (Item 5.F.(3) input)
     ROUND(SUM(CASE
         WHEN pc.is_limited_partner
             AND UPPER(TRIM(pc.partner_country)) NOT IN (
@@ -527,15 +529,17 @@ ORDER BY f.fund_name
 
 ---
 
-### Query 3 — Firm-Level Aggregates (Distinct LP Count, US/Non-US)
+### Query 3 — Firm-Level Aggregates (LP Record Count, US/Non-US)
 
-Returns **one row** of firm-wide distinct-partner counts for Items 5.D and 5.H. Run after Query 1 and Query 2. The artifact generators must read these values from `firm_aggregates` in the JSON data file rather than summing per-fund counts, which counts a partner committed to multiple funds once per fund.
+Returns **one row** of firm-wide partner-record counts for Items 5.D and 5.F.(3). Run after Query 1 and Query 2. The artifact generators must read these values from `firm_aggregates` in the JSON data file rather than summing per-fund counts, which counts a partner committed to multiple funds once per fund.
 
 This query returns counts only. Partner NAV is an amount, and funds report in different currencies, so NAV is never summed across funds here — Query 4 returns it per currency.
 
 > **Point-in-time:** Same as Query 2 — membership is pulled from `PARTNER_MONTHLY_NAV_CALCULATIONS` at `reporting_date`.
 >
-> **Country deduplication:** A partner committed to multiple funds appears once per fund in PMN. For firm-level distinct counts we collapse to one row per `partner_id` using `MAX(partner_country)` (firms generally have consistent country data per partner; if not, the value reviewed should be flagged).
+> **Counts are partner records, not investors.** In real-firm test runs `partner_id` belonged to a single fund at six of seven firms, so the same investor in two funds is two partner records and the counts are an upper bound on distinct investors (by 4% to 45% in those runs). The guide and the Excel file label them as LP records.
+>
+> **Country deduplication:** A partner committed to multiple funds appears once per fund in PMN. For firm-level counts we collapse to one row per `partner_id` using `MAX(partner_country)` (firms generally have consistent country data per partner; if not, the value reviewed should be flagged).
 
 ```sql
 WITH
@@ -577,7 +581,7 @@ firm_lp_universe AS (
 )
 
 SELECT
-    -- Distinct LP counts (dedup across funds — the bug this fix addresses)
+    -- LP record counts: one per partner_id across the funds in scope
     COUNT(DISTINCT partner_id)                                                 AS total_lp_investors,
     COUNT(DISTINCT CASE
         WHEN UPPER(TRIM(partner_country)) IN (
@@ -611,9 +615,9 @@ WHERE is_limited_partner  -- orphan PMN rows (no PARTNER_DATA match) and confirm
 
 ---
 
-### Query 4 — LP NAV by Currency (Item 5.H NAV)
+### Query 4 — LP NAV by Currency (Item 5.F.(3) NAV)
 
-Returns **one row per fund reporting currency** with LP NAV, US, non-US and no-country LP NAV, and the non-US share of LP NAV for Item 5.H. Run after Query 3. Funds can report in different currencies and Carta does not convert them, so partner NAV is summed **only within one currency**, never across currencies. The generators read the rows from `lp_nav_by_currency` in the JSON data file.
+Returns **one row per fund reporting currency** with LP NAV, US, non-US and no-country LP NAV, and the non-US share of LP NAV for Item 5.F.(3). Run after Query 3. Funds can report in different currencies and Carta does not convert them, so partner NAV is summed **only within one currency**, never across currencies. The generators read the rows from `lp_nav_by_currency` in the JSON data file.
 
 > **Shares Query 3's logic.** Point-in-time membership, the LEFT JOIN to `PARTNER_DATA`, the `MAX(partner_country)` collapse, the US country list and the `is_limited_partner` filter match Query 3. Query 4 adds the `reporting_currency` column on `funds` and groups by it, so a partner's NAV is summed across the funds that share one currency.
 >
@@ -723,7 +727,7 @@ ORDER BY reason, f.vintage_date, f.fund_name
 
 ### Query 6 — LP Detail (Who Is Behind the US, Non-US and No-Country Figures)
 
-Returns **one row per LP per fund reporting currency**: the investor's name, the country on file, its Item 5.H group in that currency (`residency`, which matches Query 4) and across the whole firm (`firm_residency`, which matches Query 3), and its LP NAV in that currency. The filing guide lists these rows under the Item 5.H count and NAV tables so the filer can see which investors make up each figure. Run after Query 4. The generators read the rows from `lp_detail` in the JSON data file.
+Returns **one row per LP per fund reporting currency**: the investor's name, the country on file, its Item 5.F.(3) group in that currency (`residency`, which matches Query 4) and across the whole firm (`firm_residency`, which matches Query 3), and its LP NAV in that currency. The filing guide lists these rows under the Item 5.F.(3) count and NAV tables so the filer can see which investors make up each figure. Run after Query 4. The generators read the rows from `lp_detail` in the JSON data file.
 
 > **Shares Query 3's and Query 4's logic.** Same fund set, point-in-time membership, `MAX(partner_country)` collapse, US country list and `is_limited_partner` filter. `residency` settles the country within one currency, so for each currency the rows add up to Query 4's `us_lp_nav`, `non_us_lp_nav` and `no_country_lp_nav`. `firm_residency` settles it once across every fund in scope, like Query 3, so counting each investor once by `firm_residency` gives Query 3's `us_lp_investors`, `non_us_lp_investors` and `lp_investors_no_country_on_file`. An investor whose country on file differs between funds in different currencies can have a different `residency` in each currency but has one `firm_residency`.
 >

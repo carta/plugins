@@ -176,6 +176,8 @@ const NON_DISCRETIONARY_ASSUMPTION = 'assumed; Carta does not track discretion';
 const MIXED_CURRENCY_ACTION = 'Convert them yourself before entering a single figure in IARD.';
 const MIXED_CURRENCY_NOTE = 'Funds report in more than one currency. Carta does not convert currencies, so amounts are shown per currency. ' + MIXED_CURRENCY_ACTION;
 const NO_CURRENCY_LABEL = 'No currency set';
+// What the firm-level investor count is: partner records. The Excel generator's LP_RECORDS_LABEL uses the same wording.
+const LP_RECORDS_LABEL = 'LP records (an investor in several funds may count once per fund)';
 
 // Funds with no NAV for the reporting date still count as Item 5.F accounts and Item 5.D clients.
 // The Excel generator's no_nav_note builds the same sentence.
@@ -337,7 +339,7 @@ function renderHeader() {
 }
 
 // ── Firm-level LP aggregates ─────────────────────────────────────────────
-// Prefer the SQL-computed `firm_aggregates` block (distinct partner counts).
+// Prefer the SQL-computed `firm_aggregates` block (partner record counts).
 // Falls back to summing per-fund counts if the block is absent, which
 // double-counts any LP committed to multiple funds — surface a warning then.
 function getFirmLpAggregates() {
@@ -380,7 +382,7 @@ function renderMetrics() {
   const funds = DATA.funds || [];
   const lp = getFirmLpAggregates();
   const lpNote = lp.source === 'firm_aggregates'
-    ? 'Distinct beneficial owners'
+    ? LP_RECORDS_LABEL
     : '⚠ Sum across funds (may double-count multi-fund LPs)';
   const items = [];
   rollups.forEach(r => {
@@ -401,7 +403,7 @@ function renderMetrics() {
     </div>`).join('');
 }
 
-// ── Investor drill-down for the Item 5.H tables ────────────────────────────
+// ── Investor drill-down for the Item 5.F.(3) tables ────────────────────────────
 // `lp_detail` (Query 6) has one row per LP per fund currency. Each US / non-US / no-country row
 // opens to the investors behind it. Without `lp_detail` the rows are plain labels.
 // The Excel generator's RESIDENCY_LABELS uses the same wording.
@@ -483,7 +485,7 @@ function renderFirmTab() {
             <tr><td>Non-discretionary regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(0, r.currency)} (${NON_DISCRETIONARY_ASSUMPTION})</td><td class="num">0</td></tr>
             <tr class="total-row"><td>Total Regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
 
-  // 5.H NAV: one row set per currency from Query 4. Without it the cells show "—".
+  // 5.F.(3) NAV: one row set per currency from Query 4. Without it the cells show "—".
   const navRowsData = getLpNavRows();
   const labelNav = navIsPerCurrency(navRowsData);
   const detail = getLpDetail();
@@ -536,7 +538,7 @@ function renderFirmTab() {
     ? warningBanner(`<strong>Firm-level counts may be inflated.</strong> The data file is missing the
          <code>firm_aggregates</code> block, so LP counts shown below are summed across funds —
          partners committed to multiple funds will be counted multiple times. Re-run the skill
-         to populate <code>firm_aggregates</code> from Query 3 for accurate distinct counts.`, 18)
+         to populate <code>firm_aggregates</code> from Query 3 for accurate LP record counts.`, 18)
     : '';
 
   const noNav = noNavNote(funds);
@@ -553,7 +555,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Item 5.F — Regulatory AUM ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">Private fund advisers use the gross asset method (assets + unfunded commitments). All AUM is classified as discretionary.</div>
+      <div class="section-sub">Private fund advisers use the gross asset method (assets + unfunded commitments). Carta does not track discretion, so all of it is shown as discretionary; if part of it is not, split it before filing.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Item 5.F</th><th class="num">Amount</th><th class="num"># Accounts</th></tr></thead>
@@ -579,11 +581,11 @@ function renderFirmTab() {
     </div>
 
     <div class="section">
-      <div class="section-title">Item 5.H — Non-US Clients ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
+      <div class="section-title">Item 5.F.(3) — Non-US Clients ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="section-sub">Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are usually the funds, and these tables look through to each fund's investors, so they can differ from the figure you file; agree the method with your compliance team. Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Residency</th><th class="num">LP Count</th><th class="num">% of LP Investors</th></tr></thead>
+          <thead><tr><th>Residency</th><th class="num">LP records</th><th class="num">% of LP records</th></tr></thead>
           <tbody>
             ${countRow('us', usLPs, fmtPct(pctUsCount))}
             ${countRow('non_us', nonUsLPs, fmtPct(pctNonUsCount))}
@@ -762,8 +764,8 @@ function renderIARDTab() {
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
         ${step(2,  `Item 5.D — Client Type: select "Pooled Investment Vehicles" for 100% of clients. ${badge('carta','Carta fills')}`)}
-        ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. ${badge('carta','Carta fills')}`)}
-        ${step(4,  `Item 5.H — Non-US Clients: ${navChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
+        ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. Carta cannot tell which assets are non-discretionary: split them if some are. ${badge('carta','Carta fills')}`)}
+        ${step(4,  `Item 5.F.(3) — Non-US Clients: ${navChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q.13 — Enter beneficial owner counts (LP + GP) for each fund. ${badge('carta','Carta fills')}`)}
         ${step(7,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${badge('carta','Carta fills')}`)}
@@ -782,7 +784,7 @@ function renderIARDTab() {
           <tbody>
             <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles</td></tr>
             <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
-            <tr><td>Item 5.H — Non-US %</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
+            <tr><td>Item 5.F.(3) — Non-US %</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>
             <tr><td>Sched D §7.B.(1) — Formation date</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.vintage_date</td><td>GL vintage date — verify against formation docs</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund type</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.investment_strategy_code</td><td>Final SEC classification is a legal determination</td></tr>
@@ -809,15 +811,15 @@ function aumChecklistText() {
   return `${parts.join(' and ')} — shown per currency. ${MIXED_CURRENCY_ACTION}`;
 }
 
-// Item 5.H: the non-US share of LP NAV is one number per currency, and shares in different
+// Item 5.F.(3): the non-US share of LP NAV is one number per currency, and shares in different
 // currencies cannot be combined without converting the amounts behind them.
 function navChecklistText() {
   const navRows = getLpNavRows();
   if (!navRows.length || !navIsPerCurrency(navRows)) {
-    return 'use the % of LP NAV from the Firm Overview tab to select the appropriate IARD range.';
+    return 'enter the amount of regulatory AUM that belongs to non-US clients. The Firm Overview tab shows the non-US share of LP NAV as a look-through starting point; your compliance team decides whether the clients are the funds or their investors.';
   }
   const parts = navRows.map(n => `<strong>${fmtPct(n.pct_non_us)}</strong>${currencySuffix(n.currency, true)}`);
-  return `the non-US % of LP NAV is ${parts.join(' and ')} — shown per currency. ${MIXED_CURRENCY_ACTION}`;
+  return `the non-US share of LP NAV is ${parts.join(' and ')} — shown per currency. The form asks for a US-dollar amount, not a percentage. ${MIXED_CURRENCY_ACTION}`;
 }
 
 function step(n, text) {

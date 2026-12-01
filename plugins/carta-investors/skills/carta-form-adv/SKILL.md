@@ -3,10 +3,10 @@ name: carta-form-adv
 version: 2.0.0
 description: >
   Pulls Form ADV Part 1A filing data from Carta fund administration and builds an
-  interactive HTML filing guide plus an Excel filing reference. Covers Items 5.D, 5.F
-  and 5.H, Schedule D §7.B.(1) per fund, beneficial owner breakdown, asset class
-  composition and capital activity, counts each LP once and flags the fields to enter
-  by hand in IARD. Trigger on any of:
+  interactive HTML filing guide plus an Excel filing reference. Covers Items 5.D and 5.F
+  (with a look-through of the non-US share, 5.F.(3)), Schedule D §7.B.(1) per fund,
+  beneficial owner breakdown, asset class composition and capital activity, and flags
+  the fields to enter by hand in IARD. Trigger on any of:
   "Form ADV", "Schedule D", "regulatory AUM", "Form PF" (NAV and fund data only, not
   the Form PF fields), "annual filing", "annual amendment", "SEC filing",
   "total AUM for the filing", "AUM for filing", "AUM for the SEC", "regulatory assets",
@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.73.2</carta-plugin>
+<carta-plugin>carta-investors:7.73.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -63,7 +63,7 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (Items 5.D/F/H, Schedule D §7.B.(1) per fund, IARD checklist). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Interactive HTML filing guide** (Items 5.D and 5.F with the 5.F.(3) look-through, Schedule D §7.B.(1) per fund, IARD checklist). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
 - **Excel filing reference** (same data, with a Manual Fields sheet for IARD entry). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
@@ -118,10 +118,10 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the
 
 1. **Query 1** — per-fund AUM, fund detail, capital activity, point-in-time portfolio composition.
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets).
-3. **Query 3** — firm-level **distinct** LP aggregates (Items 5.D, 5.H). This block is **required**: the generators read distinct LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
-4. **Query 4** — LP NAV by fund reporting currency (Item 5.H). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
+3. **Query 3** — firm-level LP aggregates (Items 5.D, 5.F.(3)). This block is **required**: the generators read LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
+4. **Query 4** — LP NAV by fund reporting currency (Item 5.F.(3)). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
 5. **Query 5** — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Run it with the others. It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
-6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.H tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
+6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
 **Do not echo raw rows or render markdown tables** of the results.
 
