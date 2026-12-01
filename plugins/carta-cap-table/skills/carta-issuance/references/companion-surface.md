@@ -118,7 +118,8 @@ Once each:
    in `field_spec` by name, for each row:
    - `document_set_id`, `legend_id`: when `required`, the one the files or prompt name, else the
      only one in its `issuance_init` section (`document_sets`, `legends`) as a `company_setup`
-     pick, else a `needs_input` cell.
+     pick, else for `legend_id` the one legend with `default` true as a `company_setup` pick with
+     `label` `Default legend`, else a `needs_input` cell.
    - `rule_144_date`: when `required` and no file or the prompt gives it, a `needs_input` cell.
    - Each field, not `hidden`, with no `default_value` and no given value, whose
      `conditionalRules` `when` reads a `needs_input` cell, such as `vesting_start_date`
@@ -242,9 +243,21 @@ answers, the reply is these parts, in this order, and no other text:
    board consent covers it yet" when none does), the type's summary items. A thing that needs the user and is on no cell (a banner error, a
    possible duplicate stakeholder, a file you could not read, no live valuation with the link
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
+   Then **I assumed**: that heading, then one line for each value this run filled on its own, as
+   `- <column label> <value> — <source>`. A value from a file, the prompt or an answer is never
+   on it ("the date you gave" is no assumption), nor the price and its valuation. Before each
+   line, look for its column in the items: when an item asks about that cell, write no line. The
+   values: the issue date, the expiry date, the exemption, the currency, a new holder's type, and
+   a vesting schedule, legend or document set picked as the only one or the company default. The
+   source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
+   so today in Carta"), "the <plan name> term", "Carta's default", "the only one in your
+   account", "your default legend", "a person, Carta's default". A value that is the same on
+   every row is one line; one that differs says "differs per row". With no such value, leave out
+   the heading.
 2. "N things need you, in the card above.", with N the number of items. Then look in
    `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
-   a field with `required` false, not `hidden` and with no `default_value`, that no row fills).
+   a field with `required` false, not `hidden` and with no `default_value`, that no row fills,
+   and not one of the fields that step leaves out).
    Only `field_spec` names one: a field that a fields file or payload-reference.md calls
    optional is none. Name that field to yourself. Only when you can name one, add " Ask me if you also want
    optional details." to that line: the card never posts when it is done, so the user may go
@@ -263,6 +276,11 @@ answers, the reply is these parts, in this order, and no other text:
 - 100 holders: 2 existing, 98 new.
 - 100 option grants on the 2024 plan, under the board consent of 10/02/2026.
 - Exercise price $1.50 from the 409A of 06/30/2026; 412,000 options left in the pool.
+
+**I assumed**
+- Issue date 11/30/2026 — today in Carta
+- Expiration date 11/30/2036 — the 2024 Plan term
+- Exemption Rule 701 — Carta's default
 
 5 things need you, in the card above.
 
@@ -313,7 +331,7 @@ nothing for that item, and it stays open. Write no text before the first questio
 list the items in text. After the answers, save the real answers as § 7 says. The reply then is
 these parts, in this order, and no other text:
 
-1. The *What I drafted* block of [The reply](#the-reply).
+1. The *What I drafted* and *I assumed* blocks of [The reply](#the-reply).
 2. "Saved your N answers.", with N the saved answers only. With none, leave the line out.
 3. While items are open, this line word for word, with only N changed: "N things still need
    you. Say when, and I'll ask again." Nothing goes between its two sentences. Else § 8.
@@ -327,6 +345,10 @@ after the part 3 line: the user just saw them in the questions, and "Say when" a
 - 1 holder: Alex Rivera, an existing stakeholder.
 - 1 option grant on the 2024 plan; no board consent covers it yet.
 - Exercise price $1.50 from the 409A of 06/30/2026; 500,000 options left in the pool.
+
+**I assumed**
+- Issue date 11/30/2026 — today in Carta
+- Exemption Rule 701 — Carta's default
 
 4 things still need you. Say when, and I'll ask again.
 
@@ -406,8 +428,12 @@ still ends as [§ 12](#12-end-every-turn-that-wrote) says.
 The first time no input is open on a set, offer its empty optional columns once:
 
 1. The **empty optional columns** are the `field_spec` fields with `required` false, not
-   `hidden` and with no `default_value`, that no row of the set has a value for. With none, reply
-   as step 3 says.
+   `hidden` and with no `default_value`, that no row of the set has a value for. Two kinds of
+   field are never in it: a field [payload-reference.md](payload-reference.md) marks *not
+   collected by carta-issuance*, which this skill never asks, and the **rare columns**:
+   `tax_filing_status`, `upper_price` and `grant_reason`, and on a warrant `vesting_template`,
+   `vesting_start_date` and `acceleration_template`. A rare column is asked only when the user
+   names it, as step 3 says. With none, reply as step 3 says.
 2. One `AskUserQuestion` with `multiSelect: true`, on every host, with no text before it:
    "Fill an optional column before you review and issue?", with the first 3 empty optional
    columns in `field_spec` order as options, each labelled with its `label` (the column's title
@@ -416,8 +442,8 @@ The first time no input is open on a set, offer its empty optional columns once:
    suggestions card never asks this.
 3. `No, review and issue`, or no column picked: go on to the review below, then the close.
    A reply in the turn that built the set starts with part 1 of [The reply](#the-reply), one
-   time; § 8 adds it in no later turn. A free-text answer picks the empty optional columns whose
-   `label` it names.
+   time; § 8 adds it in no later turn. A free-text answer picks the empty optional columns, and the
+   empty rare columns, whose `label` it names.
 4. Each picked column: on a card host, one `need_input` card ([The card](#the-card)), never an
    `AskUserQuestion`, also right after the step 2 question, and the reply is as
    [The reply](#the-reply) says; elsewhere, as [No card host](#no-card-host) says. It asks the
@@ -429,7 +455,8 @@ The first time no input is open on a set, offer its empty optional columns once:
 
 **Asked for optional details.** When the user asks for optional details, answer with the
 question in step 2, also while card items are still open: it is the set's one offer. With no
-empty optional column, say there are none. While card items are open, any answer leaves the
+empty optional column, say there are none; a rare column the user names is still picked, as step
+3 says. While card items are open, any answer leaves the
 user to answer them: a picked column's items join the open items in one `need_input` card, and
 the review waits until none is open.
 

@@ -45,9 +45,10 @@ Unit-class reconciliation](piu-fields.md#unit-class-reconciliation).
 ## Legend resolution (certificate)
 
 Use the `legends` section from the Phase 0.5 `issuance_init` payload (if init named it in
-`errors`, use its fallback in [engine.md § Phase 0.5](engine.md#phase-05--configure-the-issuance)). One legend → default silently;
-multiple → `AskUserQuestion`, one
-option per template. Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
+`errors`, use its fallback in [engine.md § Phase 0.5](engine.md#phase-05--configure-the-issuance)). One legend → use it;
+several → the one legend with `default` true, named with its source in *I assumed*
+([companion-surface.md § 6](companion-surface.md#the-reply)); none or several with `default` true →
+an item in the one ask. Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
 server resolves it). **Also stamp the chosen legend's full body text onto the row as
 `legend_body`** ([review-only field](#review-only-fields-certificate--never-sent-to-the-mutate)
 — never sent to the mutate) — the review's "View legend" modal renders this field verbatim,
