@@ -2,7 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Assemble the NDA dashboard JSON from the six per-tab DWH ndjson blobs."""
+"""Assemble the NDA dashboard JSON from the one query result that holds all seven datasets."""
 
 import argparse
 import json
@@ -10,14 +10,28 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
-_METADATA_HEADER_PREFIX = "total_rows:"
 _NULL_STRS = {"", "null", "NULL", "Null", "—", "-", "None"}
+
+# Each dataset's columns, in the order the query's final SELECT joins them into a `|` line
+# (references/queries.md).
+FIELDS = {
+    "kpi": ["TOTAL_NDAS", "WITH_START_DATE", "DISTINCT_COUNTERPARTIES", "RESTRICTED_COMPANIES",
+            "EXPIRING_NEXT_2_YEARS", "EXPIRED_STILL_CONFIDENTIAL"],
+    "provisions": ["PROVISION", "N"],
+    "jurisdictions": ["JURISDICTION", "NDA_COUNT"],
+    "expiring": ["COUNTERPARTY", "FIRM_ENTITY", "DEAL_NAME", "PURPOSE", "START_DATE", "TERM_TEXT",
+                 "TERM_MONTHS", "EXPIRY"],
+    "expired": ["COUNTERPARTY", "FIRM_ENTITY", "DEAL_NAME", "PURPOSE", "EXPIRY", "SURVIVAL_TEXT",
+                "CONFIDENTIAL_UNTIL"],
+    "restrictions": ["COUNTERPARTY", "RESTRICTIONS", "BINDING_UNTIL", "ESTIMATED", "DEALS", "NDA_COUNT"],
+    "counterparties": ["COUNTERPARTY", "NDA_COUNT", "GOV_LAW", "DEALS"],
+}
 
 
 def unwrap_envelope(text: str) -> str:
-    """Unwrap a {"result": "<ndjson>"} envelope (large responses spilled to disk)."""
+    """Unwrap a {"result": "<text>"} envelope (large responses spilled to disk)."""
     stripped = text.lstrip()
     if not stripped.startswith("{"):
         return text
@@ -30,35 +44,38 @@ def unwrap_envelope(text: str) -> str:
     return text
 
 
-def parse_ndjson(text: str) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
-    if not text:
-        return rows
-    body = text
-    stripped = text.lstrip()
-    if stripped:
-        first_line = stripped.splitlines()[0]
-        if first_line.startswith(_METADATA_HEADER_PREFIX) and "\n\n" in text:
-            _header, body = text.split("\n\n", 1)
-    for line in body.splitlines():
-        line = line.strip()
-        if not line or line.startswith("(Result truncated"):
-            continue
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError as e:
-            print("WARN: skipping malformed ndjson line: %s" % e, file=sys.stderr)
-            continue
-        if isinstance(obj, dict):
-            rows.append(obj)
-    return rows
+def fail(message: str) -> None:
+    print("ERROR: " + message, file=sys.stderr)
+    sys.exit(2)
 
 
-def load(path: Optional[str]) -> List[Dict[str, Any]]:
-    if not path:
-        return []
-    body = unwrap_envelope(Path(path).read_text(encoding="utf-8"))
-    return parse_ndjson(body)
+def load(path: str) -> Dict[str, List[Dict[str, str]]]:
+    """Split the saved result into its datasets, refusing one that was cut short or reshaped.
+
+    A partial result would publish a dashboard that undercounts without saying so.
+    """
+    text = unwrap_envelope(Path(path).read_text(encoding="utf-8"))
+    header = text.lstrip().split("\n", 1)[0]
+    if "truncated: true" in header:
+        fail("the query result was cut short; it is not the whole result")
+    datasets: Dict[str, List[Dict[str, str]]] = {name: [] for name in FIELDS}
+    # Split on "\n" alone: splitlines() also breaks on U+2028 and U+0085, which the query's
+    # free-text cleanup leaves in place.
+    for line in text.split("\n"):
+        values = line.rstrip("\r").split("|")
+        name = values[0].strip()
+        if name not in FIELDS:
+            continue
+        if len(values) != len(FIELDS[name]) + 1:
+            fail("a %s line has %d columns, not %d: %s" % (name, len(values) - 1, len(FIELDS[name]), line[:200]))
+        datasets[name].append(dict(zip(FIELDS[name], values[1:])))
+    total = re.match(r"total_rows:\s*(\d+)", header)
+    found = sum(len(rows) for rows in datasets.values())
+    if total and found != int(total.group(1)):
+        fail("the saved result holds %d of the query's %s rows" % (found, total.group(1)))
+    if len(datasets["kpi"]) != 1:
+        fail("the saved result has no kpi line")
+    return datasets
 
 
 def _int(v: Any) -> int:
@@ -124,45 +141,40 @@ def _canonical_term(months: int) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Assemble the NDA dashboard JSON.")
-    ap.add_argument("--provisions", required=True)
-    ap.add_argument("--jurisdictions", required=True)
-    ap.add_argument("--kpi", required=True)
-    ap.add_argument("--expiring", required=True)
-    ap.add_argument("--restrictions", required=True)
-    ap.add_argument("--expired", required=True)
-    ap.add_argument("--counterparties", required=True)
+    ap.add_argument("--data", required=True, help="the query result, saved as returned")
     ap.add_argument("--firm-name", required=True)
     ap.add_argument("--firm-carta-id", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
-    kpi_rows = load(args.kpi)
-    kpi = kpi_rows[0] if kpi_rows else {}
+    datasets = load(args.data)
+    kpi = datasets["kpi"][0]
     total = _int(kpi.get("TOTAL_NDAS"))
     with_date = _int(kpi.get("WITH_START_DATE"))
 
     # Provision frequency (independent shares of all NDAs)
     provisions = []
-    for r in load(args.provisions):
+    for r in datasets["provisions"]:
         n = _int(r.get("N"))
         provisions.append({"provision": _str(r.get("PROVISION")), "count": n,
                            "pct": _pct(n, total)})
-    provisions.sort(key=lambda x: -x["count"])
+    # The query's lines arrive in no set order, so every sort breaks ties by name.
+    provisions.sort(key=lambda x: (-x["count"], x["provision"]))
 
     # Governing law — drop null/blank and unknown buckets
     jurisdictions = []
-    for r in load(args.jurisdictions):
+    for r in datasets["jurisdictions"]:
         name = _str(r.get("JURISDICTION"))
         if name.lower() in _UNKNOWN_JURIS:
             continue
         n = _int(r.get("NDA_COUNT"))
         jurisdictions.append({"jurisdiction": name, "count": n, "pct": _pct(n, total)})
-    jurisdictions.sort(key=lambda x: -x["count"])
+    jurisdictions.sort(key=lambda x: (-x["count"], x["jurisdiction"]))
     top_gov_law = jurisdictions[0]["jurisdiction"] if jurisdictions else "—"
 
     # Expiring (next 2 years) — normalize the term label + keep months for sorting
     expiring = []
-    for r in load(args.expiring):
+    for r in datasets["expiring"]:
         months = _int(r.get("TERM_MONTHS"))
         expiring.append({
             "counterparty": _str(r.get("COUNTERPARTY")),
@@ -174,11 +186,11 @@ def main() -> None:
             "termMonths": months,
             "expiry": _date10(r.get("EXPIRY")),
         })
-    expiring.sort(key=lambda x: x["expiry"])
+    expiring.sort(key=lambda x: (x["expiry"], x["counterparty"]))
 
     # Expired NDAs whose confidentiality duty still runs
     expired = []
-    for r in load(args.expired):
+    for r in datasets["expired"]:
         expired.append({
             "counterparty": _str(r.get("COUNTERPARTY")),
             "firmEntity": _str(r.get("FIRM_ENTITY")),
@@ -188,11 +200,11 @@ def main() -> None:
             "survival": _str(r.get("SURVIVAL_TEXT")),
             "confidentialUntil": _date10(r.get("CONFIDENTIAL_UNTIL")),
         })
-    expired.sort(key=lambda x: (x["confidentialUntil"] == "", x["confidentialUntil"]))
+    expired.sort(key=lambda x: (x["confidentialUntil"] == "", x["confidentialUntil"], x["counterparty"]))
 
     # Restrictions (active, per counterparty)
     restrictions = []
-    for r in load(args.restrictions):
+    for r in datasets["restrictions"]:
         restrictions.append({
             "counterparty": _str(r.get("COUNTERPARTY")),
             "restrictions": _str(r.get("RESTRICTIONS")),
@@ -201,18 +213,18 @@ def main() -> None:
             "deals": _str(r.get("DEALS")),
             "ndaCount": _int(r.get("NDA_COUNT")),
         })
-    restrictions.sort(key=lambda x: (x["bindingUntil"] == "", x["bindingUntil"]))
+    restrictions.sort(key=lambda x: (x["bindingUntil"] == "", x["bindingUntil"], x["counterparty"]))
 
     # Counterparties
     counterparties = []
-    for r in load(args.counterparties):
+    for r in datasets["counterparties"]:
         counterparties.append({
             "counterparty": _str(r.get("COUNTERPARTY")),
             "ndaCount": _int(r.get("NDA_COUNT")),
             "govLaw": _str(r.get("GOV_LAW")),
             "deals": _str(r.get("DEALS")),
         })
-    counterparties.sort(key=lambda x: -x["ndaCount"])
+    counterparties.sort(key=lambda x: (-x["ndaCount"], x["counterparty"]))
 
     has_workflow = any(e["deal"] for e in expiring) or any(e["deal"] for e in expired) or any(c["deals"] for c in counterparties)
 

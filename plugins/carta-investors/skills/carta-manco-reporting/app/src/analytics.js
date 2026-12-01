@@ -25,6 +25,19 @@ export function toFirmContexts(firmId) {
   return [{ schema: FIRM_CONTEXT_SCHEMA, data: { firmId } }];
 }
 
+// Replaces initMancoTracker's boot-time firm context once the app's snapshot loads.
+// /api/telemetry-context only answers once per page load, and a firm switch (hosted or
+// local) is a full navigation to a new page, so a value it gave this page can go stale the
+// moment a different firm's snapshot replaces it — the loaded snapshot is the one thing
+// this page re-resolves itself, on every change (including to a different firm's), with
+// its cartaIds.firm. Call it only once a snapshot exists: calling it before then with
+// undefined would clear the real context /api/telemetry-context already gave the page
+// (locally, a real firm id; on the hosted app, none) for the window before the snapshot
+// arrives, overwriting it with nothing to no purpose.
+export function setTrackedFirm(firmId) {
+  firmContexts = toFirmContexts(firmId);
+}
+
 async function telemetryContext() {
   try {
     const r = await fetch("/api/telemetry-context");

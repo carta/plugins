@@ -1,47 +1,49 @@
-# NDA dashboard queries
+# NDA dashboard query
 
-The seven datasets the dashboard needs. Every query is the **shared `WITH` block** below followed
-by that dataset's `SELECT`. Run each through `read_tool` → `dwh__execute__query` with
-`format: "ndjson"` and `response_mode: "inline"`. The Carta MCP scopes every table to the active
-firm, so no query filters by firm id. Field paths and the rules behind each expression are in
-`nda_data_model.md` (this skill's own `references/`).
+One query returns all seven datasets the dashboard needs. Run it once through `read_tool` →
+`dwh__execute__query` with `format: "markdown"`, `response_mode: "inline"` and `limit: 3000`.
+The Carta MCP scopes every table to the active firm, so no query filters by firm id. Field paths
+and the rules behind each expression are in `nda_data_model.md` (this skill's own `references/`).
 
-Before running, make three substitutions in the shared block:
+Each result line is one row of one dataset: the dataset's name, then its columns in the order the
+final `SELECT` lists them, joined by `|`. Markdown passes those lines through as plain text,
+about a third shorter than the same rows as ndjson, and the whole result is saved to a file for
+`process.py`, so its length sets how long the save takes. The limit covers the largest result the
+query can return: one kpi row, six provisions, 30 governing laws and 500 rows in each of four tabs.
+
+Before running, make two substitutions:
 
 - **`<firm token>`** — the firm token (`nda_data_model.md` → Counterparty), e.g. `great basin`.
   Double any `'` in it (`o'neil` → `o''neil`).
 - **`<firm initials>`** — the firm's initials, upper case and `|`-separated, e.g. `GBC|GBCP`.
   With no token or no initials, write `FALSE` in place of that `REGEXP_INSTR(...) > 0` test
   (both lines), so an empty pattern never matches every party.
-- **The Path A line** — keep it when the pre-flight `wi_count > 0`; delete it when `wi_count = 0`.
-  The join drops deleted documents, and it sits before `QUALIFY` so a deleted copy can never win
-  the dedupe tiebreak.
 
-## Shared `WITH` block
+## Query
 
 ```sql
 WITH wi AS (
-  SELECT document_id, MAX(deal_name) AS deal_name
+  SELECT document_id, MAX(REGEXP_REPLACE(deal_name, '[|[:cntrl:]]', ' ')) AS deal_name
   FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM
   GROUP BY document_id
 ),
 nda AS (
   SELECT r.document_id,
-    r.attributes:metadata:disclosing_party:name:value::string AS disc,
-    r.attributes:metadata:receiving_party:name:value::string  AS recv,
+    REGEXP_REPLACE(r.attributes:metadata:disclosing_party:name:value::string, '[|[:cntrl:]]', ' ') AS disc,
+    REGEXP_REPLACE(r.attributes:metadata:receiving_party:name:value::string, '[|[:cntrl:]]', ' ') AS recv,
     r.attributes:metadata:title:value::string AS title,
     r.attributes:metadata:confidentiality_direction:value::string AS nda_direction,
-    r.attributes:confidentiality:permitted_purpose:description:value::string AS purpose,
+    REGEXP_REPLACE(r.attributes:confidentiality:permitted_purpose:description:value::string, '[|[:cntrl:]]', ' ') AS purpose,
     COALESCE(TRY_TO_DATE(r.attributes:metadata:effective_date:value::string),
              TRY_TO_DATE(r.attributes:metadata:executed_date:value::string)) AS start_date,
-    r.attributes:term:initial_term:text::string AS term_text,
+    REGEXP_REPLACE(r.attributes:term:initial_term:text::string, '[|[:cntrl:]]', ' ') AS term_text,
     TRY_TO_NUMBER(r.attributes:term:initial_term:value::string) AS term_num,
     r.attributes:term:initial_term:unit::string AS term_unit,
     r.attributes:term:initial_term_start:value::string AS term_start,
-    r.attributes:term:survival_period:text::string AS survival_text,
+    REGEXP_REPLACE(r.attributes:term:survival_period:text::string, '[|[:cntrl:]]', ' ') AS survival_text,
     TRY_TO_NUMBER(r.attributes:term:survival_period:value::string) AS survival_num,
     r.attributes:term:survival_period:unit::string AS survival_unit,
-    LOWER(r.attributes:governing:governing_law:value::string) AS gl,
+    LOWER(REGEXP_REPLACE(r.attributes:governing:governing_law:value::string, '[|[:cntrl:]]', ' ')) AS gl,
     COALESCE(r.attributes:transaction:non_solicitation:present:value::boolean, FALSE)     AS non_solicitation,
     TRY_TO_NUMBER(r.attributes:transaction:non_solicitation:duration:value::string)       AS non_solicitation_num,
     r.attributes:transaction:non_solicitation:duration:unit::string                       AS non_solicitation_unit,
@@ -55,8 +57,9 @@ nda AS (
     COALESCE(r.attributes:specialized:non_circumvention:value::boolean, FALSE)            AS non_circumvention,
     COALESCE(r.attributes:information_barriers:present:value::boolean, FALSE)             AS information_barriers
   FROM FUND_ADMIN.DOCUMENT_AI_RECORD r
-  JOIN (SELECT DISTINCT document_id FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM) w ON r.document_id = w.document_id  -- Path A only
   WHERE r.document_type = 'nda'
+    AND (r.document_id IN (SELECT document_id FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM)
+         OR NOT EXISTS (SELECT 1 FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM))
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY COALESCE(r.attributes:metadata:disclosing_party:name:value::string,'')
       ||'|'||COALESCE(r.attributes:metadata:receiving_party:name:value::string,'')
@@ -167,115 +170,112 @@ calc AS (
     END AS gov_law
   FROM nda
   LEFT JOIN wi ON nda.document_id = wi.document_id
+),
+kpi AS (
+  SELECT COUNT(*) AS TOTAL_NDAS,
+    SUM(IFF(start_date IS NOT NULL, 1, 0)) AS WITH_START_DATE,
+    COUNT(DISTINCT counterparty) AS DISTINCT_COUNTERPARTIES,
+    COUNT(DISTINCT IFF(restriction_in_force, counterparty, NULL)) AS RESTRICTED_COMPANIES,
+    SUM(IFF(expiring_soon, 1, 0)) AS EXPIRING_NEXT_2_YEARS,
+    SUM(IFF(still_confidential, 1, 0)) AS EXPIRED_STILL_CONFIDENTIAL
+  FROM calc
+),
+provisions AS (
+  SELECT 'Non-solicitation' AS PROVISION, SUM(IFF(non_solicitation, 1, 0)) AS N FROM calc
+  UNION ALL SELECT 'Contact restrictions', SUM(IFF(contact_restrictions, 1, 0)) FROM calc
+  UNION ALL SELECT 'Standstill', SUM(IFF(standstill, 1, 0)) FROM calc
+  UNION ALL SELECT 'Portfolio-company exclusion', SUM(IFF(portfolio_company_exclusion, 1, 0)) FROM calc
+  UNION ALL SELECT 'Non-circumvention', SUM(IFF(non_circumvention, 1, 0)) FROM calc
+  UNION ALL SELECT 'Information barriers', SUM(IFF(information_barriers, 1, 0)) FROM calc
+),
+jurisdictions AS (
+  SELECT gov_law AS JURISDICTION, COUNT(*) AS NDA_COUNT
+  FROM calc
+  GROUP BY 1
+  ORDER BY 2 DESC
+  LIMIT 30
+),
+expiring AS (
+  SELECT counterparty AS COUNTERPARTY, firm_entity AS FIRM_ENTITY, deal AS DEAL_NAME,
+    purpose AS PURPOSE, start_date AS START_DATE, term_text AS TERM_TEXT,
+    term_months AS TERM_MONTHS, expiry AS EXPIRY
+  FROM calc
+  WHERE expiring_soon
+  ORDER BY expiry
+  LIMIT 500
+),
+expired AS (
+  SELECT counterparty AS COUNTERPARTY, firm_entity AS FIRM_ENTITY, deal AS DEAL_NAME,
+    purpose AS PURPOSE, expiry AS EXPIRY, survival_text AS SURVIVAL_TEXT,
+    confidential_until AS CONFIDENTIAL_UNTIL
+  FROM calc
+  WHERE still_confidential
+  ORDER BY confidential_until NULLS LAST, expiry
+  LIMIT 500
+),
+restrictions AS (
+  SELECT counterparty AS COUNTERPARTY,
+    ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
+      IFF(BOOLOR_AGG(non_solicitation_in_force), 'Non-solicitation', NULL),
+      IFF(BOOLOR_AGG(contact_restrictions_in_force), 'Contact restrictions', NULL),
+      IFF(BOOLOR_AGG(non_circumvention_in_force), 'Non-circumvention', NULL),
+      IFF(BOOLOR_AGG(standstill_in_force), 'Standstill', NULL)), ', ') AS RESTRICTIONS,
+    IFF(COUNT_IF(restricted_until IS NULL) > 0, NULL, MAX(restricted_until)) AS BINDING_UNTIL,
+    BOOLOR_AGG(restricted_estimated) AS ESTIMATED,
+    LISTAGG(DISTINCT deal, ', ') AS DEALS,
+    COUNT(*) AS NDA_COUNT
+  FROM calc
+  WHERE restriction_in_force
+  GROUP BY counterparty
+  ORDER BY BINDING_UNTIL NULLS LAST, counterparty
+  LIMIT 500
+),
+counterparties AS (
+  SELECT counterparty AS COUNTERPARTY, COUNT(*) AS NDA_COUNT, MODE(gov_law) AS GOV_LAW,
+    LISTAGG(DISTINCT deal, ', ') AS DEALS
+  FROM calc
+  GROUP BY counterparty
+  ORDER BY NDA_COUNT DESC
+  LIMIT 500
 )
+SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('kpi', TOTAL_NDAS, WITH_START_DATE, DISTINCT_COUNTERPARTIES,
+  RESTRICTED_COMPANIES, EXPIRING_NEXT_2_YEARS, EXPIRED_STILL_CONFIDENTIAL), '|') AS R FROM kpi
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('provisions', PROVISION, N), '|') FROM provisions
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('jurisdictions', JURISDICTION, NDA_COUNT), '|') FROM jurisdictions
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('expiring', COUNTERPARTY, FIRM_ENTITY, DEAL_NAME, PURPOSE,
+  START_DATE, TERM_TEXT, TERM_MONTHS, EXPIRY), '|') FROM expiring
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('expired', COUNTERPARTY, FIRM_ENTITY, DEAL_NAME, PURPOSE,
+  EXPIRY, SURVIVAL_TEXT, CONFIDENTIAL_UNTIL), '|') FROM expired
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('restrictions', COUNTERPARTY, RESTRICTIONS, BINDING_UNTIL,
+  ESTIMATED, DEALS, NDA_COUNT), '|') FROM restrictions
+UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('counterparties', COUNTERPARTY, NDA_COUNT, GOV_LAW, DEALS), '|')
+  FROM counterparties
 ```
+
+The `nda` filter keeps only documents with a Carta Law work item when the firm has any work
+items, since there a document without one has been deleted; with no work items every NDA record
+counts. It sits before `QUALIFY`, so a deleted copy can never win the dedupe tiebreak.
+
+Every free-text field has `|` and control characters turned into spaces, so each line splits into
+exactly its dataset's columns.
 
 `wi` carries the Deal Name workflow field. `deal` falls back to the project codename in the NDA's
 title ("Project Atoll — Confidentiality Agreement" → `Project Atoll`), so a firm without work
 items still sees deals when its NDAs name one; with neither, the dashboard hides its Deal columns.
 
-## kpi
+## The datasets
 
-True totals over the deduped set. Never derive these from the capped tab datasets.
-
-```sql
-SELECT COUNT(*) AS TOTAL_NDAS,
-  SUM(IFF(start_date IS NOT NULL, 1, 0)) AS WITH_START_DATE,
-  COUNT(DISTINCT counterparty) AS DISTINCT_COUNTERPARTIES,
-  COUNT(DISTINCT IFF(restriction_in_force, counterparty, NULL)) AS RESTRICTED_COMPANIES,
-  SUM(IFF(expiring_soon, 1, 0)) AS EXPIRING_NEXT_2_YEARS,
-  SUM(IFF(still_confidential, 1, 0)) AS EXPIRED_STILL_CONFIDENTIAL
-FROM calc
-```
-
-## provisions
-
-```sql
-SELECT 'Non-solicitation' AS PROVISION, SUM(IFF(non_solicitation, 1, 0)) AS N FROM calc
-UNION ALL SELECT 'Contact restrictions', SUM(IFF(contact_restrictions, 1, 0)) FROM calc
-UNION ALL SELECT 'Standstill', SUM(IFF(standstill, 1, 0)) FROM calc
-UNION ALL SELECT 'Portfolio-company exclusion', SUM(IFF(portfolio_company_exclusion, 1, 0)) FROM calc
-UNION ALL SELECT 'Non-circumvention', SUM(IFF(non_circumvention, 1, 0)) FROM calc
-UNION ALL SELECT 'Information barriers', SUM(IFF(information_barriers, 1, 0)) FROM calc
-```
-
-## jurisdictions
-
-```sql
-SELECT gov_law AS JURISDICTION, COUNT(*) AS NDA_COUNT
-FROM calc
-GROUP BY 1
-ORDER BY 2 DESC
-LIMIT 30
-```
-
-NDAs with no governing law come back as a null bucket, which `process.py` drops from the chart.
-
-## expiring
-
-One row per NDA. Two NDAs with the same counterparty are told apart by the firm entity that
-signed, the deal and the purpose.
-
-```sql
-SELECT counterparty AS COUNTERPARTY, firm_entity AS FIRM_ENTITY, deal AS DEAL_NAME,
-  purpose AS PURPOSE, start_date AS START_DATE, term_text AS TERM_TEXT,
-  term_months AS TERM_MONTHS, expiry AS EXPIRY
-FROM calc
-WHERE expiring_soon
-ORDER BY expiry
-LIMIT 500
-```
-
-## expired
-
-NDAs whose term has ended but whose confidentiality duty still runs: the duty survives for the
-stated survival period after the NDA ends. A null `CONFIDENTIAL_UNTIL` has two meanings, told apart
-by `SURVIVAL_TEXT`: blank means the NDA states no survival period (indefinite or not captured);
-text without a date means a period the query could not turn into months, so the NDA must be read.
-
-```sql
-SELECT counterparty AS COUNTERPARTY, firm_entity AS FIRM_ENTITY, deal AS DEAL_NAME,
-  purpose AS PURPOSE, expiry AS EXPIRY, survival_text AS SURVIVAL_TEXT,
-  confidential_until AS CONFIDENTIAL_UNTIL
-FROM calc
-WHERE still_confidential
-ORDER BY confidential_until NULLS LAST, expiry
-LIMIT 500
-```
-
-## restrictions
-
-One row per counterparty with a restriction in force that binds the firm. The labels are the
-long form the Restriction filter offers.
-
-```sql
-SELECT counterparty AS COUNTERPARTY,
-  ARRAY_TO_STRING(ARRAY_CONSTRUCT_COMPACT(
-    IFF(BOOLOR_AGG(non_solicitation_in_force), 'Non-solicitation', NULL),
-    IFF(BOOLOR_AGG(contact_restrictions_in_force), 'Contact restrictions', NULL),
-    IFF(BOOLOR_AGG(non_circumvention_in_force), 'Non-circumvention', NULL),
-    IFF(BOOLOR_AGG(standstill_in_force), 'Standstill', NULL)), ', ') AS RESTRICTIONS,
-  IFF(COUNT_IF(restricted_until IS NULL) > 0, NULL, MAX(restricted_until)) AS BINDING_UNTIL,
-  BOOLOR_AGG(restricted_estimated) AS ESTIMATED,
-  LISTAGG(DISTINCT deal, ', ') AS DEALS,
-  COUNT(*) AS NDA_COUNT
-FROM calc
-WHERE restriction_in_force
-GROUP BY counterparty
-ORDER BY BINDING_UNTIL NULLS LAST, counterparty
-LIMIT 500
-```
-
-## counterparties
-
-`MODE` picks each counterparty's most common governing law, so every spelling of one
-jurisdiction stays one filter option.
-
-```sql
-SELECT counterparty AS COUNTERPARTY, COUNT(*) AS NDA_COUNT, MODE(gov_law) AS GOV_LAW,
-  LISTAGG(DISTINCT deal, ', ') AS DEALS
-FROM calc
-GROUP BY counterparty
-ORDER BY NDA_COUNT DESC
-LIMIT 500
-```
+- **kpi** — true totals over the deduped set. Never derive them from the capped tab datasets.
+- **provisions** — how many NDAs carry each provision.
+- **jurisdictions** — NDAs per governing law. NDAs with none come back as an empty bucket, which
+  `process.py` drops from the chart.
+- **expiring** — one row per NDA whose term ends in the next two years. Two NDAs with the same
+  counterparty are told apart by the firm entity that signed, the deal and the purpose.
+- **expired** — NDAs whose term has ended but whose confidentiality duty still runs for the stated
+  survival period. An empty `CONFIDENTIAL_UNTIL` has two meanings, told apart by `SURVIVAL_TEXT`:
+  blank means the NDA states no survival period (indefinite or not captured); text without a date
+  means a period the query could not turn into months, so the NDA must be read.
+- **restrictions** — one row per counterparty with a restriction in force that binds the firm. The
+  labels are the long form the Restriction filter offers.
+- **counterparties** — every counterparty. `MODE` picks each one's most common governing law, so
+  every spelling of one jurisdiction stays one filter option.

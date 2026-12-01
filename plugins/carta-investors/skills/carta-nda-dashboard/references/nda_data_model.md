@@ -12,13 +12,10 @@ MCP** (`read_tool` → `dwh__execute__query`).
    exactly like a firm with no NDAs — setting context first removes that ambiguity.
 2. **Tables:** `FUND_ADMIN.DOCUMENT_AI_RECORD` (filter `document_type = 'nda'`) and
    `FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM`.
-3. **Choose the document set with the pre-flight:**
-   ```sql
-   SELECT COUNT(*) AS wi_count FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM
-   ```
-   - `wi_count > 0` → **Path A.** The firm tracks NDAs as work items, and a document without
-     a work item has been deleted. Inner-join the work items before deduping.
-   - `wi_count = 0` → **Path B.** No work items; every NDA record is treated as live.
+3. **The document set.** When the firm tracks NDAs as Carta Law work items (the work-item
+   table has any rows), a document without a work item has been deleted, so only documents with
+   one count. With no work items, every NDA record is treated as live. The query's `nda` filter
+   makes this choice itself.
 
    Then dedupe to one row per agreement: the same NDA is often uploaded more than once, so
    `QUALIFY ROW_NUMBER() = 1` over the parties, effective date, executed date, term text and governing law.
@@ -27,8 +24,8 @@ MCP** (`read_tool` → `dwh__execute__query`).
 5. **Aggregate in SQL** — never pull raw rows; responses are capped. Cast every VARIANT path.
 6. **A zero-NDA result is not conclusive on the first try.** Extraction can lag behind what the
    Carta app already shows. If the base count returns 0, wait a few seconds and run the same
-   queries once more — same queries, same context, same approach — and use only the second
-   set of results.
+   query once more — same query, same context, same approach — and use only the second
+   result.
    - Still 0: say plainly that this firm's NDA data isn't available yet and suggest checking
      the Documents view in Carta. Don't speculate about permissions or a broken query.
    - Rows on the retry: carry on, and don't mention the first attempt.
@@ -146,8 +143,7 @@ raw text.
 
 ## Deal
 
-`DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM` is both the Path A deletion filter (inner join on
-`SELECT DISTINCT document_id`) and the source of the `DEAL_NAME` workflow field. Enrichment is
+`DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM` is both the deletion filter (rule 3) and the source of the `DEAL_NAME` workflow field. Enrichment is
 always a LEFT JOIN on one row per document. Without a deal name, the deal is the project
 codename in the NDA's title (`attributes:metadata:title:value`), such as "Project Atoll".
 

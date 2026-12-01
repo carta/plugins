@@ -318,6 +318,11 @@ values for the same shape.
 - `firmId` becomes an `iglu:com.carta/firm/jsonschema/1-1-0` context on every event, so
   telemetry joins on the real Carta id rather than a slugified firm name. It is omitted
   entirely when the id does not resolve — a placeholder would pollute the firm dimension.
+  Locally, `telemetryContext()`'s `firmId` is itself the firm id, since one `serve.py`
+  process only ever serves one firm. On the hosted app, `/api/telemetry-context`'s `firmId`
+  is always `null`; `App.jsx` calls `analytics.js`'s `setTrackedFirm(snapshot.cartaIds.firm)`
+  once the app's snapshot loads instead, replacing the boot-time context with the one the
+  loaded snapshot actually names — see that function's own doc comment for why.
 - `userId` comes from `<dashboard_dir>/.user-id` (`manco_paths.read_user_id`) locally —
   written by `serve.py --user-id` at launch, or earlier by the build-path flow in
   `${CLAUDE_PLUGIN_ROOT}/references/launch-user-id.md`, whichever ran last — or from

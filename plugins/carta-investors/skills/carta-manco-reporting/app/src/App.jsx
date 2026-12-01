@@ -36,7 +36,7 @@ import { assignCategoricalColors, assignExpenseCategoryColors } from "./ui/categ
 import { displayFirmName } from "./ui/firmName.js";
 import { fetchFirmAccess, pinnedFirm } from "./state/firmAccess.js";
 import { signOut } from "./sign-out.js";
-import { trackClick, trackRender } from "./analytics.js";
+import { trackClick, trackRender, setTrackedFirm } from "./analytics.js";
 
 // This server only ever hosts one firm — the URL's firm segment is cosmetic,
 // corrected to the real slug once the snapshot resolves it, never looked up.
@@ -118,6 +118,11 @@ export default function App() {
   const drilldown = useDrilldown();
   const firmSlug = slugify(displayFirmName(snapshot?.firmName));
   const [route, navigate] = usePathRoute(firmSlug);
+
+  // Replaces the boot-time firm context once a snapshot loads (analytics.js's
+  // setTrackedFirm doc comment says why). Skipped before then: the pending-snapshot
+  // mount would otherwise clear what /api/telemetry-context already set.
+  useEffect(() => { if (snapshot) setTrackedFirm(snapshot.cartaIds?.firm); }, [snapshot]);
 
   // Chat + Pinpoint — see app/src/ui/ChatRail.jsx and shell/chatFeature.js.
   // askClaude (shell/chatFeature.js's FEATURES) gates everything below.
