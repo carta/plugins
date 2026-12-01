@@ -24,7 +24,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.27</carta-plugin>
+<carta-plugin>carta-crm:1.20.28</carta-plugin>
 
 # Deal Flow Analytics
 
