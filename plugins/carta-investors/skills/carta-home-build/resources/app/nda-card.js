@@ -104,7 +104,8 @@ function ndaSummarySql(firmName, firmId) {
                                  WHEN term_unit ILIKE 'month%' THEN term_num
                                  WHEN term_unit ILIKE 'week%' THEN CEIL(term_num * 7 / 30)
                                  WHEN term_unit ILIKE 'day%' THEN CEIL(term_num / 30) END, start_date) AS expiry,
-             NOT (COALESCE(nda_direction, '') ILIKE 'one%' AND disc_is_firm AND NOT recv_is_firm) AS binds_firm,
+             COALESCE(nda_direction, '') ILIKE 'one%' AS one_way,
+             NOT (one_way AND disc_is_firm AND NOT recv_is_firm) AS binds_firm,
              CASE
                WHEN non_solicitation_unit ILIKE 'year%'  THEN non_solicitation_num * 12
                WHEN non_solicitation_unit ILIKE 'month%' THEN non_solicitation_num

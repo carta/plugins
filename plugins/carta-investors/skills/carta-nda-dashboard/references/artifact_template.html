@@ -140,7 +140,7 @@
     <div class="tab-pane" id="tab-expired">
       <div class="card"><h2>Expired, still confidential</h2><div class="sub" id="expired-sub"></div>
         <div id="table-expired"></div>
-        <div class="note">The NDA's term has ended, but its confidentiality duty usually continues for the survival period it states, counted from the NDA's end. "Not stated" means the NDA gives no survival period, so the duty may be indefinite; "See NDA" means it gives one the dashboard could not turn into a date. Check the NDA either way.</div>
+        <div class="note">The NDA's term has ended, but its confidentiality duty usually continues for the survival period it states, counted from the NDA's end. "Bound to confidentiality": a one-way NDA binds only the side that received information, a mutual NDA binds both; "Not clear" means the direction or your firm's side could not be read, so treat your firm as bound. "Not stated" means the NDA gives no survival period, so the duty may be indefinite; "See NDA" means it gives one the dashboard could not turn into a date. Check the NDA in each case.</div>
       </div>
     </div>
 
@@ -365,7 +365,9 @@
         {key: 'expiry', label: 'NDA ended', render: nowrap},
         {key: 'survival', label: 'Survives', render: orDash},
         {key: 'confidentialUntil', label: 'Confidential until', render: untilOrSee},
-      ]), DATA.expiredConfidential || [], {defaultSort: 'confidentialUntil', searchKeys: NDA_SEARCH_KEYS});
+        {key: 'bound', label: 'Bound to confidentiality', render: orDash},
+      ]), DATA.expiredConfidential || [], {defaultSort: 'confidentialUntil', searchKeys: NDA_SEARCH_KEYS,
+        filters: [{label: 'Bound to confidentiality', field: 'bound', type: 'equals'}]});
 
       // Restrictions
       document.getElementById('restrictions-sub').textContent =

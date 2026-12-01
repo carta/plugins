@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.71.15</carta-plugin>
+<carta-plugin>carta-investors:7.71.16</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -58,7 +58,7 @@ One self-contained page with four tabs, built from the NDAs Carta has read for t
 - **Expiring** — NDAs whose term ends in the next two years, each with the firm entity that
   signed it, its deal and what it was signed for.
 - **Expired** — NDAs whose term has ended but whose confidentiality duty still runs, with the
-  date it ends.
+  date it ends and who is bound to confidentiality (your firm, the counterparty, both or not clear).
 - **Restrictions** — counterparties the firm is barred from soliciting, contacting,
   circumventing or buying into right now, each until the clause itself runs out, with a
   Restriction filter.

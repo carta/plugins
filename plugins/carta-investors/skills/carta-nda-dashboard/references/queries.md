@@ -99,7 +99,8 @@ calc AS (
     expiry < CURRENT_DATE
       AND (confidential_until IS NULL OR confidential_until >= CURRENT_DATE) AS still_confidential,
     expiry >= CURRENT_DATE AND expiry < DATEADD(month, 24, CURRENT_DATE) AS expiring_soon,
-    NOT (COALESCE(nda_direction, '') ILIKE 'one%' AND disc_is_firm AND NOT recv_is_firm) AS binds_firm,
+    COALESCE(nda_direction, '') ILIKE 'one%' AS one_way,
+    NOT (one_way AND disc_is_firm AND NOT recv_is_firm) AS binds_firm,
     CASE
       WHEN non_solicitation_unit ILIKE 'year%'  THEN non_solicitation_num * 12
       WHEN non_solicitation_unit ILIKE 'month%' THEN non_solicitation_num
@@ -142,6 +143,12 @@ calc AS (
       GREATEST(IFF(non_solicitation_in_force, non_solicitation_until, '1900-01-01'::date),
                IFF(contact_restrictions_in_force OR non_circumvention_in_force, expiry, '1900-01-01'::date),
                IFF(standstill_in_force, standstill_until, '1900-01-01'::date))) AS restricted_until,
+    CASE
+      WHEN COALESCE(nda_direction, '') = '' OR NOT (disc_is_firm OR recv_is_firm) THEN 'Not clear'
+      WHEN NOT binds_firm THEN 'Counterparty'
+      WHEN one_way AND recv_is_firm AND NOT disc_is_firm THEN 'Your firm'
+      ELSE 'Both'
+    END AS confidentiality_bound,
     CASE
       WHEN gl ILIKE '%delaware%'                                              THEN 'Delaware (US)'
       WHEN REGEXP_LIKE(gl, '.*new ?y? ?ork.*')                                THEN 'New York (US)'
@@ -206,7 +213,7 @@ expiring AS (
 expired AS (
   SELECT counterparty AS COUNTERPARTY, firm_entity AS FIRM_ENTITY, deal AS DEAL_NAME,
     purpose AS PURPOSE, expiry AS EXPIRY, survival_text AS SURVIVAL_TEXT,
-    confidential_until AS CONFIDENTIAL_UNTIL
+    confidential_until AS CONFIDENTIAL_UNTIL, confidentiality_bound AS BOUND
   FROM calc
   WHERE still_confidential
   ORDER BY confidential_until NULLS LAST, expiry
@@ -244,7 +251,7 @@ UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('jurisdictions', JURISDICTION, 
 UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('expiring', COUNTERPARTY, FIRM_ENTITY, DEAL_NAME, PURPOSE,
   START_DATE, TERM_TEXT, TERM_MONTHS, EXPIRY), '|') FROM expiring
 UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('expired', COUNTERPARTY, FIRM_ENTITY, DEAL_NAME, PURPOSE,
-  EXPIRY, SURVIVAL_TEXT, CONFIDENTIAL_UNTIL), '|') FROM expired
+  EXPIRY, SURVIVAL_TEXT, CONFIDENTIAL_UNTIL, BOUND), '|') FROM expired
 UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('restrictions', COUNTERPARTY, RESTRICTIONS, BINDING_UNTIL,
   ESTIMATED, DEALS, NDA_COUNT), '|') FROM restrictions
 UNION ALL SELECT ARRAY_TO_STRING(ARRAY_CONSTRUCT('counterparties', COUNTERPARTY, NDA_COUNT, GOV_LAW, DEALS), '|')
@@ -273,7 +280,8 @@ items still sees deals when its NDAs name one; with neither, the dashboard hides
 - **expired** — NDAs whose term has ended but whose confidentiality duty still runs for the stated
   survival period. An empty `CONFIDENTIAL_UNTIL` has two meanings, told apart by `SURVIVAL_TEXT`:
   blank means the NDA states no survival period (indefinite or not captured); text without a date
-  means a period the query could not turn into months, so the NDA must be read.
+  means a period the query could not turn into months, so the NDA must be read. `BOUND` says who
+  still owes the duty (`nda_data_model.md` → Survival).
 - **restrictions** — one row per counterparty with a restriction in force that binds the firm. The
   labels are the long form the Restriction filter offers.
 - **counterparties** — every counterparty. `MODE` picks each one's most common governing law, so

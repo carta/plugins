@@ -131,6 +131,10 @@ NDA ends, so an expired NDA still binds until `confidential_until = expiry + sur
 (`still_confidential`). Blank survival text means the NDA states no period: indefinite or not
 captured, shown as "Not stated". Text that cannot be turned into months leaves the date null and
 is shown as "See NDA". Units convert like the term's: year, month, week, day.
+Who still owes the duty (`confidentiality_bound`) follows the NDA's direction: `Counterparty` when
+the firm only disclosed under a one-way NDA, `Your firm` when it only received, `Both` for a mutual
+NDA or when the firm is on both sides. `Not clear` when no direction was captured or neither party is recognized as the firm: the
+page tells the reader to treat the firm as bound and check the NDA.
 
 ## Governing law
 

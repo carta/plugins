@@ -24,7 +24,7 @@ FIELDS = {
     "expiring": ["COUNTERPARTY", "FIRM_ENTITY", "DEAL_NAME", "PURPOSE", "START_DATE", "TERM_TEXT",
                  "TERM_MONTHS", "EXPIRY"],
     "expired": ["COUNTERPARTY", "FIRM_ENTITY", "DEAL_NAME", "PURPOSE", "EXPIRY", "SURVIVAL_TEXT",
-                "CONFIDENTIAL_UNTIL"],
+                "CONFIDENTIAL_UNTIL", "BOUND"],
     "restrictions": ["COUNTERPARTY", "RESTRICTIONS", "BINDING_UNTIL", "ESTIMATED", "DEALS", "NDA_COUNT"],
     "counterparties": ["COUNTERPARTY", "NDA_COUNT", "GOV_LAW", "DEALS"],
 }
@@ -200,6 +200,7 @@ def main() -> None:
             "purpose": _short_purpose(r.get("PURPOSE")),
             "expiry": _date10(r.get("EXPIRY")),
             "survival": _str(r.get("SURVIVAL_TEXT")),
+            "bound": _str(r.get("BOUND")),
             "confidentialUntil": _date10(r.get("CONFIDENTIAL_UNTIL")),
         })
     expired.sort(key=lambda x: (x["confidentialUntil"] == "", x["confidentialUntil"], x["counterparty"]))
