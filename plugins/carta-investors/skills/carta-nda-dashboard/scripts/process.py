@@ -69,10 +69,12 @@ def load(path: str) -> Dict[str, List[Dict[str, str]]]:
         if len(values) != len(FIELDS[name]) + 1:
             fail("a %s line has %d columns, not %d: %s" % (name, len(values) - 1, len(FIELDS[name]), line[:200]))
         datasets[name].append(dict(zip(FIELDS[name], values[1:])))
-    total = re.match(r"total_rows:\s*(\d+)", header)
+    # The header writes the count with thousands separators: `total_rows: 1,215`.
+    total = re.match(r"total_rows:\s*([\d,]+)", header)
     found = sum(len(rows) for rows in datasets.values())
-    if total and found != int(total.group(1)):
-        fail("the saved result holds %d of the query's %s rows" % (found, total.group(1)))
+    expected = int(total.group(1).replace(",", "")) if total else None
+    if expected is not None and found != expected:
+        fail("the saved result holds %d of the query's %d rows" % (found, expected))
     if len(datasets["kpi"]) != 1:
         fail("the saved result has no kpi line")
     return datasets

@@ -58,8 +58,7 @@ nda AS (
     COALESCE(r.attributes:information_barriers:present:value::boolean, FALSE)             AS information_barriers
   FROM FUND_ADMIN.DOCUMENT_AI_RECORD r
   WHERE r.document_type = 'nda'
-    AND (r.document_id IN (SELECT document_id FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM)
-         OR NOT EXISTS (SELECT 1 FROM FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM))
+    AND (NOT EXISTS (SELECT 1 FROM wi) OR r.document_id IN (SELECT document_id FROM wi))
   QUALIFY ROW_NUMBER() OVER (
     PARTITION BY COALESCE(r.attributes:metadata:disclosing_party:name:value::string,'')
       ||'|'||COALESCE(r.attributes:metadata:receiving_party:name:value::string,'')
