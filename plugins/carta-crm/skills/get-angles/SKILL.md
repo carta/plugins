@@ -19,7 +19,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.26</carta-plugin>
+<carta-plugin>carta-crm:1.20.27</carta-plugin>
 
 ## Overview
 
@@ -99,15 +99,22 @@ the user about the message.
 
 ### With a view
 
-The user sees the routes. Do not list them again. Write two or three sentences from `bestWayIn`:
+The user sees every route. Write a short answer of at most three short paragraphs from
+`bestWayIn`. Give each person's full name once; after that, use the first name or a pronoun.
+A history line from "Our own history comes first" stays the first line, unless it names the
+direct hit, as below.
 
-- **Who to talk to.** When `bestWayIn.reaches` is absent, `bestWayIn.introducer` works at the
-  target now: say to talk to that person. Otherwise say to ask `introducer` for an introduction
-  to `reaches`.
-- **Why.** One short sentence from `bestWayIn.why`.
-- **The route score and band.** Give `bestWayIn.routeScore` out of 5, and the band from
-  `bestWayIn.routeBand` as the word in the table below. Take the band from the server. Never
-  work it out from the score.
+1. **The direct hit leads.** A direct hit is a person at the target we can talk to now:
+   `bestWayIn.introducer` when `bestWayIn.reaches` is absent, or when the response says the
+   introducer works at the target. Open with who they are and why they matter, then say that is
+   the way in. When our own history names the same person, fold it into that sentence ("<Person>
+   works at <Company>, and <colleague> met them there on <date>."). When there is no direct
+   hit, open with the best route. Never invent a direct hit: take it only from the response.
+2. **At most two routes, each with band and score.** When `bestWayIn.reaches` is present, say
+   to ask `introducer` for an introduction to `reaches`, with the band and `routeScore` out of 5
+   in brackets: "(Strong, 4.3)". Add one backup route only when `bestWayIn.next` is present: it has the shape of
+   `bestWayIn`, with its own band and score. Add no backup when it is absent. Never pick a backup from `paths[]`. Take the band from the server. Never work it out from the score. Say the word from the table below.
+3. **One offer, last.** End with one offer: draft the note to the person to contact.
 
 | `routeBand` | Say |
 |---|---|
@@ -115,11 +122,20 @@ The user sees the routes. Do not list them again. Write two or three sentences f
 | `fair` | Medium |
 | `strong` | Strong |
 
-Mention `bestWayIn.next` in one clause only when it is present.
+Never cite how many people an introducer knows, or any other mutual count. Never say the
+routes are in the view, and never list the routes again. Say each route once, in one sentence.
+
+Example, for a direct hit that also reaches a decision maker:
+
+> Morgan Winter works at Ziegler, and Zachary Bair met them there on 22 October. That is your way in.
+>
+> To reach the CEO, Dan Hermann, ask Morgan for an intro (Strong, 4.3). Backup: Jenny Poth can reach Neil Borg, Head of Healthcare M&A (Strong, 4.0).
+>
+> Want me to draft the note to Morgan?
 
 ### Without a view
 
-Use the same three parts, from `bestWayIn` only. The skill never names a route the server did
+Use the same three parts (direct hit, at most two routes, one offer). The skill never names a route the server did
 not pick, so it does not choose one from `paths[]`.
 
 ### When there is no best way in
