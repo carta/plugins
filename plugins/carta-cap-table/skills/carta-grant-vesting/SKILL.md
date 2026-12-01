@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.12</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -141,7 +141,7 @@ Otherwise, pick the list command based on grant type and search:
 read_tool({"name": "<list tool>", "arguments": {"corporation_id": corporation_id, "search": "<holder name>", "detail": "minimal"}})
 ```
 
-If multiple grants are returned, ask the user which one, or pick the most relevant based on context.
+Unless the user asked about all or several grants (the next branch), if several grants are returned and the user's words name none of them, ask *"Which <grant type> do you want?"* with `AskUserQuestion`: the first 4 grants in the list as options, each with its label, holder and quantity (the user can type another grant's label or holder). Never ask it in text. Read the picked grant, or the listed grant the typed answer names, in Step 2. If the user dismisses the question, stop and ask them to name the grant. Pick one yourself only when the user's words name it.
 
 #### Branch — "All grants" / multiple grants
 

@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.12</carta-plugin>
 
 # Manage securities
 
@@ -84,8 +84,9 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Reject an exercise request | `cap_table__compute__reject_exercise_request_preview` |
 
 The inputs of the transfer, buyback, exercise and exercise request previews are in
-[references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). The inputs of
-the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
+[references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). Read it also
+for a forfeiture, before you answer: a forfeiture is a buyback or a cancel, and you ask which one
+in one `AskUserQuestion`. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
 
 Run only the actions in this table. An edit can add signed files to one security, as
 [change-flow.md § Documents](references/change-flow.md#documents) says. Any other document change,
@@ -325,7 +326,7 @@ security, and show one table in the chat.
    options **"Apply"** (first) and **"Not now"**. When it is the first question
    of several changes, the split sentence of [§ Several changes](#several-changes) comes first
    and the approval after it, never the other way round: *"These are two changes, an edit of
-   certificate PA-24 and an edit of option grant ES-220. I'll apply them one at a time, starting
+   certificate PA-24 and a cancel of option grant ES-220. I'll apply them one at a time, starting
    with PA-24. Apply this change on Meetly (revision 1)?"*
    In the Apply option's
    `preview`, put the one line of step 5 while the Change page app shows the edit's thread (the
