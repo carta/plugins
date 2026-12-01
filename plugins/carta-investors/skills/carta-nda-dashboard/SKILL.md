@@ -9,7 +9,9 @@ description: >-
   NDAs, or for a portfolio view of which NDAs expire soon, who we can't solicit or contact right
   now, our most common NDA counterparties, governing law across our NDAs, or how often
   non-solicit, standstill or other provisions appear. Do NOT use to review or redline a single
-  NDA, or to find and cite one clause in an NDA's text.
+  NDA, or to find and cite one clause in an NDA's text. Do NOT use for Carta Law matters (matters
+  opened in a period, deal teams, originators, turnaround, matter status): those are not in the NDAs'
+  extracted terms, so search the Carta tools for the matters command (`law:list:matters`) and use it directly.
 version: 1.0.0
 model: inherit
 allowed-tools:
@@ -45,7 +47,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.71.16</carta-plugin>
+<carta-plugin>carta-investors:7.71.17</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -178,6 +180,11 @@ question the user asked. The page is a snapshot; ask again to refresh it.
 
 ## Notes
 
+- This dashboard reads terms extracted from uploaded NDAs. It does not read Carta Law matters: a question about
+  matters opened in a period, deal teams, originators, turnaround or matter status is a different kind of record. Search the
+  Carta tools for the matters command (`law:list:matters`) and answer from it.
+- An empty result from one source never shows the data is missing. If a query returns no rows, search the Carta tools
+  for another source before telling the user a record does not exist; say so only after that search comes back empty.
 - Never show SQL, ids, table names, or the words "Snowflake", "DWH" or "warehouse" in chat.
 - Expiry is best effort: only NDAs with both a start date (effective date, else signing date) and a term have one. Say so when
   you quote an expiry count, and never call an "Unknown / perpetual" restriction lapsed.
