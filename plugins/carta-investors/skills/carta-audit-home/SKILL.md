@@ -37,7 +37,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.71.11</carta-plugin>
+<carta-plugin>carta-investors:7.71.12</carta-plugin>
 
 # Carta Audit Home — build, rebuild, open
 

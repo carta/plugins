@@ -299,7 +299,11 @@ Exit `0` (it prints `[serve] manco-reporting at <url>`) means our server,
 for this data dir, still serving, and the browser is now open on it.
 **Reuse it** — skip the launch, write `pk` to `<dashboard_dir>/.user-id` per
 `${CLAUDE_PLUGIN_ROOT}/references/launch-user-id.md` (Reusing a running
-server), emit that printed URL, and go to Step 6. Exit `3` means nothing of
+server), emit that printed URL, and go to Step 6. A `[serve] WARNING: this
+dashboard is running carta-investors v…` line alongside it means the reused
+server is on an older build than what's on disk — relay that line to the
+user verbatim, next to the URL; it's informational, nothing to act on here
+(reuse never picks up a newer build, only a fresh launch does). Exit `3` means nothing of
 ours is up: go to 5b.
 
 This matters more than it looks. Treating an occupied port as "find
@@ -360,7 +364,11 @@ returns as soon as that port frees up.
 take the `[serve] manco-reporting at <url>` line from `serve.log`. It
 carries the port actually bound and the token actually in use, which is
 the only pair guaranteed to be right — composing one from what we intended
-is how a user ends up with a URL that 403s or points at a dead port.
+is how a user ends up with a URL that 403s or points at a dead port. A
+`[serve] WARNING: this dashboard is running carta-investors v…` line in the
+same log means this fresh launch is itself on an older build than what's
+already on disk (this skill's own plugin hasn't been synced + reloaded yet)
+— relay it to the user the same way Step 5a does.
 
 Emit exactly one URL for the user as message text, never only inside a tool's output. Put it
 at the start of the message that makes the next tool call (Step 6's menu, or a later step's

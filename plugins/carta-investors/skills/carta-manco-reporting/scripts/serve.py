@@ -70,6 +70,7 @@ from urllib.request import ProxyHandler, build_opener
 import chat_session
 import manco_paths
 import own_sync
+import plugin_freshness
 import preflight_claude
 import report_store
 import share_bridge
@@ -1234,6 +1235,14 @@ def reopen(data_dir, no_open):
         print("[serve] not running for %s" % data_dir, flush=True)
         return 3
     _announce(url)
+    # Checked against the build the running server actually recorded at its own
+    # launch, not this --reopen process's own $CLAUDE_PLUGIN_ROOT — reuse never
+    # re-launches, so it's the only build that matters here.
+    root = plugin_freshness.recorded_plugin_root(data_dir)
+    if root:
+        stale = plugin_freshness.stale_notice(plugin_root=root)
+        if stale:
+            print(stale, flush=True)
     _maybe_open_browser(url, no_open)
     return 0
 
@@ -1350,6 +1359,14 @@ def main():
     port = httpd.server_address[1]
     if not on_fallback:
         port_file.write_text(str(port))
+        # Paired with .port: a later --reopen, which never relaunches and so never
+        # re-resolves its own $CLAUDE_PLUGIN_ROOT, reads this to check the build of
+        # the server .port actually names. Written only here, alongside .port, so
+        # the two never drift apart: when the preferred port is already taken (an
+        # old daemon still alive, or Step 5b run without 5a first), on_fallback is
+        # true, .port is deliberately left alone naming that old daemon, and this
+        # launch's own (different) build must not be recorded as the one it runs.
+        plugin_freshness.record_running_plugin_root(DATA_DIR)
     token_file.write_text(TOKEN)
     try:
         os.chmod(token_file, 0o600)
@@ -1366,6 +1383,9 @@ def main():
     if not (WEB_DIR / "vendor" / "mcp-ui-tracker.global.js").exists():
         print("[serve] WARNING: vendor/mcp-ui-tracker.global.js missing — no telemetry will be sent", flush=True)
     print("[serve] src-dir:  %s%s" % (SRC_DIR, "" if SRC_DIR.exists() else "  (missing)"), flush=True)
+    stale = plugin_freshness.stale_notice()
+    if stale:
+        print(stale, flush=True)
     print("[serve] idle-timeout: %s" % ("disabled" if idle_timeout <= 0 else "%ds" % idle_timeout), flush=True)
 
     _maybe_open_browser(url, args.no_open)
