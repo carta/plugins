@@ -5,9 +5,10 @@ hold the company: the same post as **Post to SOI** on the valuation's
 page. Posting doesn't finalize. An In review valuation posts and stays In
 review, and a Final one posts as it is.
 
-This file covers the readiness check, moving a Draft to In review, and
-matching each holding to the Fund Admin asset class it posts to (Steps
-0–3).
+Steps 0–3 check the valuation can post, move a Draft to In review, and
+match each holding to the Fund Admin asset class it posts to. Steps 4–7
+draft the post, show the user what it changes, and publish it on their
+yes.
 
 ## Prerequisites
 
@@ -15,7 +16,7 @@ From the orchestrator (Step 2.5a):
 - `valuation_id`, `project_id`, `candidate_id`.
 - The `list:projects` response for the company: Step 0 names a live
   sibling version from it.
-- The `get:valuation` response: Step 3 shows amounts in its
+- The `get:valuation` response: Steps 3 and 5 show amounts in its
   `currencyCode`.
 - The company name, valuation date and candidate name, for messaging.
 
@@ -27,7 +28,8 @@ If any are missing, ask the user to pick a valuation first.
 
 Call `get:configuration` once, at the start of the post (SKILL.md § When
 to call `get:configuration`). Never call it again in the same post, even
-after a later step fails:
+after a later step fails, except once after a 404 (**Read the setup
+again**):
 
 ```json
 read_tool({"name": "portfolio_valuations__get__configuration",
@@ -153,13 +155,15 @@ It returns `holdings`, one per holding the valuation posts, and
 `options`, the Fund Admin asset classes they can map to. A holding with
 an `asset_class_id` maps through its share class link and needs no pick.
 
-- **Every holding has an `asset_class_id`**: nothing to match. Step 3
-  is done, with no picks and no skips.
+- **Every holding has an `asset_class_id`**: nothing to match. Go on to
+  Step 4 in the same turn, with no picks and no skips.
 - **Some have none**: Step 3.
-- **The call fails**: say plainly why posting stopped, using the error's
-  explanation (a company not linked to the firm's general ledger in Fund
-  Admin, say), and that nothing was posted. Don't retry, and don't call
-  `get:configuration` again. Offer the valuation's page and stop.
+- **A 404**: **Read the setup again** (**Errors**).
+- **Any other failure**: say plainly why posting stopped, using the
+  error's explanation (a company not linked to the firm's general ledger
+  in Fund Admin, say), and that nothing was posted. Don't retry, and
+  don't call `get:configuration` again. Offer the valuation's page and
+  stop.
 
 ## Step 3: Match the unlinked holdings
 
@@ -171,7 +175,9 @@ read_tool({"name": "portfolio_valuations__get__soi_match_holdings",
 ```
 
 A row belongs to the holding whose `kind` and `external_id` match the
-row's `kind` and `externalId`. Holdings that already have an
+row's `kind` and `externalId`. `external_id` is a number and `externalId`
+the same id as a string (`156` and `"156"`), so compare their values.
+Holdings that already have an
 `asset_class_id` aren't shown.
 
 For each holding with no `asset_class_id`, show its row and its choices:
@@ -219,25 +225,213 @@ Hold the answers as:
 
 Never both pick and skip one holding. If the user skips every unlinked
 holding and no holding has an `asset_class_id`, there is nothing to post:
-say so and stop.
+say so and stop. Otherwise, once every unlinked holding has an answer,
+go on to Step 4 in the same turn.
 
-## After Step 3
+## Step 4: Draft the post (silent)
 
-That is as far as the post goes from here. Nothing above saves the picks
-or skips: they live only in this conversation. Drafting, reviewing and
-publishing the post to the SOI happen on the valuation's page, where its
-Match step asks the same questions, so hand the user their answers to
-enter there:
+Draft the event Fund Admin will post, from the valuation's holdings and
+the Step 3 answers. Drafting posts nothing to the general ledger, and
+drafting again for the same valuation replaces the draft:
 
-> "**{candidate name}** is {In review / Final} and can post. Finish with
-> **Post to SOI** on the valuation's page; in its Match step choose:
-> {holding name} → {asset class name}, …, skip {holding name}."
+```json
+call_tool({
+  "name": "portfolio_valuations__create__valuation_event",
+  "arguments": {
+    "firm_uuid": "<firmUuid>",
+    "valuation_id": <valuation_id>,
+    "mappings": [{"kind": "<kind>", "external_id": <external_id>, "asset_class_id": "<asset_class_id>"}],
+    "skipped_holdings": [{"kind": "<kind>", "external_id": <external_id>}]
+  }
+})
+```
 
-List every pick and every skip, by name. If Step 2 found every holding
-linked (no picks, no skips), say only:
+Send every pick in `mappings` and every skip in `skipped_holdings`, both
+empty when Step 2 found every holding linked, each `external_id` as the
+number `get:holding_mappings` returned. Fund Admin reads the
+amounts from the valuation, so send none.
 
-> "**{candidate name}** is ready to post: it's {In review / Final}.
-> Finish the post with **Post to SOI** on the valuation's page in Carta."
+Hold `valuation_event_id` for Step 5, and `skipped_funds`: funds holding
+the company that the post leaves out (`ONBOARDING` or `LIQUIDATED`).
 
-Then offer to take them there (SKILL.md **Page navigation → After an
-action, offer instead of moving**) and return control.
+The draft gets no saved-values summary of its own (SKILL.md **Writes →
+A post's draft and report**). If the call fails, see **Errors**.
+
+## Step 5: Review the post
+
+```json
+read_tool({"name": "portfolio_valuations__get__valuation_event",
+           "arguments": {"firm_uuid": "<firmUuid>", "valuation_event_id": "<valuation_event_id>"}})
+```
+
+Stop before showing anything if the event can't post as it stands:
+
+- **`locked_funds` is not empty**: a closed period blocks the post for
+  every fund. Say nothing was posted, name each fund with its lock date,
+  and that Fund Admin has to reopen the period first. Stop.
+- **`reviewable` is false**: say why, from `not_reviewable_reason`, and
+  that nothing was posted. Stop.
+
+Otherwise show what posting will change, in the valuation's currency
+(Step 3's rule; amounts are decimal strings, to two places):
+
+> **Posting {candidate name} to the SOI**
+>
+> | Fund | Holding | Value now | Value it posts | Gain / loss |
+> |---|---|---|---|---|
+> | {fund_name} | {asset_name} | {previous_value} | {value} | {gain_loss} |
+>
+> **{holding_count} holdings: {total_previous_value} → {total_value}**
+
+- One row per `holdings` entry; a null value is `—`. When `holding_count`
+  is larger than the rows listed, say how many aren't listed.
+- With `total_previous_value` or `total_value` null, say some holdings
+  have no value, so there's no total, in place of the totals line.
+- List each of `warnings` under the table, in Fund Admin's words.
+- Name each fund in `skipped_funds` as left out of the post, with why:
+  still onboarding in Fund Admin, or liquidated.
+- Name each holding the user skipped as left out of the post.
+
+Then ask:
+
+> **Post this to the SOI?** It writes journals on every fund holding the
+> company and can't be undone from here.
+> 1. **Post it** — render the report and post.
+> 2. **Change a pick or skip** _(only if Step 3 asked for any)_
+> 3. **Cancel** — nothing is posted.
+
+Wait for the reply. Only an explicit yes here posts (SKILL.md **Writes →
+Exceptions**): the user's first "post it to the SOI" is the request, not
+the confirmation.
+
+- **Post it**: Step 6.
+- **Change a pick or skip**: ask Step 3's question again for the
+  holdings the user names, then Step 4 with the new answers.
+- **Cancel**, or anything else: say nothing was posted and return
+  control. The draft posts nothing and the next post replaces it.
+
+## Step 6: Render the report (silent)
+
+Publishing attaches the valuation's report to each holding's update.
+Rendering can take a few minutes, so tell the user it's under way first:
+
+```json
+call_tool({"name": "portfolio_valuations__create__report",
+           "arguments": {"valuation_id": <valuation_id>}})
+```
+
+Hold `url`. The report gets no saved-values summary of its own (SKILL.md
+**Writes → A post's draft and report**).
+
+## Step 7: Draft again, read again, then publish
+
+In review is editable, so the valuation can change after Step 4 (on its
+page, say), and Fund Admin publishes whatever event is pending, as it was
+last drafted. Draft again right before publishing, so what the user
+confirms is what the valuation says now:
+
+1. Step 4's call again, with the same picks and skips. Take the
+   `valuation_event_id` it returns.
+2. Step 5's read with it.
+3. Compare it with what the user said yes to in Step 5: each holding's
+   `value`, `holding_count` and the totals. **If anything differs**, say
+   the valuation changed since they reviewed it, show Step 5's table
+   from this read, and ask Step 5's question again. Don't publish on the
+   earlier yes; on a new one, Step 7 again from item 1, keeping Step 6's
+   report. The same stops apply: `locked_funds` or `reviewable` false stop
+   the post.
+4. **If nothing differs**, publish:
+
+```json
+call_tool({
+  "name": "portfolio_valuations__mutate__publish_valuation_event",
+  "arguments": {
+    "firm_uuid": "<firmUuid>",
+    "corporation_uuid": "<corporationUuid>",
+    "valuation_id": <valuation_id>,
+    "document_url": "<url>",
+    "company_name": "<company_name>",
+    "holding_count": <holding_count>,
+    "total_previous_value": "<total_previous_value>",
+    "total_value": "<total_value>"
+  }
+})
+```
+
+Copy `company_name`, `holding_count`, `total_previous_value` and
+`total_value` from the read in item 2, `null` where it gives null. Fund
+Admin never receives them: Carta may show them to the user in a
+confirmation of its own before it posts. If the user declines that
+confirmation, nothing was posted: say so and return control.
+
+Posting can take close to a minute. If the call times out, or fails with
+no refusal, call it once more: an event that already posted answers that
+it did. Never call it a third time. If the second call also times out or
+fails with no refusal, say the post may have gone through but Carta
+couldn't confirm it, and offer the valuation's page to check. Don't say
+nothing was posted. Any refusal: see **Errors**.
+
+### After the post
+
+Posting is done, and Fund Admin marks the valuation posted to the SOI
+itself. Say what posted, from the item 2 read:
+
+> "Posted **{candidate name}** to the SOI: {holding_count} holdings,
+> {total_previous_value} → {total_value}, with the valuation report
+> attached."
+
+Then, by its status:
+
+- **In review**: "It's posted but not finalized, so it stays In review
+  and editable, and its marks stay off the dashboard until it's
+  finalized."
+- **Final**: nothing more; it was already finalized.
+
+Don't offer to finalize: posting and finalizing are separate on purpose,
+so a valuation can post, take auditor feedback, then finalize. Finalize
+only when the user asks (`references/dive-in/ship.md`).
+
+Offer no way back: posting can't be undone from here (SKILL.md
+**Writes**). Then refresh the page and end the turn with the offer to
+open the valuation (SKILL.md **Writes**).
+
+## Errors
+
+Every refusal below, except a 409 saying the event already posted, means
+nothing was posted: say so. Tell the user why in plain words, without the
+error code or field names, and don't retry a call unless its row says
+to.
+
+| Step | The call answers | Do |
+|---|---|---|
+| 2, 4 or 7 | 404: the firm has no valuation it may post, or posting through Carta isn't on | **Read the setup again**, below. |
+| 4 | 400 refusing a pick or a skip of a holding | Ask Step 3's question again for that holding alone, then Step 4 again. |
+| 4 | 400: funds still onboarding in Fund Admin | Name the funds: nothing can post until Fund Admin finishes onboarding them. Stop. |
+| 4 | 400: the company isn't linked to the firm's general ledger | Fund Admin has to link the company to one issuer in the firm's general ledger. Stop. |
+| 4 | any other 400 | Fund Admin has to fix it: give its explanation. Stop. |
+| 4 or 7 | 403 | The user needs the investment transactions permission on every fund that holds the company; a firm admin can grant it in Fund Admin. Stop. |
+| 5 | 404: no pending event with that id | Draft again (Step 4) once and read the new id. If that fails too, stop. |
+| 6 | any failure | The report couldn't be rendered, so the post stopped before publishing. Offer the valuation's page. Stop. |
+| 7 | 400: the version is a Draft | It was moved back to Draft since Step 0. Step 1's call, then Step 7 from item 1. |
+| 7 | 400: another version is live, or any other reason it can't post | Step 0's message for that reason (0B, 0C or 0D). Stop. |
+| 7 | 400: a closed period | Name the funds and lock dates; Fund Admin has to reopen the period. Stop. |
+| 7 | 409: already posted | On the retry after a timeout, the first call posted: **After the post**. Otherwise the pending event was already posted; say so, and post again only if the user asks for a new post, which starts at Step 0. |
+| 7 | 409: several valuation events | Carta support has to fix the valuation's events. Stop. |
+
+### Read the setup again
+
+A 404 from Steps 2, 4 or 7 means Fund Admin couldn't reach the
+valuation for this firm, or posting through Carta was turned off since
+Step 0. Call `get:configuration` once more, the only time in a post it
+is called twice, and take Step 0's table from the new response:
+
+- **A row that stops**: its message. Stop.
+- **`DRAFT`**: the version went back to Draft. Step 1's call, then run
+  the failed step once more.
+- **No stop, and `firmUuid` or `corporationUuid` changed**: run the
+  failed step once more with the new ones.
+- **No stop, and the same ids**: say posting stopped and nothing was
+  posted, offer the valuation's page, and stop.
+
+Never read the setup more than once in a post: a 404 after a retry
+from here stops the post, and nothing was posted: say so.

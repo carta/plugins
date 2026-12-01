@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.71.13</carta-plugin>
+<carta-plugin>carta-investors:7.71.15</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -485,7 +485,8 @@ it in exactly two flows, once per valuation:
   the later steps take (`firmUuid`, `corporationUuid`,
   `valuationDate`). Don't call it again later in the same post: Fund
   Admin checks again when it publishes, which covers a read gone
-  stale.
+  stale. The one exception is a 404 from Fund Admin later in the post,
+  which reads it once more (`post-to-soi.md` **Read the setup again**).
 
 Never call it anywhere else: not for a recap, a question or the
 checklist, not ahead of time on the chance the user allocates or posts,
@@ -506,13 +507,18 @@ gave is not.
 **After every write, show the user what was saved** so they can check
 it without being interrupted first. One row or line per changed field:
 `{Field} — {full previous value, or "—" if new} → {full saved value}`,
-then, **unless the write was a finalize or a delete**, one line saying
-how to change it back ("Say the word and I'll put the 60/40 split
-back."). Those two can't be undone, so offering a way back would promise
-something that isn't there — and the call it leads to, `FINAL` → `DRAFT`,
-answers 400.
+then, **unless the write was a finalize, a delete or a post to the
+SOI**, one line saying how to change it back ("Say the word and I'll put
+the 60/40 split back."). Those three can't be undone, so offering a way
+back would promise something that isn't there — and for a finalize the
+call it leads to, `FINAL` → `DRAFT`, answers 400.
 Build it from the write's response (or a re-fetch), not from what you
 sent. If the user spots a mistake, fix it with another write.
+
+**A post's draft and report** (`create:valuation_event` and
+`create:report` in `references/dive-in/post-to-soi.md`) are steps of the
+post, not values the user saved: they get no summary of their own. The
+post's summary comes after the publish.
 
 **Then call `refresh_page`** straight after each successful write, per
 `references/dashboard-view.md` **Refresh it after a change**.
@@ -549,19 +555,22 @@ is and handle the reply.
 never `130.1M`** — because rounding hides the extra zero or misplaced
 decimal the user is checking for. Abbreviations are fine everywhere else.
 
-### Exceptions: finalize and delete always need an explicit yes
+### Exceptions: finalize, delete and post always need an explicit yes
 
-Two writes can't be undone, so they are the only ones that wait for
+Three writes can't be undone, so they are the only ones that wait for
 the user:
 
 - **Finalizing a valuation** (status → FINAL) — `references/dive-in/ship.md`
   Step 3.
 - **Deleting a valuation** — `references/dive-in/ship.md`
   **Delete a valuation**.
+- **Posting a valuation to the SOI** (`mutate:publish_valuation_event`) —
+  `references/dive-in/post-to-soi.md` Step 5. It writes journals on
+  every fund holding the company.
 
-For these two, say what will happen, ask, and call the write only on an
-explicit yes. An earlier "finalize it" or "delete it" is the request,
-not the confirmation.
+For these three, say what will happen, ask, and call the write only on an
+explicit yes. An earlier "finalize it", "delete it" or "post it to the
+SOI" is the request, not the confirmation.
 
 ### Why saving a valuation input needs no confirm
 
@@ -584,8 +593,8 @@ Step 3.4).
 It is also why the saved-values summary in **Writes** ends with the way
 back for a write that a later save can reverse: an action that reports
 the new value but not how to undo it is not Informative, it is
-unannounced. Finalize and delete are the exceptions in both directions —
-they ask first, and they promise no way back.
+unannounced. Finalize, delete and a post to the SOI are the exceptions
+in both directions — they ask first, and they promise no way back.
 
 ---
 

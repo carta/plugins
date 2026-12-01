@@ -95,8 +95,8 @@ Then return control.
 
 ## Step 3: Finalize
 
-Finalize waits for an explicit yes (SKILL.md **Exceptions: finalize and
-delete always need an explicit yes**) — ask even if they said "finalize
+Finalize waits for an explicit yes (SKILL.md **Exceptions: finalize,
+delete and post always need an explicit yes**) — ask even if they said "finalize
 it" or "ship it". Write the values out in full:
 
 > "Finalizing **{candidate name}** on **{company name}**'s
