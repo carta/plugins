@@ -103,9 +103,18 @@ fields](#review-only-fields-option-grant--never-sent-to-the-mutate)).
 ### Board approval resolution
 
 A board approval date the files or prompt give: `needs_board_approval = false` and that date.
-With none, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) decides:
-`field_spec` requires `board_approval_date` → `needs_board_approval = false` and the date is a
-gap; else `needs_board_approval = true` and **omit `board_approval_date` from the row entirely**
-(an empty string errors; a date contradicts pending).
+With none, and `field_spec` requires `board_approval_date`: `needs_board_approval = false` and
+the date is a gap. With none, and not required: before the save that builds the set, on every
+host, ask once for the set with one `AskUserQuestion`: "Has the board already approved these
+grants?", with the options `Yes, I'll type the approval date` and `Not yet`. Put it in the same
+`AskUserQuestion` as any other question before that save. It comes before the save because the
+answer decides the row's shape: a pending grant has no issue date.
+
+- A typed date: `needs_board_approval = false` and that date, with an `added_by_you` source.
+  `Yes` with no date: `needs_board_approval = false` and the date is a `needs_input` cell.
+- `Not yet`, or any other answer: `needs_board_approval = true` and **omit
+  `board_approval_date` from the row entirely** (an empty string errors; a date contradicts
+  pending). *What I drafted* says the grants wait for board approval in Carta, and offers once
+  to draft a board consent for them.
 
 Render the review's Board approval cell as `Pending — needs board approval` when `true`.

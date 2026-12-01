@@ -12,7 +12,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.9</carta-plugin>
 
 # issuance-import
 

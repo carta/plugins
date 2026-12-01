@@ -108,7 +108,9 @@ Once each:
    ([piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type)).
    No other field is a gap, except one the type's own reference names (a debt note's maturity
    date): with no given value, leave it out and Carta's default stands (when `field_spec` does not
-   require it, a grant with no board approval date waits for the board).
+   require it, an option grant with no board approval date is asked once before the save, as
+   [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
+   says).
    `field_spec` comes from the § 3 `issuance_init` call: make no
    `cap_table:get:issuable_field_manifest` call.
    The save's check finds missing required fields first, and the fields below only on a later
@@ -299,8 +301,8 @@ item on that cell, and a check warning is a `pick_one` with only `Keep <current 
 ### No card host
 
 Only where the card host rule of [§ 1](#1-tools) sends the run to the chat. Build first: the
-first question comes after [§ 5](#5-build-the-draft-set) saved the set and recorded its sources,
-never before the save. Then, in place of the card, one `AskUserQuestion` with the first 4 items,
+first item question comes after [§ 5](#5-build-the-draft-set) saved the set and recorded its
+sources, never before the save. Then, in place of the card, one `AskUserQuestion` with the first 4 items,
 one question each (up to 4 options each), and with more items, one more `AskUserQuestion` after
 its answers, also when the user left every answer open. Never ask one item per call, and never
 put two items in one question. A `type_value` item, a check error with no value to propose

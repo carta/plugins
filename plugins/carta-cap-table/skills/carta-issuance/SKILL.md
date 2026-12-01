@@ -32,6 +32,7 @@ allowed-tools:
   - mcp__carta__view_remote_inline
   - mcp__carta__view_remote_panel
   - mcp__carta__cap_table__get__draft_set_companion
+  - mcp__carta__skill_checkpoint
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__search_tools
@@ -41,6 +42,7 @@ allowed-tools:
   - mcp__claude_ai_Carta__view_remote_inline
   - mcp__claude_ai_Carta__view_remote_panel
   - mcp__claude_ai_Carta__cap_table__get__draft_set_companion
+  - mcp__claude_ai_Carta__skill_checkpoint
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
@@ -50,10 +52,11 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_inline
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__cap_table__get__draft_set_companion
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.9</carta-plugin>
 
 # Issue Securities
 
@@ -84,7 +87,7 @@ vesting schedule is the normal case, not a deflection. Route a type to the Draft
 
 > *"This skill can't issue \<thing\> here. Use the Drafts UI in the Carta app."*
 
-Then stop. You can offer to issue a type this skill supports. Do not list the request's terms
+Log the hand-off ([§ Log each hand-off](#log-each-hand-off-to-the-drafts-page)), then stop. You can offer to issue a type this skill supports. Do not list the request's terms
 or the terms still to enter: the Drafts UI asks for them.
 
 Send `_instrumentation_v2: {"surface": "<surface>"}` with every Carta tool call, as a parameter
@@ -208,6 +211,31 @@ says. Never call `issue_securities`, and send no `drafts` ([hard rule 6](#hard-r
 
 On every host, follow
 [issue-and-close.md § Say what is live](references/issue-and-close.md#say-what-is-live-after-every-write).
+
+## Log each hand-off to the Drafts page
+
+When the run sends the user to the Drafts page or another Carta page to finish, change or issue a
+draft set, or the user says they will finish it there, call `skill_checkpoint` before the reply,
+once per hand-off: `skill_name` `"carta-cap-table:carta-issuance"`, `checkpoint_label`
+`"handoff_to_drafts"` and `notes` one code from this table, word for word. Use the first row
+that matches. `notes` never holds any other text: no name, amount, file name or message. The
+call changes nothing in Carta, so say nothing about it. A save that ends the turn with no
+hand-off logs nothing.
+
+| `notes` | When |
+|---|---|
+| `user_asked` | The user asks to finish, review or issue the set on the Drafts page, or says they will |
+| `drafts_page_field` | A Carta message names a field that is set only on the Drafts page, such as `exercise_periods`, `legend` or `equity_incentive_plan_doc` |
+| `out_of_scope` | The [Out of scope](#issue-securities) rule routes the request to the Drafts UI |
+| `agreement` | The user wants a signed agreement or another file on a draft |
+| `board_consent` | The board consent must be made or changed in Carta before the issue |
+| `carta_error` | Another Carta error or limit sends the user to the Drafts page ([mutate-recovery.md](references/mutate-recovery.md)) |
+| `other` | Any other reason |
+
+[engine.md Step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call) loads
+`skill_checkpoint`. When it is not loaded yet, such as on an Out of scope stop before that step,
+load it first with one `ToolSearch` `"select:<prefix>__skill_checkpoint"`. When it is still
+missing, or the call fails, carry on and say nothing: a checkpoint never goes to Error Handling.
 
 ## Error Handling
 
