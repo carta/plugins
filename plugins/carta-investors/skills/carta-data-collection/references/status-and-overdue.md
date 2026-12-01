@@ -11,8 +11,7 @@ Steps 1 and 2.
 ```
 read_tool({"name": "data_collection__list__requests",
            "arguments": {"organization_pk": "<org_pk>",
-                         "include_requirements": false,
-                         "page_size": 200}})
+                         "include_requirements": false}})
 ```
 
 `include_requirements: false` cuts each row by about 75%. Ask for the requirements only when the
@@ -22,14 +21,17 @@ user wants to know *what* was asked for, not merely who has answered.
 period onward, on the firm's v1 cadence — so a quarterly firm sees about two quarters and nothing
 before them. Pass the period's first day when the user names a period; it filters
 greater-than-or-equal, so narrow to the exact period yourself from the returned `look_back_date`.
-Never present one window as everything the firm has ever sent.
+Never present one window as everything the firm has ever sent. The date is the period's start, not
+when the request was sent: to find requests by when they were sent, read from an early
+`look_back_date` and read `sent_date` (rows come newest sent first).
 
 **"All the requests I've sent" is a `look_back_date`, not the default.** Asking for everything and
 taking the default answers a different question than the one asked. Pass a date far enough back to
 cover what the user means, expect to page, and say which date you used — the answer is only as
 complete as that date, and a user who asked for all of them deserves to know where the floor is.
 
-If `has_more` is true, fetch the rest with `page` and `num_pages` before counting anything.
+If `has_more` is true, read the next page with `page` (about 50 rows come back by default) before
+counting anything.
 
 ### Resolve the names
 

@@ -124,13 +124,15 @@ If `has_more` is true the firm holds more than 200 companies: fetch the rest wit
 read_tool({"name": "data_collection__list__requests",
            "arguments": {"organization_pk": "<org_pk>",
                          "look_back_date": "<period start, YYYY-MM-DD>",
-                         "page_size": 200}})
+                         "page_size": 30}})
 ```
 
+Rows that carry their requirements are about 1k characters each, so 30 is what fits a page.
 `look_back_date` is the period's first day and filters greater-than-or-equal, so narrow to the
 exact period yourself using the returned `look_back_date`. Add `include_requirements: false` when
 the firm has many companies and you only need to know which requests exist — it cuts each row by
-about 75%.
+about 75%. If `has_more` is true, read the next page with `page` before deciding a company has no
+request.
 
 What to do with a company that already has a request for the period:
 

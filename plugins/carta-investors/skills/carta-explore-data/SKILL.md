@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.13</carta-plugin>
+<carta-plugin>carta-investors:7.71.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -335,6 +335,8 @@ Each semantic file's `## Presentation` section is the source of truth for its do
 - **Multiples** — `X.XXx` (e.g. MOIC, TVPI, DPI)
 - **Missing values** — show `—` rather than `0` or `null` to avoid implying a real zero
 - **Use Carta voice** — "your fund's NAV", "your portfolio", not "query results"
+- **State what the query returned, not why** — give no cause, reason or interpretation the rows do not carry: why a month has no entries, why a figure is negative, why two sources differ, what an account's entries "probably" are. For a missing or surprising result, state the fact ("no entries dated October or November") and stop, or offer the read that would explain it.
+- **Keep the source's name for a figure** — when two sources give different figures for the same thing, show both with their sources; never relabel one (for example, calling one source's cost a value).
 
 ## Terms
 

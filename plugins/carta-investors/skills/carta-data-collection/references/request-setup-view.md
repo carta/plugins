@@ -251,13 +251,18 @@ So the first thing you hear after opening the form is whatever the user types ne
 cannot see what they did in it. Three rules for that turn:
 
 1. **"I submitted", "done", "sent it", "I set it up" is true until a read says otherwise.**
-   Believe it, then verify: `data_collection__list__requests` for the firm, `include_requirements:
-   false`, and pick the rows whose `sent_date` is after the moment you opened the form. Report
+   Believe it, then verify: `data_collection__list__requests` for the firm with `include_requirements:
+   false`, `entity_id` when the form was opened for one company, and a `look_back_date` a full year
+   back: it filters on the reporting period's start, not on when the request was sent, so a request
+   sent today for an earlier period has an old date, and a recent date or the default window hides
+   it. Rows come newest `sent_date` first, so the first page holds what was just sent; pick those
+   whose `sent_date` is after the moment you opened the form. Report
    them — how many companies, which period, the due date — in the same shape as
    `references/send-request.md` Step 5's table, and offer the sent-requests link per
    `references/deep-link.md`. A schedule shows in `data_collection__list__schedules` instead, by
    its `created` time. If the read shows nothing new, say that a send did not reach Carta and
-   offer to open the form again; never say it before reading.
+   offer to open the form again; never say it before reading, and never on the strength of a read
+   with a later `look_back_date`: widen it first.
 2. **Never say that nothing was sent because no message arrived.** None is expected. That
    sentence, said to a user who has just seen "Requests sent", is the failure this section exists
    to prevent.

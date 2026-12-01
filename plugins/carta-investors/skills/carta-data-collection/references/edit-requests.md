@@ -25,13 +25,14 @@ twice.
 
 ```
 read_tool({"name": "data_collection__list__requests",
-           "arguments": {"organization_pk": "<org_pk>", "page_size": 200}})
+           "arguments": {"organization_pk": "<org_pk>", "page_size": 30}})
 ```
 
-Narrow by the company the user named, and by period if they gave one. `look_back_date` filters
-greater-than-or-equal, so narrow to the exact period yourself from the returned value. Add
-`include_requirements: false` when you only need to find the request rather than show what it asks
-for.
+Rows that carry their requirements are about 1k characters each, so 30 is what fits a page. Read
+page by page with `page` while `has_more` is true. Narrow by the company the user named, and
+by period if they gave one. `look_back_date` filters greater-than-or-equal, so narrow to the exact
+period yourself from the returned value. Add `include_requirements: false` when you only need to
+find the request rather than show what it asks for.
 
 Keep the `id`. Never print it — say the company and the period.
 

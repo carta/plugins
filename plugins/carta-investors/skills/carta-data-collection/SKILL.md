@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.70.13</carta-plugin>
+<carta-plugin>carta-investors:7.71.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -298,6 +298,10 @@ it reaches the same people and cannot be recalled either. It takes the same gate
 feels lighter than a send — it is not. It keeps firing until someone stops it
 (`references/edit-requests.md`, part B). Say the first send date and that it repeats, before
 creating anything.
+
+**Report what the reads returned, never a reason they do not carry.** Give the status, the dates, the
+audience and who the contacts are now. Never say why a company has not answered or why a request is
+overdue: no read says.
 
 **Summarize in a table.** Anything you show the user to check — a request before it sends, a
 schedule before it is created, what already collects on a schedule — is a set of fields they scan
