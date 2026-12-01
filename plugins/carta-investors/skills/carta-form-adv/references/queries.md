@@ -6,7 +6,7 @@
 
 | Table | Purpose |
 |---|---|
-| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. Funds formed after the reporting date are excluded; Query 5 lists them. |
+| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
 | `FUND_ADMIN.JOURNAL_ENTRIES` | Balance sheet: cash, cost of investment, unrealized G/L, other assets, borrowings (all account types) |
 | `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), unfunded commitments, cumulative and annual contributions/distributions |
 | `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown. |
@@ -33,7 +33,7 @@
 | % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.H |
 | LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.H |
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
-| Funds left out (name, formation date) | Query 5 | vintage_date after the reporting date | Named to the user; not in the filing files |
+| Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
 | Fund Type | FUNDS | investment_strategy_code | Sched D §7.B.(1) fund type classification |
 
@@ -41,13 +41,19 @@
 
 Use `effective_date` (accounting date) from `JOURNAL_ENTRIES`. The datashare table already filters to posted, non-deleted entries — **do not** add an additional `posted_date <= reporting_date` filter, as it will exclude valid backdated entries and misalign with the Carta balance sheet.
 
-### Fund Universe — Only Funds Formed By the Reporting Date
+### Fund Universe — Funds in the Filing, Funds Left Out, Funds Not Placed
 
-Queries 1–4 keep a fund in their `funds` CTE only when `vintage_date <= reporting_date`, so a fund formed after the reporting date appears in none of their results: not as a Schedule D §7.B.(1) row, not in the fund count, and not in the firm-level LP counts or LP NAV. Run as of 2025-12-31, a fund formed in 2026 is left out.
+Every query reads `Fund` and `SPV` entities from `FUND_ADMIN.FUNDS`, and they fall into three groups:
+
+1. **In the filing** (Queries 1–4): `is_onboarding = FALSE` and `vintage_date` is empty or on or before the reporting date. A fund formed after the reporting date appears in none of their results: not as a Schedule D §7.B.(1) row, not in the fund count, and not in the firm-level LP counts or LP NAV. Run as of 2025-12-31, a fund formed in 2026 is left out.
+2. **Left out for its date** (Query 5, `formed_after_reporting_date`): `is_onboarding = FALSE` and `vintage_date` after the reporting date.
+3. **Not placed because its onboarding status is empty** (Query 5, `onboarding_status_unknown`): `is_onboarding` is `NULL`. Queries 1–4 skip these. Such entities are often wholly-owned subsidiary vehicles that roll up into a parent fund and are not on the filing, so the skill never adds them; it names each one and the user decides.
+
+An entity flagged as onboarding (`is_onboarding = TRUE`) is in none of the groups and is never listed.
 
 `vintage_date` is the formation date shown as "Formation date" in the outputs. A fund with no `vintage_date` is kept, because Carta cannot say it was formed after the reporting date, and its formation date shows as `—`. The skill names every such fund to the user, with or without data, says it is counted in the filing (its Schedule D section, one Item 5.F account and one Item 5.D client), and leaves the decision to them: Form ADV asks for each private fund the firm advises, with no exception for a fund that has no investment activity. Keep the predicate identical across Queries 1–4 so they describe the same set of funds.
 
-**The user is told about every fund that was left out.** Query 5 returns each one with its `vintage_date`, and the skill names every row to the user when it delivers the filing. `vintage_date` is the GL vintage date, which can be later than the fund's legal formation, so a left-out fund may belong in the filing. If one belongs in the filing, its vintage date in Carta must be corrected and the filing run again.
+**The user is told about every row Query 5 returns.** The skill names each one when it delivers the filing. `vintage_date` is the GL vintage date, which can be later than the fund's legal formation, so a fund left out for its date may belong in the filing. If one belongs in the filing, its vintage date in Carta must be corrected and the filing run again.
 
 ### Point-in-Time vs. Snapshot — Rule of Thumb
 
@@ -351,7 +357,7 @@ Produces **per-fund** investor counts, US vs. non-US breakdown, and owner-type d
 
 > **Point-in-time:** This rewrite uses `PARTNER_MONTHLY_NAV_CALCULATIONS` to determine which partners were active as of `reporting_date`, instead of the current-snapshot `PARTNER_DATA.is_active` flag. Per-partner NAV is also pulled from PMN (`ending_total_nav`) at reporting date, not from `PARTNER_DATA.total_net_asset_balance` which is current.
 >
-> **Entity-type buckets are mutually exclusive.** Each LP falls into exactly one bucket (first match wins, in priority order: pension → trust/foundation → individual → other fund → corporate → uncategorized). This prevents the percentages in Schedule D §7.B.(1) Q.16 from summing to >100%.
+> **Entity-type buckets are mutually exclusive and count LPs only.** Each LP falls into exactly one bucket from Carta's `partner_entity_type` code (a code that is not listed, or none, is `uncategorized`, and both files show that bucket so the buckets add up to the LP count). GPs are not counted in any bucket. This prevents the percentages in Schedule D §7.B.(1) Q.16 from summing to >100%. Individuals include joint accounts, IRAs, estates and trusts of individuals, including Australian family, bare and testamentary trusts (Form ADV Item 5.D counts them as individuals); the buckets are an approximation for the filer to verify.
 >
 > **Country detection caveat:** `partner_country` is user-entered. Always spot-check before filing. Partners with no country on file are surfaced separately.
 
@@ -395,22 +401,29 @@ partner_classified AS (
         pd.partner_country,
         pd.partner_entity_type,
         pd.total_capital_commitment_amount_current,
-        -- Mutually-exclusive entity bucket (priority: most-specific first).
+        -- Mutually-exclusive entity bucket from Carta's partner_entity_type codes (Form ADV Item 5.D counts
+        -- joint accounts, IRAs, estates and trusts of individuals as individuals). A code not listed, or no
+        -- code, is 'uncategorized'.
         CASE
-            WHEN UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%PENSION%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%RETIREMENT%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%401%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%ERISA%'    THEN 'pension_plan'
-            WHEN UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%TRUST%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%FOUNDATION%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%ENDOWMENT%' THEN 'trust_foundation'
-            WHEN UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%INDIVIDUAL%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%NATURAL PERSON%' THEN 'individual'
-            WHEN UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%FUND OF FUNDS%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%FUND%'      THEN 'other_fund'
-            WHEN UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%LLC%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%CORP%'
-              OR UPPER(COALESCE(pd.partner_entity_type, '')) LIKE '%INC%'        THEN 'corporate'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'employee_benefit_plan_trustee_directed', 'employee_benefit_plan_self_directed',
+                'au_superannuation_fund', 'au_govt_super_fund')                    THEN 'pension_plan'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'individual', 'joint_spouses', 'joint_other', 'estate', 'individual_retirement_account',
+                'personal_trust_taxable_to_grantor', 'personal_trust_other', 'personal_trust_non_grantor_trust',
+                'au_family_trust', 'au_bare_trust', 'au_testamentary_trust')       THEN 'individual'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'private_tax_exempt_foundation', 'tax_exempt_endowment', 'charitable_trust',
+                'other_tax_exempt_organization')                                   THEN 'trust_foundation'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'fund_of_funds', 'au_unit_trust', 'au_wholesale_scheme', 'au_registered_scheme')
+                                                                                   THEN 'other_fund'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'corporation_c', 'corporation_s', 'llc_single_member', 'llc_single_member_natural_person',
+                'llc_single_member_entity_member', 'llc_taxed_as_partnership', 'llc_taxed_as_s_corporation',
+                'llc_taxed_as_c_corporation', 'business_entity_other', 'partnership',
+                'family_partnership_partnership_or_llc', 'au_proprietary_company',
+                'au_public_company')                                               THEN 'corporate'
             ELSE 'uncategorized'
         END AS entity_bucket
     FROM partner_pit pp
@@ -485,12 +498,12 @@ SELECT
     1)                                                                     AS pct_non_us_lp_nav,
 
     -- Mutually-exclusive entity type buckets (each LP counted once)
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'individual'       THEN pc.partner_id END) AS individual_investors,
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'trust_foundation' THEN pc.partner_id END) AS trust_foundation_investors,
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'corporate'        THEN pc.partner_id END) AS corporate_investors,
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'pension_plan'     THEN pc.partner_id END) AS pension_plan_investors,
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'other_fund'       THEN pc.partner_id END) AS fund_investors,
-    COUNT(DISTINCT CASE WHEN pc.entity_bucket = 'uncategorized'    THEN pc.partner_id END) AS uncategorized_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'individual'       THEN pc.partner_id END) AS individual_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'trust_foundation' THEN pc.partner_id END) AS trust_foundation_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'corporate'        THEN pc.partner_id END) AS corporate_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'pension_plan'     THEN pc.partner_id END) AS pension_plan_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'other_fund'       THEN pc.partner_id END) AS fund_investors,
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.entity_bucket = 'uncategorized'    THEN pc.partner_id END) AS uncategorized_investors,
 
     -- Capital commitment totals (snapshot — committed amount does not vary point-in-time)
     ROUND(SUM(CASE WHEN pc.is_limited_partner
@@ -672,9 +685,16 @@ ORDER BY reporting_currency
 
 ---
 
-### Query 5 — Funds Left Out (Formed After the Reporting Date)
+### Query 5 — Funds Not Placed (Formed After the Reporting Date, or Onboarding Status Empty)
 
-Returns **one row per fund** that Queries 1–4 leave out because its `vintage_date` is after the reporting date, with its name and `vintage_date`. Run after Query 4. It uses the same `Fund`/`SPV` and `is_onboarding` filter as their `funds` CTE, with the date test reversed, so a fund is in exactly one of the two sets. A fund with no `vintage_date` is never returned: Queries 1–4 keep it. No rows is the normal case and means no fund was left out. These rows are not part of the data file; the skill names them to the user in chat.
+Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`. Run after Query 4. It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
+
+- `formed_after_reporting_date`: `is_onboarding` is `FALSE` and `vintage_date` is after the reporting date, the date test reversed from Queries 1–4.
+- `onboarding_status_unknown`: `is_onboarding` is empty (`NULL`), whatever the `vintage_date`. Queries 1–4 test `is_onboarding = FALSE`, which a `NULL` never meets, so they skip these entities. They are often wholly-owned subsidiary vehicles that roll up into a parent fund, so they may not belong on the filing; the user decides.
+
+A fund with `is_onboarding = FALSE` and no `vintage_date` is never returned: Queries 1–4 keep it. An entity flagged as onboarding (`is_onboarding = TRUE`) is never listed. No rows is the normal case. These rows are not part of the data file; the skill names them to the user in chat.
+
+The `OR` and `CASE` below stand in for a `UNION`: the data warehouse rejects set operations in CTEs (see Query 1).
 
 ```sql
 WITH
@@ -682,13 +702,21 @@ constants AS (
     SELECT LAST_DAY('{reporting_date}'::DATE) AS reporting_date
 )
 
-SELECT f.fund_name, f.vintage_date
+SELECT
+    f.fund_name,
+    f.vintage_date,
+    CASE
+        WHEN f.is_onboarding IS NULL THEN 'onboarding_status_unknown'
+        ELSE 'formed_after_reporting_date'
+    END AS reason
 FROM FUND_ADMIN.FUNDS f
 CROSS JOIN constants c
 WHERE f.entity_type_name IN ('Fund', 'SPV')
-  AND f.is_onboarding = FALSE
-  AND f.vintage_date > c.reporting_date
-ORDER BY f.vintage_date, f.fund_name
+  AND (
+        f.is_onboarding IS NULL
+        OR (f.is_onboarding = FALSE AND f.vintage_date > c.reporting_date)
+      )
+ORDER BY reason, f.vintage_date, f.fund_name
 ```
 
 ---

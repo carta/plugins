@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.72.1</carta-plugin>
+<carta-plugin>carta-investors:7.73.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -120,7 +120,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets).
 3. **Query 3** — firm-level **distinct** LP aggregates (Items 5.D, 5.H). This block is **required**: the generators read distinct LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
 4. **Query 4** — LP NAV by fund reporting currency (Item 5.H). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
-5. **Query 5** — funds left out: each Fund/SPV whose `vintage_date` is after the reporting date, with its name and `vintage_date`. Run it with the others. It is not stored in the data file: its rows are the funds Queries 1–4 leave out, and Step 5 and Fund Scope Disambiguation name them to the user. No rows is normal and means no fund was left out.
+5. **Query 5** — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Run it with the others. It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
 6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.H tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
 **Do not echo raw rows or render markdown tables** of the results.
@@ -164,7 +164,11 @@ Always give each path in full, as the script printed it — never a bare file na
 
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
 
-Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing: "Left out [fund] (formed {vintage_date}, after {reporting_date}). If it was formed on or before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the filing again." The formation date is Carta's GL vintage date, which can differ from the legal formation date, so ask the user to check it against the formation documents; that check leads into the correction step.
+Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing.
+
+For a `formed_after_reporting_date` row: "Left out [fund] (formed {vintage_date}, after {reporting_date}). If it was formed on or before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the filing again." The formation date is Carta's GL vintage date, which can differ from the legal formation date, so ask the user to check it against the formation documents; that check leads into the correction step.
+
+For an `onboarding_status_unknown` row: "[fund] has no onboarding status in Carta, so it is not in this filing. If your firm advises it, ask your fund admin to confirm its status in Carta, then run the filing again." Add one line saying such entities are often subsidiary vehicles that roll up into a parent fund, so the user decides whether any belongs on the filing. Never add one to the filing yourself.
 
 Also name every fund in Query 1 whose `formation_date` is null, one line per fund, because Carta cannot say when it was formed and it is kept in the filing. For one with no balance sheet, NAV or investor data (every amount `—`): "[fund] has no formation date and no data as of {reporting_date}. It is included in this filing: its Schedule D section, one of the Item 5.F accounts and one of the Item 5.D clients. If your firm does not advise it, leave its Schedule D section out and enter one fewer account in Item 5.F and one fewer client in Item 5.D." For one with data: "[fund] has no formation date. Ask your fund admin to add it in Carta, then run the filing again." Form ADV asks for each private fund the firm advises, so whether an empty fund belongs in the filing is the user's and their compliance team's call. Never drop it.
 
@@ -194,9 +198,9 @@ Then close with the Escalation Contract reminder and Response Closing.
 
 ## Fund Scope Disambiguation
 
-1. **User names a specific fund, no match found** → check the Query 5 list first. If the named fund is on it, say the formation date was the cause: *"[fund] was formed {vintage_date}, after {reporting_date}, so it isn't in this filing. If it was formed on or before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the filing again."* Otherwise use `AskUserQuestion` to present up to 4 candidate fund names. Do not expand scope until the user picks one.
-2. **User states a fund count that doesn't match query results** → surface the discrepancy and wait for confirmation: *"I found [N] funds, not [user's count]. Confirm which are in scope before I run the filing."* When the user's count is higher, the likely cause is a fund formed after the reporting date, so name the funds Query 5 returned and say that: *"Funds formed after {reporting_date} aren't part of that filing. If one was formed on or before it, ask your fund admin to correct its vintage date in Carta, then run the filing again."*
-3. **No fund named** → include every fund in the firm context that was formed on or before the reporting date. Funds formed after it are left out of Queries 1–4 and of both files, and each one is named to the user from Query 5.
+1. **User names a specific fund, no match found** → check the Query 5 list first. If the named fund is on it with reason `onboarding_status_unknown`, say so: *"[fund] has no onboarding status in Carta, so it isn't in this filing. If your firm advises it, ask your fund admin to confirm its status in Carta, then run the filing again."* If it is on it with reason `formed_after_reporting_date`, say the formation date was the cause: *"[fund] was formed {vintage_date}, after {reporting_date}, so it isn't in this filing. If it was formed on or before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the filing again."* Otherwise use `AskUserQuestion` to present up to 4 candidate fund names. Do not expand scope until the user picks one.
+2. **User states a fund count that doesn't match query results** → surface the discrepancy and wait for confirmation: *"I found [N] funds, not [user's count]. Confirm which are in scope before I run the filing."* When the user's count is higher, the likely cause is a fund formed after the reporting date, so name the funds Query 5 returned and say why each is missing: *"Funds formed after {reporting_date} aren't part of that filing. If one was formed on or before it, ask your fund admin to correct its vintage date in Carta, then run the filing again."* For an `onboarding_status_unknown` row, use the onboarding-status line from Step 5.
+3. **No fund named** → include every fund in the firm context that was formed on or before the reporting date. Funds formed after it, and entities with no onboarding status, are left out of Queries 1–4 and of both files, and each one is named to the user from Query 5.
 
 ---
 

@@ -177,6 +177,15 @@ const MIXED_CURRENCY_ACTION = 'Convert them yourself before entering a single fi
 const MIXED_CURRENCY_NOTE = 'Funds report in more than one currency. Carta does not convert currencies, so amounts are shown per currency. ' + MIXED_CURRENCY_ACTION;
 const NO_CURRENCY_LABEL = 'No currency set';
 
+// Funds with no NAV for the reporting date still count as Item 5.F accounts and Item 5.D clients.
+// The Excel generator's no_nav_note builds the same sentence.
+function noNavNote(funds) {
+  const missing = funds.filter(f => f.net_asset_value == null || f.net_asset_value === '').length;
+  if (!missing) return '';
+  const one = missing === 1;
+  return `${missing} of ${funds.length} funds ${one ? 'has' : 'have'} no NAV for the reporting date. ${one ? 'It still counts' : 'They still count'} as ${one ? 'an account' : 'accounts'} in Item 5.F and ${one ? 'a client' : 'clients'} in Item 5.D; remove any your firm does not advise.`;
+}
+
 // A valid 3-letter currency code, upper-cased; null when missing or not a code.
 function normCurrency(c) {
   return (typeof c === 'string' && /^[A-Za-z]{3}$/.test(c.trim())) ? c.trim().toUpperCase() : null;
@@ -380,7 +389,7 @@ function renderMetrics() {
     items.push({ label: 'Total NAV' + sfx, value: fmtMoney(r.net_asset_value, r.currency), note: 'LP + GP capital' });
   });
   items.push(
-    { label: 'Funds', value: fmtNum(funds.length), note: 'Active private funds' },
+    { label: 'Funds', value: fmtNum(funds.length), note: 'Private funds in this filing' },
     { label: 'LP Investors', value: fmtNum(lp.total_lp), note: lpNote },
   );
   const el = document.getElementById('metrics');
@@ -530,7 +539,11 @@ function renderFirmTab() {
          to populate <code>firm_aggregates</code> from Query 3 for accurate distinct counts.`, 18)
     : '';
 
+  const noNav = noNavNote(funds);
+  const noNavWarning = noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : '';
+
   document.getElementById('tab-firm').innerHTML = `
+    ${noNavWarning}
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
     <div class="legend">
@@ -692,7 +705,8 @@ function renderFundsTab() {
             ${kv('Trust / foundation / endowment', fmtNum(d.trust_foundation_investors))}
             ${kv('Corporation / LLC', fmtNum(d.corporate_investors))}
             ${kv('Pension / retirement plan', fmtNum(d.pension_plan_investors))}
-            ${kv('Other fund (fund-of-funds)', fmtNum(d.fund_investors))}
+            ${kv('Other fund (fund-of-funds, unit trusts and managed schemes)', fmtNum(d.fund_investors))}
+            ${kv('Uncategorized (no type or an unlisted type)', fmtNum(d.uncategorized_investors))}
           </div>
         </div>
 
@@ -707,10 +721,12 @@ function renderFundsTab() {
               ${assetRow('Digital assets / crypto', f.fmv_digital_assets, f.total_active_fmv, cur)}
               ${assetRow('Options &amp; warrants', f.fmv_options_and_warrants, f.total_active_fmv, cur)}
               ${assetRow('Other alternatives', f.fmv_other_alternatives, f.total_active_fmv, cur)}
-              <tr class="total-row"><td>Total active FMV</td><td class="num">${m(f.total_active_fmv)}</td><td class="num">100%</td></tr>
+              ${assetRow('Not in a category', uncategorizedFmv(f), f.total_active_fmv, cur)}
+              <tr class="total-row"><td>Total active FMV</td><td class="num">${m(f.total_active_fmv)}</td><td class="num">${f.total_active_fmv ? '100%' : '—'}</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="section-sub">Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: positions with no flag, less any counted in two categories.</p>
 
         <div class="pit-note">${isPIT ? '✓ ' : '⚠ '}${pitNote}</div>
       </div>`;
@@ -722,8 +738,18 @@ function kv(label, value) {
   return `<div class="fund-kv"><span class="k">${label}</span><span class="v">${esc(value)}</span></div>`;
 }
 
+// What the six categories leave out of the total: positions Carta has no category flag for, less any
+// counted in two categories. The Excel generator's ASSET_CATEGORIES lists the same keys. Null
+// when the fund has no total, so a fund with no data shows a dash and not a made-up zero.
+const ASSET_CATEGORY_KEYS = ['fmv_exchange_traded_equity', 'fmv_private_equity', 'fmv_pooled_investment_vehicles',
+  'fmv_digital_assets', 'fmv_options_and_warrants', 'fmv_other_alternatives'];
+function uncategorizedFmv(f) {
+  if (f.total_active_fmv == null) return null;
+  return f.total_active_fmv - ASSET_CATEGORY_KEYS.reduce((sum, k) => sum + (f[k] || 0), 0);
+}
+
 function assetRow(label, fmv, total, currency) {
-  const pct = (fmv && total && total > 0) ? fmtPct(fmv / total * 100) : '—';
+  const pct = (fmv != null && total && total > 0) ? fmtPct(fmv / total * 100) : '—';
   return `<tr><td>${label}</td><td class="num">${fmtMoney(fmv, currency)}</td><td class="num">${pct}</td></tr>`;
 }
 

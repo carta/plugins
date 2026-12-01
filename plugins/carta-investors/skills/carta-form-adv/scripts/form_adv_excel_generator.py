@@ -63,6 +63,19 @@ RESIDENCY_ORDER = {key: i for i, key in enumerate(RESIDENCY_LABELS)}
 # non-discretionary figure is fixed at 0. The HTML template carries the same wording.
 NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
 
+# Funds with no NAV for the reporting date still count as Item 5.F accounts and Item 5.D clients.
+# The HTML template's noNavNote builds the same sentence.
+def no_nav_note(funds):
+    """Warning for funds with no NAV at the reporting date, or None when every fund has one."""
+    missing = sum(1 for f in funds if f.get("net_asset_value") in (None, ""))
+    if not missing:
+        return None
+    one = missing == 1
+    return (f"{missing} of {len(funds)} funds {'has' if one else 'have'} no NAV for the reporting date. "
+            f"{'It still counts' if one else 'They still count'} as {'an account' if one else 'accounts'} in Item 5.F "
+            f"and {'a client' if one else 'clients'} in Item 5.D; remove any your firm does not advise.")
+
+
 # Amounts that sum across funds, rolled up within one currency.
 ROLLUP_KEYS = [
     "regulatory_aum", "total_active_fmv",
@@ -306,6 +319,11 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     mixed = len(rollups) > 1
     row = 1
 
+    no_nav = no_nav_note(funds)
+    if no_nav:
+        warn_banner(ws, row, no_nav)
+        row += 2
+
     lp_agg = _firm_lp_aggregates(firm_aggregates, demos)
     if lp_agg["source"] == "per_fund_sum":
         warn_banner(ws, row,
@@ -525,12 +543,12 @@ def build_investor_demographics(wb, funds, demos):
     hdr(ws, 1, [
         "Fund", "US LPs", "Non-US LPs", NO_COUNTRY_LABEL, "% Non-US (count)",
         "% Non-US (NAV)", "Individuals", "Corporate/LLC", "Trust/Foundation",
-        "Pension/Retirement", "Fund Investors",
-    ], col_widths=[36, 12, 12, 12, 16, 16, 14, 16, 18, 18, 14])
+        "Pension/Retirement", "Fund Investors", "Uncategorized",
+    ], col_widths=[36, 12, 12, 12, 16, 16, 14, 16, 18, 18, 14, 16])
 
     sect_row = 1
     ws.insert_rows(1)
-    sect(ws, 1, "Schedule D §7.B.(1) — Questions 14–16: Investor Demographics (per fund)", 11)
+    sect(ws, 1, "Schedule D §7.B.(1) — Questions 14–16: Investor Demographics (per fund)", 12)
 
     row = 3
     for f in funds:
@@ -541,7 +559,7 @@ def build_investor_demographics(wb, funds, demos):
             "us_lp_investors", "non_us_lp_investors", "lp_investors_no_country_on_file",
             "pct_non_us_lp_investors", "pct_non_us_lp_nav",
             "individual_investors", "corporate_investors", "trust_foundation_investors",
-            "pension_plan_investors", "fund_investors",
+            "pension_plan_investors", "fund_investors", "uncategorized_investors",
         ], 2):
             val = d.get(key)
             if key.startswith("pct_"):
@@ -574,6 +592,18 @@ def build_investor_list(wb, lp_detail):
     ws.freeze_panes = "A2"
 
 
+# The categories that "Not in a category" is measured against; the HTML guide's
+# ASSET_CATEGORY_KEYS lists the same keys.
+ASSET_CATEGORIES = [
+    ("Exchange-Traded Equity (U.S. and non-U.S.)",           "fmv_exchange_traded_equity"),
+    ("Private Equity (non-public ownership interests)",       "fmv_private_equity"),
+    ("Securities issued by pooled investment vehicles",       "fmv_pooled_investment_vehicles"),
+    ("Options and warrants",                                  "fmv_options_and_warrants"),
+    ("Digital assets / cryptocurrency",                       "fmv_digital_assets"),
+    ("Other alternatives",                                    "fmv_other_alternatives"),
+]
+
+
 def build_asset_composition(wb, rollups):
     ws = wb.create_sheet("Asset Composition")
     hdr(ws, 1, [""], col_widths=[50, 22, 20])
@@ -593,22 +623,24 @@ def build_asset_composition(wb, rollups):
             sect(ws, row, f"Funds reporting in {currency_label(cur)}", 3); row += 1
         hdr(ws, row, ["Asset Category", "FMV", "% of Total Active FMV"]); row += 1
         total_fmv = r.get("total_active_fmv") or 0
-        for label, key in [
-            ("Exchange-Traded Equity (U.S. and non-U.S.)",           "fmv_exchange_traded_equity"),
-            ("Private Equity (non-public ownership interests)",       "fmv_private_equity"),
-            ("Securities issued by pooled investment vehicles",       "fmv_pooled_investment_vehicles"),
-            ("Options and warrants",                                  "fmv_options_and_warrants"),
-            ("Digital assets / cryptocurrency",                       "fmv_digital_assets"),
-            ("Other alternatives",                                    "fmv_other_alternatives"),
-        ]:
+        for label, key in ASSET_CATEGORIES:
             val = r.get(key) or 0
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, val, cur)
             carta_pct(ws, row, 3, val / total_fmv * 100 if total_fmv else None); row += 1
 
+        # What the six categories leave out: positions with no category flag in Carta.
+        rest = total_fmv - sum(r.get(key) or 0 for _, key in ASSET_CATEGORIES)
+        ws.cell(row=row, column=1, value="Not in a category").font = BOLD
+        carta_money(ws, row, 2, rest, cur)
+        carta_pct(ws, row, 3, rest / total_fmv * 100 if total_fmv else None); row += 1
+
         ws.cell(row=row, column=1, value="Total Active Investment FMV").font = Font(bold=True)
         carta_money(ws, row, 2, total_fmv, cur)
-        carta_pct(ws, row, 3, 100)
+        carta_pct(ws, row, 3, 100 if total_fmv else None)
+        row += 1
+        ws.cell(row=row, column=1,
+            value='Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: positions with no flag, less any counted in two categories.').font = ITALIC
         row += 2
 
 
