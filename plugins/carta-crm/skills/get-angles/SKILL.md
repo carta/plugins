@@ -17,7 +17,7 @@ allowed-tools:
   - mcp__claude_ai_Carta__crm_view_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   - AskUserQuestion
-  # The steps in references/v1.md, which run while the plugin v2 feature is off
+  # The steps in references/v1.md, which run while the get-angles v2 feature is off
   - list_connectors
   - Artifact
   - ToolSearch
@@ -34,7 +34,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.32</carta-plugin>
+<carta-plugin>carta-crm:1.20.33</carta-plugin>
 
 ## Overview
 
@@ -65,8 +65,8 @@ user gave a name:
 crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
 ```
 
-- `pluginV2` is `true`: follow Step 1 and the rest of this file.
-- `pluginV2` is `false`, the tool does not exist, or the call fails: read
+- `getAnglesV2` is `true`: follow Step 1 and the rest of this file.
+- `getAnglesV2` is `false` or missing, the tool does not exist, or the call fails: read
   `${CLAUDE_PLUGIN_ROOT}/skills/get-angles/references/v1.md` (this skill's own `references/`;
   do not search for it) and follow its steps instead of this file's. Do not tell the user about
   this check.
