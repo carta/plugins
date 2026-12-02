@@ -29,7 +29,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.3</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -75,9 +75,10 @@ to update the cap table."*
   Support. See [Reversal](#reversal).
 - **Warrants, convertible notes and SAFEs** — not part of the termination flow at all. Step 3
   reads what the stakeholder holds of each and reports it; nothing here changes them.
-- **Editing a grant's terms or vesting schedule** outside a termination — that's
-  `carta-manage-securities` / the Carta app. A PTEP change on grants outside a termination is
-  `carta-manage-securities` too.
+- **Editing a grant's terms** outside a termination — that's `carta-manage-securities` / the
+  Carta app. A PTEP change on grants outside a termination is `carta-manage-securities` too.
+- **Changing a grant's vesting** (its schedule, start date or acceleration) — that is
+  `carta-vesting`.
 - **Cancelling or repurchasing a single security** without terminating the person. That is
   `carta-manage-securities`.
 - **Performing a share transfer** (to an estate, a trust, or a new holder) — that is
@@ -314,6 +315,12 @@ per person.
 ---
 
 ## Step 2 — Termination date and reason
+
+**Ask the open questions of this step in one `AskUserQuestion` call**: the date check, the
+reason, and the relationship when it is null — one question each, at most four in a call, and
+a second call only for more. Put the value you inferred, or the HRIS prefill, as the first
+option and say in its description where it came from. The admin can then accept all of them
+in one answer.
 
 ### Termination date
 
