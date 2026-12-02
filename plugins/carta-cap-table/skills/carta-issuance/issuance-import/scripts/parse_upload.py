@@ -24,7 +24,8 @@ Two modes, picked by extension:
                           STOPS. Prose has no fixed layout, so building rows
                           from it is the model's job; doing it here would mean
                           guessing silently. The model writes rows in this same
-                          schema and marks each field confidence "low".
+                          schema with only what the document states, keeping
+                          each value's page and exact words as its source.
 
 Two rules the rest of the file exists to uphold:
 
@@ -1189,8 +1190,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                 "source_file": str(path),
                 "characters": len(text),
                 "note": "Prose has no fixed layout, so rows are not built here. "
-                        "Read the text, write rows in the parser's own schema, and "
-                        "mark every field confidence \"low\".",
+                        "Read the text and write rows in the parser's own schema with "
+                        "only what the document states, keeping each value's page and "
+                        "exact words as its source. Add an import_notes entry only for "
+                        "a value you can't read for sure or match to a Carta record.",
             })
             print("IMPORT_TEXT={}".format(text_path))
             print("IMPORT_REPORT={}".format(report_path))

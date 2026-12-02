@@ -95,8 +95,9 @@ Once each:
 
 1. Resolve every row from the files and prompt, as [engine.md § Phase 1](engine.md) does.
    Leave out any unknown value; never guess or wait. An `issue_date` no file or the prompt gives
-   is `knowns_seed.today_iso`, a `company_setup` source, never asked (none on a row waiting for
-   the board). A value engine.md § Phase 1 pushes back on,
+   is `knowns_seed.today_iso`, a `company_setup` source labelled `Today`, never asked (none on a
+   row waiting for the board); when the set is built from documents, its `note` is `Not in the
+   document.` A value engine.md § Phase 1 pushes back on,
    such as a non-ZEPO `0` exercise price, goes back to the user before any save, on every host:
    one `AskUserQuestion` that offers no value of your own. Save nothing until it is valid. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
@@ -239,9 +240,12 @@ is not a second item. A check message on a cell is never a line of text. A
 Make the `view_remote_inline` call ([The card](#the-card)) first, with no text before it. When it
 answers, the reply is these parts, in this order, and no other text:
 
-1. **What I drafted**: that heading, then 4 short lines or fewer: the files read, the holders
-   matched ("2 existing, 5 new"), what you drafted and the board consent that covers it ("no
-   board consent covers it yet" when none does), the type's summary items. A thing that needs the user and is on no cell (a banner error, a
+1. **What I drafted**: that heading, then 4 short lines or fewer: the files read and how many
+   values they gave, each with its page ("Read 9 values from Option agreement – Ana.pdf, each
+   with its page"), the holders matched ("2 existing, 5 new"), what you drafted and the board
+   consent that covers it ("no board consent covers it yet" when none does), the type's summary
+   items. A value read from a document is never asked only to confirm it: it is on the page
+   with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
    possible duplicate stakeholder, a file you could not read, no live valuation with the link
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    Then **I assumed**: that heading, then one line for each value this run filled on its own, as

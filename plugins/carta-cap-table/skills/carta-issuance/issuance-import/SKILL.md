@@ -12,7 +12,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.16</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.17</carta-plugin>
 
 # issuance-import
 
@@ -229,11 +229,14 @@ The script extracts text and **stops**. It does not build rows from prose.
 
 A signed grant doc or board consent has no fixed layout, so turning it into rows
 is a judgement call — doing it in the script would mean guessing silently, which
-is rule 2 inverted. So: read `_import_text.txt`, write the rows yourself **in
-this script's own row schema**, and mark every field you filled this way with an
-`import_notes` entry carrying `"confidence": "low"`. The run treats those as
-needs-confirmation, so a misread date is something the admin sees rather than
-something that issues.
+is rule 2 inverted. So: read `_import_text.txt` and write the rows yourself **in
+this script's own row schema**, with only what the document states. Keep each value's page and
+the document's exact words for it: the run records them as the value's document source
+([companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 3), so
+the admin sees where each value came from, and a misread is something they see before it issues.
+A value with its source is not asked to be confirmed. Add an `import_notes` entry only for a value the
+document gives that you can't read for sure or match to a Carta record (a smudged date, a plan
+name Carta does not have): Step 5 leaves that field unanswered, and the run asks for it.
 
 If the text comes back empty the file is a scan — the script exits 2 saying so.
 Route the admin to OCR it or give the values directly; never infer values
@@ -250,9 +253,10 @@ an option grant. In this order:
    [other-types.md](../references/other-types.md#per-type-values) applies: stop where it stops.
 3. Build the rows as
    [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) builds a
-   typed request's. Every value read from the document's prose is a `needs_input` cell, its
-   source's `note` holding the document's exact words for it, so § 6 asks the admin to confirm
-   it: the same guard the `"confidence": "low"` note gives the three types above.
+   typed request's. Each value read from the document is saved with its document source, its
+   page and exact words, as for the three types above. A value the document does not give is
+   what [§ 5](../references/companion-surface.md#5-build-the-draft-set) step 1 makes it (a
+   `needs_input` cell only where step 1 says so), so § 6 asks only for those.
 4. Skip Step 4: the parser resolves nothing for these types. Then Step 6.
 
 **Take only what the document states.** A grant agreement rarely names a vesting template by
