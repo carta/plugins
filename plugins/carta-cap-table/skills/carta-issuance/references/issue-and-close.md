@@ -86,7 +86,9 @@ Read `cap_table:get:draft_set_companion` one time with `issue_id`, the job's `ta
 with that read's [What issued](companion-surface.md#what-issued), then go on as below.
 
 Then **What happens next**, a numbered list built from the `issue_summary` you kept at the review
-([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue:
+([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue.
+With no `issue_summary` kept, write no list and name no gap, such as a signatory you could not
+read: say only who Carta notified, as the issue result says, then link the ledger.
 
 1. **Who signs:** each of `signatory_names`, by name. When the signed-in user
    (`get_current_user`) is one of them, they sign from their own Carta tasks. When another
@@ -134,6 +136,7 @@ and the failed call is the only thing the user sees for it.
 
 Link to the ledger at `<BASE_URL>/<VIEW_URL_PATH>`, where `BASE_URL` is the host recorded in
 [Step 2](engine.md#step-2--command-names-and-base_url) and `VIEW_URL_PATH` is the type's row above.
+Every close has this link, also when an issued row has its own `url`.
 **Never invent a different path** — `corporations/<corporation_id>/equity/options/` looks
 plausible and is not a real route. **Never hardcode a host either:** a demo or test issuance
 linked to `app.carta.com` sends the admin to a production company that doesn't hold the
