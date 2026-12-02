@@ -34,23 +34,26 @@ allowed-tools:
   - mcp__carta__read_tool
   - mcp__carta__welcome
   - mcp__carta__list_accounts
+  - mcp__carta__get_current_user
   - mcp__carta__view_remote
   - mcp__carta__view_remote_panel
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__welcome
   - mcp__claude_ai_Carta__list_accounts
+  - mcp__claude_ai_Carta__get_current_user
   - mcp__claude_ai_Carta__view_remote
   - mcp__claude_ai_Carta__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   - mcp__visualize__show_widget
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.126.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.126.1</carta-plugin>
 
 # Manage securities
 
@@ -176,15 +179,24 @@ says. You pick no other value.
 
 ## Calls
 
-Load the Carta tools in one `ToolSearch` before the first Carta call
-(`select:mcp__carta__read_tool,mcp__carta__list_accounts,mcp__carta__view_remote_panel`).
-`mcp__carta__` is a placeholder: use the prefix that the session's Carta tools carry. The names
-after the prefix do not change. Zero matches on the `mcp__carta__` names means the wrong prefix,
-not a lost connection: run the `select:` again with the prefix of the session's Carta tools. A
-host with no app lists no `view_remote_panel`: that is not a connection failure. The apply tool is
-often deferred: load it with `ToolSearch` (`+apply_plan`) before the approval.
+Pick the Carta server first. One server: use it. More than one: the name gives the
+environment. `carta` and `claude_ai_Carta` are production; `carta_<env>` and
+`claude_ai_Carta_<Env>` are `<env>`. For a UUID prefix or another name that gives no environment,
+run the `select:` below with that prefix and call its `get_current_user` alone, before
+`list_accounts` or any read. Different environments: use the one the request names, or ask
+which, once. Never move to production silently. Same environment only: use the connector, a
+UUID or `claude_ai_` prefix (either connector if two), not `carta`, `carta_<env>` or
+`plugin_…`, because the apps load no data through those. Say nothing about this pick. A server
+switch reruns the `select:` and `get_current_user` under the new prefix.
 
-Use whichever Carta connector is present. The keys are `name` and `arguments`.
+Load the Carta tools in one `ToolSearch` before the first Carta call
+(`select:mcp__carta__read_tool,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__view_remote_panel`).
+`mcp__carta__` is a placeholder: use the prefix you picked. The names
+after the prefix do not change. Zero matches on the `mcp__carta__` names means the wrong prefix,
+not a lost connection: run the `select:` again with the prefix you picked. A
+host with no app lists no `view_remote_panel`: that is not a connection failure. The apply tool is
+often deferred: load it with `ToolSearch` (`+apply_plan`) before the approval. The keys are `name`
+and `arguments`.
 
 | Step | Tool | `name` |
 |---|---|---|

@@ -60,7 +60,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.126.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.126.1</carta-plugin>
 
 # Issue Securities
 
@@ -138,18 +138,27 @@ ask.** Being the only connected server isn't the same as being the right one.
 **The connected Carta is the connector whose tools you have** — `read_tool`, `call_tool`, `welcome` and
 `list_accounts` under one prefix. A connector offering only `authenticate` isn't connected;
 ignore it. Its environment comes from your session — its `## claude.ai <name>` heading, its
-`Default connector name` line, or a readable prefix (`mcp__claude_ai_Carta_Demo__…` → demo) —
-**never from an example in this skill.** First match wins:
+`Default connector name` line, or its name — **never from an example in this skill.**
+`carta` and `claude_ai_Carta` are production; `carta_<env>` and `claude_ai_Carta_<Env>` are
+`<env>`. For a UUID prefix or other names, `get_current_user` gives it
+([engine.md Step 2](references/engine.md#step-2--command-names-and-base_url)).
 
-1. **More than one connected Carta connector** → the request names one: use it. Otherwise
-   ask which, once.
-2. **The request names no environment** → the connected one is intended. Continue; no check.
-3. **Your session names the connector's environment** → compare; hard stop on a mismatch.
-4. **It doesn't** — a bare UUID prefix, no name line → call that connector's
-   `get_current_user` once (load it with `ToolSearch` if deferred) and compare its
-   `environment`, or its `base_url` host when `environment` reads `unknown`. Never guess and
-   never continue on an unknown: the same company name in the wrong environment is a real
-   company there.
+1. **Pick the server.** One server: use it, whatever its prefix. More than one: compare their
+   environments first. For a UUID prefix or another name that gives no environment, run
+   [engine.md Step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call)
+   with that prefix and call its `get_current_user` alone, before `list_accounts` or any
+   read. Different environments → use the one the request names, else ask which, once; never
+   move to production silently. Same environment only → use the connector (a UUID or
+   `claude_ai_` prefix; either connector if two), not `carta`, `carta_<env>` or `plugin_…`:
+   the apps load no data through those. Say nothing about this pick. A server switch reruns
+   Step 1 with the new prefix and calls its `get_current_user` again, with `issuance_init`;
+   that result's `base_url` is `BASE_URL`. Then the first match of rules 2–4 applies.
+2. **The request names no environment** → the picked one is intended. Continue; no check.
+3. **Your session names the picked server's environment** → compare; hard stop on a mismatch.
+4. **It doesn't** — a bare UUID prefix, no name line → compare the picked server's
+   `get_current_user` `environment`, or its `base_url` host when
+   `environment` reads `unknown`. Never guess and never continue on an unknown: the same
+   company name in the wrong environment is a real company there.
 
 ## Ask where the details are
 
