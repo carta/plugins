@@ -74,9 +74,17 @@ NON_US_RAUM_TITLE = "Item 5.F.(3) — " + NON_US_RAUM_LABEL
 ITEM_5C2_TITLE = "Item 5.C.(2) — Funds organized outside the US (% of clients)"
 LOOK_THROUGH_TITLE = "Item 5.F.(3) — Investor look-through (Q16-style estimate)"
 CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing."
+# Shown only when the own-fund check (Queries 7 and 8) did not run; when it ran, the "Your own funds, counted once"
+# section says what was taken out.
 DOUBLE_COUNT_NOTE = (
     "Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some "
     "assets twice. Remove any your filing leaves out.")
+OWN_FUNDS_CHECKED_NOTE = (
+    "The own-fund check ran (Queries 7 and 8): feeders and funds held through your other funds are counted once. "
+    "Anything it found is on the Own Funds sheet.")
+OWN_FUNDS_NOTHING_REMOVED = "Own-fund check: nothing was removed from the firm figures."
+OWN_FUNDS_MUTUAL_PAIRS = ("These funds hold each other, so neither is taken out; check them against the fund "
+                          "documents: {names}.")
 FUNDS_OUTSIDE_US_LABEL = "Funds organized outside the US"
 ALL_FUNDS_RAUM_LABEL = "Regulatory AUM, all funds"
 EACH_FUND_IS_ONE_CLIENT = "each fund is one client"
@@ -185,6 +193,20 @@ BALANCE_SHEET_ROWS = [
 ]
 
 
+# Between "+ Unfunded commitments" and "= Regulatory AUM" when the own-fund check took assets out of the firm figure.
+HELD_THROUGH_OTHER_FUNDS_ROW = ("− Held through your other funds", "raum_excluded",
+                                "Feeder assets and positions held through another of your funds, counted there")
+
+
+def balance_sheet_rows(rollup):
+    """BALANCE_SHEET_ROWS, with the own-funds line added when the rollup has assets held through other funds."""
+    rows = list(BALANCE_SHEET_ROWS)
+    if rollup.get("raum_excluded"):
+        at = next(i for i, row in enumerate(rows) if row[1] == "regulatory_aum")
+        rows.insert(at, HELD_THROUGH_OTHER_FUNDS_ROW)
+    return rows
+
+
 def balance_sheet_amounts(rollup):
     """The rollup plus its two computed lines: net assets per balance sheet, and its difference from NAV."""
     net_assets = (rollup["total_gross_assets"] - rollup["total_borrowings_outstanding"]
@@ -252,6 +274,11 @@ def rollup_by_currency(funds):
     rollups = []
     for code in sorted(groups, key=currency_sort_key):
         r = {k: sum(f.get(k) or 0 for f in groups[code]) for k in ROLLUP_KEYS}
+        # The firm's own funds are counted once: a feeder's assets, or a position held through another fund of the
+        # firm, leave the firm figure (`raum_excluded`) and stay on the fund's own row.
+        r["raum_before_exclusion"] = r["regulatory_aum"]
+        r["raum_excluded"] = sum(f.get("raum_excluded") or 0 for f in groups[code])
+        r["regulatory_aum"] -= r["raum_excluded"]
         # Unfunded stays missing (shown as —) until a fund in the currency has a figure; a real 0 is a figure.
         if all(f.get("unfunded_commitments") in (None, "") for f in groups[code]):
             r["unfunded_commitments"] = None
@@ -260,7 +287,9 @@ def rollup_by_currency(funds):
         # Funds organized outside the US, added within this currency only.
         outside = [f for f in groups[code] if f.get("organized_outside_us") is True]
         r["non_us_fund_count"] = len(outside)
-        r["non_us_regulatory_aum"] = sum(f.get("regulatory_aum") or 0 for f in outside)
+        # Only the part held in a fund also outside the US leaves this figure: the other fund counts it.
+        r["non_us_regulatory_aum"] = sum((f.get("regulatory_aum") or 0) - (f.get("raum_excluded_outside_us") or 0)
+                                         for f in outside)
         rollups.append(r)
     return rollups
 
@@ -480,7 +509,8 @@ def _nav_rows(lp_nav_by_currency):
     return rows
 
 
-def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED):
+def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
+                        own_funds_checked=False):
     ws = wb.create_sheet("Firm Overview")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
 
@@ -521,6 +551,12 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
             if note:
                 ws.cell(row=row, column=4, value=note).font = ITALIC
             row += 1
+        if r["raum_excluded"]:
+            ws.cell(row=row, column=1, value="Before leaving out your own funds").font = ITALIC
+            carta_money(ws, row, 2, r["raum_before_exclusion"], cur)
+            ws.cell(row=row, column=4, value=f"{currency_label(cur)} {r['raum_excluded']:,.0f} is held through other funds "
+                    f"of yours; see the {OWN_FUNDS_SHEET} sheet.").font = ITALIC
+            row += 1
         row += 1
 
     row = build_q11_table(ws, row, funds, method)
@@ -557,7 +593,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         carta_money(ws, row, 2, r["regulatory_aum"], cur); carta_count(ws, row, 3, r["fund_count"])
         row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-    ws.cell(row=row, column=1, value=DOUBLE_COUNT_NOTE).font = ITALIC
+    ws.cell(row=row, column=1, value=OWN_FUNDS_CHECKED_NOTE if own_funds_checked else DOUBLE_COUNT_NOTE).font = ITALIC
     row += 2
 
     sect(ws, row, ITEM_5C2_TITLE, 4); row += 1
@@ -637,7 +673,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         amounts = balance_sheet_amounts(r)
         sect(ws, row, "Balance Sheet Components" + currency_suffix(cur, mixed), 4); row += 1
         hdr(ws, row, ["Component", "Amount", "", "Notes"]); row += 1
-        for label, key, note in BALANCE_SHEET_ROWS:
+        for label, key, note in balance_sheet_rows(r):
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, amounts[key], cur)
             if note:
@@ -915,6 +951,74 @@ def build_investor_list(wb, lp_detail):
     ws.freeze_panes = "A2"
 
 
+OWN_FUNDS_SHEET = "Own Funds"
+
+
+def build_own_funds(wb, block):
+    """What the firm's own funds took out of the firm figures, and why. Amounts stay in their own currency."""
+    ws = wb.create_sheet(OWN_FUNDS_SHEET)
+    hdr(ws, 1, [""], col_widths=[38, 16, 26, 22, 22, 22, 70])
+    row = 1
+    sect(ws, row, "Your own funds, counted once", 7); row += 1
+    pairs = block.get("circular") or []
+    pair_note = OWN_FUNDS_MUTUAL_PAIRS.format(names=", ".join(str(n) for n in pairs)) if pairs else ""
+    if not block.get("detected"):
+        ws.cell(row=row, column=1, value=" ".join(t for t in (OWN_FUNDS_NOTHING_REMOVED, pair_note) if t)).font = ITALIC
+        return
+    ws.cell(row=row, column=1, value=(
+        "A feeder's assets are its master's, so they are left out of the firm's regulatory AUM; each fund keeps its "
+        "own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts, "
+        "owners (Q13) and the Q16 look-through. Never added across currencies.")).font = ITALIC
+    row += 1
+    if pair_note:
+        ws.cell(row=row, column=1, value=pair_note).font = ITALIC
+        row += 1
+    unconfirmed = len(block.get("unconfirmed_funds") or []) + (block.get("unconfirmed_lp_records") or 0)
+    if unconfirmed:
+        warn_banner(ws, row, f"{unconfirmed} of these rest on names alone, not on a link in Carta. They are applied as "
+                    "suggestions and are unconfirmed; confirm each before filing.", cols=7)
+        row += 2
+    hdr(ws, row, ["Item 5.F.(2)", "Currency", "", "Before", "Held through your other funds", "Counted"]); row += 1
+    for c in block.get("raum_by_currency") or []:
+        cur = norm_currency(c.get("currency"))
+        ws.cell(row=row, column=1, value="Regulatory AUM").font = BOLD
+        carta(ws, row, 2, currency_label(cur))
+        carta_money(ws, row, 4, c.get("before"), cur); carta_money(ws, row, 5, c.get("excluded"), cur)
+        carta_money(ws, row, 6, c.get("after"), cur)
+        row += 1
+    row += 1
+    hdr(ws, row, ["Fund", "Role", "Basis", "Its assets (regulatory AUM)", "Left out", "Counted", "Why"]); row += 1
+    for f in block.get("funds") or []:
+        cur = norm_currency(f.get("currency"))
+        carta(ws, row, 1, fmt_val(f.get("fund_name")))
+        carta(ws, row, 2, fmt_val(f.get("role_label")))
+        carta(ws, row, 3, fmt_val(f.get("basis_label")) if f.get("role_source") else "—")
+        carta_money(ws, row, 4, f.get("regulatory_aum"), cur)
+        carta_money(ws, row, 5, f.get("raum_excluded") or None, cur)
+        carta_money(ws, row, 6, f.get("raum_counted"), cur)
+        carta(ws, row, 7, fmt_val(f.get("reason")))
+        row += 1
+    records = block.get("lp_records") or []
+    if records:
+        row += 1
+        sect(ws, row, "LP records that are your own funds (left out of counts and look-through)", 7); row += 1
+        for c in block.get("lp_excluded_by_currency") or []:
+            cur = norm_currency(c.get("currency"))
+            ws.cell(row=row, column=1, value=f"Left out ({currency_label(cur)})").font = BOLD
+            carta_count(ws, row, 2, c.get("records")); carta_money(ws, row, 4, c.get("nav"), cur)
+            row += 1
+        hdr(ws, row, ["Fund", "Currency", "Basis", "LP NAV", "", "", "LP record, matches"]); row += 1
+        for r in records:
+            cur = norm_currency(r.get("currency"))
+            carta(ws, row, 1, fmt_val(r.get("fund_name")))
+            carta(ws, row, 2, currency_label(cur))
+            carta(ws, row, 3, fmt_val(r.get("basis_label")))
+            carta_money(ws, row, 4, r.get("lp_nav"), cur)
+            carta(ws, row, 7, f"{fmt_val(r.get('partner_name'))} -> {fmt_val(r.get('matched_fund_name') or 'one of your funds')}")
+            row += 1
+    ws.freeze_panes = "A2"
+
+
 PRIOR_SHEET = "Last Year's Filing"
 # The status, source and filing words come from the comparison (prior_filing.compare writes them), so the guide and
 # this sheet show the same ones.
@@ -1134,11 +1238,15 @@ def main():
     if era:
         build_era_firm_overview(wb, rollups, funds, demos, method)
     else:
-        build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method)
+        build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method,
+                            own_funds_checked=isinstance(data.get("own_funds"), dict))
     build_per_fund_detail(wb, funds, demos, era, method)
     build_investor_demographics(wb, funds, demos)
     if has_investor_list:
         build_investor_list(wb, lp_detail)
+    own_funds = data.get("own_funds")
+    if not era and isinstance(own_funds, dict) and (own_funds.get("detected") or own_funds.get("circular")):
+        build_own_funds(wb, own_funds)
     if not era:
         build_asset_composition(wb, rollups)
     build_manual_fields(wb, era)

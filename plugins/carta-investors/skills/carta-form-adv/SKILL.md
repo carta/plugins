@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.80.0</carta-plugin>
+<carta-plugin>carta-investors:7.81.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -66,7 +66,7 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Interactive HTML filing guide** (Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, the firm's own funds counted once, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
 - **Excel filing reference** (same data, with a Manual Fields sheet for IARD entry). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
@@ -225,7 +225,23 @@ uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.p
 
 Then ask once with `AskUserQuestion`. Question: "Which of these funds are organized outside the US? Carta does not hold fund domicile, so please confirm. The suggestion comes from each fund's currency and legal structure and misses offshore funds that report in USD." Put the numbered fund list in the question text. Options: "Use the suggestion" (`suggested`), "None, all organized in the US" (`none`), "All organized outside the US" (`all`). The user types fund numbers such as `1,4,7` under Other. Keep the answer word or the numbers for the build in Step 4 (`--outside-us`). Ask at most twice: if the reply still does not map to numbers, or `AskUserQuestion` is not available, build without `--outside-us`: both files then mark every fund's domicile as a suggestion to confirm, and Step 5 says so. A prior-year run asks again.
 
-For `era`, skip Queries 3, 4 and 6: they feed only Items 5.D and 5.F.(3), which an exempt reporting adviser does not file, and nothing in the ERA guide reads them.
+7. **Query 7** — positions in pooled vehicles, with the warehouse's own link (`invested_fund_uuid`) when the position is an investment in another fund of the firm.
+8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment.
+
+**Registered advisers only: count the firm's own funds once.** A feeder's assets are its master's, and an LP record named like another of the firm's funds is the firm's own fund, not an investor. Adding them up double counts Item 5.F.(2), 5.F.(3), 5.D, Q13 and Q16. Save Queries 7 and 8 like the others, then run:
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py own-funds --dir <DATA_DIR>
+```
+
+It prints what the build will take out and ends with `ask: yes` or `ask: no`. The build takes it out by default, at the grain the evidence has: a fund whose holdings are at least 95% positions in other funds of the firm is a feeder and its whole regulatory AUM leaves the firm figure; a fund that holds some assets directly and some through another fund loses only that position; an LP record that is one of the firm's own funds leaves the counts, the owners and the look-through, with its NAV, and the fund's other investors stay. Each fund still shows its own assets. The strongest signal is the warehouse's own link, which needs no question.
+
+- **`ask: no`**: say nothing and build with no `--feeders` or `--own-fund-lps`. Carta marks no feeder or master, so the guide labels each role by its source.
+- **`ask: yes`**: some of it rests on names alone (an issuer or LP spelled like one of the firm's funds). Ask once with `AskUserQuestion`, in two short sentences: "These look like your own funds, matched by name only: {the name-only lines}. I'll take them out of the firm totals, so they aren't counted twice." Options: "Take them out (recommended)" (`--feeders suggested --own-fund-lps suggested`), "Keep them in" (`--feeders data-only --own-fund-lps data-only`, which keeps what the warehouse link shows). The user can type fund numbers under Other for the funds that are feeders (`--feeders 2,5 --own-fund-lps suggested`; those funds are added as whole-fund feeders, and what the warehouse link shows stays removed). If the user says none of these are their own funds, that is "Keep them in" (`--feeders data-only --own-fund-lps data-only`): what the warehouse link shows stays removed. Never pass `none` from this question. If `AskUserQuestion` is not available or the reply is unclear, build without the flags: the name-only findings are still applied and the guide marks them unconfirmed. Ask at most once.
+- A fund whose name says feeder or master but that no position links to another fund is listed on its own line and removes nothing; it does not trigger the question. If the user says it is a feeder, give its number to `--feeders`.
+- If Query 7 or 8 cannot be run, delete the one that was saved and build without them, and say in Step 5 that feeders and own-fund LP records were not checked.
+
+For `era`, skip Queries 3, 4, 6, 7 and 8: they feed only Items 5.D and 5.F.(3), which an exempt reporting adviser does not file, and nothing in the ERA guide reads them.
 
 **Do not echo raw rows or render markdown tables** of the results.
 
@@ -273,6 +289,8 @@ For `era`, say in one line that the guide covers the items an exempt reporting a
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
 
 Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing.
+
+For a registered adviser whose guide has a "Your own funds, counted once" section, say in one line how many funds and LP records were left out of the firm figures and that each fund still shows its own assets. Name each fund left out with its role and why (a Carta link, or a name match), and say that name matches the user did not answer are unconfirmed suggestions to check against the fund documents. If two funds hold each other, neither is taken out: name the pair and say to check it against the fund documents. If Queries 7 and 8 were not run, say feeders and own-fund LP records were not checked.
 
 For a registered adviser, when the build ran without `--outside-us`, say: "Item 5.F.(3) uses a suggestion for which funds are organized outside the US, not your confirmation. Confirm each fund's domicile before filing." Also say one plain sentence: most filers report the fund-domicile figure ("RAUM of funds organized outside the US") for Item 5.F.(3), so confirm it against last year's filing. The investor look-through (Q16-style estimate) sits beside it as a second view.
 

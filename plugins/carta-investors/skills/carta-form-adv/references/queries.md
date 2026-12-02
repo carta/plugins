@@ -31,7 +31,7 @@
 | Net Asset Value | MONTHLY_NAV_CALCULATIONS | ending_total_nav | Sched D §7.B.(1): NAV; Form PF |
 | # Beneficial Owners (per fund) | PARTNER_MONTHLY_NAV_CALCULATIONS | distinct partner_id at month_end_date | Sched D §7.B.(1) Q.13 |
 | # LP records (firm) | Query 3 firm_aggregates | distinct partner_id across funds; an investor in several funds usually has a different partner_id in each, so this is an upper bound on distinct investors | Item 5.D, 5.F.(3) — firm-level LP count |
-| RAUM of funds organized outside the US (per currency) | Query 1 `regulatory_aum` of the funds the user confirmed as organized outside the US (`organized_outside_us`), summed within one `reporting_currency` | Item 5.F.(3), the figure to start from. May count feeders and funds of funds twice; Carta does not mark them |
+| RAUM of funds organized outside the US (per currency) | Query 1 `regulatory_aum` of the funds the user confirmed as organized outside the US (`organized_outside_us`), summed within one `reporting_currency` | Item 5.F.(3), the figure to start from. Feeders and funds of funds are counted once when Queries 7 and 8 are saved (the own-fund check); without them they may be counted twice, because Carta does not mark them |
 | Funds organized outside the US, out of all funds | Count of funds with `organized_outside_us` over all funds in Query 1 | Item 5.C.(2) |
 | % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) investor look-through (Q16-style estimate) |
@@ -94,6 +94,7 @@ funds AS (
         f.firm_name,
         f.firm_id,
         f.reporting_currency,
+        f.is_parallel_entity,
         c.reporting_date
     FROM FUND_ADMIN.FUNDS f
     CROSS JOIN constants c
@@ -277,6 +278,8 @@ fund_detail AS (
         f.reporting_currency                                                             AS reporting_currency,
         f.entity_type_name                                                              AS entity_type,
         f.legal_structure,
+        -- Carta's own flag for a parallel vehicle (a role signal for own-fund detection, Queries 7 and 8).
+        f.is_parallel_entity,
         f.vintage_date                                                                  AS formation_date,
         f.vintage_year,
         f.fund_family_name,
@@ -807,4 +810,148 @@ SELECT
 FROM currency_lp_universe
 WHERE is_limited_partner
 ORDER BY reporting_currency, residency, lp_nav DESC, partner_name, partner_id
+```
+
+---
+
+### Query 7 — Positions in Pooled Vehicles (Funds the Firm Holds Through Its Own Funds)
+
+Returns **one row per active position that is an investment in a fund or other pooled vehicle**, for the funds in the filing. Registered advisers run it after Query 6; an ERA skips it. `build_form_adv_data.py` reads it with Query 8 to find the firm's own funds that Items 5.F, 5.D and Schedule D §7.B.(1) would count twice. It is saved as `q7.json` like any other result.
+
+Two signals, strongest first:
+
+- `invested_fund_uuid` is the warehouse's own link from the position to another Fund or SPV in the same firm. It is set only when that fund is one of the funds in this filing (the `CASE` below); a position in a fund this run does not place comes back with it empty. **A hard link, not a guess.**
+- `issuer_name` is the position's issuer as the general ledger spells it. When `invested_fund_uuid` is empty the build compares it with the firm's own fund names and takes a match only when the two names are equal once case, punctuation and legal suffixes are ignored (a name that adds "co-invest" or "offshore" is a different vehicle), and never to the fund the position sits in; a match is applied as a **hint**, marked unconfirmed until the user answers.
+
+A pooled position whose issuer is a fund outside the firm (a third-party fund) matches neither and is never removed: that is a fund-of-funds holding, not a double count.
+
+Same point-in-time rule as Query 1's `portfolio_pit`: the latest history row per fund and issuer on or before the reporting date, active when `remaining_value` is not zero. The amount is in the investing fund's reporting currency.
+
+```sql
+WITH
+constants AS (
+    SELECT LAST_DAY('{reporting_date}'::DATE) AS reporting_date
+),
+
+funds AS (
+    SELECT f.fund_uuid, f.firm_id, c.reporting_date
+    FROM FUND_ADMIN.FUNDS f
+    CROSS JOIN constants c
+    WHERE f.entity_type_name IN ('Fund', 'SPV')
+      AND f.is_onboarding = FALSE
+      AND (f.vintage_date IS NULL OR f.vintage_date <= c.reporting_date)
+),
+
+positions AS (
+    SELECT
+        aih.fund_uuid,
+        aih.general_ledger_issuer_id,
+        aih.issuer_name,
+        aih.invested_fund_uuid,
+        aih.is_investment_in_fund,
+        aih.remaining_value
+    FROM FUND_ADMIN.AGGREGATE_INVESTMENTS_HISTORY aih
+    INNER JOIN funds f ON aih.fund_uuid = f.fund_uuid
+    WHERE aih.effective_date <= f.reporting_date
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id
+        ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
+    ) = 1
+)
+
+SELECT
+    p.fund_uuid,
+    p.issuer_name,
+    -- Empty unless the invested fund is one of the funds in this filing.
+    CASE WHEN g.fund_uuid IS NOT NULL THEN p.invested_fund_uuid END  AS invested_fund_uuid,
+    ROUND(p.remaining_value, 2)                                      AS position_value
+FROM positions p
+LEFT JOIN funds g ON g.fund_uuid = p.invested_fund_uuid
+WHERE p.remaining_value <> 0
+  AND (p.is_investment_in_fund OR p.invested_fund_uuid IS NOT NULL)
+ORDER BY p.fund_uuid, p.issuer_name, p.general_ledger_issuer_id
+```
+
+---
+
+### Query 8 — LP Records per Fund (Which Ones Are the Firm's Own Funds)
+
+Returns **one row per LP record per fund** at the reporting date, with the name, country group, entity bucket, NAV and commitment. Registered advisers run it after Query 7; an ERA skips it. `build_form_adv_data.py` matches each `partner_name` with the firm's own fund names (equal once case, punctuation and legal suffixes are ignored, and never the fund the record sits in) and takes a match out of that fund's owner counts, the firm's LP counts and the Item 5.F.(3) look-through, record by record, listing what it removed. A match with a position link from Query 7 is applied as data; a name match alone is applied as a hint and marked unconfirmed.
+
+> **Shares Query 2's logic.** Same fund set, point-in-time membership from `PARTNER_MONTHLY_NAV_CALCULATIONS`, the same entity buckets and US country list. It has no `fund_name`: join it to Query 1 by `fund_uuid`.
+
+```sql
+WITH
+constants AS (
+    SELECT LAST_DAY('{reporting_date}'::DATE) AS reporting_date
+),
+
+funds AS (
+    SELECT f.fund_uuid
+    FROM FUND_ADMIN.FUNDS f
+    CROSS JOIN constants c
+    WHERE f.entity_type_name IN ('Fund', 'SPV')
+      AND f.is_onboarding = FALSE
+      AND (f.vintage_date IS NULL OR f.vintage_date <= c.reporting_date)
+),
+
+lp_records AS (
+    SELECT
+        pmn.fund_id                                          AS fund_uuid,
+        pmn.partner_id,
+        MAX(pd.partner_name)                                 AS partner_name,
+        MAX(pd.partner_country)                              AS partner_country,
+        MAX(CASE
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'employee_benefit_plan_trustee_directed', 'employee_benefit_plan_self_directed',
+                'au_superannuation_fund', 'au_govt_super_fund')                    THEN 'pension_plan'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'individual', 'joint_spouses', 'joint_other', 'estate', 'individual_retirement_account',
+                'personal_trust_taxable_to_grantor', 'personal_trust_other', 'personal_trust_non_grantor_trust',
+                'au_family_trust', 'au_bare_trust', 'au_testamentary_trust')       THEN 'individual'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'private_tax_exempt_foundation', 'tax_exempt_endowment', 'charitable_trust',
+                'other_tax_exempt_organization')                                   THEN 'trust_foundation'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'fund_of_funds', 'au_unit_trust', 'au_wholesale_scheme', 'au_registered_scheme')
+                                                                                   THEN 'other_fund'
+            WHEN LOWER(TRIM(pd.partner_entity_type)) IN (
+                'corporation_c', 'corporation_s', 'llc_single_member', 'llc_single_member_natural_person',
+                'llc_single_member_entity_member', 'llc_taxed_as_partnership', 'llc_taxed_as_s_corporation',
+                'llc_taxed_as_c_corporation', 'business_entity_other', 'partnership',
+                'family_partnership_partnership_or_llc', 'au_proprietary_company',
+                'au_public_company')                                               THEN 'corporate'
+            ELSE 'uncategorized'
+        END)                                                 AS entity_bucket,
+        SUM(pmn.ending_total_nav)                            AS lp_nav,
+        SUM(pd.total_capital_commitment_amount_current)      AS lp_committed,
+        BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner
+    FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
+    INNER JOIN funds f ON pmn.fund_id = f.fund_uuid
+    LEFT JOIN FUND_ADMIN.PARTNER_DATA pd
+           ON pmn.fund_id    = pd.fund_uuid
+          AND pmn.partner_id = pd.partner_id
+    CROSS JOIN constants c
+    WHERE pmn.month_end_date = c.reporting_date
+    GROUP BY pmn.fund_id, pmn.partner_id
+)
+
+SELECT
+    fund_uuid,
+    partner_id,
+    partner_name,
+    partner_country,
+    CASE
+        WHEN partner_country IS NULL THEN 'no_country'
+        WHEN UPPER(TRIM(partner_country)) IN (
+            'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)') THEN 'us'
+        ELSE 'non_us'
+    END                                                      AS residency,
+    entity_bucket,
+    ROUND(lp_nav, 2)                                         AS lp_nav,
+    ROUND(lp_committed, 2)                                   AS lp_committed
+FROM lp_records
+WHERE is_limited_partner
+ORDER BY fund_uuid, partner_name, partner_id
 ```

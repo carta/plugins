@@ -1,6 +1,6 @@
 # Form ADV — Interactive Filing Guide
 
-After running Query 1, Query 2, Query 3, Query 4, **and Query 6** (Queries 1 and 2 only when the adviser type is `era`), saving each result, and once SKILL.md's no-ledger-data gate has passed and, for a registered adviser, the user has said which funds are organized outside the US, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
+After running Query 1, Query 2, Query 3, Query 4, Query 6, **Query 7 and Query 8** (Queries 1 and 2 only when the adviser type is `era`), saving each result, and once SKILL.md's no-ledger-data gate has passed and, for a registered adviser, the user has said which funds are organized outside the US, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
 
 Tell the user once at the start: *"Building your Form ADV interactive filing guide and Excel reference..."*
 
@@ -17,10 +17,10 @@ Write `<WORKDIR>` literally into the commands below (for the first case, `$HOME/
 
 A hand-copied row is a wrong row waiting to happen, and a result over about 200 KiB comes back cut short with only a header line saying so. So no row passes through your hands: you save each result exactly as the tool returned it and `build_form_adv_data.py` turns the saved files into the data file. `<DATA_DIR>` is `~/.cache/carta-form-adv/<reporting_date>`, one folder per reporting date so a prior-year run never mixes with this one. `SKILL.md` Step 3 empties it once, before Query 1, with `clear`, which also removes `prior_read.json` (the prior filing read). After a `run clear` restart, run the prior filing read again with the same command if there was one; that is the same read, not a second try.
 
-**Save, one query at a time.** The SQL has no `LIMIT` or `OFFSET`; paging is the tool's `limit` and `offset` arguments. Call each query with `"limit": 10000` and `"format": "ndjson"`, then save the result of Queries 1, 2, 3, 4 and 6 for a registered adviser, or only Queries 1 and 2 for an ERA (Query 5 is read from the reply, not saved):
+**Save, one query at a time.** The SQL has no `LIMIT` or `OFFSET`; paging is the tool's `limit` and `offset` arguments. Call each query with `"limit": 10000` and `"format": "ndjson"`, then save the result of Queries 1, 2, 3, 4, 6, 7 and 8 for a registered adviser, or only Queries 1 and 2 for an ERA (Query 5 is read from the reply, not saved):
 
-- The reply names a file it saved (a large result): use that file as it is. Pass it to the script with `--q1` … `--q6` below. Do not copy it.
-- The reply came back inline: `Write` it, exactly as returned, to `<DATA_DIR>/q1.json` (`q2.json`, `q3.json`, `q4.json`, `q6.json` for the others). Do not retype, shorten, reorder or reformat a row, and do not add a column to the SQL to force a saved file.
+- The reply names a file it saved (a large result): use that file as it is. Pass it to the script with `--q1` … `--q8` below. Do not copy it.
+- The reply came back inline: `Write` it, exactly as returned, to `<DATA_DIR>/q1.json` (`q2.json`, `q3.json`, `q4.json`, `q6.json`, `q7.json`, `q8.json` for the others). Do not retype, shorten, reorder or reformat a row, and do not add a column to the SQL to force a saved file.
 - The inline reply is too long to write out in one piece: run the query again with a smaller page, `"limit": 100` first, then `"offset": 100`, `"offset": 200`, and so on until a reply is complete, and `Write` the pages as `q<N>.part1.json`, `q<N>.part2.json`, …, in order.
 
 **Size limit.** Every reply's header carries `total_rows`, the query's full row count. If it is over 50,000, stop as `SKILL.md` Error Handling says. This is one limit in rows for every path, so a smaller `limit` never changes it.
@@ -40,13 +40,13 @@ Never edit a saved file to get past a check, and never build from a result that 
 **Build.** After every query you ran passes `check`. When the prior filing read has status `ok`, the read supplies the source, date and type, so pass `--prior-filing-read` and `--crd` and no other `--prior-filing-*` flag:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method> --prior-filing-read <DATA_DIR>/prior_read.json --crd <crd>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method> --feeders <answer> --own-fund-lps <answer> --prior-filing-read <DATA_DIR>/prior_read.json --crd <crd>
 ```
 
 With no read (a source of `none`, or a read that was not `ok`), pass the `prior_filing` values SKILL.md Step 3 recorded instead:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method> --prior-filing-source <sec_latest_user_or_none> --crd <crd> --prior-filing-date <YYYY-MM-DD> --prior-filing-type <annual_other_than_annual_or_other>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method> --prior-filing-source <sec_latest_user_or_none> --crd <crd> --prior-filing-date <YYYY-MM-DD> --prior-filing-type <annual_other_than_annual_or_other> --feeders <answer> --own-fund-lps <answer>
 ```
 
 `--adviser-type` is the `<adviser_type>` SKILL.md Step 3 recorded: `registered` or `era`. It defaults to `registered`. With `era` the script needs only Queries 1 and 2 and leaves out `firm_aggregates`, `lp_nav_by_currency` and `lp_detail`.
@@ -55,7 +55,9 @@ In the second form, `--prior-filing-source`, `--crd`, `--prior-filing-date` and 
 
 `--gross-method` is the `<gross_method>` SKILL.md Step 3 recorded: `gross_plus_uncalled` or `gross_only`. It defaults to `gross_plus_uncalled`, and a data file without `gross_method` is read as that too. Both files headline each fund's Q11 gross asset value by that method and show the other beside it; Item 5.F.(2) regulatory AUM is gross assets + unfunded commitments either way.
 
-`<answer>` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out for `era` (no domicile question is asked), and for `registered` only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
+`--feeders` and `--own-fund-lps` carry the user's answer to the one own-funds question in `SKILL.md` Step 3: `suggested`, `data-only` or `none` (`--feeders` also takes fund numbers, which add those funds as whole-fund feeders on top of what the warehouse link shows; an answer drops or confirms only the name-only findings, except `none`, which takes nothing out). Leave both out when no question was asked (`ask: no`) or the user could not be asked: the build still takes the own funds out and marks the name-only findings unconfirmed. `era` takes neither. With Queries 7 and 8 saved, the build corrects `funds` (adds `raum_excluded`, `raum_excluded_outside_us`, `role` and `role_source` to the funds that need them), `investor_demographics`, `firm_aggregates`, `lp_nav_by_currency` and `lp_detail`, and writes an `own_funds` block (before and after RAUM per currency, each fund's role, source and reason, and each LP record left out); without them no key is added and the build says so. Nothing is invented: Carta has no feeder or master field, and the fund-of-funds parent link the warehouse keeps elsewhere is not readable by this role.
+
+`<answer>` for `--outside-us` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out for `era` (no domicile question is asked), and for `registered` only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
 
 If `build` exits 2 naming `--outside-us`, the answer did not map to fund numbers: turn it into numbers from the `funds` list (expand ranges) or ask the domicile question again once (SKILL.md Step 3); if it still does not map, build without `--outside-us`.
 
@@ -72,6 +74,7 @@ The data file has these keys. The script fills them from the queries; you do not
   "firm_aggregates": "<the one row of Query 3>",
   "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
   "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ],
+  "own_funds": { "<written only when Queries 7 and 8 were saved: detected, raum_by_currency (before, excluded, after), unconfirmed_funds, unconfirmed_lp_records, circular (funds that hold each other, left alone), funds (role, role_label, role_source, role_confirmed, basis_label, raum_excluded, raum_excluded_outside_us, reason), lp_records (with basis_label), lp_excluded_by_currency>": "..." },
   "adviser_type": "registered | era",
   "prior_filing": { "source": "sec_latest | user | none", "crd": "<CRD number or null>", "date": "<YYYY-MM-DD of the Form ADV or null>", "type": "annual | other_than_annual | other | null", "read": "<only with --prior-filing-read: the prior_filing.py read result>", "comparison": "<only with a read: Carta's values beside last year's>" },
   "gross_method": "gross_plus_uncalled | gross_only"
@@ -84,7 +87,7 @@ The data file has these keys. The script fills them from the queries; you do not
 
 An empty block means the query found no rows; in a registered file only an absent key means the block is missing, and only then do the files warn (an ERA file leaves all three keys out and neither output warns). The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 
-> **Fund domicile (Item 5.F.(3) and 5.C.(2)).** Both files start Item 5.F.(3) from "RAUM of funds organized outside the US": each fund's `regulatory_aum` where `organized_outside_us` is true, added within one reporting currency and never across currencies. Item 5.C.(2) is the funds organized outside the US out of all funds. `domicile_source` is `user` when the filer confirmed the fund and `hint` when it is only the suggestion; both files warn about every `hint` fund. A fund with no `organized_outside_us` shows `—` for both figures. Carta does not mark feeders or funds that hold other funds of the same firm, so both files say the figure may count some assets twice. The investor look-through below it (Query 4) is labelled "Investor look-through (Q16-style estimate)", the Schedule D Question 16 view per fund.
+> **Fund domicile (Item 5.F.(3) and 5.C.(2)).** Both files start Item 5.F.(3) from "RAUM of funds organized outside the US": each fund's `regulatory_aum` where `organized_outside_us` is true, added within one reporting currency and never across currencies. Item 5.C.(2) is the funds organized outside the US out of all funds. `domicile_source` is `user` when the filer confirmed the fund and `hint` when it is only the suggestion; both files warn about every `hint` fund. A fund with no `organized_outside_us` shows `—` for both figures. Carta does not mark feeders or funds that hold other funds of the same firm, so when Queries 7 and 8 were not saved both files say the figure may count some assets twice; when they were, the own-fund check has taken them out and both files point to the "Your own funds, counted once" section instead. In the 5.F.(3) figure an amount held through another fund leaves only when the fund it leaves and the fund that counts it are both organized outside the US (`raum_excluded_outside_us` on each fund, the part of `raum_excluded` held in funds also organized outside the US); an offshore feeder in a US master keeps its amount. The investor look-through below it (Query 4) is labelled "Investor look-through (Q16-style estimate)", the Schedule D Question 16 view per fund.
 
 > **Currency.** Query 1 returns a `reporting_currency` column on every fund row; keep it in the `funds` array (the script keeps every column). Carta does not convert currencies, so both generators handle it the same way:
 >

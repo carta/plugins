@@ -223,6 +223,13 @@ const NON_US_RAUM_TITLE = 'Item 5.F.(3) — ' + NON_US_RAUM_LABEL;
 const ITEM_5C2_TITLE = 'Item 5.C.(2) — Funds organized outside the US (% of clients)';
 const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style estimate)';
 const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
+const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
+const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Feeder assets and positions held through another of your funds, counted there';
+const OWN_FUNDS_NOTHING_REMOVED = 'Own-fund check: nothing was removed from the firm figures.';
+// {names} is the funds that hold each other; both files say it whatever else the check removed.
+const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out; check them against the fund documents: {names}.';
+const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): feeders and funds held through your other funds are counted once. See the section "Your own funds, counted once".';
+// Shown only when the own-fund check did not run.
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
 const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
@@ -284,6 +291,8 @@ function emptyRollup(code) {
   r.unfunded_commitments = null;  // stays null (shown as —) until a fund in the group has a figure
   r.non_us_aum = 0;               // regulatory AUM of the funds organized outside the US, in this currency
   r.non_us_funds = 0;
+  r.raum_before_exclusion = 0;    // regulatory AUM with the firm's own funds counted twice
+  r.raum_excluded = 0;            // taken out because it is held through another fund of the firm
   return r;
 }
 // Amber warning box; `html` is the message, `marginBottom` the gap below in px.
@@ -365,17 +374,23 @@ function computeFirmRollups() {
     if (!groups.has(code)) groups.set(code, emptyRollup(code));
     const r = groups.get(code);
     r.fund_count += 1;
+    // A feeder's assets, or a position held through another fund of the firm, are counted in that other fund.
+    const counted = (f.regulatory_aum || 0) - (f.raum_excluded || 0);
     if (f.organized_outside_us === true) {
       r.non_us_funds += 1;
-      r.non_us_aum += f.regulatory_aum || 0;
+      r.non_us_aum += (f.regulatory_aum || 0) - (f.raum_excluded_outside_us || 0);
     }
     ROLLUP_KEYS.forEach(k => {
       if (k === 'unfunded_commitments') {
         if (f[k] != null && f[k] !== '') r[k] = (r[k] || 0) + Number(f[k]);
+      } else if (k === 'regulatory_aum') {
+        r[k] += counted;
       } else {
         r[k] += f[k] || 0;
       }
     });
+    r.raum_before_exclusion += f.regulatory_aum || 0;
+    r.raum_excluded += f.raum_excluded || 0;
   });
   if (!groups.size) groups.set(null, emptyRollup(null));
   groups.forEach(r => { r.net_assets = r.total_gross_assets - r.total_borrowings_outstanding - r.other_liabilities; });
@@ -509,7 +524,7 @@ function renderMetrics() {
   const items = [];
   rollups.forEach(r => {
     const sfx = currencySuffix(r.currency, mixed);
-    items.push({ label: 'Regulatory AUM' + sfx, value: fmtMoney(r.regulatory_aum, r.currency), note: 'Gross assets + unfunded' });
+    items.push({ label: 'Regulatory AUM' + sfx, value: fmtMoney(r.regulatory_aum, r.currency), note: r.raum_excluded ? 'Gross assets + unfunded − held through your other funds' : 'Gross assets + unfunded' });
     items.push({ label: 'Total NAV' + sfx, value: fmtMoney(r.net_asset_value, r.currency), note: 'LP + GP capital' });
   });
   items.push(
@@ -627,6 +642,56 @@ function renderEraFirmTab() {
 }
 
 // ── Tab 1: Firm Overview ──────────────────────────────────────────────────
+// ── The firm's own funds, counted once ────────────────────────────────────
+// A feeder's assets are its master's, and an LP record named like another of the firm's funds is the firm's
+// own fund. The build takes both out of the firm figures (own_funds block); this section shows what and why.
+function ownFundsSection() {
+  const block = DATA.own_funds;
+  if (!block) {
+    return `<div class="section-sub">Own-fund check not run: feeders and LP records that are your own funds are counted as they are in Carta.</div>`;
+  }
+  const pairs = (block.circular || []).length
+    ? ' ' + OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
+  if (!block.detected) {
+    return `<div class="section-sub">${OWN_FUNDS_NOTHING_REMOVED}${pairs}</div>`;
+  }
+  // The build writes the words (basis_label); the badge colour follows where the finding comes from.
+  const basis = (source, label) => badge(source === 'data' ? 'carta' : source === 'user' ? 'manual' : 'flag', label);
+  const raum = (block.raum_by_currency || []).filter(r => r.excluded).map(r => {
+    const sfx = currencySuffix(r.currency, (block.raum_by_currency || []).length > 1);
+    return `<tr><td>Regulatory AUM${sfx}</td><td class="num">${fmtMoney(r.before, r.currency)}</td><td class="num">${fmtMoney(r.excluded, r.currency)}</td><td class="num">${fmtMoney(r.after, r.currency)}</td></tr>`;
+  }).join('');
+  const fundRows = (block.funds || []).map(f => `<tr>
+      <td>${esc(f.fund_name)}</td>
+      <td>${esc(f.role_label || f.role)} ${f.role_source ? basis(f.role_source, f.basis_label) : ''}</td>
+      <td class="num">${fmtMoney(f.regulatory_aum, f.currency)}</td>
+      <td class="num">${f.raum_excluded ? fmtMoney(f.raum_excluded, f.currency) : '—'}</td>
+      <td class="num">${f.raum_counted != null ? fmtMoney(f.raum_counted, f.currency) : '—'}</td>
+      <td class="src">${esc(f.reason || '')}</td></tr>`).join('');
+  const lpRows = (block.lp_records || []).map(r => `<tr>
+      <td>${esc(r.fund_name)}</td><td>${esc(r.partner_name)}</td><td>${esc(r.matched_fund_name || 'one of your funds')}</td>
+      <td class="num">${fmtMoney(r.lp_nav, r.currency)}</td><td>${basis(r.source, r.basis_label)}</td></tr>`).join('');
+  const lpTotals = (block.lp_excluded_by_currency || []).map(c =>
+    `${fmtNum(c.records)} record${c.records === 1 ? '' : 's'} / ${fmtMoney(c.nav, c.currency)}${(block.lp_excluded_by_currency || []).length > 1 ? ' (' + esc(currencyLabel(c.currency)) + ')' : ''}`).join('; ');
+  const unconfirmed = (block.unconfirmed_funds || []).length + (block.unconfirmed_lp_records || 0);
+  return `
+    <div class="section">
+      <div class="section-title">Your own funds, counted once ${badge('carta','Carta fills')} ${badge('flag','Verify')}</div>
+      <div class="section-sub">A feeder's assets are its master's, so they are left out of the firm's regulatory AUM (Item 5.F.(2), 5.F.(3)); each fund still shows its own assets below and in Schedule D. An LP record that is one of your own funds is left out of the investor counts (Item 5.D), the owners (Q13) and the Q16 look-through. Amounts are per currency and never added across currencies.${pairs}</div>
+      ${unconfirmed ? warningBanner(`<strong>${fmtNum(unconfirmed)} of these rest on names alone, not on a link in Carta.</strong> They are applied as suggestions and are unconfirmed. If one is wrong, tell me which and I will rebuild the guide without it.`, 12) : ''}
+      ${raum ? `<div class="tbl-wrap"><table>
+        <thead><tr><th>Item 5.F.(2)</th><th class="num">Before</th><th class="num">Held through your other funds</th><th class="num">Counted</th></tr></thead>
+        <tbody>${raum}</tbody></table></div>` : ''}
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Fund</th><th>Role</th><th class="num">Its assets (regulatory AUM)</th><th class="num">Left out</th><th class="num">Counted</th><th>Why</th></tr></thead>
+        <tbody>${fundRows}</tbody></table></div>
+      ${lpRows ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the counts and the look-through: ${lpTotals}.</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Fund</th><th>LP record</th><th>Matches</th><th class="num">LP NAV</th><th>Basis</th></tr></thead>
+        <tbody>${lpRows}</tbody></table></div>` : ''}
+    </div>`;
+}
+
 function renderFirmTab() {
   if (IS_ERA) { renderEraFirmTab(); return; }
   const rollups = computeFirmRollups();
@@ -707,6 +772,7 @@ function renderFirmTab() {
             <tr><td>Other assets</td><td class="num">${fmtMoney(r.other_assets, r.currency)}</td><td class="src">Accounts 1102–1899</td></tr>
             <tr class="total-row"><td>Total Gross Assets</td><td class="num">${fmtMoney(r.total_gross_assets, r.currency)}</td><td></td></tr>
             <tr><td>+ Unfunded commitments</td><td class="num">${fmtMoney(r.unfunded_commitments, r.currency)}</td><td class="src">Commitment − contributions</td></tr>
+            ${r.raum_excluded ? `<tr><td>${HELD_THROUGH_OTHER_FUNDS_LABEL}</td><td class="num">${fmtMoney(r.raum_excluded, r.currency)}</td><td class="src">${HELD_THROUGH_OTHER_FUNDS_NOTE}</td></tr>` : ''}
             <tr class="total-row"><td>= Regulatory AUM</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td></td></tr>
             <tr><td>− Borrowings (LOC outstanding)</td><td class="num">${fmtMoney(r.total_borrowings_outstanding, r.currency)}</td><td class="src">Accounts 2000–2099 (negated)</td></tr>
             <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td><td class="src">Accounts 2100–2999 (negated). Not part of regulatory AUM</td></tr>
@@ -749,6 +815,8 @@ function renderFirmTab() {
       </div>
     </div>
 
+    ${ownFundsSection()}
+
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) Q11 — ${Q11_TITLE} per fund ${badge('carta','Carta fills')} ${badge('flag','Verify')}</div>
       <div class="section-sub">${RAUM_UNCHANGED_NOTE} Each amount is in its fund's own currency and is never added across funds.</div>
@@ -788,7 +856,7 @@ function renderFirmTab() {
           </tbody>
         </table>
       </div>
-      <div class="section-sub" style="margin-top:8px">${DOUBLE_COUNT_NOTE}</div>
+      <div class="section-sub" style="margin-top:8px">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}</div>
 
       <div class="section-title" style="margin-top:18px">${ITEM_5C2_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="tbl-wrap">
@@ -824,7 +892,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Balance Sheet Components ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">${mixed ? 'Subtotals per currency (no cross-currency total).' : 'Totals across all funds.'} Regulatory AUM = gross assets + unfunded commitments.</div>
+      <div class="section-sub">${mixed ? 'Subtotals per currency (no cross-currency total).' : 'Totals across all funds.'} Regulatory AUM = gross assets + unfunded commitments${rollups.some(r => r.raum_excluded) ? ', less what is held through your other funds' : ''}.</div>
       ${balanceTables}
     </div>
   `;

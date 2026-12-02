@@ -2,7 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Build form_adv_data.json from the saved results of Queries 1, 2, 3, 4 and 6 (Queries 1 and 2 for an ERA).
+"""Build form_adv_data.json from the saved results of Queries 1, 2, 3, 4, 6, 7 and 8 (Queries 1 and 2 for an ERA).
 
 The agent saves each result exactly as the Carta MCP returned it (never retyped) and this
 script does the rest: it parses the rows, refuses a result the server cut short, joins the
@@ -12,7 +12,9 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py funds --dir DIR
     build_form_adv_data.py names --dir DIR
+    build_form_adv_data.py own-funds --dir DIR
     build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD]
+                           [--feeders CHOICE] [--own-fund-lps CHOICE]
                            [--crd CRD] [--prior-filing-source sec_latest|user|none] [--prior-filing-date YYYY-MM-DD]
                            [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE]
 
@@ -21,6 +23,15 @@ outside the US (Carta does not hold fund domicile where Query 1 can read it, so 
 `--outside-us` takes the user's answer: `suggested`, `none`, `all`, or the fund numbers `funds` printed
 (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
 carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.
+
+`own-funds` reads Queries 7 and 8 and prints the firm's own funds that would be counted twice: what is applied from
+the warehouse link without a question, what rests on names alone, and `ask: yes|no`. The build always removes
+them (see `own_funds.py`): a feeder's assets from regulatory AUM, a position held through another fund of the firm
+by its value, and an LP record that is one of the firm's own funds from the counts, owners and look-through.
+`--feeders` and `--own-fund-lps` are the user's answers: `suggested`, `data-only` (keep what the warehouse link shows,
+drop the findings that rest on names), `none`, or for `--feeders` the fund numbers `funds` printed, which add those funds
+as whole-fund feeders. An answer drops or confirms only the name-only findings, except `none`, which takes nothing out.
+Without an answer names-only findings are applied and marked unconfirmed.
 
 `names` writes the firm's fund names from Query 1, one per line, to DIR/fund_names.txt (the file
 `sec_adviser_lookup.py search --funds` reads) and prints the firm name, the file and the fund count as JSON.
@@ -59,9 +70,12 @@ import re
 import sys
 from typing import Any, Dict, List, Optional, Tuple
 
+import own_funds
 import prior_filing as prior_read
 
 QUERIES = (1, 2, 3, 4, 6)
+# Queries 7 and 8 find the firm's own funds inside its own data. They go together and are read when saved.
+OWN_FUND_QUERIES = (7, 8)
 # An exempt reporting adviser (ERA) completes no Item 5, and Queries 3, 4 and 6 feed only Item 5.F.(3) and
 # 5.D, so an ERA run saves Queries 1 and 2 alone. `adviser_type` is written to the data file either way.
 ADVISER_TYPES = ("registered", "era")
@@ -483,6 +497,29 @@ def prior_filing(args: argparse.Namespace, existing_path: str) -> Optional[Dict[
     return block
 
 
+def _own_fund_inputs(args: argparse.Namespace) -> Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]:
+    """Queries 7 and 8 as rows, or None when neither is saved."""
+    saved = [bool(_files_for(args, n)) for n in OWN_FUND_QUERIES]
+    if not any(saved):
+        return None
+    if not all(saved):
+        missing, present = (8, 7) if saved[0] else (7, 8)
+        raise Unusable("q7 and q8 go together: save q%d, or delete q%d.json to build without the own-fund check"
+                       % (missing, present))
+    loaded = _load_all(args, OWN_FUND_QUERIES)
+    return loaded[7], loaded[8]
+
+
+def list_own_funds(args: argparse.Namespace) -> int:
+    funds = _load_all(args, (1,))[1]
+    rows = _own_fund_inputs(args)
+    if rows is None:
+        print("Own-fund check not run: Queries 7 and 8 are not saved, so feeders and own-fund LP records are not removed.")
+        return 0
+    print("\n".join(own_funds.summary(funds, rows[0], rows[1])))
+    return 0
+
+
 def build(args: argparse.Namespace) -> int:
     era = args.adviser_type == "era"
     loaded = _load_all(args, ERA_QUERIES if era else QUERIES)
@@ -507,6 +544,15 @@ def build(args: argparse.Namespace) -> int:
         data["firm_aggregates"] = loaded[3][0] if loaded[3] else {}
         data["lp_nav_by_currency"] = loaded[4]
         data["lp_detail"] = loaded[6]
+        extra = _own_fund_inputs(args)
+        if extra is None:
+            print("own-fund check not run: no q7 or q8 saved; feeders and own-fund LP records are counted")
+        else:
+            try:
+                data["own_funds"] = own_funds.apply(data, extra[0], extra[1], feeders=args.feeders,
+                                                    own_fund_lps=args.own_fund_lps)
+            except own_funds.BadOverride as exc:
+                raise Unusable(str(exc))
     data["adviser_type"] = args.adviser_type
     data["gross_method"] = args.gross_method
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
@@ -522,6 +568,11 @@ def build(args: argparse.Namespace) -> int:
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
+    block = data.get("own_funds")
+    if block:
+        print("own_funds: detected=%s funds_with_raum_excluded=%d lp_records_excluded=%d unconfirmed=%d" % (
+            block["detected"], sum(1 for f in block["funds"] if f["raum_excluded"]), len(block["lp_records"]),
+            len(block["unconfirmed_funds"]) + block["unconfirmed_lp_records"]))
     if era:
         print("adviser_type=era funds=%d investor_demographics=%d" % (len(funds), len(demographics)))
     else:
@@ -553,20 +604,20 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("names", write_fund_names), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
         if name == "clear":
             continue
-        for n in QUERIES:
+        for n in QUERIES + OWN_FUND_QUERIES:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
-        if name in ("funds", "names"):
+        if name in ("funds", "names", "own-funds"):
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1 and 2")
         if name == "check":
-            p.add_argument("--query", type=int, action="append", choices=QUERIES)
+            p.add_argument("--query", type=int, action="append", choices=QUERIES + OWN_FUND_QUERIES)
         else:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
@@ -579,6 +630,10 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
+            p.add_argument("--feeders", help="the user's answer: %s, or the fund numbers that are feeders such as 1,4"
+                           % ", ".join(own_funds.OVERRIDE_WORDS))
+            p.add_argument("--own-fund-lps", help="the user's answer about LP records that are the firm's own funds: %s"
+                           % ", ".join(own_funds.OVERRIDE_WORDS))
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
     return parser
 
@@ -586,7 +641,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     args.dir = os.path.expanduser(args.dir)
-    for n in QUERIES:
+    for n in QUERIES + OWN_FUND_QUERIES:
         files = getattr(args, "q%d" % n, None)
         if files:
             setattr(args, "q%d" % n, [os.path.expanduser(f) for f in files])
