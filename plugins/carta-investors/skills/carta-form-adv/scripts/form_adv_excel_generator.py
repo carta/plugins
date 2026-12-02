@@ -452,7 +452,7 @@ def build_per_fund_detail(wb, funds):
             ("Form D file number (021- from SEC EDGAR)",         None,                                 False),
             ("Minimum investment amount",                        None,                                 False),
         ]:
-            kv(ws, row, label, fmt_val(val) if val else None, is_carta=is_carta); row += 1
+            kv(ws, row, label, fmt_val(val), is_carta=is_carta); row += 1
 
         # Balance sheet
         sect(ws, row, "Balance Sheet & Regulatory AUM", 5); row += 1

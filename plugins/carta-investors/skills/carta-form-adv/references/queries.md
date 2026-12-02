@@ -35,7 +35,7 @@
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
 | Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
-| Fund Type | FUNDS | investment_strategy_code | Sched D §7.B.(1) fund type classification |
+| Fund Type | FUNDS | investment_strategy_code (a hint; null when the fund has no NAV and no journal entries) | Sched D §7.B.(1) Q10 fund type classification |
 
 ### Important: Date Field
 
@@ -278,8 +278,12 @@ fund_detail AS (
         f.vintage_year,
         f.fund_family_name,
         f.investment_strategy_code,
+        -- The strategy code is a hint, not the filer's answer to Q10. A fund with neither NAV nor
+        -- journal entries (an empty SPV, a wire-instruction entity, a feeder) gets NULL, not the
+        -- warehouse default DIRECT_VENTURE, so the guide and Excel show a dash.
         CASE
-            WHEN f.investment_strategy_code = 'DIRECT_VENTURE' THEN 'Venture Capital Fund'
+            WHEN nav.fund_uuid IS NULL AND je.fund_uuid IS NULL THEN NULL
+            WHEN f.investment_strategy_code IN ('DIRECT_VENTURE', 'VENTURE_CAPITAL') THEN 'Venture Capital Fund'
             WHEN f.investment_strategy_code = 'DIRECT_PE'      THEN 'Private Equity Fund'
             WHEN f.investment_strategy_code = 'REAL_ESTATE'    THEN 'Real Estate Fund'
             WHEN f.investment_strategy_code = 'FUND_OF_FUNDS'  THEN 'Other Private Fund (Fund of Funds)'

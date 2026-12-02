@@ -50,6 +50,8 @@ Use actual query result values — no placeholders. *Lowercase all JSON keys* �
 
 > **`lp_detail`** (Query 6) feeds the investor lists under the guide's Item 5.F.(3) tables (each US, non-US and no-country row opens to show who is in it) and the Excel file's Investor List tab. `residency` (per currency, as Query 4 groups the NAV) and `firm_residency` (across the firm, as Query 3 counts) are each `us`, `non_us` or `no_country`. The guide's count table lists each investor under its `firm_residency` and `firm_partner_country`; its NAV table and the Excel tab, which has one row per currency, use `residency`. If the key is missing, the rows are plain labels with no lists and the Excel file has no Investor List tab. It is not summed across currencies: an LP in funds of two currencies has one row per currency.
 
+> **Fund type (Schedule D §7.B.(1) Q10).** `fund_type_classification` comes from Carta's strategy code, which is only a hint, so tell the filer to confirm Q10 themselves. A fund with no NAV and no journal entries has a null label and shows a dash in the guide and the Excel file.
+
 > **Why `firm_aggregates` is required:** The generators read firm-level LP record counts (Items 5.D, 5.F.(3)) directly from this block. Without it, both generators fall back to summing per-fund counts, which double-counts any LP committed to multiple funds. If `firm_aggregates` is missing, both files emit a visible "⚠ Counts may be inflated (LPs committed to multiple funds are double-counted)" banner.
 
 ### Step 3 — Generate the filing guide
