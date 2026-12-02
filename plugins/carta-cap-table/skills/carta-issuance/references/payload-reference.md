@@ -22,7 +22,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `issue_date_relationship` | always | enum | See [Picklists](#picklists) |
 | `issue_date` | always, except a pending-board option grant | `YYYY-MM-DD` or `MM/DD/YYYY` | **Omit the key entirely when `needs_board_approval` is `true`.** `DraftOptionsIssueDateFieldValidator` rejects it: *"Issue date is not applicable for grants that are not board approved."* A grant takes its issue date from the board's approval, so there is none to send yet |
 | `board_approval_date` | certs: always. Grants: when `needs_board_approval = false`. **PIU: optional** | `YYYY-MM-DD` or `MM/DD/YYYY` | Usually ≤ `issue_date`. Grants: omit entirely when pending — server rejects empty string. **PIU has no ordering rule against `issue_date` and no pending state** — omit the key to issue with no date on record. |
-| `currency` | always | ISO 4217 | `USD` for US; per-`so_type` autofills for grants |
+| `currency` | always | ISO 4217 | `USD` for US; per-`so_type` autofills for grants; outside the US, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) |
 | `state_of_residency` | optional | 2-letter US state OR 3-letter ISO country | Server doesn't enforce. **Not collected by carta-issuance** |
 | `notes` | optional | string | |
 | `draft_pk` | retry | int | Pk of existing draft row — updates in place |
@@ -247,7 +247,7 @@ Apply before review. Tag each as `(autofill — <so_type> rule)`. Override only 
 
 | `so_type` | `currency` | `exemption` |
 |---|---|---|
-| `ISO`, `NSO`, `INTL` | `USD` | (omit — server defaults to `Rule 701`) |
+| `ISO`, `NSO`, `INTL` | `USD`; outside the US, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) | (omit — server defaults to `Rule 701`) |
 | `EMI`, `CSOP` | `GBP` | `Non-U.S.` |
 | `Unapproved` | `GBP` | (pass through corp default) |
 | `Startup Concessions`, `Non-Concessional`, `ZEPO` | `AUD` | `Small Scale` |

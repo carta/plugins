@@ -43,8 +43,8 @@ loads `view_remote_inline`, `view_remote_panel` and the named `cap_table__mutate
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
-calls before the first wait, and 3 more for each further type in the run. Source and filing
-calls never count, nor check calls over 25 rows.
+calls before the first wait, and 3 more for each further type in the run. Source, filing and
+`company_profile` calls never count, nor check calls over 25 rows.
 
 ## 2. Per-type values
 
@@ -71,7 +71,8 @@ For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 1. `list_accounts(search="<company name>")`.
 2. `cap_table:get:issuance_init` with `corporation_id`, `security_type`, `stakeholder_names`,
    `include_bootstrap: true` and `issue_date` only when the user named a date other than today
-   ([engine.md § Voice & defaults](engine.md#voice--defaults)).
+   ([engine.md § Voice & defaults](engine.md#voice--defaults)). In the same message, once per run,
+   `cap_table:get:company_profile` with `corporation_id`: its `country` and `legal_name`.
 3. A result with no `companion`: the type goes to the Drafts UI, as
    [SKILL.md](../SKILL.md)'s out-of-scope rule says. Save nothing, and stop.
 4. Apply the type's account gate.
@@ -125,6 +126,16 @@ Once each:
      pick, else for `legend_id` the one legend with `default` true as a `company_setup` pick with
      `label` `Default legend`, else a `needs_input` cell.
    - `rule_144_date`: when `required` and no file or the prompt gives it, a `needs_input` cell.
+   - `currency`, on a row the type's fields file or `so_type` autofill gives `USD` (a
+     certificate, a PIU, an `ISO`, `NSO` or `INTL` grant): `USD` only when the `company_profile`
+     `country` is `USA`. Else the currency the files or prompt give, else ask once for the run,
+     before the save, in the same `AskUserQuestion` as any other question before it. With a
+     country: "Your company is in <country name>. Are these <securities> in <local currency> or
+     USD?", the local currency and `USD` as options. With no country (the read failed): "Are
+     these <securities> in USD or another currency?", `USD` and `Another currency` as options;
+     on `Another currency`, ask which currency in one more question and use the code given (such
+     as `CAD`). Neither recommended. The answer is the `currency` of every such row, with an `added_by_you`
+     source.
    - `exemption` on a certificate: its `default_value` when it has one, as for a PIU; when
      `required` with no `default_value`, from each row's share class and holder's relationship, as [certificate-fields.md § Exemption](certificate-fields.md#exemption) says.
    - Each field, not `hidden`, with no `default_value` and no given value, whose

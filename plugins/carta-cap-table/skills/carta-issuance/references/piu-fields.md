@@ -25,7 +25,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
     "prefix":                  <unit_class.prefix>,               # always — NOT share_class
     "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
-    "currency":                <corp currency, e.g. "USD">,       # always
+    "currency":                <"USD", or outside the US companion-surface.md § 5>,  # always
     "threshold_value":         <user>,                            # always — never the last PIU's; see § Threshold value and type
     "threshold_value_type":    "Unit" | "Overall",                # always — user, else the last PIU's
     "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
@@ -148,9 +148,9 @@ The last PIU's threshold was set on another day, so it is often stale.
 
 - `threshold_value` — a decimal, `>= 0`, at most 12 decimal places. A genuine `0` is
   valid (the unit shares in value from the first dollar) and must survive serialization.
-- `threshold_value_type` — exactly **`Unit`** or **`Overall`**. Explain the jargon on
-  first use: *"`Unit` states the threshold for each unit; `Overall` states it once for the
-  whole grant."*
+- `threshold_value_type` — exactly **`Unit`** or **`Overall`**. Say them as *Per unit* and
+  *Total company value*, and explain them on first use with
+  [engine.md § Voice & defaults](engine.md#voice--defaults)'s PIU threshold type sentence.
 
 > **Two contradictory vocabularies exist in carta-web.** The *field manifest*
 > (`eshares/issuables/field_manifest/field_metadata/certificate.py`) declares this field as

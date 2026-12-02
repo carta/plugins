@@ -80,9 +80,23 @@ The incidents behind these rules — including the ones that look redundant — 
 - **Dates display as `MM/DD/YYYY`** everywhere the user sees them. Payload formats follow
   [payload-reference.md](payload-reference.md). Never quote a draft set's Carta name (such as
   `Drafts 2026-11-12 06:18`): say "the draft set".
-- **Explain jargon on first use** (Rule 144 date, Section 4(a)(2), INDIVIDUAL, legend).
+- **Explain jargon on first use** (Rule 144 date, Section 4(a)(2), INDIVIDUAL, legend). The
+  first time a question, a card item's `body` or a *What I drafted* line names a term of the
+  table below, add its sentence there. In *What I drafted*, the sentence goes at the end of the
+  line that names the term, and the line limit still holds.
 - **No raw ids or payload field names in customer-facing text — ever**
   ([SKILL.md hard rule 8](../SKILL.md#hard-rules)).
+
+| Term | Sentence |
+|---|---|
+| ISO and NSO (US companies only) | Employees can get ISOs, which can have tax benefits. Consultants, advisors and non-employee directors get NSOs. |
+| Cliff | Nothing vests before the cliff. |
+| RSA Purchased and Not purchased | Purchased: the holder paid, or got the shares for services. Not purchased: the holder pays later. The issue date stays empty until then. |
+| PIU threshold | The value on the issue date, per unit or for the whole company. The holder gets only the growth above it. |
+| PIU threshold type | Per unit: a value for each unit. Total company value: one value for the whole company. |
+| SAR | A SAR gives the holder the rise in share value above the base price, in cash or in shares. The holder pays nothing to exercise. |
+| CBU Dilutive | Yes: the units use shares from an equity plan or a share class. No: the units use no shares, for example cash-only units. |
+| CBU base value | The unit value on the grant date. The payout is the growth in value above it. |
 
 ---
 
@@ -96,7 +110,8 @@ Four steps, in order, **all before any user interaction and before gathering any
 steps are the only round trips this preflight may spend: one `ToolSearch`, one
 `list_accounts` (plus at most three disambiguation probes), one `issuance_init` that
 doubles as the account-level hard stop and as Phase 0.5's reference-data fetch, and one
-`get_current_user` for `BASE_URL`, in the same message as `issuance_init`.
+`get_current_user` for `BASE_URL` and one `cap_table:get:company_profile` for the country, both in
+the same message as `issuance_init`.
 
 ### Step 1 — Load every tool in ONE ToolSearch call
 
@@ -145,6 +160,7 @@ way; `arguments`, never `params`. Names this skill once got wrong are marked.
 |---|---|
 | `cap_table:get:issuance_bootstrap` | `cap_table__get__issuance_bootstrap` |
 | `cap_table:get:issuance_init` | `cap_table__get__issuance_init` |
+| `cap_table:get:company_profile` | `cap_table__get__company_profile` |
 | `cap_table:get:issuable_field_manifest` | `cap_table__get__issuable_field_manifest` |
 | `cap_table:list:stakeholders` | `cap_table__list__stakeholders` |
 | `cap_table:list:equity_plans` | `cap_table__list__equity_plans` |
@@ -555,7 +571,9 @@ the precedence order is:
 1. the active valuation's `currency` (`GBP` → UK, `AUD` → AU, `USD` → US);
 2. `option_plans[].scheme_type == "EMI"` → UK;
 3. an `EMI`/`CSOP` `support_reference_type` in the valuations payload → UK;
-4. otherwise `US` — and say so in the reply, so a wrong guess is visible and correctable rather
+4. the company's `country` from [companion-surface.md § 3](companion-surface.md#3-start)'s
+   `cap_table:get:company_profile` read: `GBR` → UK, `AUS` → AU;
+5. otherwise `US` — and say so in the reply, so a wrong guess is visible and correctable rather
    than silent.
 
 **Never offer all nine option types across US/UK/AU at once.** Three, for the resolved

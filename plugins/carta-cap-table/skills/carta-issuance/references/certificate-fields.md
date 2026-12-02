@@ -151,7 +151,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "stakeholder_id":          <stakeholder.id>,                  # always — bypasses dup detection
     "stakeholder_kind":        <stakeholder.kind | "INDIVIDUAL">, # always
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
-    "currency":                "USD",                             # always — US default
+    "currency":                <"USD", or outside the US companion-surface.md § 5>,  # always
     "prefix":                  <share_class.prefix>,              # always — NOT share_class
     "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
     "law_firm_price":          <user>,                            # paid issuances; 0 only for LLC corps
