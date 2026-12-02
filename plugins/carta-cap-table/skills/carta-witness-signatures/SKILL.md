@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.9</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -117,13 +117,13 @@ Optional filters: `request_type`, `status`, `issuer_id` (narrow to one company),
 
 > **Spousal consent in portfolio view**: the portfolio list returns witness and spousal-consent requests together. `request_type` has no effect on this list; read `request_type` on each row to tell them apart. Use `issuer_id` to narrow to one company.
 
-> **Default status filter**: when you don't pass `status`, the results show the requests that usually need attention — those awaiting signature and those that have expired. To see requests still awaiting details or already signed, pass `status` explicitly (e.g. `"status": ["SIGNED"]`).
+> **Default status filter**: when you don't pass `status` to the company or portfolio list, the results show the requests that usually need attention — those awaiting signature and those that have expired. To see requests still awaiting details or already signed, pass `status` explicitly (e.g. `"status": ["SIGNED"]`). The single-award read has no status filter: it returns every request on the award.
 
 ## Key Fields
 
 Each request carries:
 
-- `status`: `PENDING`, `FILLED`, `SIGNED`, or `EXPIRED` — map to the friendly labels in the Background table.
+- `status`: `PENDING` is Awaiting details, `FILLED` is Awaiting signature, `SIGNED` is Signed, and `EXPIRED` is Expired. Only `SIGNED` means the witness or spouse has signed.
 - `request_type`: `WITNESS` or `SPOUSAL_CONSENT`.
 - `expires_at`: the signing deadline.
 - `issuer_name`: the company that granted the award.
@@ -142,9 +142,9 @@ Each request carries:
 
 **Format**: Table.
 
-**BLUF lead**: Lead with the counts — how many are awaiting signature, signed, and expired — then the table.
+**BLUF lead**: Lead with the count for each status in the results, then the table. When you sent no `status` to the company or portfolio list, the results hold only requests awaiting signature or expired: say so, and say the user can ask for the signed or awaiting-details requests. Never count a status the results do not hold as zero.
 
-> 4 signature requests: 2 awaiting signature, 1 signed, 1 expired.
+> 3 signature requests: 2 awaiting signature, 1 expired. This list shows only requests awaiting signature or expired; ask to see the signed or awaiting-details ones.
 
 **Translate codes to plain language.** Never show the raw status, type, or any internal reference. Use "Awaiting signature", "Witness" / "Spousal consent", and "Option grant" / "RSA" / "PIU". Identify each request by company, award reference, and the person's name — not by any internal number.
 
