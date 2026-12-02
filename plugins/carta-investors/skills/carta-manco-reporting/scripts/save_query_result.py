@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manco_banner  # noqa: E402
+import manco_paths  # noqa: E402
 
 # What the harness writes in place of a result too large to inline.
 _SPILL_RE = re.compile(r"saved to (\S+)")
@@ -286,6 +287,10 @@ def main() -> int:
         prior = dest.read_text().rstrip("\n")
         dest.write_text(prior + "\n" + strip_banner(text) + "\n")
     else:
+        # A first page starts a new pull: the later pages on disk belong to an
+        # earlier one, and reading them beside this page mixes two fetches.
+        for stale in manco_paths.later_pages(dest):
+            stale.unlink()
         dest.write_text(text + "\n")
 
     lines = len(text.split("\n"))

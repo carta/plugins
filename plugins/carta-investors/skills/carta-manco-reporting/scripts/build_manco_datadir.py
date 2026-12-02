@@ -20,7 +20,9 @@ Expected files under --raw-dir (relative paths):
   je-expense-page1.txt       — ACCOUNT_TYPE >= 5000 JE lines, first 1000 rows
   je-expense-page2.txt       — (optional) rows 1000+; the LLM writes it only when total_rows > 1000
   je-income.txt              — ACCOUNT_TYPE 4000-4999 JE lines
+  je-income-page2.txt        — (optional) later pages, written only when total_rows > 1000
   fund-fees.txt              — cross-fund mgmt fee JEs 2021 onwards
+  fund-fees-page2.txt        — (optional) later pages, written only when total_rows > 1000
   manco-fee-income.txt       — the ManCo's own mgmt fee income, with the
                                related-entity key that names the fund
   cash-balance.json          — fa:get:cash-balance response for the ManCo entity

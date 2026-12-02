@@ -571,23 +571,31 @@ real firm's rows, in groups up to 88 wide; six journal lines were fetched
 twice at the seams before the line id was added. Dropped rows are the same
 bug and nothing detects them.
 
+Saving a first page (`je-expense-page1.txt`, `je-income.txt`, `fund-fees.txt`) without
+`--append` deletes that query's later page files, so a page from an earlier day is never
+read beside today's page 1. Only `--append` adds to a page.
+
 After saving page 1, check the `total_rows:` banner in the saved file.
 
 **Query A**: If `total_rows: N` where N ≥ 1000, fetch `LIMIT 1000 OFFSET 1000` → save
 with `--append` to `je-expense-page2.txt`. Continue (OFFSET 2000 → page3, etc.) until
 a page returns fewer rows than the limit. **Maximum 5 pages (5,000 rows).** If page 5
-still has `total_rows` above 5,000, stop fetching that stem and surface it as
-truncated (below).
+still has `total_rows` above 5,000, stop fetching that stem and stop, telling the
+user (Reading the result, below).
+
+**Query B**: Same pattern starting from `total_rows: N` ≥ 1000. `LIMIT 1000 OFFSET 1000`
+→ `je-income-page2.txt`. **Maximum 5 pages (5,000 rows).** Same honest-failure rule.
+One ManCo books over a thousand income lines in a single year.
 
 **Query C**: Same pattern starting from `total_rows: N` ≥ 1000. `LIMIT 1000 OFFSET 1000`
 → `fund-fees-page2.txt`. **Maximum 5 pages (5,000 rows).** Same honest-failure rule.
 
-**Do not**, on hitting either cap: raise `LIMIT` above 1,000 to fit more rows
+**Do not**, on hitting any of the three caps: raise `LIMIT` above 1,000 to fit more rows
 in fewer pages (the transport pages at 1,000 whatever the SQL asks, so a higher
 number drops rows rather than returning them); narrow the `FUND_UUID` or
 date-range filter to duck under the cap; or hand `build_manco_datadir.py` a
-partial pull and call it done without surfacing `status: "truncated"` to the
-user. Each of those turns a
+partial pull (it refuses one: stop and tell the user, per Reading the result below).
+Each of those turns a
 loud, honest truncation back into the silent wrong-data bug this cap exists to
 catch — the dashboard would show a firm's real numbers as if they were complete.
 
@@ -604,11 +612,10 @@ Write("<raw_dir>/.fetched-at", "<AS_OF>")
 
 On a clean fetch, proceed to Step 4.
 
-On a pagination cap hit (Query A or C still shows `total_rows` above the cap after
+On a pagination cap hit (Query A, B or C still shows `total_rows` above the cap after
 5 pages), tell the user in one plain-English line that the ledger is larger than
-the cap covers, then proceed to Step 4 — the build script handles a partial pull,
-but the user should know the dashboard reflects only the first N rows. Don't fetch
-a 6th page.
+the cap covers and stop before Step 4 ([errors.md](errors.md) files it). The build
+refuses a partial pull. Don't fetch a 6th page.
 
 On a hard failure — the firm-context check above fails persistently, or a query
 errors outright — surface the reason to the user and stop. Do not proceed to

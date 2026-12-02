@@ -318,8 +318,28 @@ def raw_as_of(raw_dir):
     return p.read_text().strip() or None
 
 
-_JE_FILES = ["je-expense-page1.txt", "je-income.txt", "fund-fees.txt",
-             "manco-fee-income.txt", "cash-balance.json"]
+# Queries that page at 1000 rows: (first page, glob of the first page and its later pages).
+# Every reader, the inventory and the saver share this list; a later page always
+# comes from the same fetch as its first page.
+PAGED_QUERIES = {
+    "expense": ("je-expense-page1.txt", "je-expense-page*.txt"),
+    "income": ("je-income.txt", "je-income-page*.txt"),
+    "fees": ("fund-fees.txt", "fund-fees-page*.txt"),
+}
+
+
+def later_pages(first_page):
+    """The later-page files of the query whose first page is `first_page`: the
+    stale pages a fresh first-page save must clear. Empty for any other file."""
+    first_page = pathlib.Path(first_page)
+    for first, glob in PAGED_QUERIES.values():
+        if first_page.name == first:
+            return [p for p in first_page.parent.glob(glob) if p != first_page]
+    return []
+
+
+_JE_FILES = [first for first, _ in PAGED_QUERIES.values()] + [
+    "manco-fee-income.txt", "cash-balance.json"]
 
 # The actuals are stale the moment they are written, so every invocation
 # re-pulls them and the dashboard's "Data as of" is always the day it opened.
@@ -376,7 +396,7 @@ def raw_inventory(raw_dir, window=None):
     # Extra pages exist only for firms whose ledger needed them, so an
     # absent page is not a gap. Present ones age with the query they
     # belong to.
-    for f in sorted(raw_dir.glob("je-expense-page*.txt")) + sorted(raw_dir.glob("fund-fees-page*.txt")):
+    for f in sorted(p for _, glob in PAGED_QUERIES.values() for p in raw_dir.glob(glob)):
         if f.name in out:
             continue
         age = round((now - f.stat().st_mtime) / 86400.0, 1)

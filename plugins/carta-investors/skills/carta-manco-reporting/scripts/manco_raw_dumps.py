@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import manco_banner
+from manco_paths import PAGED_QUERIES
 
 
 def parse_total_rows(text):
@@ -156,44 +157,58 @@ def norm_je_row(row, kind):
     }
 
 
-def read_expense_pages(raw_dir):
-    """Read one or more paginated expense files. The LLM writes them as
-    je-expense-page1.txt, je-expense-page2.txt, etc.
+def _read_pages(files, label, query):
+    """Parse a query's page files into rows, refusing a pull that is short.
 
-    Guards against a silently truncated pull: if any page's `total_rows:`
-    preamble declares more rows than were actually parsed across all pages,
-    a later OFFSET page was likely never fetched. Refuse to build a
-    dashboard from an incomplete ledger rather than silently understating
-    YTD totals and misranking spend-by-GL."""
+    Each page's `total_rows:` preamble declares how many rows the query
+    found. When the pages parsed carry fewer, a later OFFSET page was never
+    fetched (or the 5-page cap was hit), and a dashboard built from what is
+    here would silently understate the ledger. Pages that overlap at a seam
+    are counted once."""
     rows = []
     declared_total = None
-    for p in sorted(raw_dir.glob("je-expense-page*.txt")):
+    for p in files:
         text = p.read_text()
         n = parse_total_rows(text)
         if n is not None:
             declared_total = max(declared_total or 0, n)
-        rows.extend(norm_je_row(r, "expense") for r in parse_pipe_table(text))
+        rows.extend(parse_pipe_table(text))
     if declared_total is not None and len(rows) < declared_total:
-        pages_fetched = len(list(raw_dir.glob("je-expense-page*.txt")))
-        if pages_fetched >= 5:
-            # Query A's fetch cap (references/data-fetch.md) tops out at 5 pages / 5,000
+        names = ", ".join(p.name for p in files)
+        if len(files) >= 5:
+            # The fetch cap (references/data-fetch.md) tops out at 5 pages / 5,000
             # rows. Advising "fetch the remaining page(s)" here would push the LLM to
             # fetch a 6th page past that cap — the opposite of the honest-failure
             # behavior the cap exists to produce.
             raise SystemExit(
-                f"ManCo expenses: total_rows header says {declared_total} rows "
-                f"but only {len(rows)} were parsed from {pages_fetched} page(s) — "
-                f"the 5-page (5,000-row) fetch cap in references/data-fetch.md Query A "
+                f"{label}: total_rows header says {declared_total} rows "
+                f"but only {len(rows)} were parsed from {len(files)} page(s) — "
+                f"the 5-page (5,000-row) fetch cap in references/data-fetch.md {query} "
                 f"was hit before the full ledger was pulled. Do not fetch a 6th page; "
-                f"tell the user this ManCo's YTD expense ledger exceeds the fetch cap "
+                f"tell the user this ManCo's ledger exceeds the fetch cap "
                 f"and the dashboard cannot be built from a complete pull."
             )
         raise SystemExit(
-            f"ManCo expenses: total_rows header says {declared_total} rows "
-            f"but only {len(rows)} were parsed from {raw_dir}/je-expense-page*.txt "
+            f"{label}: total_rows header says {declared_total} rows "
+            f"but only {len(rows)} were parsed from {names} "
             f"— a later OFFSET page is missing. Fetch the remaining page(s) "
-            f"(see references/data-fetch.md Query A) before rebuilding."
+            f"(see references/data-fetch.md {query}) before rebuilding."
         )
+    return rows
+
+
+def _page_files(raw_dir, query):
+    """The query's first page (when present), then its later pages in name order."""
+    first, glob = PAGED_QUERIES[query]
+    files = {raw_dir / first, *raw_dir.glob(glob)}
+    return sorted((p for p in files if p.exists()), key=lambda p: (p.name != first, p.name))
+
+
+def read_expense_pages(raw_dir):
+    """Read one or more paginated expense files. The LLM writes them as
+    je-expense-page1.txt, je-expense-page2.txt, etc."""
+    files = _page_files(raw_dir, "expense")
+    rows = [norm_je_row(r, "expense") for r in _read_pages(files, "ManCo expenses", "Query A")]
     # After the guard, which counts what the pages actually carried.
     return drop_repeated_rows(rows)
 
@@ -247,10 +262,9 @@ def read_reimbursement_entries(raw_dir):
 
 
 def read_income(raw_dir):
-    f = raw_dir / "je-income.txt"
-    if not f.exists():
-        return []
-    return [norm_je_row(r, "income") for r in parse_pipe_table(f.read_text())]
+    files = _page_files(raw_dir, "income")
+    rows = [norm_je_row(r, "income") for r in _read_pages(files, "ManCo income", "Query B")]
+    return drop_repeated_rows(rows)
 
 
 def read_manco_fee_income(raw_dir):
@@ -301,10 +315,8 @@ def read_entity_roster(raw_dir):
 
 
 def read_fund_fees(raw_dir):
-    f = raw_dir / "fund-fees.txt"
-    if not f.exists():
-        return []
-    return parse_pipe_table(f.read_text())
+    files = _page_files(raw_dir, "fees")
+    return drop_repeated_rows(_read_pages(files, "Fund-side management fees", "Query C"))
 
 
 def _cell(v):
