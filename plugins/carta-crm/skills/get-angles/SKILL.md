@@ -34,7 +34,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.29</carta-plugin>
+<carta-plugin>carta-crm:1.20.30</carta-plugin>
 
 ## Overview
 
@@ -104,8 +104,9 @@ Make the view call once. The only reason for a second view call is a company you
 guessed domain. Make no other call for the answer.
 
 When the view renders, the user sees every route. The text you get back keeps the single
-values and replaces each list with its count (`pathsCount`, `contactsCount`). `bestWayIn` and
-`emptyReason` stay whole.
+values and replaces each list with its count (`pathsCount`, `contactsCount`). `bestWayIn`,
+`card` and `emptyReason` stay whole. Each `card` entry carries `kind`, `title`, `side`, `name`,
+`role` and `companyName`.
 
 ### If the tool has no view
 
@@ -123,15 +124,23 @@ the user about the message.
 
 The user sees every route. Write a short answer of at most three short paragraphs from
 `bestWayIn`. Give each person's full name once; after that, use the first name or a pronoun.
-1. **The direct hit leads.** A direct hit is a person at the target we can talk to now:
-   `bestWayIn.introducer` when `bestWayIn.reaches` is absent, or when the response says the
-   introducer works at the target. Open with who they are and why they matter, then say that is
-   the way in. When there is no direct
-   hit, open with the best route. Never invent a direct hit: take it only from the response.
-2. **At most two routes, each with band and score.** When `bestWayIn.reaches` is present, say
-   to ask `introducer` for an introduction to `reaches`, with the band and `routeScore` out of 5
-   in brackets: "(Strong, 4.3)". Add one backup route only when `bestWayIn.next` is present: it has the shape of
-   `bestWayIn`, with its own band and score. Add no backup when it is absent. Never pick a backup from `paths[]`. Take the band from the server. Never work it out from the score. Say the word from the table below.
+1. **The direct hit leads.** When `card` is present, it is the board's bingo card and holds the
+   direct hits: up to three entries, each with `kind`, `title`, `side` and the person's name and
+   role. Open with those entries, in order. Say who each person is and why they matter, in one
+   sentence per entry. Name each person once. Never add, drop or reorder an entry, and never
+   invent one: take every entry from `card`. When `card` is absent or empty, use the stand-in: a
+   direct hit is `bestWayIn.introducer` when `bestWayIn.reaches` is absent, or when the response
+   says the introducer works at the target. Open with who they are and why they matter, then say
+   that is the way in. When there is no direct hit, open with the best route. Never invent a
+   direct hit: take it only from the response.
+2. **At most two routes, each with band and score.** The routes are `bestWayIn` and
+   `bestWayIn.next`. When `bestWayIn.reaches` is present, say to ask `introducer` for an
+   introduction to `reaches`, with the band word first and `routeScore` out of 5 in brackets after
+   it: "Strong (4.3)". Never write "(Strong, 4.3)". Skip a route whose person already led the
+   answer from `card`. Add one backup route only when `bestWayIn.next` is present: it has the
+   shape of `bestWayIn`, with its own band and score. Add no backup when it is absent. Never pick
+   a backup from `paths[]`. Take the band from the server. Never work it out from the score. Say
+   the word from the table below.
 3. **One offer, last.** End with one offer: draft the note to the person to contact.
 
 | `routeBand` | Say |
@@ -143,13 +152,21 @@ The user sees every route. Write a short answer of at most three short paragraph
 Never cite how many people an introducer knows, or any other mutual count. Never say the
 routes are in the view, and never list the routes again. Say each route once, in one sentence.
 
-Example, for a direct hit that also reaches a decision maker:
+Example, for a response with no `card`, where the introducer works at the target and also reaches a decision maker:
 
 > Morgan Winter works at Ziegler as VP of Partnerships. That is your way in.
 >
-> To reach the CEO, Dan Hermann, ask Morgan for an intro (Strong, 4.3). Backup: Jenny Poth can reach Neil Borg, Head of Healthcare M&A (Strong, 4.0).
+> To reach the CEO, Dan Hermann, ask Morgan for an intro, Strong (4.3). Backup: Jenny Poth can reach Neil Borg, Head of Healthcare M&A, Strong (4.0).
 >
 > Want me to draft the note to Morgan?
+
+Example, for a response whose `card` holds two entries, a former colleague of the user at the target and a saved contact there:
+
+> Priya Nair is a Partner at Ziegler and worked with you at Northwind. Sam Ortiz, Ziegler's Head of Platform, is also in your contacts. Both are direct hits.
+>
+> To reach the CEO, Dan Hermann, ask Morgan Winter for an intro, Strong (4.3).
+>
+> Want me to draft the note to Priya?
 
 ### Without a view
 
