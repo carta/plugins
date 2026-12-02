@@ -1,6 +1,6 @@
 # Form ADV — Interactive Filing Guide
 
-After running Query 1, Query 2, Query 3, Query 4, **and Query 6**, and once SKILL.md's no-ledger-data gate has passed, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
+After running Query 1, Query 2, Query 3, Query 4, **and Query 6**, saving each result, and once SKILL.md's no-ledger-data gate has passed, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
 
 Tell the user once at the start: *"Building your Form ADV interactive filing guide and Excel reference..."*
 
@@ -13,35 +13,55 @@ Both files go in `<WORKDIR>`, a folder the user can open. Never a temp directory
 
 Write `<WORKDIR>` literally into the commands below (for the first case, `$HOME/mnt/outputs/carta-form-adv`, inside the double quotes so the shell expands it). The generators create the folder.
 
-### Step 2 — Build the data file
+### Step 2 — Save the results and build the data file
 
-Extract values from Query 1, Query 2, Query 3, Query 4, and Query 6. Use the `Write` tool to create `~/.cache/carta-form-adv/form_adv_data.json`:
+A hand-copied row is a wrong row waiting to happen, and a result over about 200 KiB comes back cut short with only a header line saying so. So no row passes through your hands: you save each result exactly as the tool returned it and `build_form_adv_data.py` turns the saved files into the data file. `<DATA_DIR>` is `~/.cache/carta-form-adv/<reporting_date>`, one folder per reporting date so a prior-year run never mixes with this one. `SKILL.md` Step 3 empties it once, before Query 1, with `clear`.
+
+**Save, one query at a time.** The SQL has no `LIMIT` or `OFFSET`; paging is the tool's `limit` and `offset` arguments. Call each query with `"limit": 10000` and `"format": "ndjson"`, then save the result of Queries 1, 2, 3, 4 and 6 (Query 5 is read from the reply, not saved):
+
+- The reply names a file it saved (a large result): use that file as it is. Pass it to the script with `--q1` … `--q6` below. Do not copy it.
+- The reply came back inline: `Write` it, exactly as returned, to `<DATA_DIR>/q1.json` (`q2.json`, `q3.json`, `q4.json`, `q6.json` for the others). Do not retype, shorten, reorder or reformat a row, and do not add a column to the SQL to force a saved file.
+- The inline reply is too long to write out in one piece: run the query again with a smaller page, `"limit": 100` first, then `"offset": 100`, `"offset": 200`, and so on until a reply is complete, and `Write` the pages as `q<N>.part1.json`, `q<N>.part2.json`, …, in order.
+
+**Size limit.** Every reply's header carries `total_rows`, the query's full row count. If it is over 50,000, stop as `SKILL.md` Error Handling says. This is one limit in rows for every path, so a smaller `limit` never changes it.
+
+**Check each result before the next query.** `check` reads what you saved and says whether it is whole (it takes `--q<N> <file>` for a file the reply saved, like `build` below):
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py check --dir <DATA_DIR> --query <N>
+```
+
+- Exit 0: the query is complete.
+- Exit 3: the result was cut short. The message names the query and the `offset` of the first row not yet saved. Run that query again with `"offset"` set to it (same SQL, same `limit`), save the reply as the next page (`q<N>.part2.json`, then `q<N>.part3.json`), and run `check` again.
+- Exit 2: the saved file is not usable and the message says why. Fetch that result again, save it again, and run `check` once more. If it still exits 2, stop as `SKILL.md` Error Handling says. When the message says `run clear`, run `clear` from `SKILL.md` Step 3 and start again from Query 1, once per run; that restart does not count as the one fetch again. If a `run clear` message comes again after that restart, stop as `SKILL.md` Error Handling says. If the message says `q1 has no rows`, Query 1 returned nothing: stop as `SKILL.md` Error Handling says for Query 1 with no rows.
+
+Never edit a saved file to get past a check, and never build from a result that `check` refused.
+
+**Build.** After all five results pass `check`:
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD>
+```
+
+It writes `<DATA_DIR>/form_adv_data.json` and prints its path and how many rows each block holds. Add `--q6 <file> <file>` (and so on for any query) to name the files of a query yourself, pages in order, when a reply saved a file for you. The script lowercases every column name and joins the pages. Query 1 must return rows. Queries 2, 3, 4 and 6 may be empty, because a firm can have no investors or no LP with NAV at that date: the script then writes the block as `{}` (Queries 2 and 3) or `[]` (Queries 4 and 6), and you never add it yourself. Query 3 never returns more than one row. It refuses to write the file while any result is incomplete or unreadable.
+
+The data file has these keys. The script fills them from the queries; you do not write any of them:
 
 ```json
 {
   "firm_name": "<firm display name>",
   "reporting_date": "<YYYY-MM-DD>",
-  "funds": [
-    { "<all columns from each row returned by Query 1>" }
-  ],
-  "investor_demographics": {
-    "<fund_uuid>": { "<all columns from Query 2 for that fund; the key is the fund_uuid Query 1 returns for the same fund>" }
-  },
-  "firm_aggregates": {
-    "<the single row returned by Query 3 — all columns>"
-  },
-  "lp_nav_by_currency": [
-    { "<one object per row returned by Query 4 — reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" }
-  ],
-  "lp_detail": [
-    { "<one object per row returned by Query 6 — reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" }
-  ]
+  "funds": [ "<one object per row of Query 1>" ],
+  "investor_demographics": { "<fund_uuid>": "<the Query 2 row for that fund>" },
+  "firm_aggregates": "<the one row of Query 3>",
+  "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
+  "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ]
 }
 ```
 
-Use actual query result values — no placeholders. A query that returns no rows still gets its key: write `{}` for Query 2 (`investor_demographics`) and Query 3 (`firm_aggregates`), and `[]` for Query 4 (`lp_nav_by_currency`) and Query 6 (`lp_detail`). An empty block means the query found no rows; only an absent key means the block is missing, and only then do the files warn. *Lowercase all JSON keys* — the data warehouse returns column names in UPPERCASE (`FUND_NAME`, `FAIR_MARKET_VALUE`, etc.) but the generators read lowercase snake_case (`fund_name`, `fair_market_value`). If you copy the column names as-is, every field renders as `undefined`.
+An empty block means the query found no rows; only an absent key means the block is missing, and only then do the files warn. The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 
-> **Currency.** Query 1 returns a `reporting_currency` column on every fund row; keep it in the `funds` array (it comes through automatically when you copy all columns). Carta does not convert currencies, so both generators handle it the same way:
+> **Currency.** Query 1 returns a `reporting_currency` column on every fund row; keep it in the `funds` array (the script keeps every column). Carta does not convert currencies, so both generators handle it the same way:
 >
 > - Every fund's amounts use that fund's own `reporting_currency`. The HTML guide formats them with the currency symbol; the Excel file prefixes the ISO code (`EUR 1,234,567`). A fund with no currency set shows a plain number.
 > - Firm-level amounts (Item 5.F, balance sheet components, asset composition) are subtotals per currency. When every fund shares one currency there is one set. When funds report in more than one currency (a fund with no currency set counts as its own group), there is no grand total: each currency gets its own subtotal, with the mixed-currency note both files show.
@@ -57,7 +77,7 @@ Use actual query result values — no placeholders. A query that returns no rows
 ### Step 3 — Generate the filing guide
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py --data ~/.cache/carta-form-adv/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.html"
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py --data <DATA_DIR>/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.html"
 ```
 
 In `<FirmName>` for the file name, replace spaces with underscores and drop other punctuation. The script prints the HTML file's absolute path; use that path from here on.
@@ -69,7 +89,7 @@ The HTML is one self-contained file: the data, styles and script are inline and 
 Run immediately after Step 3 (reuses the same JSON data file):
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py --data ~/.cache/carta-form-adv/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.xlsx"
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py --data <DATA_DIR>/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.xlsx"
 ```
 
 It prints the Excel file's absolute path. An Excel workbook cannot be an artifact, so it is always delivered as this saved file.

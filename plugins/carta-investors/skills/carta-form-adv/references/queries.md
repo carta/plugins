@@ -353,7 +353,7 @@ fund_detail AS (
 )
 
 SELECT * FROM fund_detail
-ORDER BY fund_name
+ORDER BY fund_name, fund_uuid
 ```
 
 ---
@@ -529,7 +529,7 @@ SELECT
 FROM funds f
 LEFT JOIN partner_classified pc ON f.fund_uuid = pc.fund_uuid
 GROUP BY f.fund_name, f.fund_uuid
-ORDER BY f.fund_name
+ORDER BY f.fund_name, f.fund_uuid
 ```
 
 ---
@@ -803,5 +803,5 @@ SELECT
     ROUND(partner_total_nav, 2)                              AS lp_nav
 FROM currency_lp_universe
 WHERE is_limited_partner
-ORDER BY reporting_currency, residency, lp_nav DESC, partner_name
+ORDER BY reporting_currency, residency, lp_nav DESC, partner_name, partner_id
 ```
