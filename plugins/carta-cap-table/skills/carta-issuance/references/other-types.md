@@ -25,14 +25,15 @@ common-class rule: one "How the holder paid" question, then only the matching am
 company, give the 83(b) note of [certificate-fields.md § Tax notes](certificate-fields.md#tax-notes),
 in *What I drafted* and again after the set issues.
 
-An RSU has no price: never ask for a 409A. Each RSU row stays a draft until a board admin
+An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
+drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. Each RSU row stays a draft until a board admin
 approves it in a board consent: say so, and offer to draft an amended consent. When Issue or the
 preview says the company gives a Rule 701 disclosure, the admin issues the set on the Drafts page,
 where the disclosure runs: say so, and issue nothing from the chat.
 
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
-required. A SAR gets no FMV check: never read or name a 409A for it, and never compare the base
-price to one. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
+required. Never compare the base price to a 409A. An old 409A, or one with a financing after it,
+gets the warning of [engine.md § 409A checks](engine.md#409a-checks). The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
 There Carta calls SARs UARs: say UARs, and use the LLC `set_label` and Issue button.
 
@@ -47,6 +48,13 @@ required with no default. With none given, its item is a `pick_one` of three opt
 `detail` `The most common term`, then 5 and 7 years. The user may type another. Its `body` asks the user to check the warrant agreement: *"Expiry: 10 years after the
 issue date (<date>), the most common term. Is that what the warrant agreement says? Or 5 or 7
 years?"*
+
+A note row takes its block's terms first: the save sends on each row every term the
+`note_block_terms.results[]` row of its block has, when Carta sends them (`price_cap`,
+`discount_percent`, `interest_rate`, `board_approval_date`), each with a `company_setup` source named for the block (*"From your note block 2026 Seed SAFE"*). Ask only
+the terms the block does not have, with the choices of [§ No block yet](#no-block-yet). A board
+approval date that neither the block nor the files give is an item that offers today, not
+recommended.
 
 A note row's maturity date, when it is a gap, is a `pick_one` of 12, 18, 24 and 36 months after
 the issue date, none recommended. A SAFE row with a valuation cap takes the post-money

@@ -354,6 +354,12 @@ standalone command, except `valuations_409a`, which is `{count, current_409a, hi
   the fixed pair `Unit` / `Overall`. `draft_set_init` carries the issuer's `thresholdNoun`
   (`"hurdle"` on the growth-shares preset), `isLLC` and `lastThresholds`, the threshold of the
   newest PIU per unit class: the threshold type default and the value hint read it.
+- *Option grant, RSU, SAR, RSA, certificate* — also `issuance_defaults`, when Carta sends it:
+  `is_409a_required` (true only for option grants, RSUs and SARs), `latest_409a` (`price`
+  `{amount, currency}`, `effective_date`, `is_stale`: expired or over 12 months old,
+  `has_financing_after`: a priced round, SAFE or note after it; null when there is none or the
+  user cannot see it) and `default_vesting_template`. Read each key only when it is present:
+  an older Carta sends none. [§ 409A checks](#409a-checks) reads it.
 
 Every section is fetched server-side in parallel, so `stakeholder_names` and
 `include_bootstrap` cost no extra wall-clock — they remove round trips rather than adding them.
@@ -513,6 +519,25 @@ C-corp** — not the draft-set views, not the validators — so this check exist
   accept it either way.
 - **absent or `null`** (the section failed, or the field is missing) → treat as **unknown, not
   as `false`**. Continue without the warning — never block on a failed fetch.
+
+### 409A checks
+
+When `issuance_defaults.is_409a_required` is true, check the 409A once per set, before the
+first save, and say it in one line of *What I drafted*:
+
+- **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after
+  your 409A of <effective_date>. A grant priced from this 409A can cause tax penalties. Update
+  your 409A before you issue."* Else `is_stale` true → *"Your 409A of <effective_date> is more
+  than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update
+  your 409A before you issue."* A price below the 409A needs no line here: the save's check
+  warns, and § 6 asks it.
+- **RSU**: an RSU has no price, so only a missing 409A matters, never its age. `latest_409a`
+  null → *"I can't find a 409A in Carta for <grant date>. An RSU needs one on its grant date."*,
+  and ask whether the company has one. Only when the user says it has none, make the 409A offer
+  [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) gives: a
+  null can also mean the user may not see valuations.
+
+With no `issuance_defaults`, or `is_409a_required` false, say none of these.
 
 ### Option grant: resolve the FMV and the jurisdiction
 

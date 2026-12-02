@@ -59,7 +59,7 @@ The steps below say "the type's" where these differ.
 | Issue button | **Issue certificates** | **Issue option grants** | **Issue PIUs** |
 | `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
 | Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
-| Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
+| Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a preferred share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
 
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 [other-types.md](other-types.md): its columns add to this table, its
@@ -123,8 +123,9 @@ Once each:
    in `field_spec` by name, for each row:
    - `document_set_id`, `legend_id`: when `required`, the one the files or prompt name, else the
      only one in its `issuance_init` section (`document_sets`, `legends`) as a `company_setup`
-     pick, else for `legend_id` the one legend with `default` true as a `company_setup` pick with
-     `label` `Default legend`, else a `needs_input` cell.
+     pick, else for `legend_id` the legend [certificate-fields.md § Legend resolution](certificate-fields.md#legend-resolution-certificate)
+     picks with no ask, as a `company_setup` pick with `label` `Default legend` (`<class> legend`
+     when the class name picks it), else a `needs_input` cell.
    - `rule_144_date`: when `required` and no file or the prompt gives it, a `needs_input` cell.
    - `currency`, on a row the type's fields file or `so_type` autofill gives `USD` (a
      certificate, a PIU, an `ISO`, `NSO` or `INTL` grant): `USD` only when the `company_profile`
@@ -268,7 +269,8 @@ answers, the reply is these parts, in this order, and no other text:
    on it ("the date you gave" is no assumption), nor the price and its valuation. Before each
    line, look for its column in the items: when an item asks about that cell, write no line. The
    values: the issue date, the expiry date, the exemption, the currency, a new holder's type, and
-   a vesting schedule, legend or document set picked as the only one or the company default. The
+   a vesting schedule, legend or document set picked as the only one or the company default, and
+   a legend picked because its name names the class. The
    source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
    so today in Carta"), "the <plan name> term", for the vesting pick "most used at your company"
    or "the most common schedule", as its `label` says, then "Change it if this grant is
@@ -276,8 +278,9 @@ answers, the reply is these parts, in this order, and no other text:
    pay for employees, directors, consultants and advisors of a private company";
    `non_us_company`: "your company is outside the US"; `investor_security`: "your company's
    exemption for investor securities"), else "Carta's default", "the only one in your account",
-   "your default legend", "a person, Carta's default". A value that is the same on every row is
-   one line; one that differs says "differs per row". With no such value, leave out the heading.
+   "your default legend", "the legend that names <class>", "a person, Carta's default". A value
+   that is the same on every row is one line; one that differs says "differs per row". With no
+   such value, leave out the heading.
 2. "N things need you, in the card above.", with N the number of items. Then look in
    `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
    a field with `required` false, not `hidden` and with no `default_value`, that no row fills,
@@ -333,8 +336,7 @@ to the company's. Each `body` says why the item needs the user and what Carta ne
 | two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it unless the type's *Never recommend* row lists that field, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
 
 Recommend an option only when a document or the prompt states it, its detail cites the company's
-habit ("Your last 2 grants used it"), it is the only candidate, or the type's reference names it
-as a preset (a warrant's 10-year expiry). Never recommend what the
+habit ("Your last 2 grants used it"), it is the only candidate, or the type's reference names it. Never recommend what the
 type's *Never recommend* row lists. A proposed fix follows the same rule: it is an option, and
 recommended only when the rule allows. A check item never offers a value that no document, the
 prompt, the company's data or the check's message gives: with no value to propose, a check error is a `type_value`
