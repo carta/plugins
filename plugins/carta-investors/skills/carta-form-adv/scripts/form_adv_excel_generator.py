@@ -18,7 +18,11 @@ from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
-from prior_filing import GROSS_ONLY, GROSS_PLUS_UNCALLED, gross_method, q11_figures, to_number
+from schedule_d_answers import MANUAL_FIELDS, NOTE_Q14, UNCALLED_UNKNOWN_NOTE
+from prior_filing import (
+    GROSS_ONLY, GROSS_PLUS_UNCALLED, NO_CURRENCY_LABEL, currency_sort_key, gross_method, norm_currency, q11_figures,
+    to_number,
+)
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
@@ -57,7 +61,6 @@ MIXED_CURRENCY_NOTE = (
     "Funds report in more than one currency. Carta does not convert currencies, so amounts are "
     "shown per currency. " + MIXED_CURRENCY_ACTION
 )
-NO_CURRENCY_LABEL = "No currency set"
 NO_COUNTRY_LABEL = "No country on file"
 # What the firm-level investor count is: partner records, so an investor in several funds can count once per fund.
 # The HTML guide's LP_RECORDS_LABEL uses the same wording.
@@ -108,9 +111,8 @@ NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
 # AUM, 5.D, 5.F, 5.F.(3) or asset composition. The data file's `adviser_type` is "era" for one; absent
 # or anything else is a registered adviser. The HTML template's ERA_BANNER carries the same wording.
 ERA_BANNER = ("Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) "
-              "per fund (Q1, Q10, Q11, Q13, Q14, Q16)")
-GP_SHARE_NOTE = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's share of "
-                 "committed capital, which can miss related persons or read 0% when the GP commitment is not recorded.")
+              "per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)")
+GP_SHARE_NOTE = NOTE_Q14  # the Q14 row of schedule_d_answers.py; the HTML template carries a copy
 
 
 def is_era(data):
@@ -123,9 +125,8 @@ def is_era(data):
 # `q11_figures` live in prior_filing.py, which compares the same figure; the HTML template repeats the names and
 # the wording below, and a test keeps both in step.
 Q11_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + uncalled (unfunded) commitments", GROSS_ONLY: "Gross assets only"}
-Q11_TITLE = "Gross asset value (Q11)"
+Q11_TITLE = "Q11 Gross asset value"
 RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
-UNCALLED_UNKNOWN_NOTE = "Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown."
 
 
 def q11_columns(method):
@@ -224,12 +225,6 @@ def parse_iso_date(v):
     return None
 
 
-def norm_currency(code):
-    """ISO-style 3-letter code, upper-cased; None when missing or not a code."""
-    if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3}", code.strip()):
-        return code.strip().upper()
-    return None
-
 def currency_label(code):
     return code or NO_CURRENCY_LABEL
 
@@ -237,11 +232,6 @@ def currency_label(code):
 def currency_suffix(code, show):
     """Label appended to a figure when the firm's figures span more than one currency."""
     return f" ({currency_label(code)})" if show else ""
-
-
-def currency_sort_key(code):
-    """Sort order for anything grouped by currency: codes A-Z, the no-currency group last."""
-    return (code is None, code or "")
 
 
 def sort_funds_by_amount(funds, amount_key):
@@ -682,7 +672,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
 
-def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLED):
+def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLED, data=None):
     """Firm Overview for an exempt reporting adviser: no Item 5 content, one Schedule D 7.B.(1) row per fund."""
     ws = wb.create_sheet("Firm Overview")
     hdr(ws, 1, [""], col_widths=[42, 26, 26, 22, 26, 22])
@@ -721,6 +711,53 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
     row += 1
     ws.cell(row=row, column=1,
         value="⚠ Q16 excludes investors with no country on file from the share; Q13 counts partner records per fund.").font = ITALIC
+    write_private_fund_assets(ws, row + 2, data or {}, 6)
+
+
+def write_answers(ws, row, data, fund):
+    """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
+    Returns the next free row; nothing is written when the data file has none for the fund."""
+    block = data.get("schedule_d_answers") or {}
+    rows = (block.get("by_fund") or {}).get(fund.get("fund_uuid"))
+    if not rows:
+        return row
+    sect(ws, row, block.get("title", ""), 5); row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+    ws.cell(row=row, column=1, value=block.get("sub", "")).font = ITALIC; row += 1
+    hdr(ws, row, ["Question", "Carta's answer", "Status", "Source", "Notes"]); row += 1
+    for r in rows:
+        ws.cell(row=row, column=1, value=f"{r['q']} {r['label']}").font = BOLD
+        if r["status_kind"] == "manual":
+            manual(ws, row, 2, r["display"])
+        else:
+            carta(ws, row, 2, r["display"])
+        ws.cell(row=row, column=3, value=r["status"])
+        ws.cell(row=row, column=4, value=r["source_label"])
+        ws.cell(row=row, column=5, value=r["note"]).font = ITALIC
+        row += 1
+    return row
+
+
+def write_private_fund_assets(ws, row, data, ncols):
+    """Schedule D Section 2.B private fund assets for an ERA: one total per currency. Returns the next free row."""
+    b = (data.get("schedule_d_answers") or {}).get("private_fund_assets")
+    if not b or not b.get("rows"):
+        return row
+    sect(ws, row, b["title"], ncols); row += 1
+    for text in (b["note"], b["feeders_note"], b.get("convert_note")):
+        if text:
+            ws.cell(row=row, column=1, value="⚠ " + text).font = ITALIC; row += 1
+    hdr(ws, row, ["Private fund assets", "Funds", "Status", "Source"][:ncols]); row += 1
+    for r in b["rows"]:
+        carta(ws, row, 1, r["display"])
+        ws.cell(row=row, column=2, value=r["fund_count"])
+        ws.cell(row=row, column=3, value=b["status"])
+        ws.cell(row=row, column=4, value=b["source_label"])
+        if r.get("flag"):
+            row += 1
+            ws.cell(row=row, column=1, value="⚠ " + r["flag"]).font = ITALIC
+        row += 1
+    return row + 1
 
 
 def build_q11_table(wb_sheet, row, funds, method):
@@ -728,7 +765,7 @@ def build_q11_table(wb_sheet, row, funds, method):
     Each amount is in its own fund's currency and nothing is added across funds."""
     ws = wb_sheet
     headline, other = q11_columns(method)
-    sect(ws, row, "Schedule D §7.B.(1) Q11 — " + Q11_TITLE + " per fund", 4); row += 1
+    sect(ws, row, "Schedule D §7.B.(1) — " + Q11_TITLE + " per fund", 4); row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
     ws.cell(row=row, column=1, value=RAUM_UNCHANGED_NOTE).font = ITALIC; row += 1
     hdr(ws, row, ["Fund", q11_header(headline), q11_header(other, True), "Notes"]); row += 1
@@ -752,7 +789,7 @@ def domicile_cell(f):
     return answer if f.get("domicile_source") == DOMICILE_USER else answer + DOMICILE_SUGGESTED_MARK
 
 
-def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UNCALLED):
+def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UNCALLED, data=None):
     ws = wb.create_sheet("Per-Fund Detail")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 22, 22])
 
@@ -834,13 +871,14 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
 
         if era:
             d = (demos or {}).get(f.get("fund_uuid"), {}) if f.get("fund_uuid") else {}
-            sect(ws, row, "Questions 14 and 16 (Schedule D §7.B.(1))", 5); row += 1
+            sect(ws, row, "Question 16 (Schedule D §7.B.(1))", 5); row += 1
             for label, key in [
-                ("Q14 % owned by the adviser (GP share of commitments)", "pct_gp_commitment"),
                 ("Q16 % non-US (LP NAV)",                                "pct_non_us_lp_nav"),
             ]:
                 ws.cell(row=row, column=1, value=label).font = BOLD
                 carta_pct(ws, row, 2, d.get(key)); row += 1
+
+        row = write_answers(ws, row, data or {}, f)
 
         # Capital activity — annual
         sect(ws, row, "Capital Activity — Annual", 5); row += 1
@@ -888,7 +926,6 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             "Who performs valuation (internal / third-party)?",
             "Side pocket arrangement? (Y/N)",
             "Gate on investor redemptions? (Y/N)",
-            "Fund-of-funds? (Y/N)",
             "Primary adviser for this fund? (Y/N)",
         ]:
             ws.cell(row=row, column=1, value=label).font = BOLD
@@ -1132,7 +1169,7 @@ ERA_MANUAL_ROWS = [
     ("Item 2.B",  "Basis for reporting as an exempt reporting adviser (venture capital or private fund adviser)",        "Internal legal"),
     ("Item 2.C",  "State securities authority notice filings",                                                            "Internal legal"),
     ("Item 3",    "Form of organization, fiscal year end, state or country of organization",                            "Formation documents"),
-    ("Sched D 2.B", "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Compliance records; agree the method with your compliance team"),
+    ("Sched D 2.B", "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
     ("Item 6",    "Other business activities",                                                                           "Internal"),
     ("Item 7.A",  "Affiliated advisers and broker-dealers",                                                              "Internal legal"),
     ("Item 7.B",  "Private funds the adviser or a related person advises (Schedule D 7.B.(1) per fund)",               "Fund list from Carta"),
@@ -1164,9 +1201,9 @@ def build_manual_fields(wb, era=False):
         ("§7.B.(1)", "Is custodian a related person? (Y/N)",                     "Custody agreement"),
         ("§7.B.(1)", "Fund exemption: 3(c)(1) or 3(c)(7)?",                     "Fund formation documents"),
         ("§7.B.(1)", "Form D file number (021- from SEC EDGAR)",                 "SEC EDGAR"),
+        *(("§7.B.(1)", field, where) for field, where in MANUAL_FIELDS),
         ("§7.B.(1)", "Side pocket arrangement? (Y/N)",                            "Fund documents"),
         ("§7.B.(1)", "Gate on investor redemptions? (Y/N)",                      "Fund documents"),
-        ("§7.B.(1)", "Fund-of-funds? (Y/N)",                                     "Fund documents"),
     ]
     registered = [
         ("5.A",      "Total number of employees (full-time + part-time)",        "Internal HR records"),
@@ -1236,11 +1273,11 @@ def main():
     has_investor_list = isinstance(lp_detail, list) and not era
     build_legend(wb, firm_name, reporting_date, has_investor_list, era)
     if era:
-        build_era_firm_overview(wb, rollups, funds, demos, method)
+        build_era_firm_overview(wb, rollups, funds, demos, method, data)
     else:
         build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method,
                             own_funds_checked=isinstance(data.get("own_funds"), dict))
-    build_per_fund_detail(wb, funds, demos, era, method)
+    build_per_fund_detail(wb, funds, demos, era, method, data)
     build_investor_demographics(wb, funds, demos)
     if has_investor_list:
         build_investor_list(wb, lp_detail)

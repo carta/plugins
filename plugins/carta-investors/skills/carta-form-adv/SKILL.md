@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.81.2</carta-plugin>
+<carta-plugin>carta-investors:7.82.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -207,7 +207,7 @@ Record the answer as `<gross_method>`: `gross_only` for the second option, `gros
 
 Then run the rest, in order:
 
-2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets). It also returns each fund's GP share of committed capital (`pct_gp_commitment`), which the ERA guide shows as Q14.
+2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets). It also returns each fund's GP share of committed capital (`pct_gp_commitment`, Q14) and the NAV share held by investors Carta types as a fund of funds (`pct_fund_of_funds_nav`, Q15.(a)); both files show them per fund, for either adviser type, with Q2, Q3, Q6, Q8, Q23 and Q26 marked Verify or Manual.
 
 Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
 
@@ -284,7 +284,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 For a firm matched to its SEC filing, say in one line which filing it was matched to (legal name, CRD, and the latest filing's type and date) so the user can check it.
 
-For `era`, say in one line that the guide covers the items an exempt reporting adviser files (Schedule D §7.B.(1) per fund, and a checklist of the firm-level items to enter by hand) and has no Item 5 figures. For "Not sure", say that the Item 5 figures in the guide apply only to registered advisers, ask the user to check last year's Form ADV cover page, and add that if they are an exempt reporting adviser you can run the skill again with that answer.
+For `era`, say in one line that the guide covers the items an exempt reporting adviser files (Schedule D §7.B.(1) per fund, and a checklist of the firm-level items to enter by hand) and has no Item 5 figures. Add that the Firm Overview shows Schedule D Section 2.B private fund assets per currency, to enter only if the firm reports under 203(m) and never a 203(l) venture capital adviser. For "Not sure", say that the Item 5 figures in the guide apply only to registered advisers, ask the user to check last year's Form ADV cover page, and add that if they are an exempt reporting adviser you can run the skill again with that answer.
 
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
 

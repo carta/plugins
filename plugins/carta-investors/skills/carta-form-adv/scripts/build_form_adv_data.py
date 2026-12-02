@@ -47,6 +47,10 @@ status per item. A read whose status is not `ok` is refused.
 written to the data file as `gross_method`; both files headline that value and show the other beside it.
 Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever is chosen.
 
+The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
+each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
+`schedule_d_answers.py` holds the rules and the wording.
+
 `clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `form_adv_data.json`,
 `prior_read.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
@@ -72,6 +76,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import own_funds
 import prior_filing as prior_read
+import schedule_d_answers
 
 QUERIES = (1, 2, 3, 4, 6)
 # Queries 7 and 8 find the firm's own funds inside its own data. They go together and are read when saved.
@@ -96,8 +101,9 @@ _RESTART = "run clear, then run every query again from Query 1"
 _OUTSIDE_US_WORDS = ("suggested", "none", "all")
 # Legal structures that exist only outside the US (Carta's legal_structure also takes lp, llc and the like).
 _NON_US_STRUCTURES = frozenset({"corporation", "ltd", "sarl", "sa", "scsp", "scs", "sca"})
-DOMICILE_USER = "user"
-DOMICILE_HINT = "hint"
+# The domicile sources are the ones schedule_d_answers.py labels "You confirmed" and "Suggestion".
+DOMICILE_USER = schedule_d_answers.SOURCE_USER
+DOMICILE_HINT = schedule_d_answers.SOURCE_HINT
 
 # The MCP puts a summary ahead of the rows: `total_rows: N | offset: 0 | limit: L | next_offset: K`
 # as text, or the same keys as a JSON object.
@@ -555,6 +561,7 @@ def build(args: argparse.Namespace) -> int:
                 raise Unusable(str(exc))
     data["adviser_type"] = args.adviser_type
     data["gross_method"] = args.gross_method
+    schedule_d_answers.attach(data)
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)

@@ -53,7 +53,7 @@ READ_NOT_LAST_YEAR = "not_last_year"
 SAME = "same"
 CHANGED = "changed"
 NOT_IN_LAST_YEAR = "not_in_last_year"
-CARRY_FORWARD = "carry_forward"  # Carta computes no value for the item: last year's answer is shown to confirm
+CARRY_FORWARD = "carry_forward"  # Carta has no value for the item: last year's answer is shown to confirm
 NOT_COMPARABLE = "not_comparable"
 STATUSES = (SAME, CHANGED, NOT_IN_LAST_YEAR, CARRY_FORWARD, NOT_COMPARABLE)
 
@@ -115,6 +115,21 @@ def to_number(value: Any) -> Optional[float]:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+NO_CURRENCY_LABEL = "No currency set"
+
+
+def norm_currency(code: Any) -> Optional[str]:
+    """ISO-style 3-letter code, upper-cased; None when missing or not a code."""
+    if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3}", code.strip()):
+        return code.strip().upper()
+    return None
+
+
+def currency_sort_key(code: Optional[str]) -> Tuple[bool, str]:
+    """Sort order for anything grouped by currency: codes A-Z, the no-currency group last."""
+    return (code is None, code or "")
 
 
 def _number(text: str) -> Optional[float]:
@@ -331,7 +346,8 @@ def carta_values(fund: Dict[str, Any], demo: Dict[str, Any], method: str) -> Dic
     if owners is None:
         owners = to_number((demo or {}).get("total_active_investors"))
     return {"q11": q11_figures(fund)[method], "q13": owners,
-            "q14": to_number((demo or {}).get("pct_gp_commitment")), "q15a": None,
+            "q14": to_number((demo or {}).get("pct_gp_commitment")),
+            "q15a": to_number((demo or {}).get("pct_fund_of_funds_nav")),
             "q16": to_number((demo or {}).get("pct_non_us_lp_nav"))}
 
 
@@ -352,9 +368,9 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
                "status": NOT_IN_LAST_YEAR, "note": ""}  # type: Dict[str, Any]
         if prior is None or prior_value is None:
             row["note"] = "this fund is not in last year's filing" if prior is None else "last year's filing holds no value for it"
-        elif key == "q15a":
+        elif key == "q15a" and carta_value is None:
             row["status"] = CARRY_FORWARD
-            row["note"] = "Carta does not compute it; confirm last year's answer still holds"
+            row["note"] = "Carta has no figure for it; confirm last year's answer still holds"
         elif carta_value is None:
             row["status"] = NOT_COMPARABLE
             row["note"] = "Carta has no figure for this fund"

@@ -38,6 +38,9 @@
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
 | Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
+| Administered by Carta | FUNDS | is_administered_by_carta | Sched D §7.B.(1) Q26 (administrator); investments-only access sets it too |
+| % owned by funds of funds | Query 2 | `pct_fund_of_funds_nav`: NAV of LPs whose `partner_entity_type` is `fund_of_funds` over the NAV of all partners | Sched D §7.B.(1) Q15.(a) |
+| % owned by the adviser (GP share) | Query 2 | `pct_gp_commitment`: GP partners' committed capital over all partners' | Sched D §7.B.(1) Q14, GP only: related persons are not identified |
 | Fund Type | FUNDS | investment_strategy_code (a hint; null when the fund has no NAV and no journal entries) | Sched D §7.B.(1) Q10 fund type classification |
 
 ### Important: Date Field
@@ -89,6 +92,7 @@ funds AS (
         f.vintage_date,
         f.vintage_year,
         f.investment_strategy_code,
+        f.is_administered_by_carta,
         f.fund_size                    AS total_fund_commitment,
         f.fund_family_name,
         f.firm_name,
@@ -292,6 +296,8 @@ fund_detail AS (
         f.vintage_year,
         f.fund_family_name,
         f.investment_strategy_code,
+        -- Sched D 7.B.(1) Q26: Carta marks a fund it administers (full fund administration or investments-only access).
+        f.is_administered_by_carta,
         -- The strategy code is a hint, not the filer's answer to Q10. A fund with neither NAV nor
         -- journal entries (an empty SPV, a wire-instruction entity, a feeder) gets NULL, not the
         -- warehouse default DIRECT_VENTURE, so the guide and Excel show a dash.
@@ -422,6 +428,8 @@ partner_classified AS (
         pd.partner_country,
         pd.partner_entity_type,
         pd.total_capital_commitment_amount_current,
+        -- Q15.(a): only the entity type 'fund_of_funds' counts; unit trusts and managed schemes do not.
+        COALESCE(LOWER(TRIM(pd.partner_entity_type)) = 'fund_of_funds', FALSE) AS is_fund_of_funds,
         -- Mutually-exclusive entity bucket from Carta's partner_entity_type codes (Form ADV Item 5.D counts
         -- joint accounts, IRAs, estates and trusts of individuals as individuals). A code not listed, or no
         -- code, is 'uncategorized'.
@@ -553,7 +561,18 @@ SELECT
             THEN pc.total_capital_commitment_amount_current ELSE 0 END)
         * 100.0
         / NULLIF(SUM(pc.total_capital_commitment_amount_current), 0),
-    1)                                                                     AS pct_gp_commitment
+    1)                                                                     AS pct_gp_commitment,
+
+    -- Q15.(a): LPs Carta types as a fund of funds, by NAV at reporting_date over the NAV of all partners (LP and GP)
+    COUNT(DISTINCT CASE WHEN pc.is_limited_partner AND pc.is_fund_of_funds THEN pc.partner_id END) AS fund_of_funds_investors,
+    ROUND(SUM(CASE WHEN pc.is_limited_partner AND pc.is_fund_of_funds
+        THEN pc.ending_total_nav ELSE 0 END), 2)                           AS fund_of_funds_nav,
+    ROUND(
+        SUM(CASE WHEN pc.is_limited_partner AND pc.is_fund_of_funds
+            THEN pc.ending_total_nav ELSE 0 END)
+        * 100.0
+        / NULLIF(SUM(pc.ending_total_nav), 0),
+    1)                                                                     AS pct_fund_of_funds_nav
 
 FROM funds f
 LEFT JOIN partner_classified pc ON f.fund_uuid = pc.fund_uuid
