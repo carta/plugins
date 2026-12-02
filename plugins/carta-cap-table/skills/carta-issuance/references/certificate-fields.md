@@ -7,6 +7,35 @@ helpers](engine.md#shared-resolution-helpers).
 
 ---
 
+## Under an equity plan
+
+A holder who signed a plan's restricted stock purchase agreement holds an RSA under that plan, not
+a standalone certificate. Before the first save of a certificate set, look for a **plan signal**
+on each row:
+
+- a vesting schedule;
+- an `issue_date_relationship` of `Employee`, `Consultant` or `Advisor`;
+- a source that says "RSPA", "restricted stock" or "stock incentive plan".
+
+With no signal, ask nothing. With one, find the company's live equity plans: the `option_plans`
+rows whose `is_expired` is false. A certificate's `issuance_init` has no `option_plans` section,
+so read `cap_table:list:equity_plans` once, as
+[engine.md § Phase 0.5](engine.md#phase-05--configure-the-issuance)'s fallback table names it.
+With no live plan, ask nothing. Else ask once for the set, never per row, in one
+`AskUserQuestion` before the save that names only the holders whose rows carry a signal, with
+the plan the source names, else each live plan:
+
+> *"Were the shares of \<holders with a plan signal\> issued under \<plan name\>? If so they're
+> an RSA under the plan, not a standalone certificate."*
+
+- **Yes:** only the rows with a plan signal move: they are `rsa`. Start the RSA run for them with
+  `issuance_init` and `security_type` `rsa`, under that plan, as
+  [other-types.md](other-types.md) says. Rows with no signal stay in the certificate set and
+  save as usual; with none left, save no certificate draft.
+- **No:** go on with the certificate set, every row as it is.
+
+---
+
 ## Share-class reconciliation (certificate)
 
 Use the `certificate_share_classes` section from the Phase 0.5 `issuance_init` payload — no

@@ -65,7 +65,8 @@ The steps below say "the type's" where these differ.
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 [other-types.md](other-types.md): its columns add to this table, its
 § No block yet comes before [§ 5](#5-build-the-draft-set) saves a note or warrant set, and its
-§ Close replaces the per-type text of [issue-and-close.md](issue-and-close.md).
+§ Close replaces the per-type Closing template of
+[issue-and-close.md](issue-and-close.md).
 
 ## 3. Start
 
@@ -113,7 +114,10 @@ Once each:
    `{kind: "company_setup", basis: "today"}`, or `{kind: "default_used", basis: "today"}` when
    the set is built from documents. A value engine.md § Phase 1 pushes back on,
    such as a non-ZEPO `0` exercise price, goes back to the user before any save, on every host:
-   one `AskUserQuestion` that offers no value of your own. Save nothing until it is valid. Each field that `field_spec`, or one of its
+   one `AskUserQuestion` that offers no value of your own. Save nothing until it is valid. A
+   certificate set first asks about its rows with a plan signal, once, as
+   [certificate-fields.md § Under an equity plan](certificate-fields.md#under-an-equity-plan)
+   says. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
    given value, is a `needs_input` cell; so is the vesting schedule when nothing gives it, except
    on an option grant whose `issuance_defaults.default_vesting_template` is set: save that
@@ -545,8 +549,10 @@ set in the app and issue it there with **<Issue button>** at the bottom of the p
 issue it from the chat there.
 
 **Once you told them to issue in the app**, call `cap_table:get:draft_set_companion` once with
-`wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then
-`issue_summary.sentence`, then [§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app is
+`wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the
+**What happens next** list of [issue-and-close.md § On success](issue-and-close.md#on-success),
+from the `issue_summary` of your last read before you told them to issue, then
+[§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app is
 still issuing. Null: if `status` is `issued`, `partially_issued` or `pending_board_approval`,
 close on it with § 10; otherwise say Issue is not pressed yet.
 
@@ -622,7 +628,8 @@ with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: sugg
 message; act on it:
 
 - **Remind <signer> to sign**: `cap_table:mutate:signatory_reminder` for this set. `sent`: "Sent
-  <signatory_names> a reminder in Carta." Otherwise say why.
+  <signatory_names> a reminder in Carta." Otherwise follow
+  [issue-and-close.md § On success](issue-and-close.md#on-success) step 4.
 - **Show the updated cap table**: `cap_table_chart` with `corporation_id`.
 - **Draft emails**: one draft per new holder with the user's own email draft tool. Never send.
   No such tool: write them in the chat.

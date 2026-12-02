@@ -32,16 +32,13 @@ stay drafts until a board consent approves them, and the preview's `summary` say
 | `status: blocked` (no `plan_id`) | Quote each `checks[].message` word for word and ask no approval. Fix the rows per [mutate-recovery.md](mutate-recovery.md), then check and preview again. *"The draft set is already issued"*, *"An issue of this draft set is in progress"* or *"waits for its board consent"*: issue nothing, and say what it says |
 | 403 or `role_required` | [mutate-recovery.md § 403](mutate-recovery.md#403) |
 
-### Say what confirming actually does — it differs by type
+### Say what confirming does
 
-A grant or a unit goes out for signature; a certificate lands on the cap table. Whoever is
-confirming is entitled to know which, so carry the matching sentence into the confirm's review:
-
-| Type | Sentence |
-|---|---|
-| Option grant | *"Confirming will send these grants to the signatory for signature."* |
-| Certificate | *"Confirming will issue these certificates to the cap table."* |
-| PIU | *"Confirming will send these profits interest units to the signatory for signature."* |
+One rule for every type. Keep `issue_summary` from the `cap_table:get:draft_set_companion` read
+this review uses, the read before the apply: after the issue Carta counts only the rows left, so a
+later read's `issue_summary` never replaces it. Quote its `sentence` word for word in the
+confirm's review. When its `missing_signatory` is true, say that nothing will issue until the
+company sets a signatory in Carta.
 
 ---
 
@@ -88,14 +85,26 @@ Keep `draft_set_id` and each `draft_pk` for any later save (SKILL.md hard rule 3
 Read `cap_table:get:draft_set_companion` one time with `issue_id`, the job's `task_id`. Start
 with that read's [What issued](companion-surface.md#what-issued), then go on as below.
 
-Lead with what happens next, in the Carta app's words: **Signatories were notified to sign
-options** (certificates, PIUs), then *"Once signatories sign, securities will be sent to
-stakeholders."* When the preview's `summary` said rows need board approval, those rows are
-drafts held for a board consent, not issued: say so, and say Carta sent the consent to the
-board only when you sent `publish_board_consent: true`. Prefer the apply's `meta.web_url` over
-the ledger link built below.
+Then **What happens next**, a numbered list built from the `issue_summary` you kept at the review
+([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue:
 
-Render a short table of the reviewed rows using `MM/DD/YYYY`. A security's label comes only from
+1. **Who signs:** each of `signatory_names`, by name. When the signed-in user
+   (`get_current_user`) is one of them, they sign from their own Carta tasks. When another
+   signatory is named too, the status stays "Awaiting officer signature" after the user signs
+   until that person signs, and that wait never shows in the user's own tasks: name who it waits on.
+2. **Then the holders:** `holders_to_email` holders get an email to accept, and each security
+   shows accepted once its holder does. With no email, quote the reason the `sentence` gives.
+3. **Board approval:** when `held_for_board_rows` is above 0, those rows are drafts held for a
+   board consent, not issued: say so, and say Carta sent the consent to the board only when you
+   sent `publish_board_consent: true`.
+4. **Reminder and ledger:** offer `cap_table:mutate:signatory_reminder` to email the signatories
+   who have not signed. It answers `not_issued_from_page` when the set was not issued from its
+   page: then point to the remind action on the type's ledger. Link the ledger, as below.
+
+Prefer the apply's `meta.web_url` over the ledger link built below.
+
+Render a short table of the reviewed rows, with the type's row columns in the table below, using
+`MM/DD/YYYY`. A security's label comes only from
 the read's `issue_result`, as What issued says: the apply and the job don't give one per
 security, and a guessed grant number is worse than none. The apply's `labels` name the draft set; never show them as security labels.
 
@@ -111,14 +120,20 @@ So a read-back for a PIU has nowhere to go; report the job's own result instead.
 lift a command name out of a log or a tool-name dump: the name resolves, the arguments don't,
 and the failed call is the only thing the user sees for it.
 
-- **Certificate:** Stakeholder · Share class · Quantity · Issue date.
-- **Option grant:** Stakeholder · Plan · Option type · Quantity · Exercise price · Issue date.
-- **PIU:** Holder · Unit class · Quantity · Threshold value · Issue date.
+| Type | Row columns | Ledger `VIEW_URL_PATH` |
+|---|---|---|
+| Certificate | Stakeholder · Share class · Quantity · Issue date | `certificates/list/<CORP_ID>/` |
+| Option grant | Stakeholder · Plan · Option type · Quantity · Exercise price · Issue date | `options/list/<CORP_ID>/` |
+| PIU | Holder · Unit class · Quantity · Threshold value · Issue date | `options/piu/list/<CORP_ID>/` |
+| Convertible note | Holder · Principal · Issue date | `debt/list/<CORP_ID>/` |
+| RSA | Holder · Quantity · Issue date | `options/rsa/list/<CORP_ID>/` |
+| Warrant | Holder · Quantity · Issue date | `warrants/list/<CORP_ID>/` |
+| RSU | Holder · Quantity · Issue date | `options/list/rsus/<CORP_ID>/` |
+| SAR | Holder · Quantity · Issue date | `options/list/sars/<CORP_ID>/` |
+| CBU | Holder · Quantity · Issue date | `options/list/cbus/<CORP_ID>/` |
 
 Link to the ledger at `<BASE_URL>/<VIEW_URL_PATH>`, where `BASE_URL` is the host recorded in
-[Step 2](engine.md#step-2--command-names-and-base_url) and `VIEW_URL_PATH` is
-`options/list/<CORP_ID>/` (option grant), `certificates/list/<CORP_ID>/` (certificate), or
-`options/piu/list/<CORP_ID>/` (PIU).
+[Step 2](engine.md#step-2--command-names-and-base_url) and `VIEW_URL_PATH` is the type's row above.
 **Never invent a different path** — `corporations/<corporation_id>/equity/options/` looks
 plausible and is not a real route. **Never hardcode a host either:** a demo or test issuance
 linked to `app.carta.com` sends the admin to a production company that doesn't hold the
@@ -166,7 +181,7 @@ After each save or issue, tell the user in plain words:
   issued yet.", except in the reply of [companion-surface.md § 6](companion-surface.md#the-reply):
   there its part 3 says where.
 - **Who Carta notified, after an issue only.** Name only the people in the issue result
-  ([§ On success](#on-success)) or in `issue_summary.sentence` once `issue_state` is `done`.
+  ([§ On success](#on-success)) or in the `issue_summary` kept from the read before the issue.
   After a save, Carta has notified nobody: say nothing about notifications.
 - **The next step, after a save only.** Where the issuance app shows, tell the user to issue
   with the app's Issue button. With no app, say one line: `When you are ready, say "issue

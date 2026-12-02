@@ -1,6 +1,7 @@
 # Edit fields and the Change page
 
-Read this for the **Edit fields** action ([SKILL.md § Actions](../SKILL.md#actions)). Approval,
+Read this for the **Edit fields** action ([SKILL.md § Actions](../SKILL.md#actions)), and for a
+cancel of a security recorded in error ([§ Recorded in error](#recorded-in-error)). Approval,
 apply and the closing are in [SKILL.md § Flow](../SKILL.md#flow).
 
 ## The Change page
@@ -162,6 +163,39 @@ needs `rule_144_difference_reason`: offer that form field's `options`. Put that 
 so in the side effects. Send `send_email: false` only when the user asks for no email.
 
 Different reasons are separate changes, per [SKILL.md § Several changes](../SKILL.md#several-changes).
+
+## Recorded in error
+
+When the user says a security was recorded wrong (the wrong type, the wrong plan, or it should not
+exist), cancel it with `cancel_reason` `Clerical error`, and say that this reason keeps the
+security's cash paid out of the company's total cash raised.
+
+When Carta refuses `Clerical error` for this security, **never pick another reason yourself**. Quote
+Carta's message, then say: *"Carta has no 'recorded in error' reason for this security yet."* Offer
+two ways, in one `AskUserQuestion`:
+
+1. **Ask Carta support to delete the record** (recommended while the holder has not accepted):
+   nothing stays on the ledger. Apply nothing.
+2. **Cancel with a reason you pick** from the reasons Carta's message lists. Once that cancel is
+   applied, offer to set cash paid to 0 on the canceled security, since with any reason other than
+   `Clerical error` or `Stock split` its cash still counts in total cash raised. That is an edit,
+   its own change. Bootstrap it with `security` (the canceled security's id, since `holder` finds
+   only securities held now) and `look_first: true`, as [SKILL.md § Flow](../SKILL.md#flow)
+   step 1 says. Then preview and ask the approval:
+
+   ```
+   cap_table__compute__modify_securities_preview with
+     company: <company>
+     thread_id: <the bootstrap's thread_id>
+     changes: [{"security": <security_id>, "security_type": "<security_type>", "fields": {"<cash paid field's name from sections.form>": "0"}}]
+     reason: "Clerical error"
+     note: "<one sentence from the user's words>"
+   ```
+
+   `changes` is a list, and the field is `note`, not `notes`. When `sections.form` does not mark
+   the cash paid field `eligible`, say so, and tell the user to set cash paid to 0 in Carta.
+
+Then the correct security is a new issue: send the user to `carta-issuance` for it.
 
 ## Documents
 

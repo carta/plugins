@@ -9,6 +9,10 @@ description: >-
   periods of option grants, RSUs, SARs or CBUs; and approving or rejecting exercise requests.
   Also shows one security, or a list of one security type, in an app.
   Not for a departure: someone who left and loses their unvested equity is a termination.
+  For a departure or a departed holder's exercise deadline, use carta-terminate-stakeholder.
+  Not for a holder who exercises their own options: here an admin records an exercise on a
+  named security. For a one-line fact about a holder's
+  grants, use carta-cap-table.
 when_to_use: >-
   Use when the user asks to change a security that is already on the cap table, often to
   match the signed documents: "fix the dates in Carta to match the paperwork", "change the
@@ -17,9 +21,10 @@ when_to_use: >-
   first", "I need to fix something on ES-12", "cancel ES-12", "cancel part of this grant",
   "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
   shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
-  1,000 shares", "extend the exercise window on ES-12 to 12 months", "give Jane until 06/30/2027
-  to exercise", "approve the pending exercise requests"; or to see them: "show ES-54", "list Jane Doe's option grants". To
-  issue new equity, use carta-issuance. Not for a holder who exercises their own options.
+  1,000 shares", "extend the exercise window on ES-12 to 12 months", "give Jane, who
+  is still employed, until 06/30/2027 to exercise", "approve the pending exercise requests"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
+  issue new equity, use carta-issuance. "I want to exercise my options",
+  from a holder, is not this skill.
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -41,11 +46,11 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
-  - mcp__*__show_widget
+  - mcp__visualize__show_widget
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.4</carta-plugin>
 
 # Manage securities
 
@@ -131,8 +136,8 @@ action. Carta finds the company, and when to ask for it, as [§ Calls](#calls) s
 action's own inputs are in [§ Flow](#flow) step 3. Ask only for what is missing. With no
 security named, show the table of the type, as [§ Show securities](#show-securities) says.
 
-**AI computation**: No. Carta computes every before and after value in the preview. For an
-edit, you choose only the `reason` and write the note from the user's words, and you show both.
+**AI computation**: Carta computes every before and after value in the preview; you do only
+the arithmetic named here. For an edit, you choose only the `reason` and write the note from the user's words, and you show both.
 For a buyback priced per share, you work out `cost` as
 [transfer-buyback-exercise.md § Buy back](references/transfer-buyback-exercise.md#buy-back-shares-an-rsa-or-a-piu)
 says. For a new last day to exercise, you count the window in days as
@@ -164,8 +169,10 @@ says. You pick no other value.
    for a transfer, an exercise or added documents, after the user gave the file. When the host saves a large
    result to a file, read that file with `Read`. Take today's date from the bootstrap's `today`.
 7. **Never hand this skill to a background agent.** It needs the user at each approval.
-8. **Plain words.** No ids in the text. Show dates as `MM/DD/YYYY`. Give a one-line reason for
-   each value you chose, and the full text of a legend that changes.
+8. **Plain words.** No ids in the text. Show dates as `MM/DD/YYYY`. Show each amount with the
+   currency Carta returns for its security, never a bare number, and never add amounts in
+   different currencies. Give a one-line reason for each value you chose, and the full text of
+   a legend that changes.
 
 ## Calls
 
@@ -217,7 +224,7 @@ Show securities in an app, not in a table in the chat:
   than one type.
 - **A change with no security named** ("I want to update an option grant"): render the table
   of that type as **A list** says, then ask in your last message, in one line, which security to
-  change and what to change on it: *"Meetly's option grants are open beside the chat. Which one do
+  change and what to change on it: *"Acme Corp's option grants are open beside the chat. Which one do
   you want to change, and what should change?"* The table is the list to pick from: make no
   bootstrap and no `AskUserQuestion` with securities to pick. When the user names a security
   ("update ES-9"), go to [§ Flow](#flow) step 1 with it. Only then does the Change page app open.
@@ -227,7 +234,7 @@ reads the rows itself, pages them, and opens a security's details from its label
 first. The one exception: the app takes only a numeric company id. With no id from the user or
 from an earlier read, first read with the `company` the user gave (or none):
 `cap_table__list__securities` with `type` and `size: 1` for a list, `cap_table__get__security`
-with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Meetly's option grants are open beside the chat."*
+with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Acme Corp's option grants are open beside the chat."*
 Render no app for a read that only finds an id for a preview. Never call the bootstrap to show
 securities: send it only the securities the user wants to change.
 
@@ -237,24 +244,36 @@ There is no app as
 `type` the user named, asked as above when they named none, or `cap_table__get__security` for one
 security, and show one table in the chat.
 
+**What a status waits for.** When the user asks why a security is not accepted yet, or a reply
+names its acceptance status, say what that status waits for, in the same words for every type:
+
+- **Awaiting officer signature:** the company's signatories must sign, by name when Carta names
+  them. When the user is one of them, they sign from their own Carta tasks. When another
+  signatory is named too, the status stays "Awaiting officer signature" after the user signs
+  until that person signs, and that wait never shows in the user's own tasks: name who it waits on.
+- **Awaiting holder, witness, spouse or cosigner signature:** that person must sign. The holder
+  accepts from the email Carta sent them.
+- **Accepted:** nothing is left to sign.
+
 ## Flow
 
-1. **Bootstrap.** For an exercise request, read the requests instead
-   ([transfer-buyback-exercise.md § Exercise requests](references/transfer-buyback-exercise.md#exercise-requests)).
-   With no security and no holder named, show the table first as
-   [§ Show securities](#show-securities) says. Else call the bootstrap once per change and type
-   (twice only for the label retry in [§ Actions](#actions)), after any earlier apply, with
-   `company`, `security_type` and `label` (a list), `security` (ids) or `holder` (the name exactly
-   as the user wrote it). Send only the securities the user named, never every security of a
-   list, unless the user named a group for an exercise period change
-   ([exercise-periods.md § Inputs](references/exercise-periods.md#inputs)). To reverse a cancellation or undo a termination, send `label` or `security`: `holder`
-   finds only securities held now. For an edit, always send `look_first: true` on the first
-   type's bootstrap, so the Change page opens before the first preview. With no field named,
-   bootstrap each type first, then ask which field in one `AskUserQuestion`, with one question
-   for each type
-   ([change-flow.md § Open the page first](references/change-flow.md#open-the-page-first)), never
-   in text. Which
-   preview takes this bootstrap's `thread_id` is in step 4.
+1. **Bootstrap.**
+   - **An exercise request:** read the requests instead
+     ([transfer-buyback-exercise.md § Exercise requests](references/transfer-buyback-exercise.md#exercise-requests)).
+   - **No security and no holder named:** show the table first as
+     [§ Show securities](#show-securities) says.
+   - **A security or a holder named:** call the bootstrap once per change and type (twice only for the label retry in [§ Actions](#actions)), after any earlier apply, with
+     `company`, `security_type` and `label` (a list), `security` (ids) or `holder` (the name
+     exactly as the user wrote it). Send only the securities the user named, never every security of a list, unless the user named a group for an exercise period change
+     ([exercise-periods.md § Inputs](references/exercise-periods.md#inputs)). To reverse a cancellation or undo a termination, send `label` or `security`: `holder` finds only
+     securities held now.
+   - **An edit:** always send `look_first: true` on the first type's bootstrap, so the Change page opens before the first preview. With no field named,
+     bootstrap each type first, then ask which field in one `AskUserQuestion`, with one question
+     for each type
+     ([change-flow.md § Open the page first](references/change-flow.md#open-the-page-first)), never
+     in text.
+
+   Which preview takes this bootstrap's `thread_id` is in step 4.
 2. **Read the bootstrap.**
    - `blockers`: for `hard_stop`, quote `message` and `fix`, then stop. Ask about each
      `needs_decision`. Say each `informational` once.
@@ -263,8 +282,10 @@ security, and show one table in the chat.
    - `sections.securities`: never offer a row with `selectable: false`. When the user named a
      person and 2+ rows are selectable, ask which ones in one `AskUserQuestion`.
 3. **Collect the inputs** for the action. Use the user's words; ask only for what is missing,
-   in one `AskUserQuestion` with up to 4 questions. When more inputs are missing, ask again for
-   the rest. When the request has several changes, start the first question with the split
+   once, in one `AskUserQuestion` with up to 4 questions, merged with step 1's field question when
+   it is open too. Ask no second round of inputs: any input that is still missing goes to the
+   preview, which names it as a blocker. The type question comes before the bootstrap
+   ([§ Actions](#actions)), never in this round. When the request has several changes, start the first question with the split
    sentence in [§ Several changes](#several-changes). Edits of several securities with one reason
    are one change, also when the types are different. Do not say the split sentence for them. Send dates as `YYYY-MM-DD`. Turn a relative date ("last Friday") into a date from
    the bootstrap's `today`, and show it. Every preview takes
@@ -284,6 +305,9 @@ security, and show one table in the chat.
    - **Cancel:** `security`, `cancel_date` (not in the future), `cancel_reason`, and `notes`.
      Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or
      PIU from an equity plan, ask whether the shares go back to the plan pool (`return_shares`).
+     When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
+     should not exist), the reason is `Clerical error`, and a refused reason is never swapped for
+     another: follow [change-flow.md § Recorded in error](references/change-flow.md#recorded-in-error).
    - **Partial cancel:** `security`, `effective_date` and `quantity`. The last tranches go first.
    - **Reverse cancel:** `security` and `reason`. `notes` is required when the reason is
      `Other - describe below`.
@@ -306,13 +330,14 @@ security, and show one table in the chat.
    be undone, such as an email to a holder. Else show a table with the header
    `| Security | Field | Before | After |`
    (for a partial cancel, the tranches; for an exercise period change, the preview's `grants`; for
-   the actions in transfer-buyback-exercise.md, the preview's `summary` word for word). Put the table in the `preview` of the **Apply** option
-   in step 7, never in the question and never as text before the question: the host shows text
+   the actions in transfer-buyback-exercise.md, the preview's `summary` word for word).
+
+   **Where the preview goes.** Put the table in the `preview` of the **Apply** option in step 7, never in the question and never as text before the question: the host shows text
    between tool calls only as a one-line summary, so the user never sees a table there. Never put
-   the table in the option's `description`. When
-   step 7 shows the approval card, put the table in your last message, after `view_remote`.
-   With no app, the chat is the only place that shows the change. Post no link
-   to the Change page.
+   the table in the option's `description`. While the Change page app shows the edit's thread,
+   that `preview` holds the one line above instead (the app has no **Apply**). When step 7 shows
+   the approval card, put the table in your last message, after `view_remote`. With no app, the
+   chat is the only place that shows the change. Post no link to the Change page.
 6. **List the side effects.** Show every `side_effects` label with the table, before the approval.
    Name each one that cannot be undone, such as an email to a holder.
 7. **Approval.** For an edit, when the email side effect counts more emails than holders, first ask **"Send these N
@@ -327,11 +352,10 @@ security, and show one table in the chat.
    of several changes, the split sentence of [§ Several changes](#several-changes) comes first
    and the approval after it, never the other way round: *"These are two changes, an edit of
    certificate PA-24 and a cancel of option grant ES-220. I'll apply them one at a time, starting
-   with PA-24. Apply this change on Meetly (revision 1)?"*
-   In the Apply option's
-   `preview`, put the one line of step 5 while the Change page app shows the edit's thread (the
-   app has no **Apply**), else the step 5 table. When `how_to_reply` names an approval card and no
-   Change page app shows the thread, show that card with `view_remote` instead.
+   with PA-24. Apply this change on Acme Corp (revision 1)?"*
+   The Apply option's `preview` holds what step 5's **Where the preview goes** says. When
+   `how_to_reply` names an approval card and no Change page app shows the thread, show that card
+   with `view_remote` instead.
 
    On "Not now", apply nothing and say so.
 8. **Apply.** Call the named `cap_table__mutate__apply_plan` tool with `company`, the latest
@@ -399,7 +423,7 @@ pass's. Each exercise request is its own pass too, from the same list.
 End the run with one short message and nothing after it:
 
 - One line: what was done and on which company. For several changes, start with their count,
-  such as *"Two changes on Meetly: 1 applied, 1 not applied."*
+  such as *"Two changes on Acme Corp: 1 applied, 1 not applied."*
 - One bullet per security that changed: label, field, before → after. For a transfer, buyback
   or exercise: label, what happened and the quantity, for example `CS-12 · 100 shares
   transferred to the Smith Family Trust`. For an exercise period change: label, termination
@@ -410,7 +434,7 @@ End the run with one short message and nothing after it:
   holder or a job still in progress.
 
 ```
-2 option grants updated on Meetly.
+2 option grants updated on Acme Corp.
 - ES-218 · Board approval date 08/01/2022 → 06/15/2024
 - ES-219 · Board approval date 08/01/2022 → 06/15/2024
 ```

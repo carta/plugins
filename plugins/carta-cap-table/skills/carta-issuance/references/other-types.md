@@ -15,7 +15,6 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
 | Issue button | **Issue convertibles** | **Issue RSAs** | **Issue warrants** | **Issue RSUs** | **Issue SARs** (**Issue UARs** at an LLC) | **Issue CBUs** |
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
-| Ledger path | `debt/list/<CORP_ID>/` | `options/rsa/list/<CORP_ID>/` | `warrants/list/<CORP_ID>/` | `options/list/rsus/<CORP_ID>/` | `options/list/sars/<CORP_ID>/` | `options/list/cbus/<CORP_ID>/` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
 | Signed agreement `document_type` | `Convertible Note / SAFE` | `Restricted Stock Award`, `Stock Purchase Agreement` | `Warrant` | `RSU Award Agreement` | none | none |
 | Never recommend | a note block, a valuation cap, a discount, an interest rate, a maturity | a purchase price | a warrant block, a share class, a prefix, an exercise price | a plan, a tax filing status | a plan, a base price | a plan, a share class, a base value or threshold |
@@ -106,18 +105,14 @@ sends you here:
 
 ## Close
 
-[issue-and-close.md](issue-and-close.md) names its per-type text for certificates, option grants
-and PIUs only. For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, use this in its
-place, with the nouns of the type's `set_label`:
+[issue-and-close.md](issue-and-close.md)'s confirm rule, *What happens next* list and per-type
+table (row columns and ledger path) cover these six types too. Its § Closing names a template for
+certificates, option grants and PIUs only. For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar`
+and `cbu`, use this in its place, with the nouns of the type's `set_label`:
 
-- **The confirm** says what the preview's `side_effects` say confirming does, word for word, with
-  no sentence of your own.
-- **On success** leads with what the run's *What issued* (its § 8) or `issue_summary.sentence`
-  says happened. The table of rows is Holder · Quantity (Principal for a convertible) · Issue
-  date.
 - **Issued**: *"N \<securities\> issued on \<company\> — \<issue date\>. Open \<company\>'s
   securities ledger in Carta — link text *\<company\>'s securities ledger*, href
-  `\<BASE_URL\>/\<Ledger path\>` — to see them."*
+  `\<BASE_URL\>/\<VIEW_URL_PATH\>` — to see them."*
 
-`BASE_URL` is the one issue-and-close.md names, and the path is the type's *Ledger path* row
-above. Never build another path.
+`BASE_URL` and the type's `VIEW_URL_PATH` are the ones issue-and-close.md § On success names.
+Never build another path.

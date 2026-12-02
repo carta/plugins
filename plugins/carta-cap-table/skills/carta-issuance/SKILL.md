@@ -4,20 +4,24 @@ description: >-
   Issue securities to people on your cap table: certificates, option grants (ISO, NSO,
   EMI, CSOP, Unapproved, Startup Concessions, Non-Concessional, ZEPO), profits interest
   units (PIUs), convertible notes and SAFEs, RSAs, RSUs, SARs, CBUs and warrants. Use to
-  draft and issue them, or to resume a draft set of any of these types. USE WHEN the user says "issue",
-  "grant", "draft", "award", "give equity", "give shares", "create a certificate", "create
-  a grant", "issue PIUs", "set up an option grant", or names any security type above.
-  Also USE WHEN the user points at a spreadsheet, CSV, Carta import template, or a
-  grant/award document as the source ("issue the grants in this file"). Also USE WHEN
-  asked for help issuing with nothing attached ("help me issue options in Carta"). To
-  edit or cancel an issued security, use carta-manage-securities. For a summary of
-  equity already issued ("how's our equity issuance looking?"), use carta-cap-table.
+  draft and issue them, or to resume a draft set of any of these types. USE WHEN the user
+  says "issue", "grant", "draft", "award", "allot shares", "give equity", "create a
+  certificate", "set up an option grant", or names a type above; points at a spreadsheet,
+  CSV, Carta import template or grant document as the source for one company's cap table
+  ("issue the grants in this file"); or asks for help issuing with nothing attached. Not
+  for one file that issues across several companies, entities or deal groups. To edit or
+  cancel an issued security, use carta-manage-securities. For a question about equity
+  already issued ("how many grants does Jane have?", "how's our equity issuance looking?"), use
+  carta-cap-table; for how much has vested, carta-grant-vesting.
 model: inherit
 allowed-tools:
   - AskUserQuestion
   - ToolSearch
   - Read
-  - Write
+  # The files this skill writes itself, in the session's scratchpad.
+  - Write(**/_rows.json)
+  - Write(**/_reference.json)
+  - Write(**/_source.*)
   # Exact plugin scripts only; anything else (e.g. `ls -t ~/Downloads`) asks the user.
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" *)
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/scripts/serialize_drafts.py" *)
@@ -56,9 +60,12 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.4</carta-plugin>
 
 # Issue Securities
+
+**Requires** a connected Carta connector, signed in to the Carta that holds the company's cap
+table ([§ The connected Carta must be the intended Carta](#the-connected-carta-must-be-the-intended-carta)).
 
 From raw input to issued securities on a Carta cap table. These nine types, and no others:
 
@@ -200,6 +207,12 @@ renames a *certificate* to a membership unit, so bare "units" lands at `certific
 least as often as at `piu`. Read it as `piu` only alongside a real PIU signal —
 "profits", "incentive", a threshold or hurdle amount, or a named equity plan. Without one
 it's a fork → `AskUserQuestion`, never a silent pick.
+
+**Shares under an equity plan are an RSA, not a certificate.** Before the first `certificate`
+save, when the company has a live equity plan and a row has a plan signal (a vesting schedule, an
+Employee, Consultant or Advisor relationship, or a source that says "RSPA", "restricted stock" or
+"stock incentive plan"), ask about the rows with a signal, once, as
+[certificate-fields.md § Under an equity plan](references/certificate-fields.md#under-an-equity-plan) says.
 
 **A bare "N \<securities\>" is a quantity, not a headcount.** *"100 option grants"*, nobody
 named, no plural-**person** language → one recipient getting 100; only people-language
