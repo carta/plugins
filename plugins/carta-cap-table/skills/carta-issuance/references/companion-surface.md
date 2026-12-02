@@ -108,9 +108,9 @@ Once each:
 
 1. Resolve every row from the files and prompt, as [engine.md § Phase 1](engine.md) does.
    Leave out any unknown value; never guess or wait. An `issue_date` no file or the prompt gives
-   is `knowns_seed.today_iso`, a `company_setup` source labelled `Today`, never asked (none on a
-   row waiting for the board); when the set is built from documents, its `note` is `Not in the
-   document.` A value engine.md § Phase 1 pushes back on,
+   is `knowns_seed.today_iso`, never asked (none on a row waiting for the board), with the source
+   `{kind: "company_setup", basis: "today"}`, or `{kind: "default_used", basis: "today"}` when
+   the set is built from documents. A value engine.md § Phase 1 pushes back on,
    such as a non-ZEPO `0` exercise price, goes back to the user before any save, on every host:
    one `AskUserQuestion` that offers no value of your own. Save nothing until it is valid. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
@@ -209,6 +209,11 @@ Once each:
    - `company_setup`: a pick from issuance_init or `field_spec` (the type's picks), and
      with `label` `Stakeholder record` on a matched holder's `name`, `email`, `stakeholderKind` and
      `issueDateRelationship`, never `stakeholder_id`;
+   - `default_used`: the set is built from documents, none gives the value, and Carta filled it.
+     For this kind, and for a `company_setup` value Carta filled, send `basis` in place of
+     `label` when one fits: `today`, `409a` or `valuation` (with `basis_date`), `most_used`,
+     `plan`, `company_default`, `note_block` or `warrant_block` (with `basis_name`). It sets the
+     label the page shows. Any other value keeps a `label`;
    - `added_by_you`: the user said it in this chat, with a `note` holding their words that
      gave the value, up to 200 characters and no other chat text;
    - `needs_input`: still missing, with a `note` saying why.
