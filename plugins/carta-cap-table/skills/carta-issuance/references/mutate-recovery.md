@@ -6,8 +6,8 @@ Read this when [companion-surface.md](companion-surface.md) or
 
 Two rules govern every branch below:
 
-- **Surface server messages verbatim.** The server is the source of truth; don't mirror or
-  paraphrase its validation ([hard rule 4](../SKILL.md#hard-rules)).
+- **Quote server messages word for word, then add the fix, as [hard rule
+  4](../SKILL.md#hard-rules) says.** Don't mirror or paraphrase its validation.
 - **Every re-call carries `draft_set_id` and each row's `draft_pk`** ([hard rule
   3](../SKILL.md#hard-rules)). Omitting `draft_set_id` mints a second draft set; omitting
   `draft_pk` inserts a new row instead of updating. `save_drafts` patches, so a row of
@@ -121,7 +121,7 @@ failed row's `error` word for word. Never apply the same plan again.
 | Company error | Follow *Company errors* in `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md`. |
 | 403, `role_required` or access denied | Say the user's role on this company cannot draft or issue. Do not retry. On the issue preview or apply, use [§ 403](#403). |
 | "Nothing was saved" with `Unknown draft field` | For a type this run does not serve (see [§ Resolve `security_type`](../SKILL.md#resolve-security_type)), route to the Drafts UI. Else rename each field as the message says and save again with the same `draft_set_id`. |
-| "Draft set not found" | The set is deleted or the id is wrong. Call `cap_table:list:draft_sets` with `security_type` once and ask which set. Never start a new set without telling the user. |
+| "Draft set not found", or `not_found` on `draft_set_id` | Say its `message`. `details.draft_set_status` `issued`: ask if the user wants to see the securities or start a new set. `partially_issued` or `pending_board_approval`: send the user to the set's board consent in Carta, and start no new set for those holders. No `details`: the set is discarded or the id is wrong; call `cap_table:list:draft_sets` with `security_type` once and ask which set. Never start a new set without telling the user. |
 | "requires security_type" | Send the run's `security_type` for this set and call again once. |
 | `unauthenticated` ("The Carta session is not valid") | The Carta sign-in of this chat ended. This is Carta's answer, not a connection check. Say: *"Your Carta session ended. Reconnect Carta (Settings → Connectors, or `/mcp` in Claude Code), then say 'continue'."* Make no other Carta call in this turn. After the user replies, make the same call once more, with the same `draft_set_id` and each `draft_pk` ([hard rule 3](../SKILL.md#hard-rules)): what is saved stays saved. |
 | Any other `invalid_argument`, `unknown_param` or `ambiguous` | Carta refused a value you sent, not the run. Fix what its `message`, `field` and `did_you_mean` name; ask the user with `AskUserQuestion` when only they know the value. Then make the same call once more, with the same `draft_set_id` and each `draft_pk` when it has them. Stay on this run. |

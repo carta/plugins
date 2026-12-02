@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.16</carta-plugin>
 
 # Issue Securities
 
@@ -259,8 +259,11 @@ Every run.
    updating. **A timeout isn't an error** — the call may have already succeeded, so
    retrying with wrong params risks a duplicate set or double-issue; read
    [§ Timeouts & retries](references/payload-reference.md#timeouts--retries) first.
-4. **The server is the source of truth.** Don't mirror its validation; surface its messages
-   verbatim.
+4. **The server is the source of truth.** Don't mirror its validation. Quote its message word
+   for word, then add one plain sentence with the fix: the cause the row shows and what the user
+   can change. *Carta says: "ISO options can only be issued to employees." Ana is a consultant,
+   so make it an NSO, or change the relationship to Employee if that is correct.* Change no value
+   until the user picks. When the row does not show the cause, quote the message alone.
 5. **Never delegate to a background agent.** The gates require interactive HITL.
 6. **Issue what was validated, not a copy of it.** The preview reads the saved draft set by
    `draft_set_id`, so the plan issues the rows the user reviewed. Re-sent rows are only

@@ -35,7 +35,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.16</carta-plugin>
 
 # Vesting
 
