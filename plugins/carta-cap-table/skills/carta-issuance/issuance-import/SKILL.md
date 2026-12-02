@@ -12,7 +12,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.9</carta-plugin>
+<carta-plugin>carta-cap-table:6.126.0</carta-plugin>
 
 # issuance-import
 
@@ -40,7 +40,9 @@ saves, checks, reviews and issues as [companion-surface.md](../references/compan
    `import_notes` entry. There is deliberately no fuzzy matching: an
    almost-match issues genuinely wrong terms, and unlike a bad quantity the
    server cannot catch it. Do not add fuzzy fallback later without a
-   product decision.
+   product decision. This rule is about a name in a cell: vesting terms that a
+   document states are compared term by term, as
+   [new-vesting-schedule.md](../references/new-vesting-schedule.md) says.
 2. **Nothing is dropped silently.** Unmapped columns, skipped rows, and
    uncoercible cells all land in `_import_report.json`, and per-field in each
    row's `import_notes`. A dropped `Exercise Price` column is a wrong-priced
@@ -264,9 +266,9 @@ an option grant. In this order:
 4. Skip Step 4: the parser resolves nothing for these types. Then Step 6.
 
 **Take only what the document states.** A grant agreement rarely names a vesting template by
-the company's own template name, so leave `vesting_template_id` unset rather than inferring it
-from prose like "vests monthly over four years" — that is the fuzzy match rule 1 forbids, done
-by hand.
+the company's own template name, so never pick a template by its name alone. Keep the vesting
+terms the document states, with their quote, and resolve them as
+[new-vesting-schedule.md](../references/new-vesting-schedule.md) says.
 
 ## Image mode
 

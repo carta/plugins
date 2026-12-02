@@ -29,9 +29,11 @@ five bind too, because they govern building the rows and the payload.
 
 1. **The field contract lives in [payload-reference.md](payload-reference.md).** Read it before
    constructing any payload. No invented keys.
-2. **Templates only — no custom payloads** for legends, vesting, acceleration, or exercise
-   periods: *"Custom \<thing\> isn't supported here. Set it up in the Drafts UI in the Carta
-   app."* Then stop. Do not save a draft for it unless the user asks for one.
+2. **Templates only — no custom payloads** for legends, acceleration, or exercise periods:
+   *"Custom \<thing\> isn't supported here. Set it up in the Drafts UI in the Carta app."* Then
+   stop. Do not save a draft for it unless the user asks for one. Vesting terms that no company
+   schedule matches are not a stop: create the schedule as
+   [new-vesting-schedule.md](new-vesting-schedule.md) says.
 3. **No id sniffing.** Required values come from user input, the stakeholder roster this run
    resolved against, or a documented default — never scraped from another grant or certificate.
    If none of the three applies, ask via `AskUserQuestion`.
@@ -169,6 +171,8 @@ way; `arguments`, never `params`. Names this skill once got wrong are marked.
 | `cap_table:get:document_sets` | `cap_table__get__document_sets` |
 | `cap_table:list:legends` | `cap_table__list__legends` |
 | `cap_table:list:vesting_templates` | `cap_table__list__vesting_templates` |
+| `cap_table:get:vesting_template` | `cap_table__get__vesting_template` |
+| `cap_table:compute:create_vesting_template_preview` | `cap_table__compute__create_vesting_template_preview` |
 | `cap_table:list:acceleration_templates` | `cap_table__list__acceleration_templates` |
 | `cap_table:list:valuations` with `type: "409a"` — **not** `valuations_409a` | `cap_table__list__valuations` |
 | `cap_table:list:valuations` without `type` — every source; **not** `international_valuations` | `cap_table__list__valuations` |
@@ -710,7 +714,9 @@ its own, except the option-grant schedule below.
 
 Use the `vesting_templates` section from the Phase 0.5 `issuance_init` payload: one option per
 template (name + `summary_short` + `vesting_type`) → `vesting_template: <id>`; `"No vesting"` →
-leave unset.
+leave unset. When a file, an image or the prompt states vesting terms, read
+[new-vesting-schedule.md](new-vesting-schedule.md) before you pick, also when a template seems to
+match: it completes the terms, matches them, or creates the schedule that none matches.
 
 | Flow | Default posture | "No vesting" |
 |---|---|---|

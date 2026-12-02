@@ -123,7 +123,9 @@ Once each:
    on an option grant whose `issuance_defaults.default_vesting_template` is set: save that
    template as a `company_setup` pick with `label` `Most used at your company` (its `source`
    `most_used`) or `The most common schedule` (`common`). A schedule a file or the prompt gives
-   always wins over it.
+   always wins over it. Vesting terms that a file, an image or the prompt states give the schedule, also
+   when they leave out its length, cliff or cadence: resolve them as
+   [new-vesting-schedule.md](new-vesting-schedule.md) says, never with this default.
    A PIU's `threshold_value` that no file or the prompt gives is a `needs_input` cell, a
    [§ 6](#6-ask-whats-missing-once) item as [the card](#the-card)'s threshold row says; with
    neither value nor type given, the type comes from `draft_set_init.lastThresholds`

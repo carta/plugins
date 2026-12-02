@@ -60,7 +60,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.9</carta-plugin>
+<carta-plugin>carta-cap-table:6.126.0</carta-plugin>
 
 # Issue Securities
 
@@ -87,9 +87,11 @@ or board consent (`.pdf`, `.docx`), or an image of one (a screenshot, photo or s
 *"resume draft set 472"* re-enters a saved set of any of the nine types. To **fix** or cancel an already-issued
 security, use `carta-manage-securities`.
 
-**Out of scope** — route to the Drafts UI for anything **custom**: a legend, schedule or exercise
-period the corporation has no template for. Picking one it does have is in scope, and a grant's
-vesting schedule is the normal case, not a deflection. Route a type to the Drafts UI too when its
+**Out of scope** — route to the Drafts UI for anything **custom**: a legend, acceleration or
+exercise period the corporation has no template for. Picking one it does have is in scope, and a
+grant's vesting schedule is the normal case, not a deflection. A vesting schedule it has no
+template for is in scope too: create it first
+([references/new-vesting-schedule.md](references/new-vesting-schedule.md)). Route a type to the Drafts UI too when its
 `issuance_init` refuses it or returns no `companion`.
 
 > *"This skill can't issue \<thing\> here. Use the Drafts UI in the Carta app."*
@@ -312,5 +314,6 @@ In their `uv run` commands, swap the root variable for the path above; keep one 
 - `references/mutate-recovery.md` — on a server rejection a re-call can't clear.
 - `references/resume-flow.md` — *"resume draft set 472"*, for any of the nine types.
 - `references/incidents.md` — before weakening or arguing with any rule.
+- `references/new-vesting-schedule.md` — vesting terms from a file, an image or the prompt: match them, or create the schedule that no template matches.
 - `issuance-import/SKILL.md` — the prompt points at a spreadsheet, CSV, award document or image. On
   every host, before any draft is saved. It owns parsing; **never hand-read a workbook**.
