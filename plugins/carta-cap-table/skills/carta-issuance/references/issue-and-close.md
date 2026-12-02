@@ -185,7 +185,9 @@ After each save or issue, tell the user in plain words:
   there its part 3 says where.
 - **Who Carta notified, after an issue only.** Name only the people in the issue result
   ([§ On success](#on-success)) or in the `issue_summary` kept from the read before the issue.
-  After a save, Carta has notified nobody: say nothing about notifications.
+  After a save, Carta has notified nobody: say nothing about notifications, except the *When you
+  issue* line of [companion-surface.md § The reply](companion-surface.md#the-reply), which says
+  who Issue will notify.
 - **The next step, after a save only.** Where the issuance app shows, tell the user to issue
   with the app's Issue button. With no app, say one line: `When you are ready, say "issue
   them".` The [confirmation gate](../SKILL.md#hard-rules) still applies.

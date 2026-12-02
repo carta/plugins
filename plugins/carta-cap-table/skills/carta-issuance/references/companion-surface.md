@@ -325,6 +325,13 @@ answers, the reply is these parts, in this order, and no other text:
    "your default legend", "the legend that names <class>", "a person, Carta's default". A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
+   Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
+   `on_issue`, one line, word for word: "When you issue: <`on_issue`>". With several sets, start
+   each line with the set's `set_label`, as [§ 9](#9-several-types-in-one-run) step 3 does:
+   each set's line is "<`set_label`> — When you issue: <`on_issue`>", whole on one line, never a
+   *When you issue* heading over a list and never one line for two sets, since each type has its
+   own signers. It tells the user who signs and who gets an email before they reach Issue. Only
+   in this reply.
 2. "N things need you, in the card above.", with N the number of items. Then look in
    `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
    a field with `required` false, not `hidden` and with no `default_value`, that no row fills,
@@ -352,6 +359,8 @@ answers, the reply is these parts, in this order, and no other text:
 - Issue date 11/30/2026 — today in Carta
 - Expiration date 11/30/2036 — the 2024 Plan term
 - Exemption Rule 701 — Carta's default
+
+When you issue: Dana Cole signs each grant, then 100 holders get an email to accept.
 
 5 things need you, in the card above.
 
@@ -401,7 +410,8 @@ nothing for that item, and it stays open. Write no text before the first questio
 list the items in text. After the answers, save the real answers as § 7 says. The reply then is
 these parts, in this order, and no other text:
 
-1. The *What I drafted* and *I assumed* blocks of [The reply](#the-reply).
+1. The *What I drafted* and *I assumed* blocks and the *When you issue* line of
+   [The reply](#the-reply).
 2. "Saved your N answers.", with N the saved answers only. With none, leave the line out.
 3. While items are open, this line word for word, with only N changed: "N things still need
    you. Say when, and I'll ask again." Nothing goes between its two sentences. Else § 8.
@@ -419,6 +429,8 @@ after the part 3 line: the user just saw them in the questions, and "Say when" a
 **I assumed**
 - Issue date 11/30/2026 — today in Carta
 - Exemption Rule 701 — Carta's default
+
+When you issue: Dana Cole signs each grant, then 1 holder gets an email to accept.
 
 4 things still need you. Say when, and I'll ask again.
 
@@ -570,6 +582,10 @@ confirmed: say "The draft set is still a draft. Nothing is issued yet.", then th
 [§ 12](#12-end-every-turn-that-wrote) says; outside the turn that built the set, add no *What I
 drafted* block.
 
+**Asked what Issue does** (who signs, who gets an email): answer with the latest `on_issue` or
+`issue_summary.sentence`. Asked to issue securities whose documents the holders already signed,
+with no request to accept: say plainly that Carta can't. Only when asked.
+
 #### What issued
 
 The read's `issue_result`: its `detail` word for word, then each `issued` row's `label` and
@@ -597,7 +613,8 @@ this run, not one type with the others as follow-ups.
    uses it.
 3. One card per set that has items, one after the other with no text between them, then one
    reply for every set, as § 6 says: one *What I drafted* block, its lines for each set
-   starting with the set's `set_label`, N counting the items of every set, then the close.
+   starting with the set's `set_label`, then each set's own *When you issue* line, N counting
+   the items of every set, then the close.
    With no card host, each question starts with its `set_label`.
 
 Each save's render names every set of the run, so the app shows an Overview and one tab per set.
