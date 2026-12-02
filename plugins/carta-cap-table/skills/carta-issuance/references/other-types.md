@@ -17,6 +17,7 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Ledger path | `debt/list/<CORP_ID>/` | `options/rsa/list/<CORP_ID>/` | `warrants/list/<CORP_ID>/` | `options/list/rsus/<CORP_ID>/` | `options/list/sars/<CORP_ID>/` | `options/list/cbus/<CORP_ID>/` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
+| Signed agreement `document_type` | `Convertible Note / SAFE` | `Restricted Stock Award`, `Stock Purchase Agreement` | `Warrant` | `RSU Award Agreement` | none | none |
 | Never recommend | a note block, a valuation cap, a discount, an interest rate, a maturity | a purchase price | a warrant block, a share class, a prefix, an exercise price | a plan, a tax filing status | a plan, a base price | a plan, a share class, a base value or threshold |
 
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else

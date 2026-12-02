@@ -59,6 +59,7 @@ The steps below say "the type's" where these differ.
 | Issue button | **Issue certificates** | **Issue option grants** | **Issue PIUs** |
 | `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
 | Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
+| Signed agreement `document_type` | `Stock Purchase Agreement`, `Equity Agreement` | `Option Agreement` | `PIU Award Agreement` |
 | Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a preferred share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
 
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
@@ -217,7 +218,17 @@ Once each:
    - `added_by_you`: the user said it in this chat, with a `note` holding their words that
      gave the value, up to 200 characters and no other chat text;
    - `needs_input`: still missing, with a `note` saying why.
-4. Reply as [§ 6](#6-ask-whats-missing-once) says.
+4. Put each signed agreement on its draft, so the issue copies it to the security. A signed
+   agreement is a filed file of one holder that the holder or the company signed, filed as one of
+   the type's [§ 2](#2-per-type-values) Signed agreement `document_type` values. Never a board
+   consent, a grant list or an unsigned form of agreement. Send one
+   `cap_table:mutate:draft_set_attachments` call with `rows: [{draft_pk, file_ids}]`: each such
+   file's `file_id` from `filed`, on the rows whose values it gives. Send it after the sources
+   call, and the same call again after each later save that sends `document_set_id`, the card's
+   included, and after a Documents change `edited_in_drafts` reports: that save can replace the
+   draft's files with the document set's. A refused call
+   changes nothing: carry on, and [§ 10](#10-follow-through) names the file.
+5. Reply as [§ 6](#6-ask-whats-missing-once) says.
 
 
 ## An existing draft set
@@ -253,10 +264,12 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
    files give that differs from the saved one is not saved over it: it is a
    [§ 6](#6-ask-whats-missing-once) item on that cell, a `pick_one` of the file's value and
    `Keep <saved value>`. With no files, record nothing here.
-6. Ask the read's `open_inputs` as [§ 6](#6-ask-whats-missing-once) says: its one card, never a
+6. Put each signed agreement the files give on its draft, as [§ 5](#5-build-the-draft-set)
+   step 4 says. With no signed agreement, send nothing here.
+7. Ask the read's `open_inputs` as [§ 6](#6-ask-whats-missing-once) says: its one card, never a
    list of the gaps in text and never "send me the values". With no open input, go on to
    [§ 8](#8-issue).
-7. The reply is § 6's, with "Picked up <`set_label`>, saved earlier." as the first line of
+8. The reply is § 6's, with "Picked up <`set_label`>, saved earlier." as the first line of
    *What I drafted*.
 
 Answers then re-save this set as [§ 7](#7-answers) says. `load_drafts` and the read take the
@@ -447,8 +460,10 @@ for it.
 **Saved in the card.** Card context that starts `Saved in the card (draft set N, revision R):`
 comes with the user's next message. It lists values the card already saved, with their
 sources. Don't save those values and don't call `draft_set_sources` for them: make one
-`cap_table:mutate:validate_drafts` call and keep the revision it returns. Then read the set and
-answer as [Asked again](#asked-again) says: the answer names none of the open items.
+`cap_table:mutate:validate_drafts` call and keep the revision it returns. When the card saved a
+document set, attach the signed agreements again as [§ 5](#5-build-the-draft-set) step 4 says.
+Then read the set and answer as [Asked again](#asked-again) says: the answer names none of the
+open items.
 
 **Any other answer re-saves the same set**: an answer in the chat, or a card message that lists
 values the card did not save, one line per value with its row, column key and save key. Card
@@ -461,6 +476,8 @@ gets the company check of [§ 5](#5-build-the-draft-set) first. Then:
 3. `cap_table:mutate:draft_set_sources` for changed values, in [§ 5](#5-build-the-draft-set)
    step 3's calls of 50 rows, each value in its row's `fields` as `added_by_you`, with no
    `shared` and no row `source`, each `note` the user's words for it.
+4. When the save sent `document_set_id`, attach the signed agreements again as
+   [§ 5](#5-build-the-draft-set) step 4 says.
 
 After either path, a check warning on a value the user just gave, in the card or in the chat, is
 not a new item: the user chose that value, and the page shows the warning. A check error on it is
@@ -556,7 +573,8 @@ can create it. Where the issuance app shows, the app shows it; elsewhere link it
 **Each turn on this set**, before any write, read `cap_table:get:draft_set_companion`. Its
 `status`: `issued` or `partially_issued`, close; `pending_board_approval`, say the set is held
 for board approval; `draft`, carry on. For each `edited_in_drafts` value, say once "I saw you
-changed <title> for <holder> in Carta", and keep it. Ask its `open_inputs` as § 6
+changed <title> for <holder> in Carta", and keep it. When it is Documents, attach the signed
+agreements again as [§ 5](#5-build-the-draft-set) step 4 says. Ask its `open_inputs` as § 6
 [Asked again](#asked-again) says, and save the answers by `payload_key`.
 
 ## 9. Several types in one run
@@ -565,7 +583,7 @@ When the files and prompt hold two or more of the types with an issuance page, b
 this run, not one type with the others as follow-ups.
 
 1. `cap_table:get:issuance_init` once per type, with that type's `security_type`.
-2. Build one draft set per type with that type's § 5 steps 1 to 3. Never start a second set of
+2. Build one draft set per type with that type's § 5 steps 1 to 4. Never start a second set of
    one type. The company check of § 5 covers the documents of every type: the documents on hand
    are checked together before the first type's save, and a later document before the save that
    uses it.
@@ -590,7 +608,13 @@ With no app host, confirm and issue one set at a time, each with its own revisio
 ## 10. Follow-through
 
 Close as the skill does, and say where the files went: "the 5 source files are in Issuance
-documents", adding "and corporate documents" when one was filed as `Document`. Name any file not
+documents", adding "and corporate documents" when one was filed as `Document`. For each set
+with a signed agreement whose last `draft_set_attachments` call came after any save of that set
+that sent `document_set_id` and after any Documents change `edited_in_drafts` reported, add "The
+signed agreement is on each grant." when the call put one on every issued row of the set, else
+"The signed agreement is on <holders>'s grant." naming the holders whose rows it put one on. For
+any other set with a signed agreement, say nothing about its agreements. Name a signed agreement the
+attach refused, and ask the user to add it to that security in Carta. Name any file not
 filed, say in one line why (if its upload could not run, as `upload_url`'s `post_blocked` says,
 else its `not_filed` reason), and ask the user to upload it to Issuance documents. On a card host, one `view_remote_inline`
 with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: suggestions` and 2 or
