@@ -184,7 +184,7 @@ Once each:
    [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
    - A file with a `file_id`: `file_id`.
    - Every other file, before the rows: one `cap_table:mutate:upload_url` with every such
-     file's name in `filenames` (20 a call), then one Bash command that sends each file to its `uploads`
+     file's name in `filenames` (8 a call), then one Bash command that sends each file to its `uploads`
      entry's `url`, `fields` first, and prints each status:
      `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
      Then one `draft_set_sources` call with only `files`: each file S3 answered `204` for, with
