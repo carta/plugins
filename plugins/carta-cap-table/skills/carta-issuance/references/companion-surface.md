@@ -88,6 +88,18 @@ page: build, ask, review and issue in the chat.
 
 ## 5. Build the draft set
 
+**Check the company each document names** before the first save that uses it: for a new set, a set
+[An existing draft set](#an-existing-draft-set) finds, every type of
+[§ 9](#9-several-types-in-one-run), and a document a later turn brings. Each document the run
+reads, however it arrived (a local file, an email or its attachment, a cloud file, a chat upload
+or text pasted in the chat), that names the company that grants or issues (a board consent's company, an agreement's "Company") must name
+this run's company, `knowns_seed.corporation_name`. A spreadsheet, or a document that names no
+company, needs no check. Compare them without case, punctuation or a suffix such as Inc., LLC,
+Ltd. or GmbH. When a document names another company, ask one `AskUserQuestion` for every such
+document on hand at once, with the options `Use it anyway` and `Stop`: *"SPA – Northwind.pdf names
+Northwind Labs, Inc., not Acme Inc. Do you want to use it anyway?"* `Stop` saves nothing: ask for
+the right file.
+
 When the user names a saved draft set of this type, or gives files (rows pasted in the chat
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
 again: follow that section in place of this one.
@@ -221,7 +233,8 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
    `cap_table:get:issuance_companion` with `corporation_id` and `sets`
    `[{security_type, draft_set_id}]`, then render the app as its `next_step` says. With no app
    there is no page: go on with the next step.
-5. Before the card, on every host, record sources for every saved value the files at hand give, as [§ 5](#5-build-the-draft-set)
+5. Before the card, on every host, after the company check of [§ 5](#5-build-the-draft-set),
+   record sources for every saved value the files at hand give, as [§ 5](#5-build-the-draft-set)
    step 3 says. Rows
    pasted in the chat are files here too, with `added_by_you` sources, also when every value
    matches the saved one. Each open input of the read that the files leave empty is a `needs_input` source. A value the
@@ -428,7 +441,8 @@ answer as [Asked again](#asked-again) says: the answer names none of the open it
 **Any other answer re-saves the same set**: an answer in the chat, or a card message that lists
 values the card did not save, one line per value with its row, column key and save key. Card
 items post one by one, so the revision such a message names can be older than your last save:
-apply it anyway. Then:
+apply it anyway. An answer that brings a document (a file, an upload or text pasted in the chat)
+gets the company check of [§ 5](#5-build-the-draft-set) first. Then:
 
 1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk`.
 2. `cap_table:mutate:validate_drafts`.
@@ -540,7 +554,9 @@ this run, not one type with the others as follow-ups.
 
 1. `cap_table:get:issuance_init` once per type, with that type's `security_type`.
 2. Build one draft set per type with that type's § 5 steps 1 to 3. Never start a second set of
-   one type.
+   one type. The company check of § 5 covers the documents of every type: the documents on hand
+   are checked together before the first type's save, and a later document before the save that
+   uses it.
 3. One card per set that has items, one after the other with no text between them, then one
    reply for every set, as § 6 says: one *What I drafted* block, its lines for each set
    starting with the set's `set_label`, N counting the items of every set, then the close.

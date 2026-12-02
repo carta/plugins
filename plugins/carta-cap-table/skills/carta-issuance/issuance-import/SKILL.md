@@ -12,7 +12,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.20</carta-plugin>
+<carta-plugin>carta-cap-table:6.124.21</carta-plugin>
 
 # issuance-import
 
@@ -136,6 +136,9 @@ duplicate stakeholders on a real cap table.
 parsed file in hand is not a reason to push past it: a corp with no option-grant document set
 cannot issue one, whether the rows came from a spreadsheet or from the prompt. Stop where the
 gate says to stop — the parsed rows cost nothing and the file is still there afterwards.
+
+**Check the company a document names**, as
+[companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) says.
 
 ### Step 4 — Re-run the parser with that payload
 

@@ -26,10 +26,16 @@ company, give the 83(b) note of [certificate-fields.md § Tax notes](certificate
 in *What I drafted* and again after the set issues.
 
 An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
-drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. Each RSU row stays a draft until a board admin
-approves it in a board consent: say so, and offer to draft an amended consent. When Issue or the
-preview says the company gives a Rule 701 disclosure, the admin issues the set on the Drafts page,
-where the disclosure runs: say so, and issue nothing from the chat.
+drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. An RSU row with
+`needs_board_approval` true stays a draft until a board admin approves it in a board consent: say
+so, and offer to draft an amended consent. When Issue or the preview says the company gives a Rule
+701 disclosure, the admin issues the set on the Drafts page, where the disclosure runs: say so,
+and issue nothing from the chat.
+
+A signed RSU award agreement approves the grant as
+[option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
+says; for an RSU, send `board_approval_date` and `issue_date` also when `field_spec` does not
+list them.
 
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
 required. Never compare the base price to a 409A. An old 409A, or one with a financing after it,

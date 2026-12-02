@@ -103,6 +103,20 @@ fields](#review-only-fields-option-grant--never-sent-to-the-mutate)).
 ### Board approval resolution
 
 A board approval date the files or prompt give: `needs_board_approval = false` and that date.
+
+**A signed agreement's grant date is a board approval date the files give.** With no board
+consent for the grant and no other board approval date in the files or prompt, a signed option
+agreement (for an RSU, a signed RSU award agreement) that gives the grant date is that date:
+`needs_board_approval = false`, and `board_approval_date` and `issue_date` that grant date.
+Create no board consent for these rows. Signed means it carries the signatures: each signer's
+name with a signature mark or a signing date, or an e-signature stamp such as a DocuSign
+envelope id. A form of agreement, a template, a blank signature line or an offer letter "subject
+to approval by the Board" is not signed: the rule below applies. Say it as one line of *What I
+drafted*: *"The agreement has a grant date of 03/03/2026, so I marked the grants board approved
+on that date. If the board has not approved them, tell me and I will send them for approval."*
+When the user says the board has not, save those rows again with `needs_board_approval = true`
+and no `board_approval_date`. An option row also drops `issue_date`; an RSU row keeps it.
+
 With none, and `field_spec` requires `board_approval_date`: `needs_board_approval = false` and
 the date is a gap. With none, and not required: before the save that builds the set, on every
 host, ask once for the set with one `AskUserQuestion`: "Has the board already approved these
