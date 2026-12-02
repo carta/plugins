@@ -20,6 +20,9 @@ allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
+  - mcp__carta__crm_read_tool
+  - mcp__claude_ai_Carta__crm_read_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_read_tool
   - mcp__carta__crm_view_tool
   - mcp__claude_ai_Carta__crm_view_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
@@ -30,22 +33,41 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.28</carta-plugin>
+<carta-plugin>carta-crm:1.20.29</carta-plugin>
 
 # Carta CRM Home
 
-The Home is one view tool call. The server decides which cards this organization may see,
-and the view fetches each card itself, in parallel. Your job is to render it at once, then
-read what the call returned.
+The Home is one view tool call, made once Step 0 has answered. The server decides which cards this organization may see,
+and the view fetches each card itself, in parallel. Your job is to render it as soon as Step 0 answers,
+then read what the call returned.
 
 **Speed is the contract.** The user must see the card placeholders within seconds of the
-command. So the render is your first tool call: no manifest read before it, no question
+command. So the render comes straight after Step 0: no manifest read before it, no question
 before it and no hand-off before it.
+
+## Step 0 — Read the plugin features
+
+Make this call first, alone:
+
+```
+crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
+```
+
+It returns `{ "pluginV2": boolean, "homeV2": boolean }` for the acting user.
+
+- `pluginV2` is `true`: follow Step 1 and the rest of this file.
+- `pluginV2` is `false`, the tool does not exist, or the call fails: read
+  `${CLAUDE_PLUGIN_ROOT}/skills/home/references/v1.md` (this skill's own `references/`; do
+  not search for it) and follow its steps instead of this file's. Do not tell the user
+  about this check.
+
+Call it once per request. Do not retry it. The tool is read-only, so `crm_read_tool` must
+accept it; a refusal counts as a failed call.
 
 ## Step 1 — Render the Home
 
 Unless the user named a page with a build or publish verb (see "A page instead of the
-chat" below), make this call first:
+chat" below), make this call next:
 
 ```
 crm_view_tool({ "name": "crm:get_crm_home", "arguments": {} })

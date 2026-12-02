@@ -1,13 +1,13 @@
 ---
 name: deal-flow-analytics
 description: >
-  Publishes the organization's recent deal flow as a live page: deals added per month and
-  breakdowns by stage, source, region, deal lead and each custom field worth reporting on, with
-  a concentration callout. The page reads the numbers from Carta each time it opens, so it is
-  current whenever it is opened. Use this skill when the user says things like "deal flow
-  analytics", "analyze our deal flow", "review deals added in the last 12 months", "who
-  introduced most of our deals", "breakdown of deals by sector", "where is our deal flow
-  coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
+  Shows the organization's recent deal flow: deals added per month and breakdowns by stage,
+  source, region, deal lead and each custom field worth reporting on, with a concentration
+  callout. It publishes a live page that reads the numbers from Carta each time it opens, or
+  builds a local deal-flow report file when live pages are not on for the user. Use this skill
+  when the user says things like "deal flow analytics", "analyze our deal flow", "review deals
+  added in the last 12 months", "who introduced most of our deals", "breakdown of deals by
+  sector", "where is our deal flow coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
   dimension, not a list of individual deals: use search-deals for that.
 allowed-tools:
   # The only source for a connector's name
@@ -19,24 +19,34 @@ allowed-tools:
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/scripts/build_live_page.py" *)
   - Artifact
   - ToolSearch
+  # Plugin v2 features read, and the steps in references/v1.md when the feature is off
+  - mcp__carta__crm_read_tool
+  - mcp__claude_ai_Carta__crm_read_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_read_tool
+  - mcp__carta__crm_call_tool
+  - mcp__claude_ai_Carta__crm_call_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
+  - Read
+  - Write(./deal-flow-analytics.html)
 version: 2.0.0
 model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.28</carta-plugin>
+<carta-plugin>carta-crm:1.20.29</carta-plugin>
 
 # Deal Flow Analytics
 
 Publishes the page as **`Deal Flow Analytics - <Organization>`**, icon **📈**.
 
-**This skill never reads deal data and never copies any.** The page fetches the analytics from
+**On this file's path, this skill never reads deal data and never copies any.** The page fetches the analytics from
 Carta when someone opens it, in one call. Do not call `aggregate_deals`, `get_deal_fields` or
 `search_deals` here.
 
 ## Voice
 
-Never mention the template, the script, tool names, files, paths or this skill. Progress lines
+On this file's path, never mention the template, the script, tool names, files, paths or this
+skill. Progress lines
 speak in the user's words: "Setting up your page", "Publishing the page".
 
 ## Budget
@@ -50,7 +60,7 @@ what came back. Do not retry with a variation.
 
 The page declares `crm_read_tool` and nothing else. **Every viewer of the URL inherits that
 grant**, and a non-empty `capabilities` object replaces the stored one on every republish.
-`crm_read_tool` cannot write. Do **not** add `crm_call_tool`: it reaches every write, and a
+`crm_read_tool` cannot write. Do **not** add `crm_call_tool` to the page's `capabilities`: it reaches every write, and a
 viewer of a URL must not have that.
 
 ## Step 0: Opening turn
@@ -64,13 +74,21 @@ Artifact({action: "list", scope: "mine", limit: 50})
 - `get_current_user`, for its organization. If it fails or names no organization, leave the
   organization out and carry on.
 - `list_connectors`, for Step 2.
+- `crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })`, for the plugin
+  v2 feature. When it answers `pluginV2: true`, follow this file. When it answers
+  `pluginV2: false`, the tool does not exist, or the call fails, read
+  `${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/references/v1.md` (this skill's own
+  `references/`; do not search for it), follow its steps instead of this file's, and ignore the
+  other answers of this turn. This plugin's root is `${CLAUDE_PLUGIN_ROOT}`: wherever
+  `references/v1.md` writes `<plugin_root>`, write this path out in full. Do not tell the user
+  about this check. The tool is read-only, so `crm_read_tool` must accept it; a refusal counts as a failed call.
 - `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` and
   `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
   `references/`, not this skill's). Do not search for them.
 
-When `Artifact` or `get_current_user` is deferred, replace each deferred call with one
-`ToolSearch` that loads both (`select:Artifact`, and `get_current_user`). In the next turn, make
-every call it replaced (the list call, `get_current_user`, or both), in parallel. That turn
+When `Artifact`, `get_current_user` or `crm_read_tool` is deferred, replace each deferred call
+with one `ToolSearch` that loads all of them (`select:Artifact`, `get_current_user` and
+`crm_read_tool`). In the next turn, make every call it replaced, in parallel. That turn
 counts toward the Budget.
 
 ## Step 1: Find the published page

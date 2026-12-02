@@ -1,0 +1,5038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adviser Tracker</title>
+<style>
+/* Ink tokens: only the ones this page uses. The page is light only. */
+:root{--ink-color-global-text-default:#1A1A1A;--ink-color-global-text-subtle:#656B6B;--ink-color-global-surface-background-default:#FFFFFF;--ink-color-global-surface-underlay:#F1F1F1;--ink-color-global-surface-lightgray-hover:#E9EAEA;--ink-color-global-border-subtle:#DEDFDF;--ink-color-global-border-default:#A7AAAA;--ink-color-global-action-primary:#1A1A1A;--ink-color-global-border-focus-default:#285DA3;--ink-color-global-brand-blue-30:#C0D1E9;--ink-color-global-feedback-info-subtle:#EAF0F8;--ink-color-global-feedback-positive-strong:#2D9E90;--ink-color-global-feedback-warning-strong:#F8D648;--ink-color-global-feedback-warning-subtle:#FFFCED;--ink-color-global-feedback-negative-strong:#E52431;--ink-color-global-data-viz-blue-3:#285DA3;--ink-color-global-data-viz-turquoise-3:#58B8BC;--ink-color-global-data-viz-brown-3:#B29990;--ink-color-global-data-viz-neutral-3:#656B6B;--ink-shadow-popover:0 4px 16px rgba(26,26,26,.12);--ink-focus-ring:0 0 0 4px #C0D1E9;
+--bg:var(--ink-color-global-surface-underlay);--card:var(--ink-color-global-surface-background-default);--line:var(--ink-color-global-border-subtle);--grid:var(--ink-color-global-border-subtle);--ink:var(--ink-color-global-text-default);--muted:var(--ink-color-global-text-subtle);--green:var(--ink-color-global-feedback-positive-strong);--yellow:var(--ink-color-global-feedback-warning-strong);--red:var(--ink-color-global-feedback-negative-strong);--c-old:var(--ink-color-global-data-viz-brown-3);--c-mid:var(--ink-color-global-data-viz-turquoise-3);--c-cur:var(--ink-color-global-data-viz-blue-3);--serif:"SangBleu Versailles",Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/20px var(--sans)}
+.page{max-width:1400px;margin:0 auto;padding:24px 32px}
+.carta-logo{display:block;width:64px;height:32px;margin-bottom:24px;color:var(--ink)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.brand .name{font-size:14px;font-weight:500;color:var(--ink)}
+.brand .toggle{margin-left:auto}
+.brand .toggle-label{margin-left:auto;font-size:12px;color:var(--muted)}
+.brand .toggle-label+.toggle{margin-left:0}
+.tile{width:40px;height:40px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.tile img{width:100%;height:100%;display:block}
+.tile.sm{width:28px;height:28px;border-radius:4px}
+.tile.blank{border:1px solid var(--line);background:var(--card)}
+.notice{background:var(--ink-color-global-feedback-warning-subtle);border:1px solid var(--yellow);border-left:4px solid var(--yellow);padding:12px 16px;margin-bottom:16px;font-size:14px}
+.insight{margin:0 0 16px;padding:12px 16px;background:var(--ink-color-global-feedback-info-subtle);border:1px solid var(--ink-color-global-brand-blue-30);border-left:4px solid var(--ink-color-global-border-focus-default);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:0;padding:24px;margin-bottom:24px}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px 16px;flex-wrap:wrap}
+h2{font:500 20px/28px var(--sans);margin:0 0 4px}
+#card-table h2{font-family:var(--serif);font-size:28px;line-height:40px;font-weight:400;margin-bottom:8px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+.how{margin:0 0 16px;font-size:14px}
+.how summary{display:block;width:fit-content;cursor:pointer;color:var(--ink);list-style:none;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:4px 12px;font-weight:500}
+.how summary:hover{background:var(--ink-color-global-surface-lightgray-hover)}
+.how summary::-webkit-details-marker{display:none}
+.how summary::before{content:"\25B8\00a0"}
+.how[open] summary::before{content:"\25BE\00a0"}
+.how[open] summary{border-bottom:0;border-radius:4px 4px 0 0;margin-bottom:-1px;position:relative;z-index:1}
+.how p{margin:8px 0 0;padding:12px 16px;color:var(--ink);border:1px solid var(--line);background:var(--bg);border-radius:4px}
+.how[open] p{margin:0;border-top-left-radius:0}
+.toggle{display:inline-flex;border:1px solid var(--ink-color-global-border-default);border-radius:4px;overflow:hidden;flex:none}
+.toggle button+button{border-left:1px solid var(--ink-color-global-border-default)}
+.toggle button{border:0;background:var(--card);color:var(--ink);font:500 14px/20px var(--sans);padding:6px 16px;cursor:pointer}
+.toggle button:hover{background:var(--ink-color-global-surface-lightgray-hover)}
+.toggle button[aria-pressed="true"]{background:var(--ink-color-global-action-primary);color:#FFFFFF}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--ink-color-global-border-focus-default);outline-offset:0;box-shadow:var(--ink-focus-ring)}
+.empty{color:var(--muted);padding:24px 0;margin:0}
+/* Fixed column widths keep every column in place when the year toggle changes the rows.
+   The rank column is 44px. Every other column takes a share of the table, and Top contact takes the rest, so a wide window spreads its extra width over all columns. A long bank domain ends in an ellipsis and shows in full on hover.
+   At the table min-width each quarter column keeps 43px for its header, Year total and Relationship strength keep 140px and the text columns keep 160px. Below it the wrapper scrolls and no column shrinks.
+   A 1000px viewport leaves 886px for the table: 1000px minus 32px page padding, 24px card padding and a 1px card border on each side. The min-width fits in 886px, so the whole table shows there with no sideways scroll. */
+.tbl-wrap{overflow-x:auto}
+/* While the table scrolls sideways, the rank, the bank column and the tier label stay in view so each row keeps its name.
+   The bank column starts after the 44px rank column. Its shadow marks the edge the other columns scroll under. */
+.tbl-wrap td:nth-child(-n+2),.tbl-wrap th:nth-child(-n+2){position:sticky;left:0;z-index:1;background:var(--card)}
+.tbl-wrap td:nth-child(2),.tbl-wrap th:nth-child(2){left:44px;box-shadow:6px 0 6px -6px rgba(0,0,0,.2)}
+.tbl-wrap tr.tier .tier-l{position:sticky;left:10px}.tbl-wrap table{min-width:875px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+col.c-idx{width:44px}col.c-q{width:5%}col.c-total{width:16%}col.c-rel{width:16%}col.c-bank{width:22%}
+/* On a phone only the bank column stays in view, at 150px, so the scrolling columns keep room to read. */
+@media (max-width:600px){.tbl-wrap td:first-child,.tbl-wrap th:first-child{position:static}.tbl-wrap td:nth-child(2),.tbl-wrap th:nth-child(2){left:0}col.c-bank{width:150px}.card-head .toggle{margin-bottom:12px}}
+th{font-weight:500;font-size:12px;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ink-color-global-border-default);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere;position:relative;transition:background-color .15s}
+tr:last-child td{border-bottom:0}
+tr[data-d]:hover td{background:var(--ink-color-global-surface-lightgray-hover)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.total{padding-right:40px}
+td.idx{color:var(--muted);width:36px}
+td.total{font-weight:600}
+th small{font-size:11px;font-style:normal}
+td.chg{animation:flash .8s ease-out}
+.tbl-wrap tr.tier td{background:var(--bg);color:var(--ink);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;cursor:default}
+.bank{display:flex;align-items:center;gap:12px;text-align:left}
+.bank .n{display:block;font-weight:500}
+.bank .grey{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bank>span{min-width:0}
+th:last-child,td:last-child{padding-left:20px}
+.grey{color:var(--muted);font-size:12px}
+.hint{display:inline-block;width:14px;height:14px;line-height:14px;margin-left:4px;border:1px solid var(--muted);border-radius:9999px;color:var(--muted);font-size:10px;font-style:normal;text-align:center;cursor:help}
+.hint:hover,.hint:focus-visible{color:var(--ink);border-color:currentColor}
+.dot{display:inline-block;width:8px;height:8px;border-radius:9999px;margin-right:8px;vertical-align:middle}
+.strong{background:var(--green)}.moderate{background:var(--yellow)}.weak{background:var(--red)}
+.pop{display:none;z-index:10;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:var(--ink-shadow-popover);padding:12px 16px;min-width:260px;font-size:14px;white-space:normal}
+.pop .row{margin:0 0 4px}
+.tip{position:fixed;left:0;top:0;min-width:0;max-width:320px;pointer-events:none;z-index:50}
+.tip.show{display:block}
+.tip .row:last-child{margin-bottom:0}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:4px;color:var(--muted);font-size:12px;min-height:24px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:9999px;margin-right:6px}
+.scale{margin-left:auto;font-size:12px}
+.note{margin:12px 0 0}
+.legend i.partial-swatch{background:var(--c-mid);opacity:.55;border:1px dashed var(--c-mid)}
+.lg{border:0;background:none;font:inherit;color:inherit;padding:2px 4px;border-radius:4px;cursor:pointer}
+.lg[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+svg text{fill:var(--ink-color-global-data-viz-neutral-3);font-size:12px}
+svg line{stroke-dasharray:1 5;stroke-linecap:round}
+svg .val{fill:var(--ink);font-size:11px;pointer-events:none}
+.bar{transition:filter .15s}
+.bar:hover{filter:brightness(1.1)}
+.bar.part{opacity:.55;stroke:var(--c-mid);stroke-dasharray:3 2}
+.bar:focus{outline:0}
+.bar:focus-visible{stroke:var(--ink);stroke-width:2;stroke-dasharray:none}
+.bar.zero{fill:transparent}
+.grp{transition:opacity .2s}
+.tier-card[hidden]{display:none}
+/* A mouse click focuses a bar too, so only keyboard focus (:focus-visible) counts, and a click never leaves a highlight behind. */
+svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visible)){opacity:.22}
+.grp:hover .lbl,.grp:has(.bar:focus-visible) .lbl{font-weight:600;fill:var(--ink)}
+.bar{transform-box:fill-box;transform-origin:50% 100%}
+.enter .bar{animation:grow .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--d,0) * 1ms)}
+.enter .val{animation:fade .4s ease-out .45s both}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes flash{from{background:var(--ink-color-global-feedback-info-subtle)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="page">
+ <svg class="carta-logo" role="img" aria-label="Carta" fill="none" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg"><rect x="0.64" y="0.64" width="62.72" height="30.72" stroke="currentColor" stroke-width="1.28"/><path d="M8.4 16.62C8.4 13.42 11.1 11.53 13.53 11.53C15.27 11.53 16.9 12.19 17.76 13.69L16.14 14.63C15.86 14.21 15.48 13.86 15.03 13.62C14.58 13.39 14.08 13.26 13.57 13.27C12.14 13.27 10.44 14.38 10.44 16.59C10.44 18.8 12.06 19.93 13.7 19.93C14.84 19.93 15.79 19.3 16.35 18.32L18.01 19.08C17.07 20.78 15.39 21.68 13.44 21.68C10.98 21.67 8.4 19.79 8.4 16.62L8.4 16.62ZM23.94 21.68C25.29 21.68 26.56 21.08 27.22 20.22V21.4H29.23V11.78H27.22V12.97C26.6 12.1 25.29 11.53 23.94 11.53C20.98 11.53 18.92 13.68 18.92 16.6C18.92 19.52 21 21.68 23.94 21.68V21.68ZM24.13 13.36C25.99 13.36 27.26 14.74 27.26 16.6C27.26 18.47 25.99 19.85 24.13 19.85C22.28 19.85 20.96 18.45 20.96 16.57C20.96 14.68 22.28 13.36 24.13 13.36V13.36ZM40.01 13.69H37.93V11.77H40.03V9.26H42.1V11.77H44.2V13.69H42.1V21.4H40.01V13.69ZM49.96 21.68C51.32 21.68 52.59 21.08 53.25 20.22V21.4H55.26V11.78H53.25V12.97C52.62 12.1 51.32 11.53 49.96 11.53C47.01 11.53 44.94 13.68 44.94 16.6C44.94 19.52 47.03 21.68 49.96 21.68V21.68ZM50.16 13.36C52.01 13.36 53.29 14.74 53.29 16.6C53.29 18.47 52.01 19.85 50.16 19.85C48.31 19.85 46.99 18.45 46.99 16.57C46.99 14.68 48.3 13.36 50.16 13.36V13.36ZM33.77 21.39H31.69V11.77H33.6V13.56C34.07 12.5 34.78 11.8 35.94 11.75C36.18 11.74 36.41 11.75 36.65 11.77L36.62 13.7C34.96 13.7 33.77 14.59 33.77 17.07V21.4H33.77L33.77 21.39Z" fill="currentColor"/></svg>
+ <div class="brand" id="brand"></div>
+ <div id="notice"></div>
+ <p class="insight" id="insight" hidden></p>
+ <section class="card" id="card-table"></section>
+ <section class="card tier-card" id="card-years-1"></section>
+ <section class="card tier-card" id="card-years-2"></section>
+ <section class="card" id="card-months"></section>
+</div>
+<div id="tip" class="pop tip" role="tooltip"></div>
+<script type="application/json" id="tracker-data">{
+ "tenant": {
+  "name": "Harbourline Capital",
+  "logo": {
+   "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiI+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiMxZjJhNDQiLz48cGF0aCBkPSJNMjAgNjIgTDQ4IDI2IEw3NiA2MiBaIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNSIvPjwvc3ZnPg==",
+   "initials": "HC",
+   "color": "#1f2a44"
+  }
+ },
+ "title": "M&A Adviser Tracker",
+ "window": {
+  "from": 2024,
+  "to": 2026
+ },
+ "asOf": "2026-10-13",
+ "notice": null,
+ "tiersByYear": {
+  "2024": {
+   "1": [
+    "hl.com",
+    "rothschildandco.com",
+    "clearwatercf.com",
+    "lincolninternational.com",
+    "alantra.com",
+    "dcadvisory.com",
+    "williamblair.com",
+    "rwbaird.com"
+   ],
+   "2": [
+    "arrowpointadvisory.com",
+    "investec.com",
+    "evercore.com",
+    "lazard.com",
+    "jefferies.com",
+    "moelis.com"
+   ]
+  },
+  "2025": {
+   "1": [
+    "hl.com",
+    "rothschildandco.com",
+    "clearwatercf.com",
+    "lincolninternational.com",
+    "alantra.com",
+    "dcadvisory.com",
+    "williamblair.com",
+    "rwbaird.com"
+   ],
+   "2": [
+    "arrowpointadvisory.com",
+    "investec.com",
+    "evercore.com",
+    "lazard.com",
+    "jefferies.com",
+    "moelis.com"
+   ]
+  },
+  "2026": {
+   "1": [
+    "hl.com",
+    "rothschildandco.com",
+    "clearwatercf.com",
+    "lincolninternational.com",
+    "alantra.com",
+    "dcadvisory.com",
+    "williamblair.com",
+    "rwbaird.com"
+   ],
+   "2": [
+    "arrowpointadvisory.com",
+    "investec.com",
+    "evercore.com",
+    "lazard.com",
+    "jefferies.com",
+    "moelis.com"
+   ]
+  }
+ },
+ "rows": [
+  {
+   "adviser": {
+    "companyId": "c001",
+    "name": "Houlihan Lokey",
+    "domain": "hl.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzZDZmYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5ITDwvdGV4dD48L3N2Zz4=",
+     "initials": "HL",
+     "color": "#3d6fb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 1
+    },
+    {
+     "month": "2024-02",
+     "count": 1
+    },
+    {
+     "month": "2024-03",
+     "count": 2
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 2
+    },
+    {
+     "month": "2024-06",
+     "count": 1
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 2
+    },
+    {
+     "month": "2024-09",
+     "count": 2
+    },
+    {
+     "month": "2024-10",
+     "count": 1
+    },
+    {
+     "month": "2024-11",
+     "count": 2
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 2
+    },
+    {
+     "month": "2025-02",
+     "count": 1
+    },
+    {
+     "month": "2025-03",
+     "count": 1
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 2
+    },
+    {
+     "month": "2025-06",
+     "count": 3
+    },
+    {
+     "month": "2025-07",
+     "count": 2
+    },
+    {
+     "month": "2025-08",
+     "count": 1
+    },
+    {
+     "month": "2025-09",
+     "count": 2
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 1
+    },
+    {
+     "month": "2025-12",
+     "count": 2
+    },
+    {
+     "month": "2026-01",
+     "count": 1
+    },
+    {
+     "month": "2026-02",
+     "count": 2
+    },
+    {
+     "month": "2026-03",
+     "count": 1
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 1
+    },
+    {
+     "month": "2026-07",
+     "count": 1
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 2
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "strong",
+    "topContact": {
+     "name": "Oliver Clarke",
+     "interactions": 862
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Oliver Clarke",
+       "email": "oliver@hl.com"
+      },
+      "interactions": 689,
+      "lastInteraction": "2026-02-25T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Neil Price",
+       "email": "neil@hl.com"
+      },
+      "interactions": 173,
+      "lastInteraction": "2026-06-05T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1900000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 12
+  },
+  {
+   "adviser": {
+    "companyId": "c002",
+    "name": "Rothschild & Co",
+    "domain": "rothschildandco.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM4YTVjYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5SQzwvdGV4dD48L3N2Zz4=",
+     "initials": "RC",
+     "color": "#8a5cb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 3
+    },
+    {
+     "month": "2024-03",
+     "count": 2
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 1
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 3
+    },
+    {
+     "month": "2024-08",
+     "count": 3
+    },
+    {
+     "month": "2024-09",
+     "count": 3
+    },
+    {
+     "month": "2024-10",
+     "count": 3
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 2
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 2
+    },
+    {
+     "month": "2025-03",
+     "count": 2
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 1
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 2
+    },
+    {
+     "month": "2025-08",
+     "count": 2
+    },
+    {
+     "month": "2025-09",
+     "count": 1
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 2
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 2
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 3
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 2
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Anna Doyle",
+     "interactions": 2160
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Doyle",
+       "email": "anna@rothschildandco.com"
+      },
+      "interactions": 896,
+      "lastInteraction": "2026-09-13T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Bennett",
+       "email": "helen@rothschildandco.com"
+      },
+      "interactions": 712,
+      "lastInteraction": "2026-09-20T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Stan Ruskov",
+       "email": "stan@rothschildandco.com"
+      },
+      "interactions": 552,
+      "lastInteraction": "2026-06-20T10:00:00Z",
+      "strength": "weak"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "EUR",
+     "amount": 900000
+    },
+    {
+     "currency": "GBP",
+     "amount": 450000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 6
+  },
+  {
+   "adviser": {
+    "companyId": "c003",
+    "name": "Clearwater",
+    "domain": "clearwatercf.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMyZjhmODMiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5DPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "C",
+     "color": "#2f8f83"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 3
+    },
+    {
+     "month": "2024-02",
+     "count": 1
+    },
+    {
+     "month": "2024-03",
+     "count": 1
+    },
+    {
+     "month": "2024-04",
+     "count": 1
+    },
+    {
+     "month": "2024-05",
+     "count": 1
+    },
+    {
+     "month": "2024-06",
+     "count": 2
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 1
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 2
+    },
+    {
+     "month": "2025-02",
+     "count": 2
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 2
+    },
+    {
+     "month": "2025-05",
+     "count": 1
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 3
+    },
+    {
+     "month": "2025-09",
+     "count": 1
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 3
+    },
+    {
+     "month": "2025-12",
+     "count": 1
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 3
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 1
+    },
+    {
+     "month": "2026-08",
+     "count": 2
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 1
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Charlotte Astleford",
+     "interactions": 2536
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Charlotte Astleford",
+       "email": "charlotte@clearwatercf.com"
+      },
+      "interactions": 830,
+      "lastInteraction": "2026-04-27T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Clarke",
+       "email": "anna@clearwatercf.com"
+      },
+      "interactions": 814,
+      "lastInteraction": "2026-05-16T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Bennett",
+       "email": "marcus@clearwatercf.com"
+      },
+      "interactions": 535,
+      "lastInteraction": "2026-08-12T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Marsh",
+       "email": "marcus@clearwatercf.com"
+      },
+      "interactions": 357,
+      "lastInteraction": "2026-08-26T10:00:00Z",
+      "strength": "weak"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1200000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 5
+  },
+  {
+   "adviser": {
+    "companyId": "c004",
+    "name": "Lincoln International",
+    "domain": "lincolninternational.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTY1M2QiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5MSTwvdGV4dD48L3N2Zz4=",
+     "initials": "LI",
+     "color": "#b5653d"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 1
+    },
+    {
+     "month": "2024-02",
+     "count": 1
+    },
+    {
+     "month": "2024-03",
+     "count": 2
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 3
+    },
+    {
+     "month": "2024-07",
+     "count": 3
+    },
+    {
+     "month": "2024-08",
+     "count": 3
+    },
+    {
+     "month": "2024-09",
+     "count": 2
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 3
+    },
+    {
+     "month": "2025-02",
+     "count": 3
+    },
+    {
+     "month": "2025-03",
+     "count": 2
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 1
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 2
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 2
+    },
+    {
+     "month": "2026-02",
+     "count": 1
+    },
+    {
+     "month": "2026-03",
+     "count": 3
+    },
+    {
+     "month": "2026-04",
+     "count": 2
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 1
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 2
+    },
+    {
+     "month": "2026-10",
+     "count": 2
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Marcus Clarke",
+     "interactions": 1100
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Clarke",
+       "email": "marcus@lincolninternational.com"
+      },
+      "interactions": 762,
+      "lastInteraction": "2026-06-15T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Richard Parsons",
+       "email": "richard@lincolninternational.com"
+      },
+      "interactions": 338,
+      "lastInteraction": "2026-05-18T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [],
+   "feeUnavailableReason": "Fee data is not shared with this organisation",
+   "notesCount": 13
+  },
+  {
+   "adviser": {
+    "companyId": "c005",
+    "name": "Alantra",
+    "domain": "alantra.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM2YjdmMmYiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5BPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "A",
+     "color": "#6b7f2f"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 2
+    },
+    {
+     "month": "2024-03",
+     "count": 1
+    },
+    {
+     "month": "2024-04",
+     "count": 1
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 2
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 1
+    },
+    {
+     "month": "2024-11",
+     "count": 2
+    },
+    {
+     "month": "2024-12",
+     "count": 2
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 2
+    },
+    {
+     "month": "2025-03",
+     "count": 1
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 2
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 2
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 1
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 2
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 1
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 2
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 1
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Helen Clarke",
+     "interactions": 1507
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Clarke",
+       "email": "helen@alantra.com"
+      },
+      "interactions": 800,
+      "lastInteraction": "2026-03-23T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Ben Mason",
+       "email": "ben@alantra.com"
+      },
+      "interactions": 443,
+      "lastInteraction": "2026-02-07T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Bennett",
+       "email": "helen@alantra.com"
+      },
+      "interactions": 264,
+      "lastInteraction": "2026-03-15T10:00:00Z",
+      "strength": "strong"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 400000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 6
+  },
+  {
+   "adviser": {
+    "companyId": "c006",
+    "name": "DC Advisory",
+    "domain": "dcadvisory.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTNkNmIiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5EQTwvdGV4dD48L3N2Zz4=",
+     "initials": "DA",
+     "color": "#b53d6b"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 3
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 2
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 1
+    },
+    {
+     "month": "2024-09",
+     "count": 2
+    },
+    {
+     "month": "2024-10",
+     "count": 3
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 1
+    },
+    {
+     "month": "2025-02",
+     "count": 1
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 1
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 2
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 3
+    },
+    {
+     "month": "2026-02",
+     "count": 1
+    },
+    {
+     "month": "2026-03",
+     "count": 3
+    },
+    {
+     "month": "2026-04",
+     "count": 1
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 1
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "strong",
+    "topContact": {
+     "name": "Helen Marsh",
+     "interactions": 2087
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Marsh",
+       "email": "helen@dcadvisory.com"
+      },
+      "interactions": 782,
+      "lastInteraction": "2026-04-10T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Richard Darlington",
+       "email": "richard@dcadvisory.com"
+      },
+      "interactions": 571,
+      "lastInteraction": "2026-07-09T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Clarke",
+       "email": "marcus@dcadvisory.com"
+      },
+      "interactions": 544,
+      "lastInteraction": "2026-04-04T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Clarke",
+       "email": "helen@dcadvisory.com"
+      },
+      "interactions": 190,
+      "lastInteraction": "2026-04-10T10:00:00Z",
+      "strength": "weak"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": null,
+     "amount": 120000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 10
+  },
+  {
+   "adviser": {
+    "companyId": "c007",
+    "name": "William Blair",
+    "domain": "williamblair.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzZDZmYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5XQjwvdGV4dD48L3N2Zz4=",
+     "initials": "WB",
+     "color": "#3d6fb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 1
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 1
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 2
+    },
+    {
+     "month": "2024-08",
+     "count": 2
+    },
+    {
+     "month": "2024-09",
+     "count": 3
+    },
+    {
+     "month": "2024-10",
+     "count": 2
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 1
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 3
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 1
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 3
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 1
+    },
+    {
+     "month": "2025-12",
+     "count": 3
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 1
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 1
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Patrick Irwin",
+     "interactions": 935
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Patrick Irwin",
+       "email": "patrick@williamblair.com"
+      },
+      "interactions": 565,
+      "lastInteraction": "2026-06-08T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Bennett",
+       "email": "helen@williamblair.com"
+      },
+      "interactions": 370,
+      "lastInteraction": "2026-03-01T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1300000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 1
+  },
+  {
+   "adviser": {
+    "companyId": "c008",
+    "name": "Baird",
+    "domain": "rwbaird.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM4YTVjYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5CPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "B",
+     "color": "#8a5cb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 2
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 1
+    },
+    {
+     "month": "2024-04",
+     "count": 1
+    },
+    {
+     "month": "2024-05",
+     "count": 2
+    },
+    {
+     "month": "2024-06",
+     "count": 1
+    },
+    {
+     "month": "2024-07",
+     "count": 3
+    },
+    {
+     "month": "2024-08",
+     "count": 2
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 3
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 3
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 2
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 3
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 3
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Sofia Clarke",
+     "interactions": 1296
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Sofia Clarke",
+       "email": "sofia@rwbaird.com"
+      },
+      "interactions": 647,
+      "lastInteraction": "2026-01-21T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Giles Corner",
+       "email": "giles@rwbaird.com"
+      },
+      "interactions": 374,
+      "lastInteraction": "2026-02-13T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Doyle",
+       "email": "marcus@rwbaird.com"
+      },
+      "interactions": 275,
+      "lastInteraction": "2026-01-15T10:00:00Z",
+      "strength": "strong"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1700000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 14
+  },
+  {
+   "adviser": {
+    "companyId": "c009",
+    "name": "Arrowpoint Advisory",
+    "domain": "arrowpointadvisory.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMyZjhmODMiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5BQTwvdGV4dD48L3N2Zz4=",
+     "initials": "AA",
+     "color": "#2f8f83"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 3
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 3
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 2
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 1
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 3
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 2
+    },
+    {
+     "month": "2025-08",
+     "count": 2
+    },
+    {
+     "month": "2025-09",
+     "count": 1
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 1
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 2
+    },
+    {
+     "month": "2026-02",
+     "count": 2
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 2
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 2
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 1
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Marcus Marsh",
+     "interactions": 1909
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Marsh",
+       "email": "marcus@arrowpointadvisory.com"
+      },
+      "interactions": 844,
+      "lastInteraction": "2026-09-09T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Bennett",
+       "email": "helen@arrowpointadvisory.com"
+      },
+      "interactions": 514,
+      "lastInteraction": "2026-08-13T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Ian Guilfoyle",
+       "email": "ian@arrowpointadvisory.com"
+      },
+      "interactions": 401,
+      "lastInteraction": "2026-04-07T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Sofia Clarke",
+       "email": "sofia@arrowpointadvisory.com"
+      },
+      "interactions": 150,
+      "lastInteraction": "2026-09-09T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 600000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 0
+  },
+  {
+   "adviser": {
+    "companyId": "c010",
+    "name": "Investec",
+    "domain": "investec.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTY1M2QiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5JPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "I",
+     "color": "#b5653d"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 3
+    },
+    {
+     "month": "2024-04",
+     "count": 1
+    },
+    {
+     "month": "2024-05",
+     "count": 1
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 1
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 2
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 2
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 1
+    },
+    {
+     "month": "2025-10",
+     "count": 1
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 1
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 3
+    },
+    {
+     "month": "2026-04",
+     "count": 2
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 3
+    },
+    {
+     "month": "2026-08",
+     "count": 2
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Marcus Bennett",
+     "interactions": 786
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Bennett",
+       "email": "marcus@investec.com"
+      },
+      "interactions": 488,
+      "lastInteraction": "2026-07-11T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Scott Williams",
+       "email": "scott@investec.com"
+      },
+      "interactions": 298,
+      "lastInteraction": "2026-08-02T10:00:00Z",
+      "strength": "weak"
+     }
+    ]
+   },
+   "fees": [],
+   "feeUnavailableReason": null,
+   "notesCount": 4
+  },
+  {
+   "adviser": {
+    "companyId": "c011",
+    "name": "Evercore",
+    "domain": "evercore.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM2YjdmMmYiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5FPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "E",
+     "color": "#6b7f2f"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 3
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 2
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 1
+    },
+    {
+     "month": "2025-03",
+     "count": 1
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 1
+    },
+    {
+     "month": "2025-06",
+     "count": 2
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 1
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 3
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 1
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 3
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "strong",
+    "topContact": {
+     "name": "Neil Price",
+     "interactions": 1306
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Neil Price",
+       "email": "neil@evercore.com"
+      },
+      "interactions": 461,
+      "lastInteraction": "2026-07-10T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Clarke",
+       "email": "marcus@evercore.com"
+      },
+      "interactions": 440,
+      "lastInteraction": "2026-08-19T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Clarke",
+       "email": "anna@evercore.com"
+      },
+      "interactions": 405,
+      "lastInteraction": "2026-09-28T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1500000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 3
+  },
+  {
+   "adviser": {
+    "companyId": "c012",
+    "name": "Lazard",
+    "domain": "lazard.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTNkNmIiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5MPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "L",
+     "color": "#b53d6b"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 1
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 1
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 2
+    },
+    {
+     "month": "2025-12",
+     "count": 2
+    },
+    {
+     "month": "2026-01",
+     "count": 2
+    },
+    {
+     "month": "2026-02",
+     "count": 1
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 1
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 3
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Stan Ruskov",
+     "interactions": 1501
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Stan Ruskov",
+       "email": "stan@lazard.com"
+      },
+      "interactions": 667,
+      "lastInteraction": "2026-07-03T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Doyle",
+       "email": "marcus@lazard.com"
+      },
+      "interactions": 384,
+      "lastInteraction": "2026-04-16T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Doyle",
+       "email": "helen@lazard.com"
+      },
+      "interactions": 376,
+      "lastInteraction": "2026-07-07T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Marsh",
+       "email": "helen@lazard.com"
+      },
+      "interactions": 74,
+      "lastInteraction": "2026-04-16T10:00:00Z",
+      "strength": "strong"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1050000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 12
+  },
+  {
+   "adviser": {
+    "companyId": "c013",
+    "name": "Jefferies",
+    "domain": "jefferies.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzZDZmYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5KPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "J",
+     "color": "#3d6fb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 1
+    },
+    {
+     "month": "2024-03",
+     "count": 1
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 1
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 2
+    },
+    {
+     "month": "2024-10",
+     "count": 2
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 1
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 2
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 3
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 1
+    },
+    {
+     "month": "2026-06",
+     "count": 1
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Charlotte Astleford",
+     "interactions": 449
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Charlotte Astleford",
+       "email": "charlotte@jefferies.com"
+      },
+      "interactions": 394,
+      "lastInteraction": "2026-06-25T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Oliver Clarke",
+       "email": "oliver@jefferies.com"
+      },
+      "interactions": 55,
+      "lastInteraction": "2026-08-07T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1800000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 14
+  },
+  {
+   "adviser": {
+    "companyId": "c014",
+    "name": "Moelis",
+    "domain": "moelis.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM4YTVjYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5NPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "M",
+     "color": "#8a5cb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 3
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 1
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 1
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 3
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 1
+    },
+    {
+     "month": "2026-03",
+     "count": 3
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 2
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 2
+    },
+    {
+     "month": "2026-10",
+     "count": 3
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": null,
+    "matrix": []
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 850000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 6
+  },
+  {
+   "adviser": {
+    "companyId": "c015",
+    "name": "Greenhill",
+    "domain": "greenhill.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMyZjhmODMiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5HPC90ZXh0Pjwvc3ZnPg==",
+     "initials": "G",
+     "color": "#2f8f83"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 1
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 2
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 1
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 1
+    },
+    {
+     "month": "2026-01",
+     "count": 1
+    },
+    {
+     "month": "2026-02",
+     "count": 2
+    },
+    {
+     "month": "2026-03",
+     "count": 1
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Helen Marsh",
+     "interactions": 1665
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Marsh",
+       "email": "helen@greenhill.com"
+      },
+      "interactions": 891,
+      "lastInteraction": "2026-03-15T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Bennett",
+       "email": "anna@greenhill.com"
+      },
+      "interactions": 619,
+      "lastInteraction": "2026-10-07T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Ben Mason",
+       "email": "ben@greenhill.com"
+      },
+      "interactions": 109,
+      "lastInteraction": "2026-01-16T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Oliver Frost",
+       "email": "oliver@greenhill.com"
+      },
+      "interactions": 46,
+      "lastInteraction": "2026-05-08T10:00:00Z",
+      "strength": "strong"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 900000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 12
+  },
+  {
+   "adviser": {
+    "companyId": "c016",
+    "name": "Harris Williams",
+    "domain": "harriswilliams.com",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTY1M2QiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5IVzwvdGV4dD48L3N2Zz4=",
+     "initials": "HW",
+     "color": "#b5653d"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 2
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 1
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 3
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 1
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 1
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 3
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "strong",
+    "topContact": {
+     "name": "Richard Darlington",
+     "interactions": 388
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Richard Darlington",
+       "email": "richard@harriswilliams.com"
+      },
+      "interactions": 377,
+      "lastInteraction": "2026-04-13T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Oliver Bennett",
+       "email": "oliver@harriswilliams.com"
+      },
+      "interactions": 11,
+      "lastInteraction": "2026-07-06T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 450000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 13
+  },
+  {
+   "adviser": {
+    "companyId": "c017",
+    "name": "Oakley Capital Advisory",
+    "domain": "oakleyadvisory.example",
+    "logo": {
+     "dataUri": null,
+     "initials": "OC",
+     "color": "#6b7f2f"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 2
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 2
+    },
+    {
+     "month": "2024-06",
+     "count": 2
+    },
+    {
+     "month": "2024-07",
+     "count": 2
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 2
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 3
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Anna Marsh",
+     "interactions": 1439
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Marsh",
+       "email": "anna@oakleyadvisory.example"
+      },
+      "interactions": 867,
+      "lastInteraction": "2026-01-22T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Patrick Irwin",
+       "email": "patrick@oakleyadvisory.example"
+      },
+      "interactions": 414,
+      "lastInteraction": "2026-09-06T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Helen Clarke",
+       "email": "helen@oakleyadvisory.example"
+      },
+      "interactions": 158,
+      "lastInteraction": "2026-04-24T10:00:00Z",
+      "strength": "strong"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 450000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 6
+  },
+  {
+   "adviser": {
+    "companyId": "c018",
+    "name": "Stonebridge Partners",
+    "domain": "stonebridgepartners.example",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiNiNTNkNmIiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5TUDwvdGV4dD48L3N2Zz4=",
+     "initials": "SP",
+     "color": "#b53d6b"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 2
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 1
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 2
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 1
+    },
+    {
+     "month": "2026-02",
+     "count": 3
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 2
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 1
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Marcus Clarke",
+     "interactions": 3080
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Clarke",
+       "email": "marcus@stonebridgepartners.example"
+      },
+      "interactions": 858,
+      "lastInteraction": "2026-06-20T10:00:00Z",
+      "strength": "moderate"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Oliver Frost",
+       "email": "oliver@stonebridgepartners.example"
+      },
+      "interactions": 835,
+      "lastInteraction": "2026-03-22T10:00:00Z",
+      "strength": "weak"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Giles Corner",
+       "email": "giles@stonebridgepartners.example"
+      },
+      "interactions": 754,
+      "lastInteraction": "2026-02-07T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Frost",
+       "email": "marcus@stonebridgepartners.example"
+      },
+      "interactions": 633,
+      "lastInteraction": "2026-05-27T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 550000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 4
+  },
+  {
+   "adviser": {
+    "companyId": "c019",
+    "name": "Kestrel Corporate Finance",
+    "domain": "kestrelcf.example",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiMzZDZmYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5LQzwvdGV4dD48L3N2Zz4=",
+     "initials": "KC",
+     "color": "#3d6fb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 0
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 1
+    },
+    {
+     "month": "2024-08",
+     "count": 0
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 1
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 0
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "moderate",
+    "topContact": {
+     "name": "Sofia Frost",
+     "interactions": 1063
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Sofia Frost",
+       "email": "sofia@kestrelcf.example"
+      },
+      "interactions": 755,
+      "lastInteraction": "2026-01-24T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Priya Nair",
+       "email": "priya@harbourline.example"
+      },
+      "contact": {
+       "name": "Ian Guilfoyle",
+       "email": "ian@kestrelcf.example"
+      },
+      "interactions": 308,
+      "lastInteraction": "2026-09-09T10:00:00Z",
+      "strength": "moderate"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 800000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 2
+  },
+  {
+   "adviser": {
+    "companyId": "c020",
+    "name": "Northgate Advisers",
+    "domain": "northgateadvisers.example",
+    "logo": {
+     "dataUri": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTIiIGZpbGw9IiM4YTVjYjUiLz48dGV4dCB4PSIzMiIgeT0iNDEiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI2IiBmaWxsPSIjZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5OQTwvdGV4dD48L3N2Zz4=",
+     "initials": "NA",
+     "color": "#8a5cb5"
+    }
+   },
+   "dealsByMonth": [
+    {
+     "month": "2024-01",
+     "count": 0
+    },
+    {
+     "month": "2024-02",
+     "count": 0
+    },
+    {
+     "month": "2024-03",
+     "count": 0
+    },
+    {
+     "month": "2024-04",
+     "count": 0
+    },
+    {
+     "month": "2024-05",
+     "count": 2
+    },
+    {
+     "month": "2024-06",
+     "count": 0
+    },
+    {
+     "month": "2024-07",
+     "count": 0
+    },
+    {
+     "month": "2024-08",
+     "count": 1
+    },
+    {
+     "month": "2024-09",
+     "count": 0
+    },
+    {
+     "month": "2024-10",
+     "count": 0
+    },
+    {
+     "month": "2024-11",
+     "count": 0
+    },
+    {
+     "month": "2024-12",
+     "count": 0
+    },
+    {
+     "month": "2025-01",
+     "count": 0
+    },
+    {
+     "month": "2025-02",
+     "count": 0
+    },
+    {
+     "month": "2025-03",
+     "count": 0
+    },
+    {
+     "month": "2025-04",
+     "count": 0
+    },
+    {
+     "month": "2025-05",
+     "count": 0
+    },
+    {
+     "month": "2025-06",
+     "count": 0
+    },
+    {
+     "month": "2025-07",
+     "count": 1
+    },
+    {
+     "month": "2025-08",
+     "count": 0
+    },
+    {
+     "month": "2025-09",
+     "count": 0
+    },
+    {
+     "month": "2025-10",
+     "count": 0
+    },
+    {
+     "month": "2025-11",
+     "count": 0
+    },
+    {
+     "month": "2025-12",
+     "count": 0
+    },
+    {
+     "month": "2026-01",
+     "count": 0
+    },
+    {
+     "month": "2026-02",
+     "count": 0
+    },
+    {
+     "month": "2026-03",
+     "count": 0
+    },
+    {
+     "month": "2026-04",
+     "count": 0
+    },
+    {
+     "month": "2026-05",
+     "count": 0
+    },
+    {
+     "month": "2026-06",
+     "count": 0
+    },
+    {
+     "month": "2026-07",
+     "count": 0
+    },
+    {
+     "month": "2026-08",
+     "count": 0
+    },
+    {
+     "month": "2026-09",
+     "count": 0
+    },
+    {
+     "month": "2026-10",
+     "count": 0
+    },
+    {
+     "month": "2026-11",
+     "count": 0
+    },
+    {
+     "month": "2026-12",
+     "count": 0
+    }
+   ],
+   "relationship": {
+    "strength": "weak",
+    "topContact": {
+     "name": "Anna Clarke",
+     "interactions": 1122
+    },
+    "matrix": [
+     {
+      "teammate": {
+       "name": "Amelia Hart",
+       "email": "amelia@harbourline.example"
+      },
+      "contact": {
+       "name": "Anna Clarke",
+       "email": "anna@northgateadvisers.example"
+      },
+      "interactions": 549,
+      "lastInteraction": "2026-01-13T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Jonas Meyer",
+       "email": "jonas@harbourline.example"
+      },
+      "contact": {
+       "name": "Scott Williams",
+       "email": "scott@northgateadvisers.example"
+      },
+      "interactions": 509,
+      "lastInteraction": "2026-04-06T10:00:00Z",
+      "strength": "strong"
+     },
+     {
+      "teammate": {
+       "name": "Tom Whitaker",
+       "email": "tom@harbourline.example"
+      },
+      "contact": {
+       "name": "Marcus Bennett",
+       "email": "marcus@northgateadvisers.example"
+      },
+      "interactions": 64,
+      "lastInteraction": "2026-02-01T10:00:00Z",
+      "strength": "weak"
+     }
+    ]
+   },
+   "fees": [
+    {
+     "currency": "GBP",
+     "amount": 1850000
+    }
+   ],
+   "feeUnavailableReason": null,
+   "notesCount": 10
+  }
+ ]
+}</script>
+<script>
+(function () {
+  var all = JSON.parse(document.getElementById('tracker-data').textContent);
+  // Each view is the same shape as the whole payload. The first view is the default.
+  var views = Array.isArray(all.views) && all.views.length ? all.views : null;
+  var data = views ? views[0] : all;
+  var COLORS = ['var(--c-old)', 'var(--c-mid)', 'var(--c-cur)'];
+  var STRENGTH = { strong: 'Strong', moderate: 'Moderate', weak: 'Weak' };
+  // Mirrors YEAR_STRENGTH_THRESHOLDS in carta/crm (apis/api/src/components/adviser-tracker/adviser-tracker.constants.ts).
+  var YEAR_BANDS = { strong: { share: 'top quarter', min: 250 }, moderate: { share: 'top 60%', min: 25 } };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cy = data.window.to, cm = +data.asOf.slice(5, 7);
+  // The asOf month is partial unless asOf is its last day. Year-over-year comparisons use complete months only.
+  var doneM = +data.asOf.slice(8, 10) >= new Date(Date.UTC(cy, cm, 0)).getUTCDate() ? cm : cm - 1;
+  var partialM = cm - doneM;
+  // The quarter of asOf is partial unless its last month is complete.
+  var partialQ = partialM === 0 && cm % 3 === 0 ? -1 : Math.floor((cm - 1) / 3);
+  var state = { year: cy, hidden: {}, view: views ? views[0].key : null };
+  // Final quarter and total values of the table as drawn, keyed "domain|column".
+  var shown = {};
+
+  // Growth is only quoted for banks with at least this many deals in the earlier period.
+  var MIN_BASE = 5;
+  var CHOICES = 'A deal counts for a bank when the deal’s bank field (for example Mandate) names it, in the month the deal was created.';
+  var PEOPLE_CHOICES = 'A deal counts for a bank when an introducer or adviser on the deal works at the bank today, in the month the deal was created.';
+  function choices() { return state.view === 'dealPeople' ? PEOPLE_CHOICES : CHOICES; }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function el(id) { return document.getElementById(id); }
+  function utc(iso) { return new Date(iso.length === 10 ? iso + 'T00:00:00Z' : iso); }
+  // MM/DD/YY from the UTC date of an ISO string.
+  function fmtDate(iso) {
+    var p = iso.slice(0, 10).split('-');
+    return p[1] + '/' + p[2] + '/' + p[0].slice(2);
+  }
+  function signed(n) { return n > 0 ? '+' + n : n < 0 ? '-' + (-n) : '0'; }
+
+  // Years newest first, from window.to down to window.from.
+  function yearsOf(d) {
+    var ys = [];
+    for (var y = d.window.to; y >= d.window.from; y--) ys.push(y);
+    return ys;
+  }
+  // Every count below derives from dealsByMonth only.
+  function byMonth(row) {
+    var m = {};
+    row.dealsByMonth.forEach(function (e) { m[e.month] = e.count; });
+    return m;
+  }
+  function byQuarter(row, year) {
+    var q = [0, 0, 0, 0];
+    row.dealsByMonth.forEach(function (e) {
+      if (e.month.slice(0, 4) === String(year)) q[Math.floor((+e.month.slice(5, 7) - 1) / 3)] += e.count;
+    });
+    return q;
+  }
+  // Deals of one year from January up to month `last`.
+  function sumMonths(row, year, last) {
+    return row.dealsByMonth.reduce(function (a, e) {
+      return e.month.slice(0, 4) === String(year) && +e.month.slice(5, 7) <= last ? a + e.count : a;
+    }, 0);
+  }
+  // The table's Year total: every deal of the year in the data, which the data holds only up to asOf.
+  function yearTotal(row, year) {
+    return byQuarter(row, year).reduce(function (a, b) { return a + b; }, 0);
+  }
+  // The current year runs only to the asOf month.
+  function toDate(row, year) { return sumMonths(row, year, year === cy ? cm : 12); }
+  // Months from January of window.from up to the asOf month.
+  function drawnMonths(d) {
+    var out = [], last = d.asOf.slice(0, 7);
+    for (var y = d.window.from; y <= d.window.to; y++) {
+      for (var m = 1; m <= 12; m++) {
+        var k = y + '-' + (m < 10 ? '0' : '') + m;
+        if (k <= last) out.push(k);
+      }
+    }
+    return out;
+  }
+  // The tiers of a year come from the data. The table uses the year it shows. The tier cards span every year, so they use the current year and say so.
+  function tiersFor(year) {
+    return data.tiersByYear[year];
+  }
+  function tierOf(row, year) {
+    return (tiersFor(year)['1'] || []).indexOf(row.adviser.domain) >= 0 ? 1 : 2;
+  }
+  function rowOf(domain) {
+    return data.rows.filter(function (r) { return r.adviser.domain === domain; })[0];
+  }
+  // The image when a data URI exists, else an empty bordered tile of the same size.
+  function logoTile(logo, cls) {
+    var c = 'tile ' + (cls || '');
+    if (logo && logo.dataUri && logo.dataUri.indexOf('data:image/') === 0) {
+      return '<span class="' + c + '"><img alt="" src="' + esc(logo.dataUri) + '"></span>';
+    }
+    return '<span class="' + c + ' blank"></span>';
+  }
+  // Names of the companies behind domains, never the domains. A domain with no known company reads as an affiliated domain.
+  function companies(list) {
+    var names = (list || []).map(function (d) { return d.company || 'an affiliated domain'; });
+    return names.filter(function (n, i) { return names.indexOf(n) === i; }).join(', ');
+  }
+  // The text sits in data-hint and the panel shows it on hover, focus and tap. A title attribute is not used: a sandboxed page often shows no native tooltip.
+  function hint(text) { return ' <span class="hint" tabindex="0" role="img" aria-label="' + esc(text) + '" data-hint="' + esc(text) + '">i</span>'; }
+  // A count with its noun as the page shows it, everywhere: thousands separators, and the singular for one.
+  function countOf(n, noun) { return n.toLocaleString('en-US') + ' ' + noun + (n === 1 ? '' : 's'); }
+  // Each possible domain a person can confirm: the company, then its domain and its interactions in brackets. The company is left out when unknown, and the count when the result carries none.
+  function possibleDomains(list) {
+    return list.map(function (d) {
+      var n = typeof d.interactions === 'number' ? countOf(d.interactions, 'interaction') : null;
+      return d.company ? d.company + ' (' + d.domain + (n ? ', ' + n : '') + ')' : d.domain + (n ? ' (' + n + ')' : '');
+    }).join(', ');
+  }
+  // Why a bank with deals shows no interaction, and where its interactions may be.
+  function silentReason(rel, domain) {
+    var list = rel.suggestedDomains || [];
+    return 'Deals name this bank, but the CRM holds no email or meeting between our team and anyone at ' + domain +
+      '. Its people may write from another domain. ' +
+      (list.length
+        ? 'Possible domains, not counted until a person confirms them: ' + possibleDomains(list) + '.'
+        : 'No other domain found.');
+  }
+  // The grade of `year` when the result grades each year, else null.
+  function yearGrade(rel, year) {
+    return (rel.byYear || []).filter(function (g) { return g.year === year; })[0] || null;
+  }
+  // One band of the per-year grade in words: "the <share> of the banks shown and at least <min>", from YEAR_BANDS.
+  function bandText(level) {
+    var b = YEAR_BANDS[level];
+    return 'the ' + b.share + ' of the banks shown and at least ' + b.min.toLocaleString('en-US');
+  }
+  function bandRule(level) {
+    return STRENGTH[level] + ' means ' + bandText(level) + '.';
+  }
+  // Why a year has its grade, in one plain sentence with no numbers. The counts sit under the grade in the cell,
+  // and "How to read this" states the rule with its numbers.
+  function yearReason(g) {
+    var when = 'in ' + g.year + (g.year === cy ? ' so far' : '');
+    return {
+      none: 'No emails or meetings with anyone at this bank ' + when + '.',
+      strong: 'One of our busiest banks ' + when + ': our team was in touch with it more than with most of the other banks shown.',
+      moderate: 'Steady contact ' + when + ', but not enough for Strong.',
+      weak: 'Little contact ' + when + ', not enough for Moderate.'
+    }[g.interactions ? g.strength : 'none'];
+  }
+  // No label for a bank with no interaction. A result that carries no count shows the label alone.
+  // A bank with deals carries the reason, the same rule as the build's check_domain line. A bank with no deals has nothing to explain.
+  // A result that grades each year shows the grade of `year`, its own counts and the reason, so the year toggle changes the cell.
+  function strengthCell(row, year) {
+    var rel = row.relationship, g = yearGrade(rel, year);
+    if (rel.interactions === 0) {
+      var withDeals = row.dealsByMonth.some(function (m) { return m.count > 0; });
+      return '<span class="grey">No interactions found</span>' + (withDeals ? hint(silentReason(rel, row.adviser.domain)) : '');
+    }
+    if (g && !g.interactions) return '<span class="grey">No interactions in ' + g.year + '</span>' + hint(yearReason(g));
+    if (g) {
+      return dot(g.strength) + esc(STRENGTH[g.strength]) + hint(yearReason(g)) +
+        '<div class="grey">' + countOf(g.interactions, 'interaction') + ', ' + countOf(g.contacts, 'contact') + '</div>';
+    }
+    var basis = typeof rel.interactions === 'number'
+      ? '<div class="grey">' + countOf(rel.interactions, 'interaction') + (typeof rel.contacts === 'number' ? ', ' + countOf(rel.contacts, 'contact') : '') + '</div>' : '';
+    var why = rel.strength !== 'strong' && rel.contacts > 1 && typeof rel.interactions === 'number'
+      ? hint('Graded on the closest single pair of one person on our team and one contact, not the total: the ' + countOf(rel.interactions, 'interaction') + ' are spread over ' + countOf(rel.contacts, 'contact') + '.') : '';
+    return dot(rel.strength) + esc(STRENGTH[rel.strength]) + why + basis;
+  }
+  function dot(strength) { return '<span class="dot ' + esc(strength) + '"></span>'; }
+  function niceMax(v) {
+    var steps = [4, 8, 12, 20, 40, 60, 80, 100, 200, 400, 800, 1000];
+    for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i];
+    return Math.ceil(v / 100) * 100;
+  }
+  function gridlines(top, bottom, left, right, max) {
+    var s = '', n = 4;
+    for (var i = 0; i <= n; i++) {
+      var y = bottom - (bottom - top) * i / n;
+      s += '<line x1="' + left + '" x2="' + right + '" y1="' + y + '" y2="' + y + '" style="stroke:var(--grid)"/>' +
+        '<text x="' + (left - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + Math.round(max * i / n) + '</text>';
+    }
+    return s;
+  }
+  function head(title, sub, how, extra) {
+    return '<div class="card-head"><h2>' + esc(title) + '</h2>' + (extra || '') + '</div>' +
+      '<p class="sub">' + esc(sub) + '</p>' +
+      '<details class="how"><summary>How to read this</summary><p>' + esc(how) + '</p></details>';
+  }
+  function emptyLine() {
+    return '<p class="empty">No adviser data to show yet.</p>';
+  }
+  function asOfText() { return fmtDate(data.asOf); }
+  function source() {
+    return 'Carta CRM, ' + data.tenant.name + ', as of ' + asOfText() + '. ' + cy + ' runs to ' + asOfText() + '.';
+  }
+
+  // Tooltip text. One source for the hover panel and the aria-label of a bar.
+  function change(cur, prev) {
+    return prev ? signed(cur - prev) + ' (' + signed(Math.round((cur - prev) / prev * 100)) + '%)' : 'no deals before, so no change to show';
+  }
+  function monthSpan(last) { return last === 12 ? 'full year' : last === 1 ? 'Jan' : 'Jan to ' + MON[last - 1]; }
+  // Year over year compares whole years, or for the current year its complete months only.
+  function yearTip(row, y) {
+    var n = toDate(row, y), lines = [];
+    if (y === cy) lines.push('YTD to ' + asOfText() + (partialM ? ', the last month is partial' : ''));
+    if (y > data.window.from) {
+      var last = y === cy ? doneM : 12, prev = sumMonths(row, y - 1, last);
+      if (!last) {
+        lines.push('No complete month yet to compare');
+      } else {
+        lines.push('Compared on ' + monthSpan(last) + ': ' + sumMonths(row, y, last) + ' vs ' + prev + ' in ' + (y - 1) + ', ' + change(sumMonths(row, y, last), prev));
+      }
+    }
+    return { title: row.adviser.name + ', ' + y + ': ' + countOf(n, 'deal') + ' created', lines: lines };
+  }
+  function isPartial(k) { return partialM > 0 && k === data.asOf.slice(0, 7); }
+  function monthTip(k) {
+    var total = 0, list = [], lines = [];
+    data.rows.forEach(function (r) {
+      var n = byMonth(r)[k] || 0;
+      total += n;
+      if (n) list.push([r.adviser.name, n]);
+    });
+    list.sort(function (a, b) { return b[1] - a[1]; });
+    if (isPartial(k)) lines.push('Partial month, to ' + asOfText());
+    list.slice(0, 3).forEach(function (e) { lines.push(e[0] + ': ' + e[1]); });
+    return {
+      title: MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) + ': ' + countOf(total, 'deal') + ' created across the ' + data.rows.length + ' banks shown',
+      lines: lines
+    };
+  }
+  function tipOf(d) {
+    return d.kind === 'y' ? yearTip(data.rows[+d.i], +d.y) : monthTip(d.m);
+  }
+  function labelOf(d) {
+    var t = tipOf(d);
+    return [t.title].concat(t.lines).join('. ');
+  }
+  // A bar with no deals keeps a transparent hit area so it still takes hover and focus.
+  function barTag(d, attrs, x, y, w, h, fill, delay) {
+    var zero = h <= 0;
+    return '<rect class="bar' + (zero ? ' zero' : '') + (d.kind === 'm' && isPartial(d.m) ? ' part' : '') + '" tabindex="0" role="img" aria-label="' +
+      esc(labelOf(d)) + '" data-kind="' + d.kind + '" ' + attrs + ' x="' + x + '" y="' + (zero ? y - 14 : y) + '" width="' + w + '" height="' + (zero ? 14 : h) +
+      '" style="' + (zero ? '' : 'fill:' + fill + ';') + '--d:' + delay + '"/>';
+  }
+
+  // Headline rules. A line is shown only when all of these hold:
+  // 1. It states a fact the page recomputes from the data on screen, with its basis in the same line.
+  // 2. Its deal counts are the table's Year total of the selected year (yearTotal), never another count.
+  // 3. It says what was counted, never why: no causal wording, and no ranking by a quality the data
+  //    does not measure ("best", "fastest").
+  // 4. Growth compares complete months of both periods only, needs at least MIN_BASE deals in the
+  //    earlier period, and names the base and both periods.
+  // 5. A tie names every tied bank.
+  // 6. When no claim passes (no deals, no complete months, no banks), the result is '' and the
+  //    headline stays hidden. A weak line is never shown instead.
+  function headline(year) {
+    var parts = [], most = mostDeals(year), growth = growthLeaders(year);
+    if (most) {
+      parts.push('Most deals created in ' + year + (year === cy ? ' so far (to ' + asOfText() + ')' : '') + ': ' +
+        listNames(most.names) + (most.names.length > 1 ? ' tied (' + most.n + ' each)' : ' (' + most.n + ')'));
+    }
+    if (growth) {
+      parts.push('Highest percentage increase in deals created, ' + growth.now + ' against ' + growth.before +
+        ', among banks with ' + MIN_BASE + ' or more deals in the earlier period: ' + growth.leaders.map(function (g) {
+          return g.name + ' (' + g.cur + ' against ' + g.prev + ')';
+        }).join(' and ') + (growth.leaders.length > 1 ? ' tied at ' : ' ') + '+' + growth.pct + '%');
+    }
+    return parts.join('; ');
+  }
+  function periodText(last, year) { return last === 12 ? String(year) : monthSpan(last) + ' ' + year; }
+  function listNames(names) {
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+  }
+  // The banks with the highest Year total of `year`, or null when no bank has a deal.
+  function mostDeals(year) {
+    var n = 0, names = [];
+    data.rows.forEach(function (r) {
+      var t = yearTotal(r, year);
+      if (t > n) { n = t; names = []; }
+      if (t === n && n > 0) names.push(r.adviser.name);
+    });
+    return n ? { n: n, names: names } : null;
+  }
+  // The banks with the highest rise over the same complete months a year earlier, among those with a
+  // large enough earlier base. Null when there is no earlier year, no complete month or no rise.
+  function growthLeaders(year) {
+    var last = year === cy ? doneM : 12, best = null, leaders = [];
+    if (year <= data.window.from || !last) return null;
+    data.rows.forEach(function (r) {
+      var cur = sumMonths(r, year, last), prev = sumMonths(r, year - 1, last);
+      if (prev < MIN_BASE || cur <= prev) return;
+      // Compare cur / prev exactly, without rounding.
+      var cmp = best ? cur * best.prev - best.cur * prev : 1;
+      if (cmp > 0) { best = { cur: cur, prev: prev }; leaders = []; }
+      if (cmp >= 0) leaders.push({ name: r.adviser.name, cur: cur, prev: prev });
+    });
+    if (!best) return null;
+    return {
+      leaders: leaders, pct: Math.round((best.cur - best.prev) / best.prev * 100),
+      now: periodText(last, year), before: periodText(last, year - 1)
+    };
+  }
+
+  function renderHeader() {
+    var switcher = !views ? '' : '<span class="toggle-label" id="view-label">View</span><div class="toggle" role="group" aria-labelledby="view-label">' + views.map(function (v) {
+      return '<button type="button" data-view="' + esc(v.key) + '" aria-pressed="' + (v.key === state.view) + '">' + esc(v.label) + '</button>';
+    }).join('') + '</div>';
+    el('brand').innerHTML = logoTile(data.tenant.logo) + '<span class="name">' + esc(data.tenant.name) + '</span>' + switcher;
+  }
+  function setView(key) {
+    var next = views && views.filter(function (v) { return v.key === key; })[0];
+    if (!next || key === state.view) return;
+    data = next;
+    state.view = key;
+    renderHeader();
+    renderNotice();
+    renderInsight();
+    renderTable(state.year);
+    renderYearCharts(false);
+    renderMonthChart(false);
+    el('brand').querySelector('[data-view="' + key + '"]').focus();
+  }
+  function renderNotice() {
+    el('notice').innerHTML = data.notice ? '<div class="notice">' + esc(data.notice) + '</div>' : '';
+  }
+  function renderInsight() {
+    var text = headline(state.year);
+    el('insight').hidden = !text;
+    el('insight').textContent = text;
+  }
+
+  function bankCell(r) {
+    var a = r.adviser;
+    return '<td><div class="bank">' + logoTile(a.logo, 'sm') +
+      '<span><span class="n">' + esc(a.name) + (r.relationship.linkedDomains && r.relationship.linkedDomains.length
+        ? hint('Includes interactions from ' + companies(r.relationship.linkedDomains) + '.') : '') +
+      '</span><span class="grey" title="' + esc(a.domain) + '">' + esc(a.domain) + '</span></span></div></td>';
+  }
+  function numCell(domain, col, v, cls) {
+    return '<td class="num ' + cls + '" data-k="' + esc(domain) + '|' + col + '" data-v="' + v + '">' + v + '</td>';
+  }
+  // Only the quarter of asOf in the current year is partial.
+  function isPartialCol(col) { return state.year === cy && col === partialQ; }
+  // The top contact of `year` when the result names one per year, else the one over the whole window.
+  function topContactOf(rel, year) {
+    var g = yearGrade(rel, year);
+    return g && 'topContact' in g ? g.topContact : rel.topContact;
+  }
+  function dataRow(r, i, year) {
+    var q = byQuarter(r, year), rel = r.relationship, tc = topContactOf(rel, year), d = r.adviser.domain;
+    var total = yearTotal(r, year);
+    return '<tr data-d="' + esc(d) + '"><td class="idx">' + i + '</td>' + bankCell(r) +
+      q.map(function (n, c) { return numCell(d, c, n, ''); }).join('') +
+      numCell(d, 4, total, 'total') +
+      '<td>' + strengthCell(r, year) + '</td>' +
+      '<td>' + (tc ? '<div>' + esc(tc.name) + '</div><div class="grey">' + esc(countOf(tc.interactions, 'interaction')) + '</div>' : '<span class="grey">No contact</span>') + '</td></tr>';
+  }
+  // Quarter and total cells count from the value shown before to the new one.
+  function animateCells(card, from) {
+    if (REDUCED) return;
+    var items = [];
+    card.querySelectorAll('td[data-k]').forEach(function (c) {
+      var f = from[c.dataset.k], v = +c.dataset.v;
+      if (f != null && f !== v) { items.push([c, f, v]); c.textContent = f; c.classList.add('chg'); }
+    });
+    if (!items.length) return;
+    var t0 = null;
+    function step(t) {
+      if (t0 == null) t0 = t;
+      var p = Math.min(1, (t - t0) / 400), e = 1 - Math.pow(1 - p, 3);
+      items.forEach(function (i) { i[0].textContent = Math.round(i[1] + (i[2] - i[1]) * e); });
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  // Tier 1 is the top half of the banks by deals in the selected year, so the tiers follow the year toggle.
+  function tierRule(year) {
+    return 'Tier 1 is the top half of the banks by deals created in ' + year +
+      ', ties broken by deals over the ' + (data.window.to - data.window.from + 1) + ' years and then by name: ' + tiersFor(year)['1'].length + ' of ' + data.rows.length + '. Tier 2 is the rest.';
+  }
+  // How the strength column is graded: per selected year when the result carries each year's grade, else over all years.
+  function strengthRule() {
+    var perYear = data.rows.some(function (r) { return (r.relationship.byYear || []).length; });
+    return perYear
+      ? 'Relationship strength and contacts count the selected year only. Each email or meeting between our team and the bank counts once, however many people are on it. ' +
+        bandRule('strong') + ' ' + bandRule('moderate') + ' Every other bank is Weak. The current year counts the months so far. A bank with no interaction has no grade. '
+      // The bands mirror getContactStrength in carta/crm (apis/api/src/components/common/helpers/getContactStrength.ts).
+      : 'Relationship strength grades the closest pair of one person on our team and one contact at the bank, over all years. Each email or meeting is worth 1 point, falling about 2.5% a month. A pair with 10 or more points is Strong, 3 to under 10 is Moderate and under 3 is Weak. A bank with no interaction has no grade. ';
+  }
+  function renderTable(year) {
+    var toggle = '<div class="toggle" role="group" aria-label="Year">' + yearsOf(data).map(function (y) {
+      return '<button type="button" data-year="' + y + '" aria-pressed="' + (y === year) + '">' + y + '</button>';
+    }).join('') + '</div>';
+    var sub = 'Deals created per quarter of the selected year, per bank. ' + source() +
+      ' Top contact is the person with the most emails and meetings with anyone on our team in the selected year.';
+    var how = choices() + ' The current quarter is partial and shows only the days so far. ' + strengthRule() +
+      (data.rows.length ? tierRule(year) + ' ' : '') +
+      'Hover a row to highlight it.';
+    var body;
+    if (!data.rows.length) {
+      body = emptyLine();
+    } else {
+      var n = 0;
+      var cols = [0, 1, 2, 3].map(function (c) {
+        return '<th class="num">Q' + (c + 1) + (isPartialCol(c) ? '*' : '') + '</th>';
+      }).join('');
+      body = '<div class="tbl-wrap"><table><colgroup><col class="c-idx"><col class="c-bank">' + '<col class="c-q">'.repeat(4) + '<col class="c-total"><col class="c-rel"><col class="c-contact"></colgroup><thead><tr><th>#</th><th>Investment bank</th>' + cols +
+        '<th class="num total">Year total' + (state.year === cy ? ' <small>YTD</small>' : '') + '</th><th>Relationship strength</th><th>Top contact</th></tr></thead><tbody>';
+      [1, 2].forEach(function (t) {
+        var rs = rankTier(data.rows.filter(function (r) { return tierOf(r, year) === t; }), year);
+        if (!rs.length) return;
+        body += '<tr class="tier"><td colspan="9"><span class="tier-l">Tier ' + t + '</span></td></tr>';
+        rs.forEach(function (r) { body += dataRow(r, ++n, year); });
+      });
+      body += '</tbody></table></div>';
+      if (partialQ >= 0 && year === cy) body += '<p class="grey note">* Quarter to date, to ' + asOfText() + '</p>';
+    }
+    var card = el('card-table'), from = shown;
+    card.innerHTML = head(data.title, sub, how, toggle) + body;
+    shown = {};
+    card.querySelectorAll('td[data-k]').forEach(function (c) { shown[c.dataset.k] = +c.dataset.v; });
+    card.querySelectorAll('[data-year]').forEach(function (b) {
+      b.addEventListener('click', function () { state.year = +b.getAttribute('data-year'); renderTable(state.year); renderInsight(); });
+    });
+    animateCells(card, from);
+  }
+
+  // At most two centred lines that fit the group width. A line that still does not fit ends in an ellipsis.
+  function bankLabel(name, cx, y, gw) {
+    var max = Math.max(6, Math.floor((gw - 6) / 5.6)), lines = [''];
+    name.split(' ').forEach(function (w) {
+      var cur = lines[lines.length - 1];
+      if (cur && (cur + ' ' + w).length > max && lines.length < 2) lines.push(w);
+      else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+    });
+    return '<text class="lbl" text-anchor="middle">' + lines.map(function (l, k) {
+      return '<tspan x="' + cx + '" y="' + (y + k * 15) + '">' + esc(l.length > max ? l.slice(0, max - 1) + '…' : l) + '</tspan>';
+    }).join('') + '</text>';
+  }
+  // The newest year takes the last colour.
+  function colorOf(y) {
+    return COLORS[Math.max(0, y - data.window.from + COLORS.length - yearsOf(data).length)];
+  }
+  // Each tier card fills its width with its own scale, shown on its axis.
+  function yearScaleMax(rows) {
+    var max = 0;
+    rows.forEach(function (r) { yearsOf(data).forEach(function (y) { max = Math.max(max, toDate(r, y)); }); });
+    // A multiple of four so the four axis steps are whole numbers.
+    return Math.max(4, Math.ceil(max / 4) * 4);
+  }
+  // Highest deals in `year` first, then highest across all years.
+  function rankTier(rows, year) {
+    function total(r) { return yearsOf(data).reduce(function (a, y) { return a + toDate(r, y); }, 0); }
+    return rows.slice().sort(function (a, b) { return toDate(b, year) - toDate(a, year) || total(b) - total(a); });
+  }
+  function renderTierChart(t) {
+    var card = el('card-years-' + t);
+    var rows = rankTier(data.rows.filter(function (r) { return tierOf(r, cy) === t; }), cy);
+    card.hidden = !rows.length && !(t === 1 && !data.rows.length);
+    var all = yearsOf(data).slice().reverse();
+    var ys = all.filter(function (y) { return !state.hidden[y]; });
+    var sub = 'Deals created per bank in Tier ' + t + ' of ' + cy + ', year over year. ' + source();
+    var how = choices() + ' Each group is one bank and each bar is one year. ' + cy + ' runs to ' + asOfText() + ', so its bar is year to date. ' + tierRule(cy) + ' ' +
+      'Each tier card has its own scale, so compare bars within a card. Hover or focus a bar for the change against the same complete months a year earlier. Click a year in the legend to hide it.';
+    var html = head('Tier ' + t + ' of ' + cy + ': deals by bank, year over year', sub, how);
+    if (!data.rows.length) { card.innerHTML = html + emptyLine(); return; }
+    if (card.hidden) return;
+    var W = 1100, L = 44, R = 10, T = 20, PH = 300, B = 46, n = rows.length, max = yearScaleMax(rows);
+    var gw = (W - L - R) / n, bw = gw * 0.84 / ys.length, base = T + PH, H = base + B;
+    var svg = gridlines(T, base, L, W - R, max);
+    rows.forEach(function (r, k) {
+      var i = data.rows.indexOf(r), x0 = L + gw * k + (gw - bw * ys.length) / 2, g = '';
+      ys.forEach(function (y, j) {
+        var v = toDate(r, y), h = PH * v / max, x = x0 + bw * j;
+        g += barTag({ kind: 'y', i: i, y: y }, 'data-i="' + i + '" data-y="' + y + '"', x, base - h, bw - 1.5, h, colorOf(y), k * 40) +
+          (v ? '<text class="val" x="' + (x + (bw - 1.5) / 2) + '" y="' + (base - h - 4) + '" text-anchor="middle">' + v + '</text>' : '');
+      });
+      g += bankLabel(r.adviser.name, L + gw * k + gw / 2, base + 18, gw);
+      svg += '<g class="grp" data-d="' + esc(r.adviser.domain) + '">' + g + '</g>';
+    });
+    var legend = '<div class="legend">' + all.map(function (y) {
+      return '<button type="button" class="lg" data-leg="' + y + '" aria-pressed="' + !state.hidden[y] + '"><i style="background:' + colorOf(y) + '"></i>' +
+        (y === cy ? y + ' (YTD)' : y) + '</button>';
+    }).join('') + '<span class="scale">Scale 0 to ' + max + ', set for this card</span></div>';
+    card.innerHTML = html + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="group" aria-label="Tier ' + t + ': deals by bank, year over year">' + svg + '</svg>' + legend;
+  }
+  function renderYearCharts(enter) {
+    [1, 2].forEach(renderTierChart);
+    if (enter) document.querySelectorAll('.tier-card svg').forEach(function (v) { v.classList.add('enter'); });
+  }
+  function toggleYear(y, cardId) {
+    var visible = yearsOf(data).filter(function (v) { return !state.hidden[v]; });
+    if (!state.hidden[y] && visible.length === 1) return;
+    state.hidden[y] = !state.hidden[y];
+    renderYearCharts(false);
+    el(cardId).querySelector('[data-leg="' + y + '"]').focus();
+  }
+
+  function renderMonthChart(enter) {
+    var months = drawnMonths(data);
+    var sub = 'Total deals created per month across all banks. ' + source();
+    var how = choices() + ' Each bar is all deals in that month across the banks shown. The last bar is a partial month, drawn lighter. Hover or focus a bar to see the top three banks that month.';
+    var html = head('Deals created per month, last ' + (data.window.to - data.window.from + 1) + ' years', sub, how);
+    if (!data.rows.length) { el('card-months').innerHTML = html + emptyLine(); return; }
+    var maps = data.rows.map(byMonth);
+    var totals = months.map(function (k) { return maps.reduce(function (a, m) { return a + (m[k] || 0); }, 0); });
+    var W = 1100, H = 320, L = 40, R = 10, T = 16, B = 36, max = niceMax(Math.max.apply(null, totals));
+    var gw = (W - L - R) / months.length, bw = gw * 0.7, svg = gridlines(T, H - B, L, W - R, max);
+    months.forEach(function (k, i) {
+      var h = (H - B - T) * totals[i] / max, x = L + gw * i + (gw - bw) / 2;
+      svg += barTag({ kind: 'm', m: k }, 'data-m="' + k + '"', x, H - B - h, bw, h, COLORS[1], i * 12) +
+        (totals[i] ? '<text class="val" x="' + (x + bw / 2) + '" y="' + (H - B - h - 4) + '" text-anchor="middle">' + totals[i] + '</text>' : '');
+      if ((+k.slice(5, 7) - 1) % 3 === 0) {
+        svg += '<text x="' + (x + bw / 2) + '" y="' + (H - B + 18) + '" text-anchor="middle">' + MON[+k.slice(5, 7) - 1] + " '" + k.slice(2, 4) + '</text>';
+      }
+    });
+    el('card-months').innerHTML = html + '<svg class="' + (enter ? 'enter' : '') + '" viewBox="0 0 ' + W + ' ' + H +
+      '" role="group" aria-label="Deals created per month">' + svg + '</svg><div class="legend" id="month-legend"></div>';
+    el('month-legend').innerHTML = '<span><i style="background:' + COLORS[1] + '"></i>Total, all ' + data.rows.length + ' banks</span>' +
+      (partialM ? '<span><i class="partial-swatch"></i>Partial month, to ' + asOfText() + '</span>' : '');
+    el('card-months').querySelectorAll('.bar').forEach(function (b) { b.setAttribute('aria-label', labelOf(b.dataset)); });
+  }
+
+  var tip = el('tip');
+  // The element the open panel hangs from.
+  var tipAnchor = null;
+  // Fills the panel and puts it above `anchor`, or below it when there is no room above.
+  function placeTip(anchor, html) {
+    tipAnchor = anchor;
+    tip.innerHTML = html;
+    tip.classList.add('show');
+    var r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var top = r.top - h - 8;
+    if (top < 8) top = Math.min(r.bottom + 8, window.innerHeight - h - 8);
+    tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = top + 'px';
+  }
+  function showTip(bar) {
+    var t = tipOf(bar.dataset);
+    placeTip(bar, '<p class="row"><b>' + esc(t.title) + '</b></p>' + t.lines.map(function (l) { return '<p class="row">' + esc(l) + '</p>'; }).join(''));
+  }
+  function showHint(h) { placeTip(h, '<p class="row">' + esc(h.dataset.hint) + '</p>'); }
+  function hideTip() { tip.classList.remove('show'); tipAnchor = null; }
+  function closest(node, sel) { return node && node.closest ? node.closest(sel) : null; }
+
+  function bind() {
+    var page = document.querySelector('.page');
+    page.addEventListener('mouseover', function (e) {
+      var bar = closest(e.target, '.bar'), h = closest(e.target, '.hint');
+      if (bar) showTip(bar);
+      else if (h) showHint(h);
+    });
+    page.addEventListener('mouseout', function (e) {
+      var from = closest(e.target, '.bar, .hint');
+      if (from && from !== closest(e.relatedTarget, '.bar, .hint')) hideTip();
+    });
+    // Only keyboard focus shows the panel. A mouse click also focuses a bar and must not pin the panel.
+    page.addEventListener('focusin', function (e) {
+      var bar = closest(e.target, '.bar'), h = closest(e.target, '.hint');
+      if (bar && bar.matches(':focus-visible')) showTip(bar);
+      else if (h && h.matches(':focus-visible')) showHint(h);
+    });
+    page.addEventListener('focusout', function (e) {
+      if (closest(e.target, '.bar, .hint')) hideTip();
+    });
+    page.addEventListener('click', function (e) {
+      // A tap has no hover, so it opens the hint text. A tap anywhere else closes it.
+      var tapped = closest(e.target, '.hint');
+      if (tapped) { showHint(tapped); return; }
+      if (!closest(e.target, '.bar')) hideTip();
+      var view = closest(e.target, '[data-view]');
+      if (view) { setView(view.dataset.view); return; }
+      var leg = closest(e.target, '[data-leg]');
+      if (leg) toggleYear(+leg.dataset.leg, closest(leg, '.card').id);
+    });
+    // The panel is fixed to the viewport, so a scroll would leave it behind its anchor. It follows an anchor that holds keyboard
+    // focus, because focusing an element below the fold scrolls it into view after the panel opened. Hover and tap close it.
+    document.addEventListener('scroll', function () {
+      if (tipAnchor && tipAnchor === document.activeElement && tipAnchor.matches(':focus-visible')) placeTip(tipAnchor, tip.innerHTML);
+      else hideTip();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { hideTip(); return; }
+      var b = closest(e.target, '.bar');
+      if (!b) return;
+      if (/^Arrow(Right|Left|Down|Up)$/.test(e.key)) {
+        var bars = [].slice.call(b.closest('svg').querySelectorAll('.bar'));
+        var next = bars[bars.indexOf(b) + (/Right|Down/.test(e.key) ? 1 : -1)];
+        if (next) { e.preventDefault(); next.focus(); }
+      }
+    });
+  }
+
+  function render() {
+    renderHeader();
+    renderNotice();
+    renderInsight();
+    renderTable(state.year);
+    renderYearCharts(true);
+    renderMonthChart(true);
+    bind();
+  }
+  render();
+})();
+</script>
+</body>
+</html>

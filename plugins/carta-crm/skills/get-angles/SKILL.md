@@ -17,12 +17,24 @@ allowed-tools:
   - mcp__claude_ai_Carta__crm_view_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   - AskUserQuestion
+  # The steps in references/v1.md, which run while the plugin v2 feature is off
+  - list_connectors
+  - Artifact
+  - ToolSearch
+  # Prefix-agnostic: outside claude.ai web chat the mail connector's prefix is a session
+  # UUID. Both cases, because glob matching is case-sensitive.
+  - mcp__*Gmail*__create_draft
+  - mcp__*gmail*__create_draft
+  - Bash(cp "${CLAUDE_PLUGIN_ROOT}/skills/get-angles/assets/route-map.html" *)
+  - Read
+  - Edit
+  - Write
 version: 1.0.1
 model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.28</carta-plugin>
+<carta-plugin>carta-crm:1.20.29</carta-plugin>
 
 ## Overview
 
@@ -43,6 +55,26 @@ user's world: "Checking who you know at Tunic Pay…".
 
 **Never invent a person, a title, an employer or a date.** Every name in the answer comes from
 the tool response.
+
+## Step 0 — Read the plugin features
+
+In your first turn, make this call, in parallel with Step 1's `crm:find_company` call when the
+user gave a name:
+
+```
+crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
+```
+
+- `pluginV2` is `true`: follow Step 1 and the rest of this file.
+- `pluginV2` is `false`, the tool does not exist, or the call fails: read
+  `${CLAUDE_PLUGIN_ROOT}/skills/get-angles/references/v1.md` (this skill's own `references/`;
+  do not search for it) and follow its steps instead of this file's. Do not tell the user about
+  this check.
+  This plugin's root is `${CLAUDE_PLUGIN_ROOT}`: wherever `references/v1.md` writes
+  `<plugin_root>`, write this path out in full.
+  The tool is read-only, so `crm_read_tool` must accept it; a refusal counts as a failed call.
+
+Call it once per request. Do not retry it.
 
 ## Step 1 — Get the domain
 
