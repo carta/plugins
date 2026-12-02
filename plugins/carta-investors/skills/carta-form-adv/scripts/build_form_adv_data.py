@@ -11,13 +11,18 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py funds --dir DIR
-    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE]
+    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD]
 
 `funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
 outside the US (Carta does not hold fund domicile where Query 1 can read it, so the user confirms it).
 `--outside-us` takes the user's answer: `suggested`, `none`, `all`, or the fund numbers `funds` printed
 (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
 carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.
+
+`--gross-method` takes how the firm files each fund's Schedule D §7.B.(1) Q11 gross asset value:
+`gross_plus_uncalled` (gross assets plus uncalled commitments, the default) or `gross_only`. It is
+written to the data file as `gross_method`; both files headline that value and show the other beside it.
+Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever is chosen.
 
 `clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `form_adv_data.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
@@ -46,6 +51,9 @@ QUERIES = (1, 2, 3, 4, 6)
 # 5.D, so an ERA run saves Queries 1 and 2 alone. `adviser_type` is written to the data file either way.
 ADVISER_TYPES = ("registered", "era")
 ERA_QUERIES = (1, 2)
+# How a fund's Q11 gross asset value is figured; a data file without `gross_method` is the default.
+GROSS_METHODS = ("gross_plus_uncalled", "gross_only")
+DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
 # The skill's Error Handling keys on "run clear" in this instruction.
 _RESTART = "run clear, then run every query again from Query 1"
@@ -417,6 +425,7 @@ def build(args: argparse.Namespace) -> int:
         data["lp_nav_by_currency"] = loaded[4]
         data["lp_detail"] = loaded[6]
     data["adviser_type"] = args.adviser_type
+    data["gross_method"] = args.gross_method
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
     with open(out, "w", encoding="utf-8") as fh:
@@ -471,6 +480,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
             p.add_argument("--out", help="default: DIR/%s" % DEFAULT_NAME_FILE)
+            p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
+                           help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
     return parser
 

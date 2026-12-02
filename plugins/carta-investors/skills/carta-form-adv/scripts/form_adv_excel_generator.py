@@ -17,7 +17,7 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
-from build_form_adv_data import DOMICILE_USER
+from build_form_adv_data import DOMICILE_USER, GROSS_METHODS
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
@@ -107,6 +107,50 @@ GP_SHARE_NOTE = ("Q14 asks for the share owned by the adviser and its related pe
 def is_era(data):
     """True when the data file says the firm is an exempt reporting adviser."""
     return str((data or {}).get("adviser_type") or "").strip().lower() == "era"
+
+# Schedule D §7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
+# default, the SEC's reading of private fund value for RAUM) or gross assets only. The data file's `gross_method`
+# is one of the build script's GROSS_METHODS; absent or anything else is the default. The method values come from
+# build_form_adv_data.py; the HTML template repeats them and the wording below, and a test keeps both in step.
+GROSS_PLUS_UNCALLED, GROSS_ONLY = GROSS_METHODS
+Q11_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + uncalled (unfunded) commitments", GROSS_ONLY: "Gross assets only"}
+Q11_TITLE = "Gross asset value (Q11)"
+RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
+UNCALLED_UNKNOWN_NOTE = "Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown."
+
+
+def gross_method(data):
+    """`gross_only` when the data file says so; every other value, or none, is gross plus uncalled."""
+    value = str((data or {}).get("gross_method") or "").strip().lower()
+    return GROSS_ONLY if value == GROSS_ONLY else GROSS_PLUS_UNCALLED
+
+
+def q11_figures(fund):
+    """One fund's two Q11 candidates in its own currency: `gross_only`, and `gross_plus_uncalled`, which is
+    None (shown as a dash) when gross assets or uncalled commitments are unknown. A real 0 is a figure."""
+    gross = to_number(fund.get("total_gross_assets"))
+    uncalled = to_number(fund.get("unfunded_commitments"))
+    both = gross is not None and uncalled is not None
+    return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
+
+
+def q11_columns(method):
+    """(headline method, other method): the chosen one first, the alternative beside it."""
+    other = GROSS_ONLY if method == GROSS_PLUS_UNCALLED else GROSS_PLUS_UNCALLED
+    return method, other
+
+
+def q11_header(method, alternative=False):
+    return f"{Q11_TITLE}: {Q11_LABELS[method]}" + (" (alternative)" if alternative else "")
+
+
+def q11_note(fund):
+    """The caveat for a fund whose gross + uncalled figure is unknown but whose gross assets are known."""
+    figures = q11_figures(fund)
+    if figures[GROSS_PLUS_UNCALLED] is None and figures[GROSS_ONLY] is not None:
+        return UNCALLED_UNKNOWN_NOTE
+    return ""
+
 
 # Funds with no NAV for the reporting date: a registered adviser still counts them as Item 5.F accounts and
 # Item 5.D clients; an ERA still needs a Schedule D 7.B.(1) section for each. The HTML template's noNavNote
@@ -456,7 +500,7 @@ def _nav_rows(lp_nav_by_currency):
     return rows
 
 
-def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency):
+def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED):
     ws = wb.create_sheet("Firm Overview")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
 
@@ -498,6 +542,8 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
                 ws.cell(row=row, column=4, value=note).font = ITALIC
             row += 1
         row += 1
+
+    row = build_q11_table(ws, row, funds, method)
 
     # Item 5.D
     sect(ws, row, "Item 5.D — Client Types", 4); row += 1
@@ -620,37 +666,65 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
 
-def build_era_firm_overview(wb, rollups, funds, demos):
+def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLED):
     """Firm Overview for an exempt reporting adviser: no Item 5 content, one Schedule D 7.B.(1) row per fund."""
     ws = wb.create_sheet("Firm Overview")
-    hdr(ws, 1, [""], col_widths=[42, 26, 22, 26, 22])
+    hdr(ws, 1, [""], col_widths=[42, 26, 26, 22, 26, 22])
     row = 1
-    sect(ws, row, ERA_BANNER, 5); row += 2
+    sect(ws, row, ERA_BANNER, 6); row += 2
 
     no_nav = no_nav_note(funds, era=True)
     if no_nav:
-        warn_banner(ws, row, no_nav, 5)
+        warn_banner(ws, row, no_nav, 6)
         row += 2
     if len(rollups) > 1:
-        warn_banner(ws, row, MIXED_CURRENCY_NOTE, 5)
+        warn_banner(ws, row, MIXED_CURRENCY_NOTE, 6)
         row += 2
 
-    sect(ws, row, "Schedule D §7.B.(1) — per private fund", 5); row += 1
-    hdr(ws, row, ["Fund", "Q11 Gross asset value", "Q13 Beneficial owners",
+    headline, other = q11_columns(method)
+    sect(ws, row, "Schedule D §7.B.(1) — per private fund", 6); row += 1
+    hdr(ws, row, ["Fund", q11_header(headline), q11_header(other, True), "Q13 Beneficial owners",
                   "Q14 % owned by the adviser (GP share of commitments)", "Q16 % non-US (LP NAV)"]); row += 1
     for f in funds:
         d = demos.get(f.get("fund_uuid"), {}) if f.get("fund_uuid") else {}
+        cur = norm_currency(f.get("reporting_currency"))
+        figures = q11_figures(f)
         ws.cell(row=row, column=1, value=f.get("fund_name", "—")).font = BOLD
-        carta_money(ws, row, 2, f.get("total_gross_assets"), norm_currency(f.get("reporting_currency")))
-        carta_count(ws, row, 3, f.get("total_beneficial_owners"))
-        carta_pct(ws, row, 4, d.get("pct_gp_commitment"))
-        carta_pct(ws, row, 5, d.get("pct_non_us_lp_nav"))
+        carta_money(ws, row, 2, figures[headline], cur)
+        carta_money(ws, row, 3, figures[other], cur)
+        carta_count(ws, row, 4, f.get("total_beneficial_owners"))
+        carta_pct(ws, row, 5, d.get("pct_gp_commitment"))
+        carta_pct(ws, row, 6, d.get("pct_non_us_lp_nav"))
         row += 1
     row += 1
+    unknown = sum(1 for f in funds if q11_note(f))
+    if unknown:
+        ws.cell(row=row, column=1, value="⚠ " + UNCALLED_UNKNOWN_NOTE + f" ({unknown} of {len(funds)} funds)").font = ITALIC
+        row += 1
     ws.cell(row=row, column=1, value="⚠ " + GP_SHARE_NOTE).font = ITALIC
     row += 1
     ws.cell(row=row, column=1,
         value="⚠ Q16 excludes investors with no country on file from the share; Q13 counts partner records per fund.").font = ITALIC
+
+
+def build_q11_table(wb_sheet, row, funds, method):
+    """Registered adviser: the Q11 gross asset value of each fund, headline method first, the other beside it.
+    Each amount is in its own fund's currency and nothing is added across funds."""
+    ws = wb_sheet
+    headline, other = q11_columns(method)
+    sect(ws, row, "Schedule D §7.B.(1) Q11 — " + Q11_TITLE + " per fund", 4); row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+    ws.cell(row=row, column=1, value=RAUM_UNCHANGED_NOTE).font = ITALIC; row += 1
+    hdr(ws, row, ["Fund", q11_header(headline), q11_header(other, True), "Notes"]); row += 1
+    for f in funds:
+        cur = norm_currency(f.get("reporting_currency"))
+        figures = q11_figures(f)
+        ws.cell(row=row, column=1, value=f.get("fund_name", "—")).font = BOLD
+        carta_money(ws, row, 2, figures[headline], cur)
+        carta_money(ws, row, 3, figures[other], cur)
+        ws.cell(row=row, column=4, value=" ".join(x for x in (currency_label(cur), q11_note(f)) if x)).font = ITALIC
+        row += 1
+    return row + 1
 
 
 def domicile_cell(f):
@@ -662,7 +736,7 @@ def domicile_cell(f):
     return answer if f.get("domicile_source") == DOMICILE_USER else answer + DOMICILE_SUGGESTED_MARK
 
 
-def build_per_fund_detail(wb, funds, demos=None, era=False):
+def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UNCALLED):
     ws = wb.create_sheet("Per-Fund Detail")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 22, 22])
 
@@ -702,22 +776,31 @@ def build_per_fund_detail(wb, funds, demos=None, era=False):
         # Balance sheet
         sect(ws, row, "Balance Sheet" if era else "Balance Sheet & Regulatory AUM", 5); row += 1
         hdr(ws, row, ["Field", "Amount", "", "", ""]); row += 1
+        headline, other = q11_columns(method)
+        figures = q11_figures(f)
         for label, key in [
             ("Fair market value (cost + unrealized G/L)",  "fair_market_value"),
             ("Cash",                                        "cash"),
             ("Other assets",                                "other_assets"),
-            ("Total gross assets (Q11)" if era else "Total gross assets", "total_gross_assets"),
+            ("Total gross assets",                          "total_gross_assets"),
             ("Total borrowings outstanding",                "total_borrowings_outstanding"),
-            *([] if era else [
-                ("Unfunded commitments",                    "unfunded_commitments"),
-                ("Regulatory AUM (gross assets + unfunded)", "regulatory_aum"),
-            ]),
+            ("Unfunded commitments",                    "unfunded_commitments"),
+            *([] if era else [("Regulatory AUM (gross assets + unfunded)", "regulatory_aum")]),
             ("Net asset value (NAV)",                       "net_asset_value"),
             ("LP NAV",                                      "lp_nav"),
             ("GP NAV",                                      "gp_nav"),
         ]:
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, f.get(key), cur); row += 1
+        for label, value in ((q11_header(headline), figures[headline]),
+                             (q11_header(other, True), figures[other])):
+            ws.cell(row=row, column=1, value=label).font = BOLD
+            carta_money(ws, row, 2, value, cur); row += 1
+        note = q11_note(f)
+        if note:
+            ws.cell(row=row, column=1, value="⚠ " + note).font = ITALIC; row += 1
+        if not era:
+            ws.cell(row=row, column=1, value="⚠ " + RAUM_UNCHANGED_NOTE).font = ITALIC; row += 1
 
         # Investor counts
         sect(ws, row, "Beneficial Owners (Q.13)", 5); row += 1
@@ -992,6 +1075,7 @@ def main():
     firm_name        = data.get("firm_name", "Firm")
     reporting_date   = data.get("reporting_date", "")
     era              = is_era(data)
+    method           = gross_method(data)
     funds            = sort_funds_by_amount(data.get("funds", []),
                                          "total_gross_assets" if era else "regulatory_aum")
     demos            = data.get("investor_demographics", {})
@@ -1012,10 +1096,10 @@ def main():
     has_investor_list = isinstance(lp_detail, list) and not era
     build_legend(wb, firm_name, reporting_date, has_investor_list, era)
     if era:
-        build_era_firm_overview(wb, rollups, funds, demos)
+        build_era_firm_overview(wb, rollups, funds, demos, method)
     else:
-        build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency)
-    build_per_fund_detail(wb, funds, demos, era)
+        build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method)
+    build_per_fund_detail(wb, funds, demos, era, method)
     build_investor_demographics(wb, funds, demos)
     if has_investor_list:
         build_investor_list(wb, lp_detail)

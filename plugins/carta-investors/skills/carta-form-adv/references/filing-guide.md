@@ -40,14 +40,16 @@ Never edit a saved file to get past a check, and never build from a result that 
 **Build.** After every query you ran passes `check`:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method>
 ```
 
 `--adviser-type` is the `<adviser_type>` SKILL.md Step 3 recorded: `registered` or `era`. It defaults to `registered`. With `era` the script needs only Queries 1 and 2 and leaves out `firm_aggregates`, `lp_nav_by_currency` and `lp_detail`.
 
+`--gross-method` is the `<gross_method>` SKILL.md Step 3 recorded: `gross_plus_uncalled` or `gross_only`. It defaults to `gross_plus_uncalled`, and a data file without `gross_method` is read as that too. Both files headline each fund's Q11 gross asset value by that method and show the other beside it; Item 5.F.(2) regulatory AUM is gross assets + unfunded commitments either way.
+
 `<answer>` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out for `era` (no domicile question is asked), and for `registered` only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
 
-If `build` exits 2 naming `--outside-us`, the answer did not map to fund numbers: turn it into numbers from the `funds` list (expand ranges) or ask again within Step 3's two asks; if it still does not map, build without `--outside-us`.
+If `build` exits 2 naming `--outside-us`, the answer did not map to fund numbers: turn it into numbers from the `funds` list (expand ranges) or ask the domicile question again once (SKILL.md Step 3); if it still does not map, build without `--outside-us`.
 
 It writes `<DATA_DIR>/form_adv_data.json` and prints its path and how many rows each block holds. Add `--q6 <file> <file>` (and so on for any query) to name the files of a query yourself, pages in order, when a reply saved a file for you. The script lowercases every column name and joins the pages. Query 1 must return rows. Queries 2, 3, 4 and 6 may be empty, because a firm can have no investors or no LP with NAV at that date: the script then writes the block as `{}` (Queries 2 and 3) or `[]` (Queries 4 and 6), and you never add it yourself. Query 3 never returns more than one row. It refuses to write the file while any result is incomplete or unreadable.
 
@@ -62,11 +64,12 @@ The data file has these keys. The script fills them from the queries; you do not
   "firm_aggregates": "<the one row of Query 3>",
   "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
   "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ],
-  "adviser_type": "registered | era"
+  "adviser_type": "registered | era",
+  "gross_method": "gross_plus_uncalled | gross_only"
 }
 ```
 
-`adviser_type` is `registered` or `era` (an exempt reporting adviser, who does not complete Item 5). A file without it is read as `registered`. For `era` the guide and the Excel file drop the Item 5 content (regulatory AUM, 5.D, 5.F, 5.F.(3), asset composition) and show Schedule D §7.B.(1) per fund with Q11 (`total_gross_assets`), Q13 (`total_beneficial_owners`), Q14 (`pct_gp_commitment` from Query 2, a dash when absent) and Q16 (`pct_non_us_lp_nav`); the three keys an ERA run does not fill are absent and are not read.
+`adviser_type` is `registered` or `era` (an exempt reporting adviser, who does not complete Item 5). A file without it is read as `registered`. For `era` the guide and the Excel file drop the Item 5 content (regulatory AUM, 5.D, 5.F, 5.F.(3), asset composition) and show Schedule D §7.B.(1) per fund with Q11 (by `gross_method`: `total_gross_assets` + `unfunded_commitments` by default, or `total_gross_assets` alone, with the other beside it), Q13 (`total_beneficial_owners`), Q14 (`pct_gp_commitment` from Query 2, a dash when absent) and Q16 (`pct_non_us_lp_nav`); the three keys an ERA run does not fill are absent and are not read.
 
 An empty block means the query found no rows; in a registered file only an absent key means the block is missing, and only then do the files warn (an ERA file leaves all three keys out and neither output warns). The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 

@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.77.0</carta-plugin>
+<carta-plugin>carta-investors:7.78.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -141,6 +141,13 @@ If at least one fund has data, carry on. A fund with none shows `—` in both fi
 - Options: "Registered investment adviser", "Exempt reporting adviser (ERA)", "Not sure".
 
 Record the answer as `<adviser_type>`: `registered` for the first option, `era` for the second. For "Not sure", use `registered` and say, in the Step 5 message, that the Item 5 figures apply only to registered advisers and ask the user to check last year's Form ADV cover page; if they are an ERA, run the skill again. Never guess from the fund list or the firm name.
+
+**Q11 gross asset value method — ask once.** Schedule D §7.B.(1) Q11 is filed two ways, so ask with `AskUserQuestion`, here in the main conversation, unless the user has already said which they use:
+
+- Question: "Which did you use last year for each fund's gross asset value: gross assets plus uncalled (unfunded) commitments (default), or gross assets only? If you don't know, we use gross plus uncalled commitments."
+- Options: "Gross assets plus uncalled (unfunded) commitments (default)", "Gross assets only", "Not sure".
+
+Record the answer as `<gross_method>`: `gross_only` for the second option, `gross_plus_uncalled` for the first and for "Not sure" or no answer. It goes to the build as `--gross-method`. Both files headline each fund's Q11 by this method and show the other beside it, per currency and never added across currencies; a fund with no uncalled-commitments figure shows a dash for gross plus uncalled and its gross assets. Item 5.F.(2) regulatory AUM stays gross assets + unfunded commitments whichever is chosen.
 
 Then run the rest, in order:
 

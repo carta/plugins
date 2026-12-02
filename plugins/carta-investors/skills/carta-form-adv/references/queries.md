@@ -27,6 +27,7 @@
 | Other Liabilities | JOURNAL_ENTRIES | account_type 2100–2999 (negated) | Surfaced for review; not part of borrowings |
 | Unfunded Commitments | MONTHLY_NAV_CALCULATIONS | GREATEST(commitment − contributions, 0) | Regulatory AUM addback |
 | Regulatory AUM | Computed | Gross Assets + Unfunded Commitments | Item 5.D, 5.F |
+| Gross asset value (Q11) | Computed by the generators, not in Query 1 | Gross Assets + Unfunded Commitments (`gross_plus_uncalled`, the default) or Gross Assets alone (`gross_only`); no figure for the first when Unfunded Commitments is NULL | Sched D §7.B.(1) Q11 |
 | Net Asset Value | MONTHLY_NAV_CALCULATIONS | ending_total_nav | Sched D §7.B.(1): NAV; Form PF |
 | # Beneficial Owners (per fund) | PARTNER_MONTHLY_NAV_CALCULATIONS | distinct partner_id at month_end_date | Sched D §7.B.(1) Q.13 |
 | # LP records (firm) | Query 3 firm_aggregates | distinct partner_id across funds; an investor in several funds usually has a different partner_id in each, so this is an upper bound on distinct investors | Item 5.D, 5.F.(3) — firm-level LP count |
