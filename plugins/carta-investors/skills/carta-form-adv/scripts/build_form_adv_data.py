@@ -2,16 +2,16 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Build form_adv_data.json from the saved results of Queries 1, 2, 3, 4 and 6.
+"""Build form_adv_data.json from the saved results of Queries 1, 2, 3, 4 and 6 (Queries 1 and 2 for an ERA).
 
 The agent saves each result exactly as the Carta MCP returned it (never retyped) and this
 script does the rest: it parses the rows, refuses a result the server cut short, joins the
 pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py clear --dir DIR
-    build_form_adv_data.py check --dir DIR [--query N ...]
+    build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py funds --dir DIR
-    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--outside-us CHOICE]
+    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE]
 
 `funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
 outside the US (Carta does not hold fund domicile where Query 1 can read it, so the user confirms it).
@@ -42,6 +42,10 @@ import sys
 from typing import Any, Dict, List, Optional, Tuple
 
 QUERIES = (1, 2, 3, 4, 6)
+# An exempt reporting adviser (ERA) completes no Item 5, and Queries 3, 4 and 6 feed only Item 5.F.(3) and
+# 5.D, so an ERA run saves Queries 1 and 2 alone. `adviser_type` is written to the data file either way.
+ADVISER_TYPES = ("registered", "era")
+ERA_QUERIES = (1, 2)
 DEFAULT_NAME_FILE = "form_adv_data.json"
 # The skill's Error Handling keys on "run clear" in this instruction.
 _RESTART = "run clear, then run every query again from Query 1"
@@ -389,9 +393,11 @@ def list_funds(args: argparse.Namespace) -> int:
 
 
 def build(args: argparse.Namespace) -> int:
-    loaded = _load_all(args, QUERIES)
+    era = args.adviser_type == "era"
+    loaded = _load_all(args, ERA_QUERIES if era else QUERIES)
     funds = loaded[1]
-    apply_domicile(funds, args.outside_us)
+    if not era:  # an ERA files no Item 5.F.(3), the only user of domicile
+        apply_domicile(funds, args.outside_us)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")
@@ -405,17 +411,22 @@ def build(args: argparse.Namespace) -> int:
         "reporting_date": args.reporting_date,
         "funds": funds,
         "investor_demographics": demographics,
-        "firm_aggregates": loaded[3][0] if loaded[3] else {},
-        "lp_nav_by_currency": loaded[4],
-        "lp_detail": loaded[6],
-    }
+    }  # type: Dict[str, Any]
+    if not era:
+        data["firm_aggregates"] = loaded[3][0] if loaded[3] else {}
+        data["lp_nav_by_currency"] = loaded[4]
+        data["lp_detail"] = loaded[6]
+    data["adviser_type"] = args.adviser_type
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
-    print("funds=%d investor_demographics=%d lp_nav_by_currency=%d lp_detail=%d"
-          % (len(funds), len(demographics), len(loaded[4]), len(loaded[6])))
+    if era:
+        print("adviser_type=era funds=%d investor_demographics=%d" % (len(funds), len(demographics)))
+    else:
+        print("funds=%d investor_demographics=%d lp_nav_by_currency=%d lp_detail=%d"
+              % (len(funds), len(demographics), len(loaded[4]), len(loaded[6])))
     return 0
 
 
@@ -432,7 +443,7 @@ def clear(args: argparse.Namespace) -> int:
 
 
 def check(args: argparse.Namespace) -> int:
-    wanted = args.query or QUERIES
+    wanted = args.query or (ERA_QUERIES if args.adviser_type == "era" else QUERIES)
     loaded = _load_all(args, wanted)
     for n in wanted:
         print("q%d: complete, %d rows" % (n, len(loaded[n])))
@@ -452,6 +463,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
         if name == "funds":
             continue
+        p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
+                       help="era: an exempt reporting adviser, whose run needs only Queries 1 and 2")
         if name == "check":
             p.add_argument("--query", type=int, action="append", choices=QUERIES)
         else:

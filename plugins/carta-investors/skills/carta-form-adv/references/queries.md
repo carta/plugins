@@ -53,7 +53,7 @@ Every query reads `Fund` and `SPV` entities from `FUND_ADMIN.FUNDS`, and they fa
 
 An entity flagged as onboarding (`is_onboarding = TRUE`) is in none of the groups and is never listed.
 
-`vintage_date` is the formation date shown as "Formation date" in the outputs. A fund with no `vintage_date` is kept, because Carta cannot say it was formed after the reporting date, and its formation date shows as `—`. The skill names every such fund to the user, with or without data, says it is counted in the filing (its Schedule D section, one Item 5.F account and one Item 5.D client), and leaves the decision to them: Form ADV asks for each private fund the firm advises, with no exception for a fund that has no investment activity. Keep the predicate identical across Queries 1–4 so they describe the same set of funds.
+`vintage_date` is the formation date shown as "Formation date" in the outputs. A fund with no `vintage_date` is kept, because Carta cannot say it was formed after the reporting date, and its formation date shows as `—`. The skill names every such fund to the user, with or without data, says it is counted in the filing, and leaves the decision to them: Form ADV asks for each private fund the firm advises, with no exception for a fund that has no investment activity. For a registered adviser, the fund is counted as its Schedule D section, one Item 5.F account and one Item 5.D client; an ERA does not file Item 5, so the fund counts only as its Schedule D section. Keep the predicate identical across Queries 1–4 so they describe the same set of funds.
 
 **The user is told about every row Query 5 returns.** The skill names each one when it delivers the filing. `vintage_date` is the GL vintage date, which can be later than the fund's legal formation, so a fund left out for its date may belong in the filing. If one belongs in the filing, its vintage date in Carta must be corrected and the filing run again.
 
@@ -698,7 +698,7 @@ ORDER BY reporting_currency
 
 ### Query 5 — Funds Not Placed (Formed After the Reporting Date, or Onboarding Status Empty)
 
-Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`. Run after Query 4. It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
+Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`. Run it after Query 2, for either adviser type (SKILL.md Step 3). It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
 
 - `formed_after_reporting_date`: `is_onboarding` is `FALSE` and `vintage_date` is after the reporting date, the date test reversed from Queries 1–4.
 - `onboarding_status_unknown`: `is_onboarding` is empty (`NULL`), whatever the `vintage_date`. Queries 1–4 test `is_onboarding = FALSE`, which a `NULL` never meets, so they skip these entities. They are often wholly-owned subsidiary vehicles that roll up into a parent fund, so they may not belong on the filing; the user decides.

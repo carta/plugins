@@ -1,6 +1,6 @@
 # Form ADV — Interactive Filing Guide
 
-After running Query 1, Query 2, Query 3, Query 4, **and Query 6**, saving each result, and once SKILL.md's no-ledger-data gate has passed and the user has said which funds are organized outside the US, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
+After running Query 1, Query 2, Query 3, Query 4, **and Query 6** (Queries 1 and 2 only when the adviser type is `era`), saving each result, and once SKILL.md's no-ledger-data gate has passed and, for a registered adviser, the user has said which funds are organized outside the US, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
 
 Tell the user once at the start: *"Building your Form ADV interactive filing guide and Excel reference..."*
 
@@ -17,7 +17,7 @@ Write `<WORKDIR>` literally into the commands below (for the first case, `$HOME/
 
 A hand-copied row is a wrong row waiting to happen, and a result over about 200 KiB comes back cut short with only a header line saying so. So no row passes through your hands: you save each result exactly as the tool returned it and `build_form_adv_data.py` turns the saved files into the data file. `<DATA_DIR>` is `~/.cache/carta-form-adv/<reporting_date>`, one folder per reporting date so a prior-year run never mixes with this one. `SKILL.md` Step 3 empties it once, before Query 1, with `clear`.
 
-**Save, one query at a time.** The SQL has no `LIMIT` or `OFFSET`; paging is the tool's `limit` and `offset` arguments. Call each query with `"limit": 10000` and `"format": "ndjson"`, then save the result of Queries 1, 2, 3, 4 and 6 (Query 5 is read from the reply, not saved):
+**Save, one query at a time.** The SQL has no `LIMIT` or `OFFSET`; paging is the tool's `limit` and `offset` arguments. Call each query with `"limit": 10000` and `"format": "ndjson"`, then save the result of Queries 1, 2, 3, 4 and 6 for a registered adviser, or only Queries 1 and 2 for an ERA (Query 5 is read from the reply, not saved):
 
 - The reply names a file it saved (a large result): use that file as it is. Pass it to the script with `--q1` … `--q6` below. Do not copy it.
 - The reply came back inline: `Write` it, exactly as returned, to `<DATA_DIR>/q1.json` (`q2.json`, `q3.json`, `q4.json`, `q6.json` for the others). Do not retype, shorten, reorder or reformat a row, and do not add a column to the SQL to force a saved file.
@@ -37,13 +37,15 @@ uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.p
 
 Never edit a saved file to get past a check, and never build from a result that `check` refused.
 
-**Build.** After all five results pass `check`:
+**Build.** After every query you ran passes `check`:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --outside-us <answer>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer>
 ```
 
-`<answer>` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
+`--adviser-type` is the `<adviser_type>` SKILL.md Step 3 recorded: `registered` or `era`. It defaults to `registered`. With `era` the script needs only Queries 1 and 2 and leaves out `firm_aggregates`, `lp_nav_by_currency` and `lp_detail`.
+
+`<answer>` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out for `era` (no domicile question is asked), and for `registered` only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
 
 If `build` exits 2 naming `--outside-us`, the answer did not map to fund numbers: turn it into numbers from the `funds` list (expand ranges) or ask again within Step 3's two asks; if it still does not map, build without `--outside-us`.
 
@@ -59,11 +61,14 @@ The data file has these keys. The script fills them from the queries; you do not
   "investor_demographics": { "<fund_uuid>": "<the Query 2 row for that fund>" },
   "firm_aggregates": "<the one row of Query 3>",
   "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
-  "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ]
+  "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ],
+  "adviser_type": "registered | era"
 }
 ```
 
-An empty block means the query found no rows; only an absent key means the block is missing, and only then do the files warn. The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
+`adviser_type` is `registered` or `era` (an exempt reporting adviser, who does not complete Item 5). A file without it is read as `registered`. For `era` the guide and the Excel file drop the Item 5 content (regulatory AUM, 5.D, 5.F, 5.F.(3), asset composition) and show Schedule D §7.B.(1) per fund with Q11 (`total_gross_assets`), Q13 (`total_beneficial_owners`), Q14 (`pct_gp_commitment` from Query 2, a dash when absent) and Q16 (`pct_non_us_lp_nav`); the three keys an ERA run does not fill are absent and are not read.
+
+An empty block means the query found no rows; in a registered file only an absent key means the block is missing, and only then do the files warn (an ERA file leaves all three keys out and neither output warns). The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 
 > **Fund domicile (Item 5.F.(3) and 5.C.(2)).** Both files start Item 5.F.(3) from "RAUM of funds organized outside the US": each fund's `regulatory_aum` where `organized_outside_us` is true, added within one reporting currency and never across currencies. Item 5.C.(2) is the funds organized outside the US out of all funds. `domicile_source` is `user` when the filer confirmed the fund and `hint` when it is only the suggestion; both files warn about every `hint` fund. A fund with no `organized_outside_us` shows `—` for both figures. Carta does not mark feeders or funds that hold other funds of the same firm, so both files say the figure may count some assets twice. The investor look-through below it (Query 4) is labelled "Investor look-through (Q16-style estimate)", the Schedule D Question 16 view per fund.
 
@@ -78,7 +83,7 @@ An empty block means the query found no rows; only an absent key means the block
 
 > **Fund type (Schedule D §7.B.(1) Q10).** `fund_type_classification` comes from Carta's strategy code, which is only a hint, so tell the filer to confirm Q10 themselves. A fund with no NAV and no journal entries has a null label and shows a dash in the guide and the Excel file.
 
-> **Why `firm_aggregates` is required:** The generators read firm-level LP record counts (Items 5.D, 5.F.(3)) directly from this block. Without the key, both generators fall back to summing per-fund counts, which double-counts any LP committed to multiple funds. An empty `{}` (Query 3 returned no rows) is not missing: the counts are 0. If the `firm_aggregates` key is absent, both files emit a visible "⚠ Counts may be inflated (LPs committed to multiple funds are double-counted)" banner.
+> **Why `firm_aggregates` is required in a registered file:** The generators read firm-level LP record counts (Items 5.D, 5.F.(3)) directly from this block. Without the key, both generators fall back to summing per-fund counts, which double-counts any LP committed to multiple funds. An empty `{}` (Query 3 returned no rows) is not missing: the counts are 0. In a registered file, if the `firm_aggregates` key is absent, both files emit a visible "⚠ Counts may be inflated (LPs committed to multiple funds are double-counted)" banner.
 
 ### Step 3 — Generate the filing guide
 
