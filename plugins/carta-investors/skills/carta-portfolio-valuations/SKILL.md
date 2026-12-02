@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.83.0</carta-plugin>
+<carta-plugin>carta-investors:7.83.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -472,12 +472,12 @@ Using a wrong name returns a validation error.
 
 `get:configuration` is a heavy read: it checks waterfall access for
 every corporation, Niagara eligibility and the SOI posting setup. Call
-it in exactly two flows, once per valuation:
+it in exactly three flows:
 
 - **Allocation Gate 0** (`references/dive-in/allocation.md`), when the
-  user has asked to allocate. A bulk run makes the same check once per
-  company whose confirmed plan names an allocation method
-  (`references/bulk/bulk-runner.md`, **Allocation method**).
+  user has asked to allocate, once per valuation. A bulk run makes the
+  same check once per company whose confirmed plan names an allocation
+  method (`references/bulk/bulk-runner.md`, **Allocation method**).
 - **Step 0 of a Post to SOI** (`references/dive-in/post-to-soi.md`),
   when the user has asked to post this valuation to the SOI. The one response answers whether posting
   through Carta is on for the user (`soiPostingThroughMcpEnabled`),
@@ -487,8 +487,17 @@ it in exactly two flows, once per valuation:
   Admin checks again when it publishes, which covers a read gone
   stale. The one exception is a 404 from Fund Admin later in the post,
   which reads it once more (`post-to-soi.md` **Read the setup again**).
+- **The allocation-complete offer** (Step 2.5d), once each time it
+  shows the offer, when it decides whether to offer the post. Gate 0's read
+  can't answer it: Carta reports `NOT_ALLOCATED` ahead of most reasons,
+  `DRAFT` and `ANOTHER_VERSION_LIVE` among them, so a read taken before
+  the allocation hides what blocks the post after it. A yes to the offer starts the post with this response
+  as its Step 0 read, not with a second call. When the request in hand
+  is a post, the offer makes no call: the post's Step 0 makes the one
+  read.
 
-Never call it anywhere else: not for a recap, a question or the
+Never call it anywhere else: not for the recap itself (the Step 2.5d
+notice that follows a recap is the third flow above), a question or the
 checklist, not ahead of time on the chance the user allocates or posts,
 and not as a background probe.
 
@@ -681,7 +690,7 @@ change a valuation there without telling you, so a status you read earlier
 may be stale:
 
 - Before any status-dependent step — finalize, delete, offering
-  **Finalize** in a menu, the Step 2.5d download notice, Fund Holdings Step
+  **Finalize** in a menu, the Step 2.5d allocation-complete notice, Fund Holdings Step
   F2 — read the status from a fresh `get:valuation`, never from context.
 - When the user says they changed something on the page ("I finalized it on
   the page", "I moved it back to draft"), re-read the valuation and
@@ -1170,6 +1179,9 @@ No link in the recap (**No dashboard links**). Keep it to these lines; omit one 
 genuinely doesn't apply.
 
 Follow the recap with the **valuation summary checklist** (Step 2.5c).
+When its **Run allocation** item is `[x]`, follow it with Step 2.5d in
+the same response: Step 2.5d says whether its notice shows and whether
+it reads `get:configuration`.
 
 ### Step 2.5b: Route the user's request (no wizard)
 
@@ -1312,7 +1324,13 @@ Next steps:
 - **Next steps:** lists, in this order:
   1. one **method item** per selected methodology, in the API's order (see
      below);
-  2. **Run allocation**, last, for every methodology.
+  2. **Run allocation**, for every methodology;
+  3. **Post to SOI**, last, only once Step 2.5d has offered the post or a
+     post of it has passed `references/dive-in/post-to-soi.md` Step 0 in
+     this session. `[x]` once a post of it succeeded in this session after
+     its last allocation run (`references/dive-in/post-to-soi.md` **After
+     the post**). It comes from that flow's read: never call
+     `get:configuration` to render it.
 
   `[x]` when done, `[ ]` when not. The section always shows, because every
   methodology has at least a method item and Run allocation.
@@ -1358,27 +1376,66 @@ Next steps:
   global interrupt such as Fund Holdings hands control back to this
   valuation afterwards, so the checklist picks back up.
 
-### Step 2.5d: Allocation complete: offer the review download
+### Step 2.5d: Allocation complete: offer the review download and the post
 
-When the checklist's **Run allocation** step is `[x]` on a **DRAFT** valuation,
-tell the user they can download the valuation for review before
-finalizing. Put it directly under the checklist:
+When the checklist's **Run allocation** step is `[x]` on a **DRAFT** or
+**IN_REVIEW** valuation, tell the user they can download the valuation
+for review, and offer to post it to the SOI, the step that usually comes
+next. Put it directly under the checklist:
 
 > ✅ Allocation is complete. Before you finalize, you can download this valuation for review: on this valuation's page in Carta's valuations dashboard, choose **Actions → Export PDF** (or **Export Excel**).
 
-No link.
+No link. Then the post line, from one `get:configuration` call (§ When
+to call `get:configuration`). The notice always makes this call, unless
+a skip below applies: it is the read the post line needs, not a probe
+ahead of time. Make it even when another read in the response failed:
+the post line depends on this response alone. Take the first row that
+matches:
 
-- **Once per valuation per session.** Show it the first time the item is
-  `[x]`: right after an allocation run (`references/dive-in/allocation.md`
-  Step 9 / N6), or on entering a draft whose allocation is already complete.
-  Don't repeat it on every later checklist render.
-- **Skip it for a FINAL valuation.** Its report was already rendered when
-  it was finalized.
-- **The download happens in Carta.** This skill has no command that exports
-  a draft (the report is only rendered on finalize). So never say "I'll
-  download it" or offer to fetch the file. Point at the Actions menu.
-- The Actions menu is on the valuation's page.
-- Keep **Finalize** as a later, separate step the user asks for.
+| The response says | Add |
+|---|---|
+| `soiPostBlockedReason` is neither null nor `DRAFT` | Nothing about posting. Explain why only if the user asks, in `references/dive-in/post-to-soi.md` Step 0's words for that reason. |
+| `soiPostingThroughMcpEnabled` is not `true`, or `firmUuid` or `corporationUuid` is null | "To post it to the SOI, use **Post to SOI** on the valuation's page in Carta." |
+| anything else | The offer below, and **Post to SOI** in the checklist's **Next steps**. |
+
+The offer:
+
+> **Post it to the SOI?** Posting doesn't finalize it. You'll see what
+> changes in each fund before anything is posted.
+> 1. **Post to SOI**
+> 2. **Not now**
+
+On a `DRAFT` reason, add "It moves to In review first." after the first
+sentence: posting can't start from Draft. Then end the turn.
+
+- **A yes** starts `references/dive-in/post-to-soi.md` at Step 0. The
+  post asks again before it publishes.
+- **Anything else** changes nothing: no call, no status change, and no
+  second offer for this valuation this session. **Post to SOI** stays
+  `[ ]` in the checklist, and the user can still ask to post.
+- **Once per valuation per session, and again after an allocation run
+  that follows a post.** Show it the first time the item is `[x]`: right
+  after an allocation run (`references/dive-in/allocation.md` Step 9 /
+  N6), or on entering a valuation whose allocation is already complete.
+  Don't repeat it on every later checklist render. Each showing makes its
+  own fresh `get:configuration` read: the read from before the post can't
+  be reused.
+- **Skip the post line and its call when the request in hand is a post**
+  (`references/dive-in/post-to-soi.md`): its Step 0 makes the one read.
+  Show only the download notice, and don't end the turn.
+- **On entering, skip the post line and its call when the version is
+  already posted**: its candidate in `list:projects` has a
+  `postedToSoiAt`. Right after an allocation run, offer it anyway: the
+  SOI holds the marks from before the run.
+- **Skip all of it for a FINAL or ARCHIVED valuation.** A Final one's
+  report was already rendered when it was finalized; the user asks when
+  they want to post it.
+- **The download happens in Carta.** `create:report` renders the report
+  only for a post, which attaches it; it gives the user no file. So never
+  say "I'll download it" or offer to fetch the file. Point at the Actions
+  menu, which is on the valuation's page.
+- Keep **Finalize** as a later, separate step the user asks for. Posting
+  doesn't finalize, so neither the offer nor a post leads to it.
 
 ---
 

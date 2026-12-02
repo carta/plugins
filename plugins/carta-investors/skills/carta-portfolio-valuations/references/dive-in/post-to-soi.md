@@ -36,6 +36,10 @@ read_tool({"name": "portfolio_valuations__get__configuration",
            "arguments": {"valuation_id": <valuation_id>}})
 ```
 
+When the post starts from a yes to SKILL.md Step 2.5d's offer, that
+offer's response is this read: don't call it again. When the user asked
+for the post outright, Step 2.5d makes no call, so this is the one read.
+
 Hold `firmUuid`, `corporationUuid` and `valuationDate` for the later
 steps. Then take the first row that matches, top to bottom:
 

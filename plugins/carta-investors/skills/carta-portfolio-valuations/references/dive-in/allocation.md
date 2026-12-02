@@ -668,8 +668,9 @@ page.
 ## Step 9: Handoff
 
 Confirm the result and return control — the user drives. If the run
-completed the allocation, show the SKILL.md Step 2.5d review download
-notice (once per valuation).
+completed the allocation, show the SKILL.md Step 2.5d allocation-complete
+notice (Step 2.5d says when it repeats): the review download and, where it can post,
+the offer to post it to the SOI.
 
 ## Niagara allocation path
 
