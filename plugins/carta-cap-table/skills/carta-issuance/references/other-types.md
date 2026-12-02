@@ -10,7 +10,7 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 |---|---|---|---|---|---|---|
 | Account gate | one note block per set, from `note_block_terms`: the one the files or prompt name, else ask which in the chat, each block and `New terms`; with none, or `New terms`, [§ No block yet](#no-block-yet). Its `id` is `note_block_id` on the first save | stop when `option_plans` is empty: the company needs an equity plan in Carta | each row's block, from `warrant_blocks`, saved as its `prefix`: the one the files or prompt name, else an open input; with none, or new terms, [§ No block yet](#no-block-yet) | stop when `option_plans` has no live plan or `document_sets` is empty. The plan the files or prompt name, else the only live one, else ask which in the chat; its `id` is `equity_plan_id` on the first save | the RSU gate | none: the plan is optional. A dilutive row (`from_plan` true) takes the `id` of a plan in `option_plans` as `option_plan` or, with no plan, of a share class in `certificate_share_classes` as `share_class`, never both; a phantom row (`from_plan` false) takes neither. Never send `equity_plan_id` |
-| `company_setup` picks | note block | plan, legend, vesting template, acceleration | warrant block, legend, vesting template | plan, vesting template, acceleration, document set | plan, vesting template, acceleration, document set | plan, share class, vesting template, acceleration |
+| `company_setup` picks | note block | plan, legend, vesting template, acceleration, document set | warrant block, legend, vesting template | plan, vesting template, acceleration, document set | plan, vesting template, acceleration, document set | plan, share class, vesting template, acceleration |
 | Summary adds | the note block, the total principal per currency | price per share and where it comes from, plan room left | each block and its share class, shares added to fully diluted | the plan and its pool room left | the plan, the base price and the pool room left, and what a SAR is, in [engine.md § Voice & defaults](engine.md#voice--defaults)'s sentence | the base value or threshold, and the plan room left for dilutive rows |
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
 | Issue button | **Issue convertibles** | **Issue RSAs** | **Issue warrants** | **Issue RSUs** | **Issue SARs** (**Issue UARs** at an LLC) | **Issue CBUs** |
@@ -24,6 +24,16 @@ An RSA row's `status` is `committed` while the holder has not paid, with no `iss
 common-class rule: one "How the holder paid" question, then only the matching amount. For a US
 company, give the 83(b) note of [certificate-fields.md § Tax notes](certificate-fields.md#tax-notes),
 in *What I drafted* and again after the set issues.
+
+An RSA row's document set is the agreement each holder signs, and Carta generates it from that
+set's template. Carta does not require one, but [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
+step 1 resolves `document_set_id` on every RSA set as though `field_spec` required it, its
+Documents item recommending none. In *What I drafted*, name the set: "Each holder signs <set
+name>." When `document_sets` has `count` 0, or the user says their own agreement is not in
+Carta, save none and say: "These RSAs issue with no agreement. To use your own, add it as an RSA
+document set at \<BASE_URL\>/corporations/\<CORP_ID\>/templates/#js-document-sets, then tell
+me." When they do, read `cap_table:get:document_sets` with `security_type` `rsa` again and save
+the pick.
 
 An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
 drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. An RSU row with
