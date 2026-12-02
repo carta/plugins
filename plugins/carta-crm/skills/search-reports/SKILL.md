@@ -6,18 +6,23 @@ description: >
   [name] report", "show me the [name] report", "open the [name] report", "what reports do we
   have", "list reports", or "/search-reports".
 allowed-tools:
+  - mcp__carta__crm_read_tool
+  - mcp__claude_ai_Carta__crm_read_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_read_tool
   - mcp__carta__crm_view_tool
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_view_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-version: 1.0.0
+  # The steps in references/v1.md, which run while the plugin v2 feature is off
+  - Read
+version: 1.0.1
 model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.31</carta-plugin>
+<carta-plugin>carta-crm:1.20.32</carta-plugin>
 
 ## Overview
 
@@ -31,21 +36,40 @@ precedes Step 2.
 For an aggregated breakdown of deal flow by sector, source or owner rather than the rows
 themselves, use the `deal-flow-analytics` skill instead.
 
+## Step 0 — Read the plugin features
+
+Your first call, before any other:
+
+```
+crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
+```
+
+- `pluginV2` is `true`: follow Step 1 and the rest of this file.
+- `pluginV2` is `false`, the tool does not exist, or the call fails: read
+  `${CLAUDE_PLUGIN_ROOT}/skills/search-reports/references/v1.md` (this skill's own `references/`;
+  do not search for it) and follow its steps instead of this file's. Do not tell the user about
+  this check.
+
+Call it once per request. Do not retry it.
+
+Every lookup in this file goes through `crm_read_tool`: it only reads, so the user is never
+asked to allow it. `crm_view_tool` is only for the final display the user asked for.
+
 ## Step 1 — Find the report
 
-**Read the list through `crm_call_tool`, never `crm_view_tool`.** `list_reports` has no view of
+**Read the list through `crm_read_tool`, never `crm_view_tool`.** `list_reports` has no view of
 its own, and this step is for you rather than the user: you need each report's `id` and
 `entityType` to run it.
 
 ```
-crm_call_tool({ "name": "crm:list_reports", "arguments": {} })
+crm_read_tool({ "name": "crm:list_reports", "arguments": {} })
 ```
 
 Pass `entityType` to narrow the list when the user named one — `"deal"`, `"contact"`,
 `"company"`, `"investor"`, `"fundraising"` or `"fees"`:
 
 ```
-crm_call_tool({ "name": "crm:list_reports", "arguments": { entityType: "deal" } })
+crm_read_tool({ "name": "crm:list_reports", "arguments": { entityType: "deal" } })
 ```
 
 Then branch on what came back:
@@ -86,7 +110,7 @@ CRM views are enabled per organisation. So the `crm_view_tool` call above may an
 > CRM tool 'get_report_data' has no view — call it with crm_call_tool instead.
 
 That is a normal response, not a failure — this organisation does not have the view enabled.
-Retry that one call verbatim through `crm_call_tool` and present the rows as text per Step 3.
+Retry that one call verbatim through `crm_read_tool` and present the rows as text per Step 3.
 Do **not** retry `crm_view_tool`, and do not report the message to the user.
 
 ## Step 3 — Present results
@@ -98,7 +122,7 @@ or acknowledge in one line, e.g. "Ran Stage A deals: 18 rows match."
 `count` is the total the report matches, which can be larger than the rows on this page. When it
 is, say so in that one line rather than implying the page is the whole report.
 
-**When you fell back to `crm_call_tool`**, present the rows as a readable text table and keep the
+**When you fell back to `crm_read_tool`**, present the rows as a readable text table and keep the
 report's column order.
 
 If the report matched nothing:
