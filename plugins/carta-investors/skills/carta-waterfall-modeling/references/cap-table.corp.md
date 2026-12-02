@@ -19,9 +19,21 @@ doc. The list grows as new corp readers ship.
 - `cap_table_by_stakeholder` — the by-stakeholder ownership view + single-holder drill (§Ownership by stakeholder, §Holder drill).
 - `cap_table:get:security` / `cap_table:get:certificate_vesting` — a drilled security's vesting schedule, rendered on request after a holder drill (§Vesting schedule).
 
+## Several start entities
+
+When Step 3's `root` is `null` (the run's `available_inputs` lists `ENTITY_VALUES`), there is no one
+root cap table: every `ENTITY_VALUES` row is a start entity, and each has its own. Use the row's `id`
+wherever this doc says `root.issuer_id` (including the pro forma lookup in the `CAP_TABLES` row with
+that `id`), and the row's `label` wherever it says the root display name. Run §Fetch, §Convertibles
+and §Phantom units once per row, in row order, concurrently, and render them one after the other under
+a `### {row label}` subheader; the light prompt (§Chat rendering) comes once, after the last. In
+`excel`, §Excel writes each as its own block. Any later fetch in this doc (explore, holder drill,
+a different date) asks **which start entity** first when there is more than one, then uses that
+entity's `id` as its `corporation_id`.
+
 ## Fetch once per batch, not per scenario
 
-Keyed by `corporation_id` + the as-of date — equity value never enters it, so a batch of same-date
+Keyed by `corporation_id` + the as-of date — equity value never enters it (nor does any start entity value), so a batch of same-date
 runs (`SKILL.md` §Step 5) shares **one** cap table: fetch and show it once, then print only each
 scenario's results. A different as-of date is its own fetch; a separately initiated run
 re-fetches. The phantom units fetch (§Phantom units) shares the same batch.
@@ -99,6 +111,8 @@ schedule, and rights & preferences are **not** written to the sheet.
 (Step 5). Render one short line, then the table:
 
 > Here's the cap table for **{root display name}**{when the root cap table is a pro forma: ` — pro forma **{label}**`} as of **{WATERFALL_DATE}**:
+
+With several start entities (§Several start entities), open with one line, _"Here are the cap tables for **{N}** start entities as of **{WATERFALL_DATE}**:"_, then each entity's table under its `###` subheader.
 
 Render the summary per the share-class render doc, then the convertibles table (§Convertibles) and
 the phantom units table (§Phantom units), if any.

@@ -99,11 +99,19 @@ def _need(cond, message):
         raise ConfigError(message)
 
 
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _is_name(value):
+    """Text the page may show as a name: a string of at most MAX_NAME characters with no control character."""
+    return isinstance(value, str) and len(value) <= MAX_NAME and not CONTROL_RE.search(value)
+
+
 def _text(cfg, key, flag):
     value = cfg.get(key)
     _need(isinstance(value, str) and value.strip() != "", "{} is required".format(flag))
     _need(len(value) <= MAX_NAME, "{} is longer than {} characters".format(flag, MAX_NAME))
-    _need(not re.search(r"[\x00-\x1f\x7f]", value), "{} contains a control character".format(flag))
+    _need(not CONTROL_RE.search(value), "{} contains a control character".format(flag))
     return value
 
 
@@ -129,8 +137,11 @@ def validate(cfg):
     out["is_multi_entity"] = bool(cfg.get("is_multi_entity"))
 
     inputs = cfg.get("inputs")
-    _need(isinstance(inputs, list) and 0 < len(inputs) <= MAX_INPUTS,
-          "--inputs must be a JSON list of 1 to {} {{label, display_value}} objects".format(MAX_INPUTS))
+    # A run with several start entities shows one input line per start entity and a total, on top of the usual ones.
+    start_lines = len(cfg["entity_values"]) + 1 if isinstance(cfg.get("entity_values"), list) else 0
+    limit = MAX_INPUTS + start_lines
+    _need(isinstance(inputs, list) and 0 < len(inputs) <= limit,
+          "--inputs must be a JSON list of 1 to {} {{label, display_value}} objects".format(limit))
     clean = []
     for item in inputs:
         _need(isinstance(item, dict) and set(item) == {"label", "display_value"}
@@ -143,6 +154,9 @@ def validate(cfg):
     _need(isinstance(equity, str) and DECIMAL_RE.match(equity),
           "--equity-value must be a raw decimal string; got {!r}".format(equity))
     out["equity_value"] = equity
+    values = cfg.get("entity_values")
+    if values is not None:
+        out["entity_values"] = entity_values(values, equity)
     date = cfg.get("waterfall_date")
     _need(isinstance(date, str) and DATE_RE.match(date),
           "--waterfall-date must be YYYY-MM-DD; got {!r}".format(date))
@@ -157,6 +171,31 @@ def validate(cfg):
     return out
 
 
+def entity_values(value, total):
+    """Each start entity's value, for a run with several; `equity_value` is their sum."""
+    _need(isinstance(value, list) and 2 <= len(value) <= MAX_ENTITIES,
+          "--entity-values must be a JSON list of 2 to {} {{name, value}} objects".format(MAX_ENTITIES))
+    clean = []
+    for item in value:
+        _need(isinstance(item, dict) and set(item) == {"name", "value"},
+              "--entity-values entries must be {{name, value}}; got {!r}".format(item))
+        _need(_is_name(item["name"]) and item["name"] != "",
+              "--entity-values name must be non-empty text; got {!r}".format(item["name"]))
+        _need(isinstance(item["value"], str) and DECIMAL_RE.match(item["value"]),
+              "--entity-values value must be a raw decimal string; got {!r}".format(item["value"]))
+        clean.append({"name": item["name"], "value": item["value"]})
+    _need(sum(Decimal(i["value"]) for i in clean) == Decimal(total),
+          "--equity-value must be the total of --entity-values")
+    return clean
+
+
+def roots_first(entity_list, flag):
+    """Every start entity is_root and listed ahead of the rest; a run has at least one."""
+    flags = [e["is_root"] for e in entity_list]
+    _need(all(isinstance(f, bool) for f in flags) and flags[0] is True and flags == sorted(flags, reverse=True),
+          "{} must list the start entities (is_root true) first; got is_root {!r}".format(flag, flags))
+
+
 def entities(value):
     """Each entity's results, root first, in the results doc's per-entity shape."""
     _need(isinstance(value, list) and 0 < len(value) <= MAX_ENTITIES,
@@ -166,11 +205,8 @@ def entities(value):
         _need(isinstance(e, dict) and set(e) == ENTITY_KEYS,
               "--entities[{}] must have exactly the keys {}".format(i, sorted(ENTITY_KEYS)))
         name = e["display_name"]
-        _need(name is None or (isinstance(name, str) and len(name) <= MAX_NAME
-                               and not re.search(r"[\x00-\x1f\x7f]", name)),
+        _need(name is None or _is_name(name),
               "--entities[{}].display_name must be text or null".format(i))
-        _need(e["is_root"] is (i == 0),
-              "--entities must list the root first and only once; entity {} has is_root={!r}".format(i, e["is_root"]))
         _need(isinstance(e["allocations"], list) and all(isinstance(r, dict) for r in e["allocations"]),
               "--entities[{}].allocations must be a list of rows".format(i))
         _need(e["breakpoints"] is None or (isinstance(e["breakpoints"], list)
@@ -186,6 +222,7 @@ def entities(value):
         _need(e["grand_totals"] is None or isinstance(e["grand_totals"], dict),
               "--entities[{}].grand_totals must be an object or null".format(i))
         clean.append({k: e[k] for k in ENTITY_KEYS})
+    roots_first(clean, "--entities")
     return clean
 
 
@@ -296,7 +333,8 @@ def _parser():
     ap.add_argument("--root-name")
     ap.add_argument("--multi-entity", action="store_true")
     ap.add_argument("--inputs", help="JSON list of {label, display_value}")
-    ap.add_argument("--equity-value")
+    ap.add_argument("--equity-value", help="the exit value; with several start entities, their total")
+    ap.add_argument("--entity-values", help="JSON list of {name, value}, one per start entity")
     ap.add_argument("--waterfall-date")
     ap.add_argument("--currency")
     ap.add_argument("--base-url", help="Carta app address from get_current_user; deal groups get an Open in Carta link")
@@ -335,7 +373,7 @@ def main(argv=None):
             for key, value in loaded.items():
                 if cfg.get(key) is None:
                     cfg[key] = value
-        for flag in ("inputs", "entities"):
+        for flag in ("inputs", "entities", "entity_values"):
             raw = getattr(args, flag)
             if raw is not None:
                 try:

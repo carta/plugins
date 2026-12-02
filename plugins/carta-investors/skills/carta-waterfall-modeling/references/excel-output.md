@@ -236,6 +236,9 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
   `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity:
   `"Exit values: {each EQUITY_VALUE, compact currency, comma-separated} | Date: {WATERFALL_DATE, ISO}"`.
+  **Several start entities** (`ENTITY_VALUES`): Waterfall `"Start entity values: {label}: {value}, … |
+  Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity `"Total exit values: {each scenario's total,
+  comma-separated} | Date: …"` — every value compact currency.
 - **B4** — Cap Table: execution timestamp (when the run executed). Waterfall, Vesting & Sensitivity:
   retrieved timestamp (when the tab was written).
 
@@ -243,6 +246,9 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 
 - Write the **root's summary only** — fetched with the root cap table (cap-table detail doc §Fetch; see it
   for the active `cap_table_command` noun). Sub-entity / consolidated cap tables are out of scope.
+  **Several start entities:** write one summary per start entity instead (cap-table detail doc §Several
+  start entities), stacked in row order, each under a title row with its company's name and a blank
+  row between; the metadata band is written once.
 - **Lay out per the `cap_table_command` noun's render doc** (rendering map, top of `SKILL.md`) —
   its column list, row order, and `colType`s. Header shape follows the doc:
   - **Flat column list** (e.g. `ownership` — share-class / warrant / option-pool

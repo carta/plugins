@@ -139,6 +139,11 @@ One pair of tables per entity in `ordered`, under the same `### {display name}` 
 Allocations table. One column per run, ascending by `EQUITY_VALUE`, headed by that value as currency;
 a value a run did not return renders `—`.
 
+**Several start entities:** a run is a set of values, so it is ordered by its **total** and headed
+by that total as currency. Before the first entity's tables, print one **Start entity values** table:
+a row per start entity (`Start entity` text, then each run, currency) and a bolded `Total` row,
+from the run's `entity_values`. The script prints it.
+
 **Payout by exit value** — one row per `allocations[i].group_name` found in any run, sorted by its
 proceeds in the highest run, descending. Columns: `Stakeholder` (text), then each run (currency).
 

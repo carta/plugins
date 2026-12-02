@@ -39,10 +39,11 @@ object in a file** — never as `--flag` arguments. First `Write` the object to
   "execution_id": "<locked from Step 5>",
   "get_command": "<get_command from Step 3, exactly>",
   "target_name": "<company name from Step 2>",
-  "root_name": "<root.name, else the company name>",
+  "root_name": "<root.name, else the company name; the first start entity's name when root is null>",
   "is_multi_entity": <true or false, from Step 3>,
   "inputs": [ {"label": "<label>", "display_value": "<what the review showed>"} ],
-  "equity_value": "<EQUITY_VALUE as the raw decimal you sent in Step 5>",
+  "equity_value": "<EQUITY_VALUE as the raw decimal you sent in Step 5; the total of entity_values with several start entities>",
+  "entity_values": [ {"name": "<ENTITY_VALUES row label>", "value": "<VALUE as the raw decimal you sent>"} ],
   "waterfall_date": "<WATERFALL_DATE, ISO>",
   "currency": "<currency from Step 3>",
   "base_url": "<base_url from get_current_user>",
@@ -61,13 +62,16 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
 
 - Escape a `"` or `\` inside a value as `\"` / `\\` (it is JSON).
 - `currency` — leave the key out when Step 3 returned none.
+- `entity_values` — only with several start entities: one entry per `ENTITY_VALUES` row, in row order,
+  and `equity_value` is their sum, which the build checks. Leave the key out for any other run.
 - `base_url` — the `base_url` field of `get_current_user`; reuse it if the session already called
   it, else call it once. Never type a host. If `get_current_user` fails, leave the key out.
 - `inputs` — one `{"label", "display_value"}` per line of the Step 5 pre-run review other than the
   company: `label` is the input's `label` from Step 3, `display_value` the text the user saw. Add
-  nothing the review did not show.
-- `entities` — the results doc's `per_entity`, in `ordered` order (root first, `is_root: true` on
-  it only). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
+  nothing the review did not show. With several start entities the review showed one line per start entity
+  (`label` the row's company, `display_value` its value) and a `Total` line: pass each.
+- `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
+  them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
   `breakpoints` the cached array (each tier with its `allocations` when fetched above), or `null`
   when unavailable this run; `proceeds` and `grand_totals` verbatim.
   `core_results` → one entity: `display_name` the company name, `is_root: true`, `proceeds: null`.
@@ -97,10 +101,10 @@ Artifact({
 The BLUF lead and the page link, nothing else. Use the single-entity lead in `SKILL.md`, or the
 multi-entity one in the results doc's §BLUF lead ending _"Per-entity breakdown on the page."_
 Render the equity value in Step 3's `currency` (e.g. `£1.00B`; `$` when absent). Then present the
-follow-up menu.
+follow-up menu. (The multi-entity lead with several start entities names each start entity's value and the total.)
 
 **Batches** (several equity values on one date): build and publish one page per run, then list
-the links together, each labelled by its equity value; one BLUF line per run.
+the links together, each labelled by its equity value (its total, with several start entities); one BLUF line per run.
 
 **If the build or the publish fails**, say one line — _"Couldn't open the results page, so here
 are the tables."_ — and render this run's allocations tables inline per the results doc from the

@@ -13,9 +13,9 @@ access to {label} for this company, so this run goes without it."_; `ERROR` → 
 
 **One input, one `AskUserQuestion` call.** Never batch several inputs into a single
 prose message, and never fold a later input into `EQUITY_VALUE`'s prose ask — a bare
-free-text value (a date, a number) is not a reason to skip the widget. `EQUITY_VALUE`
-and `NESTED_LIST` rows are the only prose asks; every other input, required or optional,
-gets its own widget.
+free-text value (a date, a number) is not a reason to skip the widget. `EQUITY_VALUE`,
+`ENTITY_VALUES` and `NESTED_LIST` rows are the only prose asks; every other input, required or
+optional, gets its own widget.
 
 ## Order & method
 
@@ -24,7 +24,7 @@ time using `AskUserQuestion`. Always phrase the question as a short, full
 sentence from the option's `label` — never output a bare field name, and
 don't restate the choices in the question (they're already the options).
 The widget accepts free-text input, so use it for every `input_type` —
-**except `EQUITY_VALUE`** (see special handling below):
+**except `EQUITY_VALUE` and `ENTITY_VALUES`** (see special handling below):
 
 - `ENUM` → options are the `choices[].label` values; the question is the
   short sentence from the option's `label`, e.g. `"How should time-based
@@ -103,7 +103,7 @@ this run's optionals from the defaults, as above.
 | `ISO_DATE`   | ISO `YYYY-MM-DD`. Accept whatever the user types and convert to ISO, using the current session date as the anchor for relative terms. **Only confirm via `AskUserQuestion` when the input was relative or ambiguous** (e.g. `"next Friday"`, `"EoY"`). For unambiguous explicit dates (e.g. `"April 30, 2026"`, `"2026-04-30"`), accept the conversion silently — the Step 5 pre-run review already catches mistakes. |
 | `ENUM`       | Render each `choices[i].label` to the user (never the `value`). `AskUserQuestion` with one option per `choices[i].label`. If the input has a `default`, append ` (default)` to the label of the matching choice. Send the matching `choices[i].value` in the body. |
 | `STRING`     | Free text. Send as-is.                                                                                                                                                                                                                                          |
-| `NESTED_LIST` | See **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
+| `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
 
 **Never show raw enum values to the user.** Always use `label` /
 `description` (option level) and `choices[].label` (choice level). When
@@ -131,8 +131,8 @@ sub-entity's — Step 3 already announced the structure, so don't re-explain it.
 
 The user replies in their next message; their reply is the value.
 
-**This plain-prose, no-`AskUserQuestion` treatment is scoped to `EQUITY_VALUE`
-and `NESTED_LIST` rows only** — not a session mode. The moment you have the value,
+**This plain-prose, no-`AskUserQuestion` treatment is scoped to `EQUITY_VALUE`,
+`ENTITY_VALUES` and `NESTED_LIST` rows only** — not a session mode. The moment you have the value,
 switch back: every other input **and every later prompt, including the Step 6
 follow-up menu, uses `AskUserQuestion`**.
 
@@ -146,6 +146,35 @@ suggestions — period.
 However the value arrives — typed, picked from earlier, or read from a spreadsheet — send it
 as a `DECIMAL` (§Formatting by `input_type`): **round to at most 6 decimal places** and send a
 plain decimal string, never a number.
+
+## `ENTITY_VALUES` — one value per start entity
+
+A required `NESTED_LIST` that stands in for `EQUITY_VALUE` when the run has several start entities
+(`SKILL.md` §Step 3). Each row is one start entity: `id` (send) and `label` (its company; show).
+Its row fields are `VALUE` (required) and `VALUE_TYPE` (optional, an ENUM with a default).
+
+- **Ask, don't offer.** The `NESTED_LIST` table and "Use defaults" prompt do not apply: never show
+  the rows as a table and never offer defaults or a saved value, since no row carries one. Ask in
+  plain prose, one question per row in row order, each named for its company and never
+  `AskUserQuestion`: _"What equity value should I run the waterfall at for **{row label}**? Enter the
+  total exit or liquidity value (e.g. 10,000,000)."_ The user replies in their next message; that
+  reply is the row's `VALUE`. Never suggest a value, as for `EQUITY_VALUE`, with the same one
+  exception: values for this same company that surfaced earlier this session.
+- **Every row is required.** Ask for each row; a row never goes unasked, left out or defaulted. A
+  user who gives all the values in one message has answered every question that message covers.
+- **Send every row**: `{"id": "<row id>", "VALUE": "<decimal string>", "VALUE_TYPE": "<value>"}` in
+  row order, each `VALUE` formatted as for `EQUITY_VALUE` (§Formatting by `input_type`).
+  `VALUE_TYPE` is the row field's `default`, which is an equity value, unless the user names
+  another of its `choices` for a row (e.g. an enterprise value): then send that choice's `value`
+  and show its `label` in the review.
+- **Never send `EQUITY_VALUE` or `START_ENTITIES`** with it. Carta takes the default start
+  entities from the rows.
+- **Saved inputs never fill it.** Step 3's saved-inputs read leaves required inputs out, so no row
+  value comes back; ask every row afresh, and when a saved `options` still lists `ENTITY_VALUES`
+  ignore it.
+- **The total** is the sum of the rows' `VALUE`s, in Step 3's `currency`. Show it wherever the
+  values are shown: the pre-run review (`SKILL.md` §Step 5), the results and the save confirmation.
+  Add the values as decimals, never as floats.
 
 ## `NESTED_LIST` — row inputs
 

@@ -12,6 +12,9 @@ builds the sensitivity page from the results page's own template:
    "entities": [{"display_name", "is_root",
                  "runs": [{"equity_value", "allocations", "breakpoints", "proceeds", "grand_totals"}]}]}
 
+With several start entities a run's `equity_value` is its total, and the run also carries
+`entity_values`: [{"name", "value"}], one per start entity, which sum to it.
+
 Usage:
   uv run scripts/sensitivity_tables.py --config <path>.json [--out <path>.html]
 
@@ -31,6 +34,7 @@ DASH = "—"
 SYMBOLS = {"USD": "$", "GBP": "£", "EUR": "€"}
 ENTITY_KEYS = {"display_name", "is_root", "runs"}
 RUN_KEYS = {"equity_value", "allocations", "breakpoints", "proceeds", "grand_totals"}
+OPTIONAL_RUN_KEYS = {"entity_values"}
 
 # Where each results shape keeps the fields the sensitivity tables read.
 FIELDS = {
@@ -83,14 +87,16 @@ def validate(cfg):
     for i, e in enumerate(entities):
         page._need(isinstance(e, dict) and set(e) == ENTITY_KEYS,
                    "entities[{}] must have exactly the keys {}".format(i, sorted(ENTITY_KEYS)))
-        page._need(e["is_root"] is (i == 0),
-                   "entities must list the root first and only once; entity {} has is_root={!r}".format(i, e["is_root"]))
         runs = e["runs"]
-        page._need(isinstance(runs, list) and all(isinstance(r, dict) and set(r) == RUN_KEYS for r in runs),
-                   "entities[{}].runs must be runs with exactly the keys {}".format(i, sorted(RUN_KEYS)))
+        page._need(isinstance(runs, list)
+                   and all(isinstance(r, dict) and RUN_KEYS <= set(r) <= RUN_KEYS | OPTIONAL_RUN_KEYS for r in runs),
+                   "entities[{}].runs must be runs with the keys {}, and optionally {}".format(
+                       i, sorted(RUN_KEYS), sorted(OPTIONAL_RUN_KEYS)))
         for r in runs:
             page._need(isinstance(r["equity_value"], str) and page.DECIMAL_RE.match(r["equity_value"]),
                        "entities[{}] equity_value must be a raw decimal string; got {!r}".format(i, r["equity_value"]))
+            if "entity_values" in r:
+                page.entity_values(r["entity_values"], r["equity_value"])
             page._need(isinstance(r["allocations"], list)
                        and (r["breakpoints"] is None or isinstance(r["breakpoints"], list)),
                        "entities[{}] runs need allocations as a list and breakpoints as a list or null".format(i))
@@ -101,6 +107,7 @@ def validate(cfg):
         page._need(exit_values is None or values == exit_values, "every entity must carry the same exit values")
         exit_values = values
         clean.append({"display_name": e["display_name"], "is_root": e["is_root"], "runs": runs})
+    page.roots_first(clean, "entities")
     return {
         "noun": command.split(":")[-1], "get_command": command,
         "target_name": page._text(cfg, "target_name", "target_name"),
@@ -154,6 +161,17 @@ def money(value, currency):
     return SYMBOLS[currency] + text if currency in SYMBOLS else "{} {}".format(currency, text)
 
 
+def start_values(cfg):
+    """Per start entity, its value in each run (runs in exit-value order); [] for a run of one value."""
+    runs = cfg["entities"][0]["runs"]
+    if not all("entity_values" in r for r in runs):
+        return []
+    names = [v["name"] for v in runs[0]["entity_values"]]
+    page._need(all([v["name"] for v in r["entity_values"]] == names for r in runs),
+               "every run must list the same start entities, in the same order")
+    return [(name, [r["entity_values"][i]["value"] for r in runs]) for i, name in enumerate(names)]
+
+
 def _table(header, rows):
     lines = [header, ["---"] * len(header)] + rows
     return "\n".join("| " + " | ".join(cells) + " |" for cells in lines)
@@ -163,6 +181,11 @@ def markdown(cfg):
     currency = cfg["currency"]
     heads = [money(r["equity_value"], currency) for r in cfg["entities"][0]["runs"]]
     parts = []
+    starts = start_values(cfg)
+    if starts:
+        rows = [[name] + [money(v, currency) for v in values] for name, values in starts]
+        rows.append(["**Total**"] + ["**{}**".format(h) for h in heads])
+        parts += ["**Start entity values**", _table(["Start entity"] + heads, rows)]
     for i, entity in enumerate(cfg["entities"]):
         c = compare(entity, cfg["noun"])
         if len(cfg["entities"]) > 1:
@@ -181,12 +204,16 @@ def build_page(cfg):
     """The sensitivity page: the results page's template, with a Payout and a Breakpoints tab."""
     currency = cfg["currency"]
     exit_values = [r["equity_value"] for r in cfg["entities"][0]["runs"]]
+    starts = start_values(cfg)
     baked = {
         "mode": "sensitivity", "get_command": cfg["get_command"],
         "target_name": cfg["target_name"], "root_name": cfg["root_name"],
         "is_multi_entity": cfg["is_multi_entity"], "currency": currency, "carta_url": None,
-        "inputs": [
-            {"label": "Exit values", "display_value": ", ".join(money(v, currency) for v in exit_values)},
+        "entity_values": [{"name": name} for name, _ in starts],
+        "inputs": [{"label": name, "display_value": ", ".join(money(v, currency) for v in values)}
+                   for name, values in starts] + [
+            {"label": "Total exit values" if starts else "Exit values",
+             "display_value": ", ".join(money(v, currency) for v in exit_values)},
             {"label": "Waterfall date", "display_value": cfg["waterfall_date"]},
         ],
         "exit_values": exit_values,

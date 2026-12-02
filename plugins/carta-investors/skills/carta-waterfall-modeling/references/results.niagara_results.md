@@ -9,6 +9,11 @@ The flow is two nested loops: **outer across entities** (in `nodes_summary`
 order, root first), **inner across pages** of the active entity. Always start
 with grouping `BY_HOLDER`.
 
+**Several start entities.** Every entity `nodes_summary` marks `is_root` is a start entity, and
+"root" in this doc and in `rendering.niagara_results.md` then means all of them: they come first, in
+`nodes_summary` order, ahead of every other entity. A call with no `node_id` answers one entity:
+read its `node_id` from the response.
+
 ## Excel — fetch & write order (`excel` only)
 
 `chat` ignores this — it renders inline as the steps below describe. In `excel`, the
@@ -56,7 +61,8 @@ export":
 
 > How should I write the **{company}** waterfall to the workbook?
 
-- "Values: {root} only" → steps 2–3 for the root alone.
+- "Values: {root} only" → steps 2–3 for the root alone. With several start entities it reads
+  "Values: the start entities only" and writes every start entity.
 - "Values: every entity" → steps 2–3.
 - "Download Carta's waterfall export" (only when `export_status_command` is set) → `follow-up.md`
   §Download Carta's waterfall export, then this question again. Nothing is written.
@@ -147,14 +153,18 @@ call with no separate fetch. Plan the Step 6b loop off `total_count`, not
 `total_pages`.
 
 `nodes_summary[i]` shape: `{ node_id, name, is_root, total_holders }`.
-Backend does NOT sort. Find the root by `is_root`; fall back to
+Backend does NOT sort. Find the roots by `is_root`; fall back to
 `nodes_summary[0]` if no entry is flagged.
 
 ```
-root      = first n in nodes_summary where n.is_root, else nodes_summary[0]
-non_roots = [n in nodes_summary if n is not root]
-ordered   = [root, *non_roots]
+roots     = [n in nodes_summary where n.is_root]  (nodes_summary order), else [nodes_summary[0]]
+non_roots = [n in nodes_summary if n is not in roots]
+ordered   = [*roots, *non_roots]
 ```
+
+Match the response above to its entity by its own `node_id`; every other root is bootstrapped as
+Step 6b does a non-root (by that entity's `node_id`). Every entity's results come from a response
+whose `node_id` is that entity's.
 
 The cap table (`SKILL.md` §Step 6a.5) is shown after this bootstrap, before Step 6b.
 
@@ -172,7 +182,7 @@ regardless of arrival order; render/write order still follows `ordered`.
 per_entity = {}  // node_id -> { display_name, is_root, allocations, breakpoints, proceeds, grand_totals }
 
 for entity in ordered:
-  if entity is root:
+  if entity.node_id == Step 6a response.node_id:
     bootstrap = Step 6a response            // already in hand — don't re-fetch
   else:
     bootstrap = call get_command with page=1, include_breakpoints=true,
@@ -221,7 +231,12 @@ exactly once — same shape.
 > deal) at **$1.00B** on **2025-06-15**, grouped by holder. Per-entity
 > breakdown below.
 
-Never name a top recipient, cite %, or call out MOIC/IRR.
+With several start entities, name each one with its value, then the total:
+
+> Running **{label 1}** at **{value 1}**, **{label 2}** at **{value 2}**, … (**{total}** in all) on
+> **2025-06-15**, grouped by holder. Per-entity breakdown below.
+
+Values and total from Step 4's `ENTITY_VALUES`, compact currency in Step 3's `currency` (never an assumed `$`). Never name a top recipient, cite %, or call out MOIC/IRR.
 
 ## Allocations table
 
@@ -386,7 +401,7 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    {
      "get_command": "<get_command from Step 3, exactly>",
      "target_name": "<company name from Step 2>",
-     "root_name": "<root.name, else the company name>",
+     "root_name": "<root.name, else the company name; the first start entity's name when root is null>",
      "is_multi_entity": <true or false, from Step 3>,
      "waterfall_date": "<WATERFALL_DATE, ISO>",
      "currency": "<currency from Step 3>",
@@ -398,8 +413,12 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    }
    ```
 
+   - **Several start entities** — each run's `equity_value` is that scenario's **total**, as a raw
+     decimal, and the run adds `"entity_values": [{"name": "<row label>", "value": "<VALUE as sent>"}, …]`
+     in row order (every run of every entity carries the same names). Every start entity has `is_root: true`, and they come first.
+
    - `currency` — leave the key out when Step 3 returned none.
-   - `entities` — each run's `per_entity`, in `ordered` order (root first, `is_root: true` on it
+   - `entities` — each run's `per_entity`, in `ordered` order (roots first, `is_root: true` on them
      only); `runs` — one per run: its accumulated `BY_HOLDER` rows, cached `breakpoints` (or `null`),
      `proceeds` and `grand_totals`, verbatim.
 3. **Print or publish** — with the `Artifact` tool, publish per `artifact-output.md` §Sensitivity

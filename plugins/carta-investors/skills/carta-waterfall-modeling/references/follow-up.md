@@ -166,9 +166,11 @@ Do **not** reprint the results table. First **echo the run config** as a short
 bulleted block — the same shape as the `SKILL.md` §Step 5 pre-run review — so the
 user re-reads exactly what gets written:
 
-- **Company:** {company name}{when `is_multi_entity`: ` (via top-level entity {root display name})`}
+- **Company:** {company name}{when `is_multi_entity` and `root` is not null: ` (via top-level entity {root display name})`}
 - **Equity value:** {`EQUITY_VALUE` as **full** currency — e.g. `$99,000,000.00`,
   the `$X,XXX.XX` table style per `SKILL.md` §Formatting rules, not the compact BLUF style}
+  — with several start entities, one line per start entity instead, **{row label}:** its `VALUE` in
+  the same style (and its value type's `label` when not the default), then **Total:** the sum
 - **Waterfall date:** {`WATERFALL_DATE` as ISO}
 - {one line per input option: `**{label}:** {choices[].label}`, appending
   ` (default)` when the chosen value is that option's default}
@@ -258,7 +260,7 @@ Prepares Carta's waterfall export of the **entire run** (the locked `execution_i
 screen; for a multi-entity run, the top-level entity's consolidated export, which holds every entity.
 In `chat`, also followed whenever the user asks for it. In `excel`, reached only from the results
 doc's §Excel — multi-entity output. In a batch, first ask via
-`AskUserQuestion` which scenario, by its equity value, and use that run's `execution_id`; keep one
+`AskUserQuestion` which scenario, by its equity value (its total, with several start entities), and use that run's `execution_id`; keep one
 `user_report_pk` per `execution_id`.
 
 ### Create
@@ -291,7 +293,7 @@ read_tool({"name": "<export_status_command with all ':' replaced by '__'>", "arg
 ```
 
 - `complete` → write `{"company": "<company name>", "status": <the response, verbatim>}` (in a batch,
-  add `"scenario": "<its equity value in compact form, as in its BLUF>"`) to
+  add `"scenario": "<its equity value, or its total with several start entities, in compact form, as in its BLUF>"`) to
   `<outputs-directory>/export-<user_report_pk>.json`, then run, on one line, exactly as written:
 
   ```

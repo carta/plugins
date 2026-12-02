@@ -332,9 +332,12 @@ function renderHeader() {
   const inputs = (Array.isArray(CFG.inputs) ? CFG.inputs : []).map(function (i) {
     return '<div class="wf-input"><dt>' + esc(i.label) + '</dt><dd>' + esc(i.display_value) + '</dd></div>';
   }).join('');
-  const chain = CFG.is_multi_entity
-    ? '<p class="wf-chain">Proceeds are distributed from <strong>' + esc(CFG.root_name) + '</strong> and flow down through the ownership chain.</p>'
-    : '';
+  const starts = Array.isArray(CFG.entity_values) ? CFG.entity_values : [];
+  const chain = starts.length > 1
+    ? '<p class="wf-chain">Each of <strong>' + starts.map(function (v) { return esc(v.name); }).join('</strong>, <strong>') + '</strong> starts the run on its own value, and proceeds flow through the ownership chain.</p>'
+    : CFG.is_multi_entity
+      ? '<p class="wf-chain">Proceeds are distributed from <strong>' + esc(CFG.root_name) + '</strong> and flow down through the ownership chain.</p>'
+      : '';
   const open = CFG.carta_url
     ? '<a class="wf-open" href="' + esc(CFG.carta_url) + '" target="_blank" rel="noopener noreferrer">Open in Carta</a>'
     : '';

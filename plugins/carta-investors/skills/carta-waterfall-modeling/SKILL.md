@@ -43,7 +43,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.73.3</carta-plugin>
+<carta-plugin>carta-investors:7.73.5</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -94,7 +94,7 @@ The flow is:
 3. Collect inputs from the user.
 4. Dispatch via `run_command` → returns `{execution_id}`.
 5. **When `cap_table_command` is available** — show the cap table the run used for
-   the root issuer as of the waterfall date, pause on a light prompt, then continue to
+   the root issuer (each start entity, when the run has several) as of the waterfall date, pause on a light prompt, then continue to
    results. Otherwise skip straight to results — this company's cap table isn't
    available yet.
 6. Read the command's results doc (`references/results.<get_command noun>.md`) and
@@ -267,6 +267,8 @@ read_tool({"name": "waterfall_modeling__get__options", "arguments": {
 }})
 ```
 
+Use the answer whole, as returned; never page it, trim it or ask for less of it yourself.
+
 Response fields (**every `*_command` is an exact MCP command string — convert `:` to `__`
 and pass as the `name` field to `read_tool` (`call_tool` for `save_command` and `export_command`); never rewrite or shorten it**,
 except a corporation's `cap_table_command`, which Step 6a.5 only reads for its noun):
@@ -316,10 +318,18 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
   structure; it's `true` whether the user picked the root or a non-root sub-entity.
 - `root` — `{issuer_id, issuer_kind, name}`. The resolved top-level entity the
   waterfall runs against; **present for every supported target** (equal to the
-  picked entity when you picked the root; `null` only for the rare not-yet-supported
-  standalone corporation). Used **only** to fetch the cap table (Step 6a.5) — the run
+  picked entity when you picked the root; `null` for the rare not-yet-supported
+  standalone corporation, and **always `null` when the run has several start entities**, see
+  below). Used **only** to fetch the cap table (Step 6a.5) — the run
   (Step 5) and results (Step 6) always use the picked `target_id` locked in Step 2.
   Root display name = `root.name` when set, else the picked company name.
+
+**Several start entities.** A deal group whose structure begins at more than one company lists
+`ENTITY_VALUES` in `available_inputs` — one row per start entity, each `label` its company — and no
+`EQUITY_VALUE`; `root` is `null` and `is_multi_entity` is `true`. Everything below that names the
+root, the equity value or the one top-level entity then applies **per start entity**: the rows of
+`ENTITY_VALUES` are the start entities, in row order, and the **total** is the sum of their values.
+Any other target has one start entity and runs exactly as written.
 
 Then **always** read the firm's saved inputs for the target, before Step 4:
 
@@ -345,7 +355,9 @@ Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `is_multi_entity` is `true`, print one sentence before Step 4 — e.g. _"This is a
 multi-entity structure — proceeds are distributed from the top-level operating
 entity, **{root display name}**, and flow down through the ownership chain."_
-Announce for **both** ME cases, including when the user picked the root.
+Announce for **both** ME cases, including when the user picked the root. With several start
+entities, name each of them instead — _"This is a multi-entity structure with **{N}** start
+entities — **{label 1}**, **{label 2}**, … — and each one starts the run on its own value."_
 
 **Error handling** (stop, do not retry automatically):
 
@@ -360,15 +372,17 @@ names); collect **required inputs first, then optional**. **Read
 [`references/inputs.md`](references/inputs.md) when you reach this step** — it holds the
 collection order & method, the per-`input_type` formatting table
 (DECIMAL/INTEGER/ISO_DATE/ENUM/STRING/NESTED_LIST), the ENUM label/value rules, the
-**`NESTED_LIST`** row inputs, the firm's **saved inputs**, and the **`EQUITY_VALUE`** special case (ask in plain
-prose, **never** `AskUserQuestion`; never suggest a value). Build the `options` dict (each entry's `option` field → collected/mapped
+**`NESTED_LIST`** row inputs, the firm's **saved inputs**, the **`EQUITY_VALUE`** special case (ask in plain
+prose, **never** `AskUserQuestion`; never suggest a value) and the **`ENTITY_VALUES`** one (one such
+question per start entity). Build the `options` dict (each entry's `option` field → collected/mapped
 value), then go to Step 5.
 
 ## Step 5 — Dispatch the run
 
 **Pre-run review.** Before dispatching, echo the resolved inputs back once
 and confirm via `AskUserQuestion` ("Run it" vs "Change a value"): the
-company name, `EQUITY_VALUE` as formatted currency, `WATERFALL_DATE` as
+company name, `EQUITY_VALUE` as formatted currency (with several start entities, each
+start entity's `label` with its value, then the total), `WATERFALL_DATE` as
 ISO, any non-default optionals by their `choices[].label`, and each chosen
 `NESTED_LIST` row by its `label` with its values (a value picked from the row's `choices` by
 that choice's `label`). If the user
@@ -388,7 +402,8 @@ read_tool({"name": "<run_command with all ':' replaced by '__'>", "arguments": {
 
 `owner_kind`, `owner_id`, `target_kind`, `target_id`, and `options` are the
 required arguments — never omit `options` (its inputs vary, but the key is
-always sent).
+always sent). With several start entities, `options` carries `ENTITY_VALUES` with every row and
+never `EQUITY_VALUE` or `START_ENTITIES`; the server then runs the default start entities.
 
 Response: `{"execution_id": "<string>"}`. Lock `execution_id` for the
 rest of the flow.
@@ -399,6 +414,8 @@ first `get_command` call in Step 6 is what waits on completion.
 **Error handling** (this step):
 
 - `400 invalid_target_id` → stop and surface the message.
+- `400 invalid_start_entities` → surface `message` verbatim and ask for the start entity values
+  again (Step 4), then re-confirm. Never send `START_ENTITIES` to fix it.
 - `400 invalid_performance_conditions` / `400 invalid_adjustments` / `400 invalid_participating_units` /
   `400 invalid_cap_tables` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
 - `502 waterfall_dispatch_failed` → "Couldn't kick off the waterfall — the request was rejected.
@@ -408,7 +425,11 @@ first `get_command` call in Step 6 is what waits on completion.
 ### Running several scenarios at once (same company + date)
 
 The user may ask for **several** equity values on the **same date** — low/base/high cases, or a
-row of exit values from their spreadsheet. Confirm the set once (the list of values + the one
+row of exit values from their spreadsheet. With several start entities a scenario is a **full set
+of values, one per start entity**: take a set per scenario, label each scenario by its total, and
+never let one value stand for a scenario. Two scenarios may not share a total (the batch's links,
+export pick and sensitivity tables are all keyed by it): say so and ask the user to change one before
+confirming. Confirm the set once (the list of values + the one
 shared date), then run them as a batch: dispatch each value (Step 5), formatted per
 `references/inputs.md` §`EQUITY_VALUE`, and render each run's results (Step 6). Fetch and show the cap table **once** for that `(target, date)` — the once-per-batch
 reuse rule (in the cap-table detail doc for the active noun, §Step 6a.5) handles this; never
@@ -416,7 +437,8 @@ re-fetch or re-print it per value.
 Different dates → each date is its own cap table (fetched once).
 
 **Sensitivity analysis.** When the user asks to compare the values (e.g. _"run a sensitivity
-analysis at $50M, $100M and $200M"_), run the batch as above, then — after the last run's results,
+analysis at $50M, $100M and $200M"_; with several start entities, a set of values per scenario,
+compared by total), run the batch as above, then — after the last run's results,
 before the follow-up menu — run the command's results doc §Sensitivity analysis.
 
 ## Step 6 — Fetch and render results
@@ -442,7 +464,8 @@ The results doc reaches back here for the shared pieces below: the cap table
 
 ### Step 6a.5 — Cap table (only when available)
 
-**Gate on `cap_table_command`** (cached from Step 3). Absent or `null` → skip: one short line —
+**Gate on `cap_table_command`** (cached from Step 3). With several start entities, the detail doc
+shows one cap table per start entity. Absent or `null` → skip: one short line —
 _"The cap table isn't available for this company yet."_ — then go to the results fetch; don't elaborate.
 Otherwise **dispatch on its noun** to the matching detail doc, and **read that doc when you reach
 this step**:
@@ -481,7 +504,8 @@ One short sentence echoing only the run inputs — no analysis, no top
 recipient, no MOIC/IRR commentary. Source values from Step 4 inputs
 (the get-results response carries neither equity value nor date). Render
 `EQUITY_VALUE` as compact currency per the Formatting rules above;
-`WATERFALL_DATE` as ISO.
+`WATERFALL_DATE` as ISO. (With several start entities the BLUF is the results doc's
+multi-entity one.)
 
 > Waterfall for **$1.00B** on **2025-06-15**, grouped by holder.
 
@@ -507,6 +531,7 @@ menu after each action until the user is done.
 At-a-glance recap; each rule is stated in full where it applies above.
 
 - **Don't invent** option names, command strings, or result fields.
+- **Don't send `EQUITY_VALUE` or `START_ENTITIES`** when `available_inputs` lists `ENTITY_VALUES`.
 - **Don't show raw enum values** — use `label`, map back to `value` when sending.
 - **Don't re-call `get:options`** mid-flow — fetch once, reuse.
 - **Don't pass `raw`** on results calls.
