@@ -297,9 +297,10 @@ fund_detail AS (
         ROUND(je.total_borrowings, 2)                                                   AS total_borrowings_outstanding,
         ROUND(je.other_liabilities, 2)                                                  AS other_liabilities,
         -- Regulatory AUM
-        -- COALESCE unfunded → 0 so a missing NAV calc doesn't null out the entire fund.
-        -- A null regulatory_aum used to silently drop the fund from the firm rollup.
-        ROUND(COALESCE(nav.unfunded_commitments, 0), 2)                                 AS unfunded_commitments,
+        -- Unfunded stays NULL when the fund has no NAV row for the date, so the files show — and
+        -- not $0. Regulatory AUM below still adds it as 0, so a missing NAV calc doesn't null out
+        -- a fund that has a balance sheet.
+        ROUND(nav.unfunded_commitments, 2)                                              AS unfunded_commitments,
         ROUND(
             je.cost_of_investment + je.unrealized_gl + je.cash + je.other_assets
             + COALESCE(nav.unfunded_commitments, 0), 2)                                 AS regulatory_aum,

@@ -216,6 +216,7 @@ DATA.funds = [...(DATA.funds || [])].sort(byRegulatoryAum);
 function emptyRollup(code) {
   const r = { currency: code, fund_count: 0 };
   ROLLUP_KEYS.forEach(k => { r[k] = 0; });
+  r.unfunded_commitments = null;  // stays null (shown as —) until a fund in the group has a figure
   return r;
 }
 // Amber warning box; `html` is the message, `marginBottom` the gap below in px.
@@ -296,7 +297,13 @@ function computeFirmRollups() {
     if (!groups.has(code)) groups.set(code, emptyRollup(code));
     const r = groups.get(code);
     r.fund_count += 1;
-    ROLLUP_KEYS.forEach(k => { r[k] += f[k] || 0; });
+    ROLLUP_KEYS.forEach(k => {
+      if (k === 'unfunded_commitments') {
+        if (f[k] != null && f[k] !== '') r[k] = (r[k] || 0) + Number(f[k]);
+      } else {
+        r[k] += f[k] || 0;
+      }
+    });
   });
   if (!groups.size) groups.set(null, emptyRollup(null));
   groups.forEach(r => { r.net_assets = r.total_gross_assets - r.total_borrowings_outstanding - r.other_liabilities; });
@@ -305,7 +312,7 @@ function computeFirmRollups() {
 
 // LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies.
 function getLpNavRows() {
-  const rows = (DATA.lp_nav_by_currency || []).map(r => {
+  const rows = (Array.isArray(DATA.lp_nav_by_currency) ? DATA.lp_nav_by_currency : []).map(r => {
     // Query 4 defines the US and non-US amounts and the share, all over LPs with a country on
     // file. A NULL share (no LP with a country) stays null and shows "—".
     const pctNonUs = r.pct_non_us_lp_nav;
@@ -339,15 +346,16 @@ function renderHeader() {
 }
 
 // ── Firm-level LP aggregates ─────────────────────────────────────────────
-// Prefer the SQL-computed `firm_aggregates` block (partner record counts).
-// Falls back to summing per-fund counts if the block is absent, which
+// Prefer the SQL-computed `firm_aggregates` block (partner record counts). An empty block
+// is Query 3 with no rows: no investors, so the counts are 0.
+// Falls back to summing per-fund counts only if the key is absent, which
 // double-counts any LP committed to multiple funds — surface a warning then.
 function getFirmLpAggregates() {
   const fa = DATA.firm_aggregates;
-  if (fa && (fa.total_lp_investors != null || fa.us_lp_investors != null)) {
+  if (fa && typeof fa === 'object' && !Array.isArray(fa)) {
     return {
       source: 'firm_aggregates',
-      total_lp:    fa.total_lp_investors ?? null,
+      total_lp:    fa.total_lp_investors ?? (Object.keys(fa).length ? null : 0),
       us_lp:       fa.us_lp_investors ?? 0,
       non_us_lp:   fa.non_us_lp_investors ?? 0,
       no_country:  fa.lp_investors_no_country_on_file ?? 0,
@@ -501,7 +509,9 @@ function renderFirmTab() {
     return line('us', n.us, fmtPct(n.pct_us)) + line('non_us', n.non_us, fmtPct(n.pct_non_us)) + line('no_country', n.no_country, '—');
   }).join('') : Object.keys(RESIDENCY).map(k =>
     `<tr><td>${RESIDENCY[k]}</td><td class="num">—</td><td class="num">—</td></tr>`).join('');
-  const navMissingWarning = navRowsData.length ? '' : warningBanner(
+  const navMissingWarning = navRowsData.length ? '' : Array.isArray(DATA.lp_nav_by_currency)
+    ? warningBanner(`<strong>No LP NAV.</strong> No investor has NAV at the reporting date, so there is no LP NAV to show.`, 12)
+    : warningBanner(
     `<strong>LP NAV is not shown.</strong> The data file is missing the <code>lp_nav_by_currency</code>
         block. Run Query 4 to populate it. NAV is never added up across currencies.`, 12);
 

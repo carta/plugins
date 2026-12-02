@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.75.3</carta-plugin>
+<carta-plugin>carta-investors:7.75.4</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -124,6 +124,12 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the
 6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
 **Do not echo raw rows or render markdown tables** of the results.
+
+**Hard gate — no fund-accounting data.** Before Step 4, look at Query 1. If it returned funds but every one of them has `net_asset_value`, `fair_market_value`, `cash`, `other_assets` and `total_gross_assets` all null, Carta holds no ledger data for the firm at the reporting date. Stop here: do not write the data file, do not run either generator, do not offer a guide with $0 figures. Say this, with the fund count and date filled in, then record `skill_failed`:
+
+> "Carta has {N} funds for your firm, but none of them has a NAV or balance sheet as of {reporting_date}, so there is no fund-accounting data to build a filing from. Check the reporting date, and confirm with your Carta fund admin that these funds are onboarded to Carta Fund Administration with ledger data for that date."
+
+If at least one fund has data, carry on. A fund with none shows `—` in both files and Step 5 names it. Both generators repeat this check: if it was skipped, they print the reason to stderr, exit 2 and write no file, and the user gets the message above.
 
 ### Step 4 — Build and deliver the filing guide and Excel file (MANDATORY)
 
@@ -206,16 +212,19 @@ Then close with the Escalation Contract reminder and Response Closing.
 
 ## Error Handling
 
-> **Checkpoint on every stop before this run has recorded `skill_finished`**, once this run has recorded `skill_started` and whether or not this table lists it: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-form-adv", checkpoint_label="skill_failed", notes="<one-line reason>")` instead of `skill_finished`. That includes Step 1's No Fund Admin stop, Query 1, 2, 3 or 4 returning no rows, a failed `set_context`, a 403, both generators failing, and plugin files still unavailable after the second invocation. `skill_finished` means the guide's link or at least one file's full path reached the user; a stop that produced none, including Step 1's No Fund Admin message, is a failure, and counting it as finished makes failed runs look like fast successful ones. Rows that recover and continue (a null NAV or currency surfaced as a caveat, a fund count mismatch or unmatched fund name the user confirms, a corrected reporting date, one generator failing while the other file still reaches the user) do not checkpoint. Paths before `skill_started` record nothing: a `welcome` error, which leaves no Carta server to record to.
+> **Checkpoint on every stop before this run has recorded `skill_finished`**, once this run has recorded `skill_started` and whether or not this table lists it: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-form-adv", checkpoint_label="skill_failed", notes="<one-line reason>")` instead of `skill_finished`. That includes Step 1's No Fund Admin stop, Query 1 returning no rows, the no-fund-accounting-data gate in Step 3 or a generator's exit 2 for it, a failed `set_context`, a 403, both generators failing, and plugin files still unavailable after the second invocation. `skill_finished` means the guide's link or at least one file's full path reached the user; a stop that produced none, including Step 1's No Fund Admin message, is a failure, and counting it as finished makes failed runs look like fast successful ones. Rows that recover and continue (a null NAV or currency surfaced as a caveat, an empty Query 2, 3, 4 or 6 result when at least one fund has data, a fund count mismatch or unmatched fund name the user confirms, a corrected reporting date, one generator failing while the other file still reaches the user) do not checkpoint. Paths before `skill_started` record nothing: a `welcome` error, which leaves no Carta server to record to.
 
 | Symptom | Likely cause | Tell the user |
 |---|---|---|
-| Query 1, 2, 3 or 4 returns no rows | `reporting_date` precedes any fund's formation date or data, or firm context not set | "No data found for that date. Confirm the reporting date and firm context, then try again." |
+| Query 1 returns no rows | `reporting_date` precedes any fund's formation date, or firm context not set | "No data found for that date. Confirm the reporting date and firm context, then try again." |
+| Query 1 returns funds, but none has a NAV or balance sheet | Carta holds no ledger data for the firm at that date: wrong reporting date, funds not onboarded, or no access to their ledgers | The gate message in Step 3. Stop; build no file. |
+| Query 2, 3, 4 or 6 returns no rows while at least one fund has data | No investors, or no LP has NAV, at that date. This is a result, not an error | Carry on. Write the empty block in the data file (`{}` for Query 2 and 3, `[]` for Query 4 and 6) so the files show `—` and say there is no LP NAV, not that the block is missing. |
 | `set_context` fails | MCP not connected or user lacks access | "I wasn't able to find your firm. Make sure the Carta MCP server is connected." |
 | Permission denied (403) | User lacks Fund Administration access for this data | "I couldn't read your Form ADV data with this account. Ask your Carta admin to confirm you have Fund Administration access, or reconnect Carta in Settings → Connectors." |
 | All NAV fields null for a fund | Monthly NAV calculation hasn't run for that period | "NAV not calculated for [fund] as of [date] — performance and Net AUM will be blank. Ask your fund admin to run the NAV before filing." |
 | `reporting_currency` is null for a fund | Fund admin hasn't set the currency in Carta | "Reporting currency is not set for [fund name]; its amounts are shown without a currency until your fund admin sets it." |
 | Fund count mismatch | Excluded entity type (e.g., GP entity), or a fund formed after the reporting date | "I found [N] Fund/SPV entities formed on or before {reporting_date}. If you expected [M], a fund formed later is named in the left-out line, or it may be a different entity type — check with your Carta admin." |
+| A generator exits 2 with "Carta holds no fund-accounting data" | Step 3's gate was skipped | The gate message in Step 3. Stop; do not retry or edit the data file; build no file. |
 | HTML generator fails | Missing `uv`, malformed JSON, or unwritable output path | "I couldn't generate the interactive filing guide. Try again, or open an issue if it persists." If the Excel file was saved, add its full path. |
 | Excel generator fails | Missing `uv`/`openpyxl`, malformed JSON, or unwritable path | "I couldn't generate the Excel filing reference. Try again or contact support." If the guide was published or saved, add its link or full path. |
 | `Artifact` publish fails | The tool rejects the call or returns no link | "I couldn't open the filing guide as an artifact, so it's saved at `<full path to the .html>`; open it in a browser." Deliver it as the saved file. |

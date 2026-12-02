@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from form_adv_ledger_gate import no_ledger_data_message
 
 
 def _lowercase_keys(obj):
@@ -49,6 +50,11 @@ def main() -> None:
         print(f"ERROR: Data file not found at {data_path}", file=sys.stderr)
         sys.exit(1)
     data = _lowercase_keys(json.loads(data_path.read_text(encoding="utf-8")))
+
+    message = no_ledger_data_message(data.get("funds") or [], data.get("reporting_date"))
+    if message:
+        print(f"ERROR: {message}", file=sys.stderr)
+        sys.exit(2)
 
     # Compact JSON; escape </ so </script> in values can't break out of the script block
     data_json = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")

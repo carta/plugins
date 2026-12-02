@@ -10,12 +10,13 @@ Blue cells  = Carta-sourced value. Safe to use directly in IARD.
 Orange cells = Must be entered manually in the IARD web portal.
 """
 
-import json, argparse, re
+import json, argparse, re, sys
 from datetime import datetime
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+from form_adv_ledger_gate import no_ledger_data_message
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
@@ -177,6 +178,9 @@ def rollup_by_currency(funds):
     rollups = []
     for code in sorted(groups, key=currency_sort_key):
         r = {k: sum(f.get(k) or 0 for f in groups[code]) for k in ROLLUP_KEYS}
+        # Unfunded stays missing (shown as —) until a fund in the currency has a figure; a real 0 is a figure.
+        if all(f.get("unfunded_commitments") in (None, "") for f in groups[code]):
+            r["unfunded_commitments"] = None
         r["currency"] = code
         r["fund_count"] = len(groups[code])
         rollups.append(r)
@@ -318,15 +322,17 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list):
 
 
 def _firm_lp_aggregates(firm_aggregates, demos):
-    """Prefer SQL-computed firm_aggregates (LP records across funds). Fall back to summing per-fund
-    counts if absent, which double-counts any LP committed to multiple funds — flag the
+    """Prefer SQL-computed firm_aggregates (LP records across funds). An empty block is Query 3 with
+    no rows: no investors, so the counts are 0. Fall back to summing per-fund counts only if the
+    block is absent (None), which double-counts any LP committed to multiple funds — flag the
     fallback so the caller can surface a warning in the sheet.
     """
-    fa = firm_aggregates or {}
-    if fa and (fa.get("total_lp_investors") is not None or fa.get("us_lp_investors") is not None):
+    fa = firm_aggregates
+    if isinstance(fa, dict):
+        total = fa.get("total_lp_investors")
         return {
             "source": "firm_aggregates",
-            "total_lp":   fa.get("total_lp_investors"),
+            "total_lp":   total if total is not None or fa else 0,
             "us_lp":      fa.get("us_lp_investors") or 0,
             "non_us_lp":  fa.get("non_us_lp_investors") or 0,
             "no_country": fa.get("lp_investors_no_country_on_file") or 0,
@@ -458,9 +464,13 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         for col in range(2, 8):
             carta_count(ws, row, col, None)
         row += 1
-        warn_banner(ws, row,
-            "LP NAV is not shown — lp_nav_by_currency block missing from data file. "
-            "Run Query 4 to populate it; NAV is never summed across currencies.")
+        # An empty list is Query 4 with no rows; only an absent block is missing.
+        if isinstance(lp_nav_by_currency, list):
+            warn_banner(ws, row, "No LP NAV — no investor has NAV at the reporting date.")
+        else:
+            warn_banner(ws, row,
+                "LP NAV is not shown — lp_nav_by_currency block missing from data file. "
+                "Run Query 4 to populate it; NAV is never summed across currencies.")
         row += 1
 
     ws.cell(row=row + 1, column=1,
@@ -781,19 +791,26 @@ def main():
     reporting_date   = data.get("reporting_date", "")
     funds            = sort_funds_by_regulatory_aum(data.get("funds", []))
     demos            = data.get("investor_demographics", {})
-    firm_aggregates  = data.get("firm_aggregates", {})
+    firm_aggregates  = data.get("firm_aggregates")
     lp_nav_by_currency = data.get("lp_nav_by_currency")
     rollups          = rollup_by_currency(funds)
+
+    message = no_ledger_data_message(funds, reporting_date)
+    if message:
+        print(f"ERROR: {message}", file=sys.stderr)
+        sys.exit(2)
 
     wb = Workbook()
     wb.remove(wb.active)
 
+    # An empty list is Query 6 with no rows: an Investor List tab with no investors.
     lp_detail = data.get("lp_detail")
-    build_legend(wb, firm_name, reporting_date, bool(lp_detail))
+    has_investor_list = isinstance(lp_detail, list)
+    build_legend(wb, firm_name, reporting_date, has_investor_list)
     build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency)
     build_per_fund_detail(wb, funds)
     build_investor_demographics(wb, funds, demos)
-    if lp_detail:
+    if has_investor_list:
         build_investor_list(wb, lp_detail)
     build_asset_composition(wb, rollups)
     build_manual_fields(wb)
