@@ -11,6 +11,7 @@ Orange cells = Must be entered manually in the IARD web portal.
 """
 
 import json, argparse, re
+from datetime import datetime
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
@@ -38,6 +39,7 @@ COUNT_FORMAT    = "#,##0"
 FUND_COUNT_FORMAT = '0" private fund(s)"'
 PCT_FORMAT      = "0.0%"
 MULTIPLE_FORMAT = '0.00"x"'
+DATE_FORMAT     = "yyyy-mm-dd"
 
 # Zoom each sheet opens at. The investor table is eleven columns wide, so a larger zoom
 # would push it past a laptop screen.
@@ -82,10 +84,47 @@ def no_nav_note(funds):
 # Amounts that sum across funds, rolled up within one currency.
 ROLLUP_KEYS = [
     "regulatory_aum", "total_active_fmv",
+    "fair_market_value", "cash", "other_assets", "total_gross_assets", "unfunded_commitments",
+    "total_borrowings_outstanding", "other_liabilities", "net_asset_value",
     "fmv_exchange_traded_equity", "fmv_private_equity",
     "fmv_pooled_investment_vehicles", "fmv_options_and_warrants",
     "fmv_digital_assets", "fmv_other_alternatives",
 ]
+
+
+# The Firm Overview balance sheet, from gross assets down to NAV: (label, amount, note).
+# `amount` is a rollup key, or "net_assets" / "difference" for the two computed lines. The HTML
+# guide's "Balance Sheet Components" table shows the same labels and notes; a test compares them.
+BALANCE_SHEET_ROWS = [
+    ("Fair Market Value (FMV)",          "fair_market_value",            "Accounts 1100+1101"),
+    ("Cash & cash equivalents",          "cash",                         "Accounts 1000–1099"),
+    ("Other assets",                     "other_assets",                 "Accounts 1102–1899"),
+    ("Total Gross Assets",               "total_gross_assets",           ""),
+    ("+ Unfunded commitments",           "unfunded_commitments",         "Commitment − contributions"),
+    ("= Regulatory AUM",                 "regulatory_aum",               ""),
+    ("− Borrowings (LOC outstanding)",   "total_borrowings_outstanding", "Accounts 2000–2099 (negated)"),
+    ("− Other liabilities",              "other_liabilities",            "Accounts 2100–2999 (negated). Not part of regulatory AUM"),
+    ("= Net assets per balance sheet",   "net_assets",                   "Gross assets − borrowings − other liabilities"),
+    ("Total NAV",                        "net_asset_value",              "From NAV calculations"),
+    ("Difference",                       "difference",                   "Net assets per balance sheet − Total NAV. Ask your fund admin if it is large"),
+]
+
+
+def balance_sheet_amounts(rollup):
+    """The rollup plus its two computed lines: net assets per balance sheet, and its difference from NAV."""
+    net_assets = (rollup["total_gross_assets"] - rollup["total_borrowings_outstanding"]
+                  - rollup["other_liabilities"])
+    return {**rollup, "net_assets": net_assets, "difference": net_assets - rollup["net_asset_value"]}
+
+
+def parse_iso_date(v):
+    """A datetime for a yyyy-mm-dd string (a time part is ignored), else None."""
+    if isinstance(v, str) and re.match(r"\d{4}-\d{2}-\d{2}", v.strip()):
+        try:
+            return datetime.strptime(v.strip()[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+    return None
 
 
 def norm_currency(code):
@@ -252,7 +291,7 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list):
 
     ws.cell(row=8, column=1, value="Sheets").font = BOLD
     sheets = [
-        ("Firm Overview",         "Items 5.D and 5.F, with the non-US look-through (5.F.(3)) — regulatory AUM and non-US investor share"),
+        ("Firm Overview",         "Items 5.D and 5.F, with the non-US look-through (5.F.(3)) — regulatory AUM, non-US investor share and the balance sheet down to NAV"),
         ("Per-Fund Detail",       "Schedule D §7.B.(1) — balance sheet, NAV, capital activity, investor counts per fund"),
         ("Investor Demographics", "US vs. non-US breakdown and entity type breakdown per fund"),
     ]
@@ -302,21 +341,24 @@ def _firm_lp_aggregates(firm_aggregates, demos):
 
 
 def _nav_rows(lp_nav_by_currency):
-    """Query 4 rows normalised to {currency, total, us, non_us, no_country, pct}. Never summed across
-    currencies. The non-US amount and share are Query 4's, over LPs with a country on file;
+    """Query 4 rows normalised to {currency, total, us, non_us, no_country, pct, pct_us}. Never summed
+    across currencies. The non-US amount and share are Query 4's, over LPs with a country on file;
     a NULL share stays None and shows "—"."""
     rows = [{"currency": norm_currency(r.get("reporting_currency")),
              "total": r.get("total_lp_nav"), "us": r.get("us_lp_nav"),
              "non_us": r.get("non_us_lp_nav"), "no_country": r.get("no_country_lp_nav"),
              "pct": r.get("pct_non_us_lp_nav")}
             for r in lp_nav_by_currency or []]
+    for r in rows:
+        # Both shares are over LPs with a country on file, so they add to 100%.
+        r["pct_us"] = None if r["pct"] is None else 100 - float(r["pct"])
     rows.sort(key=lambda r: currency_sort_key(r["currency"]))
     return rows
 
 
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency):
     ws = wb.create_sheet("Firm Overview")
-    hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22])
+    hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
 
     fund_count = len(funds)
     mixed = len(rollups) > 1
@@ -377,19 +419,20 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     known      = us_lp + non_us_lp
 
     nav_rows = _nav_rows(lp_nav_by_currency)
-    # One currency with nothing to label: a real percentage. Otherwise the cell is a note (text).
-    pct_nav = None
-    if len(nav_rows) == 1 and not mixed:
-        pct_nav = nav_rows[0]["pct"]
-    elif len(nav_rows) == 1:
-        n = nav_rows[0]
-        pct_nav = fmt_pct(n["pct"]) + currency_suffix(n["currency"], mixed)
-    elif nav_rows:
-        pct_nav = "See per-currency NAV below"
+    def nav_share(key):
+        """One currency with nothing to label: a real percentage. Otherwise the cell is a note (text)."""
+        if len(nav_rows) == 1 and not mixed:
+            return nav_rows[0][key]
+        if len(nav_rows) == 1:
+            n = nav_rows[0]
+            return fmt_pct(n[key]) + currency_suffix(n["currency"], mixed)
+        if nav_rows:
+            return "See per-currency NAV below"
+        return None
 
     for label, count, pct_c, pct_n in [
-        (RESIDENCY_LABELS["us"],         us_lp,      us_lp / known * 100 if known else None,      None),
-        (RESIDENCY_LABELS["non_us"],     non_us_lp,  non_us_lp / known * 100 if known else None,  pct_nav),
+        (RESIDENCY_LABELS["us"],         us_lp,      us_lp / known * 100 if known else None,      nav_share("pct_us")),
+        (RESIDENCY_LABELS["non_us"],     non_us_lp,  non_us_lp / known * 100 if known else None,  nav_share("pct")),
         (RESIDENCY_LABELS["no_country"], no_country, None, None),
     ]:
         ws.cell(row=row, column=1, value=label).font = BOLD
@@ -401,18 +444,18 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     row += 1
-    sect(ws, row, "Item 5.F.(3) — LP NAV by currency", 6); row += 1
+    sect(ws, row, "Item 5.F.(3) — LP NAV by currency", 7); row += 1
     hdr(ws, row, ["Currency", "Total LP NAV", "US LP NAV", "Non-US LP NAV",
-                  NO_COUNTRY_LABEL, "% of LP NAV (non-US)"]); row += 1
+                  NO_COUNTRY_LABEL, "% of LP NAV (non-US)", "% of LP NAV (US)"]); row += 1
     if nav_rows:
         for n in nav_rows:
             ws.cell(row=row, column=1, value=currency_label(n["currency"])).font = BOLD
             for col, key in enumerate(["total", "us", "non_us", "no_country"], 2):
                 carta_money(ws, row, col, n[key], n["currency"])
-            carta_pct(ws, row, 6, n["pct"]); row += 1
+            carta_pct(ws, row, 6, n["pct"]); carta_pct(ws, row, 7, n["pct_us"]); row += 1
     else:
         ws.cell(row=row, column=1, value="All funds").font = BOLD
-        for col in range(2, 7):
+        for col in range(2, 8):
             carta_count(ws, row, col, None)
         row += 1
         warn_banner(ws, row,
@@ -422,6 +465,21 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
 
     ws.cell(row=row + 1, column=1,
         value="⚠ Non-US % is a look-through of fund investors and is approximate; see the Legend.").font = ITALIC
+    row += 3
+
+    # Balance sheet: one block per currency, from gross assets down to NAV.
+    for r in rollups:
+        cur = r["currency"]
+        amounts = balance_sheet_amounts(r)
+        sect(ws, row, "Balance Sheet Components" + currency_suffix(cur, mixed), 4); row += 1
+        hdr(ws, row, ["Component", "Amount", "", "Notes"]); row += 1
+        for label, key, note in BALANCE_SHEET_ROWS:
+            ws.cell(row=row, column=1, value=label).font = BOLD
+            carta_money(ws, row, 2, amounts[key], cur)
+            if note:
+                ws.cell(row=row, column=4, value=note).font = ITALIC
+            row += 1
+        row += 1
 
 
 def build_per_fund_detail(wb, funds):
@@ -445,14 +503,20 @@ def build_per_fund_detail(wb, funds):
             ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True),
             ("Legal structure",                                  f.get("legal_structure"),              True),
             ("Reporting currency",                               currency_label(cur),                  True),
-            ("Formation date",                                   fmt_val(f.get("formation_date")),     True),
+            ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True),
             ("Fiscal year end month",                            None,                                 False),
             ("Open to new investors? (Y/N)",                     None,                                 False),
             ("3(c)(1) or 3(c)(7) exemption?",                   None,                                 False),
             ("Form D file number (021- from SEC EDGAR)",         None,                                 False),
             ("Minimum investment amount",                        None,                                 False),
         ]:
-            kv(ws, row, label, fmt_val(val), is_carta=is_carta); row += 1
+            is_date = isinstance(val, datetime)
+            kv(ws, row, label, val if is_date else fmt_val(val), is_carta=is_carta)
+            if is_date:
+                value_cell = ws.cell(row=row, column=2)
+                value_cell.number_format = DATE_FORMAT
+                value_cell.alignment = Alignment(horizontal="left")
+            row += 1
 
         # Balance sheet
         sect(ws, row, "Balance Sheet & Regulatory AUM", 5); row += 1
