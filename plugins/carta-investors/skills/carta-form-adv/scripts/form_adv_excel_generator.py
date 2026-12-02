@@ -17,7 +17,8 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
-from build_form_adv_data import DOMICILE_USER, GROSS_METHODS
+from build_form_adv_data import DOMICILE_USER
+from prior_filing import GROSS_ONLY, GROSS_PLUS_UNCALLED, gross_method, q11_figures, to_number
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
@@ -110,28 +111,13 @@ def is_era(data):
 
 # Schedule D §7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
 # default, the SEC's reading of private fund value for RAUM) or gross assets only. The data file's `gross_method`
-# is one of the build script's GROSS_METHODS; absent or anything else is the default. The method values come from
-# build_form_adv_data.py; the HTML template repeats them and the wording below, and a test keeps both in step.
-GROSS_PLUS_UNCALLED, GROSS_ONLY = GROSS_METHODS
+# is one of the two method names; absent or anything else is the default. The method names, `gross_method` and
+# `q11_figures` live in prior_filing.py, which compares the same figure; the HTML template repeats the names and
+# the wording below, and a test keeps both in step.
 Q11_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + uncalled (unfunded) commitments", GROSS_ONLY: "Gross assets only"}
 Q11_TITLE = "Gross asset value (Q11)"
 RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
 UNCALLED_UNKNOWN_NOTE = "Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown."
-
-
-def gross_method(data):
-    """`gross_only` when the data file says so; every other value, or none, is gross plus uncalled."""
-    value = str((data or {}).get("gross_method") or "").strip().lower()
-    return GROSS_ONLY if value == GROSS_ONLY else GROSS_PLUS_UNCALLED
-
-
-def q11_figures(fund):
-    """One fund's two Q11 candidates in its own currency: `gross_only`, and `gross_plus_uncalled`, which is
-    None (shown as a dash) when gross assets or uncalled commitments are unknown. A real 0 is a figure."""
-    gross = to_number(fund.get("total_gross_assets"))
-    uncalled = to_number(fund.get("unfunded_commitments"))
-    both = gross is not None and uncalled is not None
-    return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
 
 
 def q11_columns(method):
@@ -310,12 +296,6 @@ def fmt_pct(v, decimals=1):
 
 def fmt_val(v):
     return "—" if (v is None or v == "") else str(v)
-
-def to_number(v):
-    """A float, or None for a missing or non-numeric value (a stored number is never text)."""
-    if v is None or isinstance(v, bool): return None
-    try: return float(v)
-    except (TypeError, ValueError): return None
 
 def carta(ws, row, col, value, number_format=None):
     c = ws.cell(row=row, column=col, value=value)
@@ -935,6 +915,62 @@ def build_investor_list(wb, lp_detail):
     ws.freeze_panes = "A2"
 
 
+PRIOR_SHEET = "Last Year's Filing"
+# The status, source and filing words come from the comparison (prior_filing.compare writes them), so the guide and
+# this sheet show the same ones.
+
+
+def _prior_cell(ws, row, col, item, value, currency, is_carta):
+    """One value of a compared item: an amount in its own currency, a count, or a percent."""
+    if is_carta:
+        if item == "Q11": return carta_money(ws, row, col, value, currency)
+        if item == "Q13": return carta_count(ws, row, col, value)
+        return carta_pct(ws, row, col, value)
+    n = to_number(value)
+    if n is None:
+        c = ws.cell(row=row, column=col, value="—")
+    elif item == "Q11":
+        c = ws.cell(row=row, column=col, value=int(round(n)))
+        c.number_format = money_format(currency)
+    elif item == "Q13":
+        c = ws.cell(row=row, column=col, value=int(round(n)))
+        c.number_format = COUNT_FORMAT
+    else:
+        c = ws.cell(row=row, column=col, value=n / 100)
+        c.number_format = PCT_FORMAT
+    c.border = THIN
+    c.alignment = RIGHT
+    return c
+
+
+def build_prior_filing(wb, comparison):
+    """Carta's Schedule D 7.B.(1) values beside last year's, one row per fund and item, with a status."""
+    ws = wb.create_sheet(PRIOR_SHEET)
+    hdr(ws, 1, ["Fund", "Item", "Carta", "Last year", "Status", "Note"], col_widths=[34, 38, 20, 20, 26, 60])
+    review = ", ".join(comparison.get("review_labels") or [])
+    ws.cell(row=2, column=1, value=f"Last year's values are from the {comparison.get('filing_label')}, from {comparison.get('source_label')}. Review the rows with a status of: {review}.").font = BOLD
+    row = 3
+    for note in comparison.get("notes") or []:
+        warn_banner(ws, row, note, 6); row += 1
+    message = (comparison.get("yes_no") or {}).get("message")
+    if message:
+        warn_banner(ws, row, message, 6); row += 1
+    for fund in comparison.get("funds") or []:
+        for it in fund.get("items") or []:
+            ws.cell(row=row, column=1, value=fmt_val(fund.get("fund_name"))).border = THIN
+            ws.cell(row=row, column=2, value=f"{it.get('item')} {it.get('label')}").border = THIN
+            _prior_cell(ws, row, 3, it["item"], it.get("carta"), it.get("currency"), True)
+            _prior_cell(ws, row, 4, it["item"], it.get("prior"), it.get("prior_currency"), False)
+            ws.cell(row=row, column=5, value=fmt_val(it.get("status_label"))).border = THIN
+            ws.cell(row=row, column=6, value=it.get("note") or "").border = THIN
+            row += 1
+    for gone in comparison.get("not_in_carta") or []:
+        ws.cell(row=row, column=1, value=fmt_val(gone.get("name"))).border = THIN
+        ws.cell(row=row, column=2, value="In last year's filing, not among Carta's funds for this date").border = THIN
+        row += 1
+    ws.freeze_panes = "A3"
+
+
 # The categories that "Not in a category" is measured against; the HTML guide's
 # ASSET_CATEGORY_KEYS lists the same keys.
 ASSET_CATEGORIES = [
@@ -1106,6 +1142,9 @@ def main():
     if not era:
         build_asset_composition(wb, rollups)
     build_manual_fields(wb, era)
+    comparison = (data.get("prior_filing") or {}).get("comparison")
+    if isinstance(comparison, dict) and comparison.get("funds"):
+        build_prior_filing(wb, comparison)
 
     for ws in wb.worksheets:
         ws.sheet_view.zoomScale = SHEET_ZOOM.get(ws.title, DEFAULT_ZOOM)

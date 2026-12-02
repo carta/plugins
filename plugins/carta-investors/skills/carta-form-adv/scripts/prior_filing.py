@@ -1,0 +1,498 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pypdf"]
+# ///
+"""Read last year's Form ADV and set its Schedule D 7.B.(1) values beside Carta's.
+
+    prior_filing.py read --source sec --crd <crd> --reporting-date YYYY-MM-DD --out FILE
+    prior_filing.py read --source client --pdf <path to a PDF the user shared> [--reporting-date YYYY-MM-DD] --out FILE
+    prior_filing.py read --source client --url <https link the user pasted> [--reporting-date YYYY-MM-DD] --out FILE
+
+`--source sec` downloads the adviser's latest public Form ADV PDF from reports.adviserinfo.sec.gov, the same
+file `sec_adviser_lookup.py` reads. The SEC site shows only the latest filing, so it counts as last year's only
+when its cover says it was filed on or before `--reporting-date`; a filing dated after it is this
+season's filing, and nothing is read from it. `--source client` reads a PDF the user gave: a file on this machine,
+or an https link the user pasted (only https, never a local or private address, and at most 5 redirects, each
+checked the same way). Both write the same result, tagged `source: sec` or `source: client`.
+
+The result is the filing's cover (type, date), the fund-level answers of Schedule D 7.B.(1) for each private fund
+(Q11 gross asset value, Q13 beneficial owners, Q14, Q15(a), Q16) and the private fund ID (805-...), and goes to
+`--out` and stdout. `build_form_adv_data.py build --prior-filing-read FILE` sets it against Carta's own figures.
+`compare` writes the words both generators show (`STATUS_LABELS`, `SOURCE_LABELS`, `TYPE_LABELS`), so neither
+generator holds its own copy.
+
+Yes/No answers sit in checkbox form fields, which text extraction loses. No Yes/No item is read; the result's
+`yes_no` says whether the PDF carries form fields at all.
+
+Exit codes: 0 read (a PDF that cannot be used is a normal result with its own `status`), 1 the file or link could
+not be fetched or read, 2 unusable input, 3 the server blocked the request (HTTP 403 or 429).
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import re
+import socket
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any, Dict, List, Optional, Tuple
+
+import sec_adviser_lookup as sec
+
+# -- statuses ------------------------------------------------------------------
+
+READ_OK = "ok"
+READ_NO_TEXT = "no_text"  # a scanned PDF: no text to read
+READ_NOT_FORM_ADV = "not_form_adv"
+READ_NO_FUNDS = "no_private_funds"
+READ_NOT_LAST_YEAR = "not_last_year"
+
+SAME = "same"
+CHANGED = "changed"
+NOT_IN_LAST_YEAR = "not_in_last_year"
+CARRY_FORWARD = "carry_forward"  # Carta computes no value for the item: last year's answer is shown to confirm
+NOT_COMPARABLE = "not_comparable"
+STATUSES = (SAME, CHANGED, NOT_IN_LAST_YEAR, CARRY_FORWARD, NOT_COMPARABLE)
+
+# The words the guide and the Excel file show. `compare` writes them into the comparison; the generators render them.
+STATUS_LABELS = {SAME: "Same", CHANGED: "Changed", NOT_IN_LAST_YEAR: "Not in last year's filing",
+                 CARRY_FORWARD: "Confirm", NOT_COMPARABLE: "Cannot compare"}
+SOURCE_LABELS = {"sec": "the SEC's public adviser site", "client": "a filing you shared"}
+TYPE_LABELS = {"annual": "Annual Amendment", "other_than_annual": "Other-Than-Annual Amendment", "other": "filing"}
+DEFAULT_SOURCE_LABEL = "a prior filing"
+DEFAULT_TYPE_LABEL = TYPE_LABELS["other"]
+
+# Schedule D 7.B.(1) Q11 is filed two ways; `gross_method` in the data file says which.
+GROSS_PLUS_UNCALLED = "gross_plus_uncalled"
+GROSS_ONLY = "gross_only"
+
+MATCH_ID = "fund_id"
+MATCH_NAME = "name"
+
+CLIENT_TIMEOUT = 90
+MAX_REDIRECTS = 5
+MIN_TEXT_CHARS = 200  # a Form ADV with fewer characters on all its pages is a scan
+FUND_ID = re.compile(r"\b(805-\d{6,})\b")
+
+
+class BadInput(Exception):
+    pass
+
+
+# -- reading the PDF -----------------------------------------------------------
+
+
+def _words(text: str) -> str:
+    return r"\s+".join(re.escape(w) for w in text.split())
+
+
+# Question 1(a) opens each fund of 7.B.(1); other questions also say "name of the private fund", which must not split a fund.
+_FUND_START = re.compile(r"\b1\.\s+\(a\)\s+" + _words("Name of the private fund:") + r"\s*\n(.+)")
+_Q11 = re.compile(r"\b11\.\s+" + _words("Current gross asset value of the private fund:") + r"\s*\$?\s*([\d,]+(?:\.\d+)?)")
+_Q13 = re.compile(r"\b13\.\s+Approximate\s+number\s+of\s+the\s+private\s+fund.s\s+beneficial\s+owners:\s*([\d,]+)")
+_Q14 = re.compile(r"\b14\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+you\s+and\s+your\s+related\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
+_Q15A = re.compile(r"\b15\.\s+\(a\)\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+\(in\s+the\s+aggregate\)\s+by\s+funds\s+of\s+funds:\s*(\d+(?:\.\d+)?)\s*%")
+_Q16 = re.compile(r"\b16\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+non-United\s+States\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
+
+# What the guide compares, in order: (item, label, key in a fund's read values).
+ITEMS = (
+    ("Q11", "Gross asset value", "q11"),
+    ("Q13", "Number of beneficial owners", "q13"),
+    ("Q14", "% owned by you and your related persons", "q14"),
+    ("Q15(a)", "% owned by funds of funds", "q15a"),
+    ("Q16", "% owned by non-US persons", "q16"),
+)
+
+
+def to_number(value: Any) -> Optional[float]:
+    """A float, or None for a missing or non-numeric value (a stored number is never text)."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _number(text: str) -> Optional[float]:
+    return to_number(text.replace(",", ""))
+
+
+def _strip_page_header(text: str) -> str:
+    """Drop the running header every page of an IARD PDF repeats (form title, firm, filing type, timestamp,
+    warning), so a question's answer that falls at the top of a page still follows its question."""
+    lines = (text or "").split("\n")
+    if not lines or not lines[0].startswith("FORM ADV"):
+        return text or ""
+    for i, line in enumerate(lines[:12]):
+        if line.strip().startswith("prosecution."):  # the end of the two-line warning that closes the header
+            return "\n".join(lines[i + 1:])
+    return text
+
+
+def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
+    """The private funds of Schedule D 7.B.(1) with their fund ID and Q11, Q13, Q14, Q15(a) and Q16.
+
+    A value the filing does not hold is None."""
+    text = "\n".join(_strip_page_header(p) for p in page_texts)
+    starts = list(_FUND_START.finditer(text))
+    funds = []  # type: List[Dict[str, Any]]
+    for i, match in enumerate(starts):
+        name = match.group(1).strip()
+        if not name or name.startswith("("):
+            continue
+        end = starts[i + 1].start() if i + 1 < len(starts) else len(text)
+        block = text[match.end():end]
+        ident = FUND_ID.search(block[:600])
+        fund_id = ident.group(1) if ident else None
+        # A fund's section can open again on a later page, so its answers are spread over several blocks.
+        row = next((f for f in funds if (fund_id and f["fund_id"] == fund_id) or (not fund_id and f["name"] == name)), None)
+        if row is None:
+            row = {"name": name, "fund_id": fund_id, "q11": None, "q13": None, "q14": None, "q15a": None, "q16": None}
+            funds.append(row)
+        for key, pattern in (("q11", _Q11), ("q13", _Q13), ("q14", _Q14), ("q15a", _Q15A), ("q16", _Q16)):
+            found = pattern.search(block)
+            if found and row[key] is None:
+                row[key] = _number(found.group(1))
+    # A fund of Section 7.B.(2), which another adviser reports, has no answers of its own.
+    return [f for f in funds if any(f[k] is not None for k in ("q11", "q13", "q14", "q15a", "q16"))]
+
+
+def form_field_summary(reader: Any) -> Dict[str, Any]:
+    """Whether the PDF carries form fields (where a filled Yes/No box is kept), and how many."""
+    try:
+        fields = reader.get_fields() or {}
+    except Exception:  # a damaged form tree is the same as no form
+        fields = {}
+    if not fields:
+        return {"status": "no_form_fields",
+                "message": "This PDF has no form fields, so the Yes/No items cannot be read from it. Enter them from last year's filing."}
+    return {"status": "not_read", "form_fields": len(fields),
+            "message": "This PDF has %d form fields, but Yes/No items are not read. Enter them from last year's filing." % len(fields)}
+
+
+def read_pdf(body: bytes) -> Tuple[List[str], Dict[str, Any]]:
+    """(page texts, yes/no summary) of a PDF in memory. Raises sec.LookupFailed when it cannot be opened or read."""
+    reader = sec.open_pdf(body)
+    return sec.reader_page_texts(reader), form_field_summary(reader)
+
+
+def last_year_usable(use: Optional[str], filed: Optional[str], reporting_date: Optional[str]) -> Tuple[bool, str]:
+    """(usable, note) for `use`, the answer of `sec.filing_use`, which holds the rule. The note says why a filing is
+    not last year's, or what to keep in mind when it is. Without a reporting date nothing is held back."""
+    if use is None or use == "last_year":
+        return True, ""
+    if use == "other_than_annual":
+        return True, "an Other-Than-Annual Amendment may not have refreshed Schedule D"
+    if use == "current_season":
+        return False, "the filing was filed %s, after %s, so it is this season's filing, not last year's" % (filed, reporting_date)
+    return False, "the filing's type or date could not be read from its cover"
+
+
+def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_date: Optional[str], crd: Optional[str] = None) -> Dict[str, Any]:
+    """The `read` result for one PDF's page texts."""
+    cover = sec.parse_cover(pages[0] if pages else "")
+    use = sec.filing_use(cover["type"], cover["date"], reporting_date)
+    out = {"source": source, "crd": crd, "filing_type": cover["type"], "filing_date": cover["date"],
+           "filing_use": use, "funds": [], "yes_no": yes_no, "notes": []}  # type: Dict[str, Any]
+    full = "\n".join(pages)
+    if len(full.strip()) < MIN_TEXT_CHARS:
+        out["status"] = READ_NO_TEXT
+        return out
+    if "FORM ADV" not in full.upper():
+        out["status"] = READ_NOT_FORM_ADV
+        return out
+    usable, reason = last_year_usable(use, cover["date"], reporting_date)
+    if not usable:
+        out["status"] = READ_NOT_LAST_YEAR
+        out["notes"].append(reason)
+        return out
+    if reason:
+        out["notes"].append(reason)
+    out["funds"] = parse_funds(pages)
+    out["status"] = READ_OK if out["funds"] else READ_NO_FUNDS
+    return out
+
+
+# -- fetching ------------------------------------------------------------------
+
+class _HttpsOnly(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to another public https address."""
+
+    max_redirections = MAX_REDIRECTS
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        problem = check_client_url(newurl)
+        if problem:
+            raise urllib.error.URLError("a redirect was refused: " + problem)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _not_global(address: str) -> bool:
+    """True when an address (as getaddrinfo gives it) is not a public one."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])  # drop an IPv6 scope id
+    except ValueError:
+        return True
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return not ip.is_global
+
+
+def check_client_url(url: str) -> Optional[str]:
+    """None when the link may be fetched; otherwise why not. Only https, and never an address that is not public.
+
+    The host is resolved here, so a name that points at a private address, or a number written in a form such as
+    `2130706433`, is refused like `10.0.0.5`. A redirect passes through the same check. A name that changes its
+    answer between this check and the fetch is not caught."""
+    try:
+        parts = urllib.parse.urlsplit(url.strip())
+        port = parts.port or 443
+    except ValueError:
+        return "the link is not a valid address"
+    if parts.scheme != "https":
+        return "only https links are fetched"
+    host = (parts.hostname or "").lower()
+    if not host or host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
+        return "the link points at a local address"
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return "the link's address could not be looked up"
+    addresses = [str(info[4][0]) for info in infos]
+    if not addresses:
+        return "the link's address could not be looked up"
+    if any(_not_global(a) for a in addresses):
+        return "the link points at a private address"
+    return None
+
+
+def client_opener():
+    opener = urllib.request.build_opener(_HttpsOnly)
+    return lambda request, timeout: opener.open(request, timeout=timeout)
+
+
+def fetch_client_pdf(url: str, client: Optional[sec.SecClient] = None) -> bytes:
+    problem = check_client_url(url)
+    if problem:
+        raise BadInput("cannot fetch %s: %s. Ask the user to attach the PDF instead." % ("the link", problem))
+    client = client or sec.SecClient(opener=client_opener(), label="the site")
+    body = client.get(url.strip(), CLIENT_TIMEOUT, limit=sec.MAX_PDF_BYTES)
+    if body is None:
+        raise sec.LookupFailed("the link returned HTTP 404")
+    if not body.startswith(b"%PDF"):
+        raise sec.LookupFailed("the link did not return a PDF (it may need a sign-in)")
+    return body
+
+
+def read_local_pdf(path: str) -> bytes:
+    try:
+        with open(path, "rb") as fh:
+            body = fh.read(sec.MAX_PDF_BYTES + 1)
+    except OSError as exc:
+        raise BadInput("cannot read the PDF %s: %s" % (path, exc))
+    if len(body) > sec.MAX_PDF_BYTES:
+        raise BadInput("the PDF is larger than %d MB" % (sec.MAX_PDF_BYTES // (1024 * 1024)))
+    if not body.startswith(b"%PDF"):
+        raise BadInput("%s is not a PDF" % path)
+    return body
+
+
+def read_sec(client: sec.SecClient, crd: str, reporting_date: Optional[str]) -> Dict[str, Any]:
+    body = sec.latest_pdf(client, crd)
+    if body is None:
+        raise sec.LookupFailed("the SEC holds no Form ADV PDF for CRD %s" % crd)
+    pages, yes_no = read_pdf(body)
+    return interpret(pages, yes_no, "sec", reporting_date, crd)
+
+
+# -- setting last year's values beside Carta's ----------------------------------
+
+def gross_method(data: Optional[Dict[str, Any]]) -> str:
+    """`gross_only` when the data file says so; every other value, or none, is gross plus uncalled."""
+    value = str((data or {}).get("gross_method") or "").strip().lower()
+    return GROSS_ONLY if value == GROSS_ONLY else GROSS_PLUS_UNCALLED
+
+
+def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
+    """One fund's two Q11 candidates in its own currency: `gross_only`, and `gross_plus_uncalled`, which is
+    None (shown as a dash) when gross assets or uncalled commitments are unknown. A real 0 is a figure."""
+    gross = to_number(fund.get("total_gross_assets"))
+    uncalled = to_number(fund.get("unfunded_commitments"))
+    both = gross is not None and uncalled is not None
+    return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
+
+
+def carta_values(fund: Dict[str, Any], demo: Dict[str, Any], method: str) -> Dict[str, Optional[float]]:
+    owners = to_number(fund.get("total_beneficial_owners"))
+    if owners is None:
+        owners = to_number((demo or {}).get("total_active_investors"))
+    return {"q11": q11_figures(fund)[method], "q13": owners,
+            "q14": to_number((demo or {}).get("pct_gp_commitment")), "q15a": None,
+            "q16": to_number((demo or {}).get("pct_non_us_lp_nav"))}
+
+
+def _status(carta_value: float, prior_value: float) -> str:
+    """same or changed, comparing the figures as filed: whole dollars, whole owners, whole percents."""
+    return SAME if round(carta_value) == round(prior_value) else CHANGED
+
+
+def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    currency = str(fund.get("reporting_currency") or "").strip().upper()
+    rows = []  # type: List[Dict[str, Any]]
+    for item, label, key in ITEMS:
+        prior_value = None if prior is None else prior.get(key)
+        carta_value = carta[key]
+        # `currency` is the one Carta's amount is in; Form ADV asks Q11 in US dollars, so last year's is USD.
+        row = {"item": item, "label": label, "carta": carta_value, "prior": prior_value,
+               "currency": (currency or None) if key == "q11" else None, "prior_currency": "USD" if key == "q11" else None,
+               "status": NOT_IN_LAST_YEAR, "note": ""}  # type: Dict[str, Any]
+        if prior is None or prior_value is None:
+            row["note"] = "this fund is not in last year's filing" if prior is None else "last year's filing holds no value for it"
+        elif key == "q15a":
+            row["status"] = CARRY_FORWARD
+            row["note"] = "Carta does not compute it; confirm last year's answer still holds"
+        elif carta_value is None:
+            row["status"] = NOT_COMPARABLE
+            row["note"] = "Carta has no figure for this fund"
+        elif key == "q11" and currency != "USD":
+            row["status"] = NOT_COMPARABLE
+            row["note"] = ("last year's figure is in US dollars and this fund reports in %s" % currency
+                           if currency else "last year's figure is in US dollars and this fund has no reporting currency set")
+        else:
+            row["status"] = _status(carta_value, prior_value)
+        row["status_label"] = STATUS_LABELS[row["status"]]
+        rows.append(row)
+    return rows
+
+
+def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]]) -> List[Tuple[Optional[int], Optional[str]]]:
+    """Per Carta fund, in order: (index of the matching fund in last year's filing, how it matched).
+
+    The private fund ID (805-...) matches first, when the Carta row holds one (`private_fund_id`). Otherwise the
+    strict `sec_adviser_lookup._same_fund` name rule decides. A fund that matches more than one fund in the other
+    list, or that two funds of the other list match, is left unmatched rather than guessed."""
+    prior_ids = [(f.get("fund_id") or "").strip().lower() for f in prior_funds]
+    prior_names = [sec.normalize_fund(f.get("name") or "") for f in prior_funds]
+    candidates = []  # type: List[Tuple[List[int], str]]
+    for fund in carta_funds:
+        ident = str(fund.get("private_fund_id") or "").strip().lower()
+        by_id = [i for i, p in enumerate(prior_ids) if ident and FUND_ID.match(ident) and p == ident]
+        if by_id:
+            candidates.append((by_id, MATCH_ID))
+            continue
+        name = sec.normalize_fund(str(fund.get("fund_name") or ""))
+        by_name = [i for i, p in enumerate(prior_names) if len(name) >= sec.MIN_SEC_NAME_CHARS and len(p) >= sec.MIN_SEC_NAME_CHARS and sec._same_fund(name, p)]
+        candidates.append((by_name, MATCH_NAME))
+    claimed = {}  # type: Dict[int, int]
+    for hits, _ in candidates:
+        for i in hits:
+            claimed[i] = claimed.get(i, 0) + 1
+    out = []  # type: List[Tuple[Optional[int], Optional[str]]]
+    for hits, how in candidates:
+        if len(hits) == 1 and claimed[hits[0]] == 1:
+            out.append((hits[0], how))
+        else:
+            out.append((None, None))
+    return out
+
+
+def compare(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Per fund and item, Carta's value beside last year's with a status. None when the data file holds no
+    usable read of a prior filing."""
+    block = data.get("prior_filing")
+    read = block.get("read") if isinstance(block, dict) else None
+    if not isinstance(read, dict) or read.get("status") != READ_OK:
+        return None
+    funds = data.get("funds") or []
+    demos = data.get("investor_demographics") or {}
+    method = gross_method(data)
+    prior_funds = read.get("funds") or []
+    matches = match_prior_funds(funds, prior_funds)
+    used = set()
+    rows = []  # type: List[Dict[str, Any]]
+    counts = {s: 0 for s in STATUSES}
+    for fund, (index, how) in zip(funds, matches):
+        prior = prior_funds[index] if index is not None else None
+        if index is not None:
+            used.add(index)
+        items = _item_rows(fund, carta_values(fund, demos.get(fund.get("fund_uuid")) or {}, method), prior)
+        for it in items:
+            counts[it["status"]] += 1
+        rows.append({"fund_name": fund.get("fund_name"), "matched_by": how,
+                     "prior_name": prior.get("name") if prior else None,
+                     "prior_fund_id": prior.get("fund_id") if prior else None, "items": items})
+    filing_type, filing_date = read.get("filing_type"), read.get("filing_date")
+    type_label = TYPE_LABELS.get(filing_type, DEFAULT_TYPE_LABEL)
+    return {
+        "source": read.get("source"), "crd": read.get("crd"), "filing_type": filing_type,
+        "filing_date": filing_date, "notes": list(read.get("notes") or []),
+        "funds": rows,
+        "not_in_carta": [{"name": f.get("name"), "fund_id": f.get("fund_id")} for i, f in enumerate(prior_funds) if i not in used],
+        "yes_no": read.get("yes_no") or {}, "counts": counts,
+        "source_label": SOURCE_LABELS.get(read.get("source"), DEFAULT_SOURCE_LABEL),
+        "filing_label": "%s filed %s" % (type_label, filing_date) if filing_date else type_label,
+        "review_labels": [STATUS_LABELS[s] for s in STATUSES if s != SAME],
+    }
+
+
+# -- command line -----------------------------------------------------------------
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("read", help="read the fund-level answers of a Form ADV PDF")
+    r.add_argument("--source", required=True, choices=("sec", "client"))
+    r.add_argument("--crd", help="--source sec: the adviser's CRD number")
+    r.add_argument("--pdf", help="--source client: a PDF on this machine")
+    r.add_argument("--url", help="--source client: an https link the user pasted")
+    r.add_argument("--reporting-date", help="YYYY-MM-DD; a filing dated after it is this season's, not last year's")
+    r.add_argument("--out", required=True, help="where to write the JSON result")
+    return parser
+
+
+def run(argv: Optional[List[str]] = None, client: Optional[sec.SecClient] = None) -> Tuple[int, Optional[Dict[str, Any]], str]:
+    """(exit code, result or None, message for stderr)."""
+    args = _parser().parse_args(argv)
+    try:
+        if args.reporting_date and not sec._DATE.match(args.reporting_date):
+            raise BadInput("--reporting-date must be YYYY-MM-DD, got %r" % args.reporting_date)
+        if args.source == "sec":
+            crd = (args.crd or "").strip()
+            if not sec._CRD.match(crd) or args.pdf or args.url:
+                raise BadInput("--source sec takes --crd, the numeric CRD number, and no --pdf or --url")
+            result = read_sec(client or sec.SecClient(), crd, args.reporting_date)
+        else:
+            if bool(args.pdf) == bool(args.url) or args.crd:
+                raise BadInput("--source client takes exactly one of --pdf and --url, and no --crd")
+            body = read_local_pdf(args.pdf) if args.pdf else fetch_client_pdf(args.url, client)
+            pages, yes_no = read_pdf(body)
+            result = interpret(pages, yes_no, "client", args.reporting_date)
+    except BadInput as exc:
+        return 2, None, str(exc)
+    except sec.LookupFailed as exc:
+        return (3 if exc.blocked else 1), None, "Reading last year's filing failed: %s" % exc
+    except sec.CapReached:
+        return 1, None, "Reading last year's filing failed: stopped at the request limit"
+    try:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, indent=1)
+    except OSError as exc:
+        return 2, None, "cannot write %s: %s" % (args.out, exc)
+    return 0, result, ""
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    code, result, message = run(argv)
+    if message:
+        print(message, file=sys.stderr)
+    if result is not None:
+        print(json.dumps(result, indent=1))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

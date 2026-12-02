@@ -160,6 +160,7 @@
   <div id="tab-firm" class="tab-pane active"></div>
   <div id="tab-funds" class="tab-pane"></div>
   <div id="tab-iard" class="tab-pane"></div>
+  <div id="tab-prior" class="tab-pane"></div>
 
   <div class="footer" id="footer"></div>
 </div>
@@ -334,6 +335,7 @@ function initTabs() {
     { id: 'tab-funds', label: `Per-Fund Detail (${(DATA.funds || []).length})` },
     { id: 'tab-iard',  label: 'IARD Checklist' },
   ];
+  if (priorComparison()) tabs.push({ id: 'tab-prior', label: "Last Year's Filing" });
   const nav = document.getElementById('tab-nav');
   tabs.forEach((t, i) => {
     const btn = document.createElement('button');
@@ -1120,6 +1122,62 @@ function step(n, text) {
   return `<li><span class="step-num">${n}</span><span>${text}</span></li>`;
 }
 
+// ── Last year's Form ADV beside Carta's figures ────────────────────────
+// build_form_adv_data.py writes `prior_filing.comparison` (per fund and item: Carta's value, last year's value,
+// a status). The tab shows what to review first, then what matches. The Excel generator's "Last Year's Filing"
+// sheet shows the same rows.
+// The words (status_label, source_label, filing_label) come from the comparison; only the badge kind is chosen here.
+const PRIOR_KIND = { same: 'carta', changed: 'flag', not_in_last_year: 'manual', carry_forward: 'manual', not_comparable: 'manual' };
+
+function priorComparison() {
+  const p = DATA.prior_filing;
+  return p && p.comparison && Array.isArray(p.comparison.funds) ? p.comparison : null;
+}
+
+function priorValue(item, side) {
+  const v = side === 'carta' ? item.carta : item.prior;
+  if (item.item === 'Q11') return fmtMoney(v, side === 'carta' ? item.currency : item.prior_currency);
+  if (item.item === 'Q13') return fmtNum(v);
+  return fmtPct(v, side === 'carta' ? 1 : 0);
+}
+
+function priorRow(fundName, item, withFund) {
+  const kind = PRIOR_KIND[item.status] || 'manual';
+  const note = item.note ? `<div class="src">${esc(item.note)}</div>` : '';
+  return `<tr>${withFund ? `<td>${esc(fundName)}</td>` : ''}<td>${esc(item.item)} ${esc(item.label)}</td>
+    <td class="num">${priorValue(item, 'carta')}</td><td class="num">${priorValue(item, 'prior')}</td>
+    <td>${badge(kind, esc(item.status_label || item.status))}${note}</td></tr>`;
+}
+
+function priorTable(rows) {
+  return `<table><thead><tr><th>Fund</th><th>Item</th><th class="num">Carta</th><th class="num">Last year</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function renderPriorTab() {
+  const cmp = priorComparison();
+  if (!cmp) return;
+  const review = [], same = [];
+  cmp.funds.forEach(f => f.items.forEach(it => (it.status === 'same' ? same : review).push(priorRow(f.fund_name, it, true))));
+  const notes = (cmp.notes || []).map(n => `<div>${esc(n)}</div>`).join('');
+  const matchNote = cmp.funds.filter(f => f.matched_by === 'name' && f.prior_name)
+    .map(f => `<li>${esc(f.fund_name)} is matched to <b>${esc(f.prior_name)}</b>${f.prior_fund_id ? ' (' + esc(f.prior_fund_id) + ')' : ''} by name. Check it is the same fund.</li>`).join('');
+  const missing = (cmp.not_in_carta || []).map(f => `<li>${esc(f.name)}${f.fund_id ? ' (' + esc(f.fund_id) + ')' : ''}</li>`).join('');
+  const yn = cmp.yes_no && cmp.yes_no.message ? esc(cmp.yes_no.message) : '';
+  document.getElementById('tab-prior').innerHTML = `
+    <div class="section">
+      <div class="section-title">Compared with last year's filing</div>
+      <div class="section-sub">Schedule D §7.B.(1) values from the ${esc(cmp.filing_label)}, from ${esc(cmp.source_label)}, beside Carta's figures. Review the items below first; the rest match.</div>
+      ${notes ? infoBanner(notes, 12) : ''}
+      ${yn ? infoBanner(yn, 12) : ''}
+      <div class="section-title">To review (${review.length})</div>
+      ${review.length ? priorTable(review.join('')) : '<div class="section-sub">Nothing differs from last year.</div>'}
+      <details style="margin-top:16px"><summary>Same as last year (${same.length})</summary>${same.length ? priorTable(same.join('')) : ''}</details>
+      ${matchNote ? `<div class="section-sub" style="margin-top:16px">Matched by name, not by fund ID:<ul>${matchNote}</ul></div>` : ''}
+      ${missing ? `<div class="section-sub" style="margin-top:16px">In last year's filing but not among Carta's funds for this date:<ul>${missing}</ul></div>` : ''}
+    </div>`;
+}
+
 // ── Footer ────────────────────────────────────────────────────────────────
 function renderFooter() {
   document.getElementById('footer').innerHTML =
@@ -1134,6 +1192,7 @@ initTabs();
 renderFirmTab();
 renderFundsTab();
 renderIARDTab();
+renderPriorTab();
 renderFooter();
 </script>
 </body>

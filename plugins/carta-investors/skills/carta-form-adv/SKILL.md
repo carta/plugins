@@ -38,6 +38,7 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/sec_adviser_lookup.py *)
+  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/prior_filing.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py *)
   - Bash(pwd)
@@ -50,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.79.0</carta-plugin>
+<carta-plugin>carta-investors:7.80.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -154,14 +155,14 @@ If at least one fund has data, carry on. A fund with none shows `—` in both fi
 
    Only the firm name goes to the SEC's public adviser search. For each active candidate it downloads the adviser's latest public Form ADV PDF into memory and compares the private fund names in its Schedule D §7.B.(1) with the firm's own fund names, which stay on this machine. It can take a minute. It prints JSON and writes no file. A firm is `confirmed` only when enough fund names match, so a similar-sounding firm with different funds is never confirmed.
 
-   The SEC's site shows only each adviser's **latest** Form ADV, never older ones. The result's `latest_filing_type` (`annual`, `other_than_annual`, `other` or null) and `latest_filing_date` come from that PDF's cover, and `filing_use` says what the filing can be: `last_year` (an annual amendment filed on or before the reporting date), `current_season` (an annual amendment filed after it: this season's filing, which the user has already made), `other_than_annual` or `unknown`. Never say or imply that older annual filings are available from the SEC.
+   The SEC's site shows only each adviser's **latest** Form ADV, never older ones. The result's `latest_filing_type` (`annual`, `other_than_annual`, `other` or null) and `latest_filing_date` come from that PDF's cover, and `filing_use` says what the filing can be: `last_year` (an annual amendment filed on or before the reporting date), `current_season` (a filing, annual or not, dated after it: this season's filing, which the user has already made), `other_than_annual` (an interim amendment filed on or before it) or `unknown` (the cover's type or date could not be read). Never say or imply that older annual filings are available from the SEC.
 
 3. Read the result:
 
    - **`confirmed: true` and `status` is `registered` or `era`.** Ask with `AskUserQuestion`: "The SEC lists **{legal_name}** (CRD {crd}) as {a registered investment adviser | an exempt reporting adviser (ERA)}. The latest Form ADV it shows is {an Annual Amendment | an Other-Than-Annual Amendment} filed {latest_filing_date}. Is this your firm? I'll set up the guide for {a registered adviser | an ERA}." Options: "Yes, this is my firm", "No, that is a different firm". On yes, `<adviser_type>` is `registered` for `registered` and `era` for `era`: the status is the default and the user only confirms it. On no, ask the combined question below and record nothing from the SEC result. Set `prior_filing` from `filing_use`, once the user says yes:
-     - `last_year`: source `sec_latest`, the CRD, `latest_filing_date` and `latest_filing_type`. Say plainly: "This is the latest filing the SEC shows, an Annual Amendment filed {latest_filing_date}."
-     - `other_than_annual`: source `sec_latest`, with the same values. Say plainly: "This is the latest filing the SEC shows, an Other-Than-Annual Amendment filed {latest_filing_date}. It may not have refreshed Item 5 or Schedule D."
-     - `current_season`, or `unknown`: do not record it as last year's. For `current_season`, say: "The latest filing the SEC shows is an Annual Amendment filed {latest_filing_date}, which is this season's filing for {reporting_date}. The SEC does not list older filings, so I don't have last year's." Then ask for last year's Form ADV (a link or a PDF in this chat; the user can download each filing's PDF from their own CRD or IARD filing history), by adding it to the end of the confirmation question's text before you ask it (one question, not two). A link or PDF becomes source `user` (the CRD, and the date and type if the user says them); no reply with one becomes source `none` with the CRD. For `unknown`, say the cover's filing type could not be read and treat it the same way.
+     - `last_year`: source `sec_latest`, the CRD, `latest_filing_date` and `latest_filing_type`, and read it with the prior filing step below. Say plainly: "This is the latest filing the SEC shows, an Annual Amendment filed {latest_filing_date}."
+     - `other_than_annual`: source `sec_latest`, with the same values, read the same way. Say plainly: "This is the latest filing the SEC shows, an Other-Than-Annual Amendment filed {latest_filing_date}. It may not have refreshed Item 5 or Schedule D."
+     - `current_season`, or `unknown`: do not record it as last year's. For `current_season`, say: "The latest filing the SEC shows is {an Annual Amendment | an Other-Than-Annual Amendment} filed {latest_filing_date}, which is this season's filing for {reporting_date}. The SEC does not list older filings, so I don't have last year's." Then ask for last year's Form ADV (a link or a PDF in this chat; the user can download each filing's PDF from their own CRD or IARD filing history), by adding it to the end of the confirmation question's text before you ask it (one question, not two). A link or PDF becomes source `user` (the CRD, and the date and type if the user says them) and is read with the prior filing step below; no reply with one becomes source `none` with the CRD. For `unknown`, say the cover's filing type or date could not be read and treat it the same way.
    - **`confirmed: true` and `status` is `state-only` or `unknown`.** Tell the user the SEC does not list this firm as an SEC-registered or SEC exempt reporting adviser (a state-only filer, or no longer filing), and set nothing from it. Ask the combined question below.
    - **`confirmed: false`.** Ask the combined question below. `unconfirmed_candidates` are names the search returned that did not match the firm's funds: you may list up to three in the question as possibilities so the user can recognize their CRD, and never pick one or set anything from one.
    - **The command exits non-zero** (the SEC is blocked, the network is offline, a timeout): ask the combined question below. Run the lookup once more only for exit 1; never for exit 2 or 3 (3 means the SEC blocked the request) and never a third time.
@@ -170,10 +171,32 @@ If at least one fund has data, carry on. A fund with none shows `—` in both fi
 
 - `<adviser_type>` is `registered` for the first option, `era` for the second. Never guess from the fund list or the firm name, and never use an unconfirmed candidate.
 - If they give a CRD, check it once: `uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/sec_adviser_lookup.py status --crd <crd>`. Show the legal name, status and latest filing date. When they chose "Not sure" and `status` is `registered` or `era`, use it as `<adviser_type>`. When they named a type and `status` disagrees, say so in one line and keep their answer. When `found` is false, say the SEC has no such CRD and carry on without it. A failed `status` is not retried: carry on without it.
-- If they share last year's Form ADV (a link or a PDF), record `prior_filing` with source `user`, their CRD if known, and the filing date and type (`annual` or `other_than_annual`) if they say them. This run only records it: do not fetch the link or read the PDF. If they share none, record source `none` (with the CRD if they gave one).
+- If they share last year's Form ADV (a link or a PDF), read it with the **prior filing step** below. If they share none, record source `none` (with the CRD if they gave one).
 - For "Not sure" with no verified CRD, use `registered` and say, in the Step 5 message, that the Item 5 figures apply only to registered advisers and ask the user to check last year's Form ADV cover page; if they are an ERA, run the skill again.
 
-Keep `<adviser_type>` and the `prior_filing` values (`source`, `crd`, `date`, `type`) for the build in Step 4: they become `--adviser-type`, `--prior-filing-source`, `--crd`, `--prior-filing-date` and `--prior-filing-type`.
+Keep `<adviser_type>` for the build in Step 4 (`--adviser-type`). With a read whose status is `ok`, the build takes `--prior-filing-read <DATA_DIR>/prior_read.json` and `--crd <crd>` only; leave `--crd` out when there is no CRD. The read sets the source, date and type, so never pass `--prior-filing-source`, `--prior-filing-date` or `--prior-filing-type` with it. With no read, the `prior_filing` values (`source`, `crd`, `date`, `type`) become `--prior-filing-source`, `--crd`, `--prior-filing-date` and `--prior-filing-type`.
+
+**Prior filing step — read last year's Form ADV, once.** Last year's filing carries forward Schedule D §7.B.(1) values and lets the guide show, per item, Carta's value beside last year's with a status (same, changed, not in last year's filing), so the user reviews only what changed. Run it only when there is a source; one read per run, never a second try with a variation (a different link, another CRD, a rewritten path) unless the user supplies it. Write the result to `<DATA_DIR>/prior_read.json`:
+
+- **From the SEC** (the user confirmed the firm and `filing_use` is `last_year` or `other_than_annual`):
+
+  ```bash
+  uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/prior_filing.py read --source sec --crd <crd> --reporting-date <reporting_date> --out <DATA_DIR>/prior_read.json
+  ```
+
+- **From the user's PDF** (a file in this chat; use the path the chat gives it): `prior_filing.py read --source client --pdf <pdf_path> --reporting-date <reporting_date> --out <DATA_DIR>/prior_read.json`
+- **From the user's link**: `prior_filing.py read --source client --url <https_url> --reporting-date <reporting_date> --out <DATA_DIR>/prior_read.json`. Fetch only an https link the user pasted in this chat. The script refuses any other scheme, a local or private address and a redirect off https.
+
+It prints JSON and a `status`:
+
+- `ok`: pass `--prior-filing-read <DATA_DIR>/prior_read.json` and `--crd <crd>` to the build in Step 4, and no other `--prior-filing-*` flag: the read sets the source, date and type. Tell the user in one line which filing it read (its type and date, from the SEC or from their file). For an Other-Than-Annual Amendment add that it may not have refreshed Schedule D.
+- `not_last_year`: say what the result's `notes` say (the filing is dated after `<reporting_date>`, so it is this season's, or its cover's type or date could not be read), ask the user for last year's filing (once, by the confirmation question or in Step 5), and pass no `--prior-filing-read`.
+- `no_text` (a scanned PDF): say the PDF is a scan with no text to read and ask the user to enter last year's values themselves; pass no `--prior-filing-read`.
+- `not_form_adv` or `no_private_funds`: say the file does not look like a Form ADV with Schedule D §7.B.(1) funds and ask for the right file; pass no `--prior-filing-read`.
+- Exit 2 (the link was refused, or an argument or file is not usable): say why, from the message, ask the user to attach the PDF to this chat, and do not retry the link. Carry on without a read.
+- Exit 1 (a download or read failure) or exit 3 (the site blocked the request): do not retry. Ask the user to attach the PDF to this chat, and carry on without a read.
+
+Never use values from a file that is not `ok`. The read's `yes_no` says whether the PDF has form fields; no Yes/No item is read, so the guide says to enter them from last year's filing. Never guess a checkbox.
 
 **Q11 gross asset value method — ask once.** Schedule D §7.B.(1) Q11 is filed two ways, so ask with `AskUserQuestion`, here in the main conversation, unless the user has already said which they use:
 

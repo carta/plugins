@@ -75,7 +75,8 @@ class CapReached(Exception):
 class SecClient:
     """One request at a time, spaced out, counted against a cap, never retried."""
 
-    def __init__(self, opener=None, sleep=None, clock=None, max_requests: Optional[int] = None):
+    def __init__(self, opener=None, sleep=None, clock=None, max_requests: Optional[int] = None, label: str = "the SEC"):
+        self.label = label  # who is asked, for the messages
         self._open = opener or urllib.request.urlopen
         self._sleep = sleep or time.sleep
         self._clock = clock or time.monotonic
@@ -101,14 +102,14 @@ class SecClient:
             if exc.code == 404:
                 return None
             if exc.code in (403, 429):
-                raise LookupFailed("the SEC blocked the request (HTTP %d); not retrying" % exc.code, blocked=True)
-            raise LookupFailed("the SEC answered HTTP %d" % exc.code)
+                raise LookupFailed("%s blocked the request (HTTP %d); not retrying" % (self.label, exc.code), blocked=True)
+            raise LookupFailed("%s answered HTTP %d" % (self.label, exc.code))
         except urllib.error.URLError as exc:
-            raise LookupFailed("could not reach the SEC: %s" % getattr(exc, "reason", exc))
+            raise LookupFailed("could not reach %s: %s" % (self.label, getattr(exc, "reason", exc)))
         except (OSError, ValueError) as exc:  # includes socket timeouts
-            raise LookupFailed("could not reach the SEC: %s" % exc)
+            raise LookupFailed("could not reach %s: %s" % (self.label, exc))
         if limit is not None and len(body) > limit:
-            raise LookupFailed("the SEC's Form ADV file is larger than %d MB" % (limit // (1024 * 1024)))
+            raise LookupFailed("%s's Form ADV file is larger than %d MB" % (self.label, limit // (1024 * 1024)))
         return body
 
     def get_json(self, url: str) -> Optional[Any]:
@@ -349,33 +350,52 @@ def parse_cover(first_page: str) -> Dict[str, Optional[str]]:
 
 
 def filing_use(cover_type: Optional[str], filed: Optional[str], reporting_date: Optional[str]) -> Optional[str]:
-    """Whether the latest filing the SEC shows can stand in for last year's filing.
+    """Whether the latest filing the SEC shows can stand in for last year's filing. The one home of that rule.
 
-    last_year: an annual amendment filed on or before the reporting date. current_season: an annual
-    amendment filed after it, which is this season's filing, not last year's. other_than_annual: an
-    interim amendment, which may not have refreshed Item 5 or Schedule D. unknown: the type or date
-    could not be read. None when no reporting date was given."""
+    Both the cover's type and its date must have been read. A filing filed after the reporting date is
+    `current_season`: this season's filing, not last year's. Filed on or before it, an annual amendment is
+    `last_year` and an other-than-annual amendment is `other_than_annual` (an interim amendment, which may not
+    have refreshed Item 5 or Schedule D). `unknown`: the type (or an initial or final filing) or the date could
+    not be read. None when no reporting date was given."""
     if not reporting_date:
         return None
-    if cover_type == "annual" and filed:
-        return "current_season" if filed > reporting_date else "last_year"
-    if cover_type == "other_than_annual":
-        return "other_than_annual"
-    return "unknown"
+    if cover_type not in ("annual", "other_than_annual") or not filed:
+        return "unknown"
+    if filed > reporting_date:
+        return "current_season"
+    return "last_year" if cover_type == "annual" else "other_than_annual"
 
 
-def pdf_page_texts(body: bytes) -> List[str]:
-    """Text of each page of a PDF held in memory. Raises LookupFailed when it cannot be read; search treats that as one
-    candidate left unverified."""
+def open_pdf(body: bytes) -> Any:
+    """A pypdf reader over a PDF held in memory. Raises LookupFailed when pypdf is missing or the PDF cannot be opened."""
     try:
         from pypdf import PdfReader
     except ImportError:
         raise LookupFailed("the pypdf package is not available, so the Form ADV PDF cannot be read")
     try:
-        reader = PdfReader(io.BytesIO(body))
-        return [page.extract_text() or "" for page in reader.pages]
-    except Exception as exc:  # a damaged PDF is one candidate that cannot be read
+        return PdfReader(io.BytesIO(body))
+    except Exception as exc:  # a damaged PDF is one file that cannot be read
         raise LookupFailed("could not read the Form ADV PDF: %s" % exc)
+
+
+def reader_page_texts(reader: Any) -> List[str]:
+    """Text of each page of an open PDF. Raises LookupFailed when a page cannot be extracted."""
+    try:
+        return [page.extract_text() or "" for page in reader.pages]
+    except Exception as exc:  # a damaged page is the same as a damaged PDF
+        raise LookupFailed("could not read the Form ADV PDF: %s" % exc)
+
+
+def pdf_page_texts(body: bytes) -> List[str]:
+    """Text of each page of a PDF held in memory. Raises LookupFailed when it cannot be read; search treats that as one
+    candidate left unverified."""
+    return reader_page_texts(open_pdf(body))
+
+
+def latest_pdf(client: "SecClient", crd: str) -> Optional[bytes]:
+    """The adviser's latest public Form ADV PDF, or None when the SEC holds none."""
+    body = client.get(PDF_URL % (crd, crd), PDF_TIMEOUT, limit=MAX_PDF_BYTES)
+    return body if body is not None and body.startswith(b"%PDF") else None
 
 
 # -- the two commands ---------------------------------------------------------
@@ -388,8 +408,8 @@ def adviser_detail(client: SecClient, crd: str) -> Optional[Dict[str, Any]]:
 def candidate_filing(client: SecClient, crd: str) -> Optional[Tuple[List[str], Dict[str, Optional[str]]]]:
     """Schedule D 7.B.(1) fund names and the cover's type and date from the latest Form ADV PDF,
     or None when the SEC holds no PDF for the firm."""
-    body = client.get(PDF_URL % (crd, crd), PDF_TIMEOUT, limit=MAX_PDF_BYTES)
-    if body is None or not body.startswith(b"%PDF"):
+    body = latest_pdf(client, crd)
+    if body is None:
         return None
     pages = pdf_page_texts(body)
     return fund_names_from_text(pages), parse_cover(pages[0] if pages else "")
