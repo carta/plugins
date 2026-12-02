@@ -11,7 +11,8 @@ description: >
   home", "my crm dashboard", "what's in my pipeline today", "crm landing page",
   or "/home". It is also the skill that decides whether the Home belongs in the
   conversation or on a published page, so start here even when the user may want
-  a page. Read-only. Do NOT use it to look up a specific record — name the
+  a page. Read-only. For deal flow added over time, by stage, source, region or deal lead, use
+  deal-flow-analytics. Do NOT use it to look up a specific record — name the
   record instead and Claude picks the right search skill. For a fund firm's
   Carta Home use carta-investors' carta-home-build; for a company's cap table
   use carta-cap-table's carta-captable-home-build.
@@ -33,7 +34,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.30</carta-plugin>
+<carta-plugin>carta-crm:1.20.31</carta-plugin>
 
 # Carta CRM Home
 

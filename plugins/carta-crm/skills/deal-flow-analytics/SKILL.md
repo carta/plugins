@@ -7,8 +7,9 @@ description: >
   builds a local deal-flow report file when live pages are not on for the user. Use this skill
   when the user says things like "deal flow analytics", "analyze our deal flow", "review deals
   added in the last 12 months", "who introduced most of our deals", "breakdown of deals by
-  sector", "where is our deal flow coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
-  dimension, not a list of individual deals: use search-deals for that.
+  sector (a custom field)", "where is our deal flow coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
+  dimension, not a list of individual deals: use search-deals for that. Do NOT use for the live CRM
+  home or a snapshot of the current pipeline: use home for that.
 allowed-tools:
   # The only source for a connector's name
   - list_connectors
@@ -33,9 +34,11 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.30</carta-plugin>
+<carta-plugin>carta-crm:1.20.31</carta-plugin>
 
 # Deal Flow Analytics
+
+Requires the Carta connector.
 
 Publishes the page as **`Deal Flow Analytics - <Organization>`**, icon **📈**.
 
@@ -45,16 +48,27 @@ Carta when someone opens it, in one call. Do not call `aggregate_deals`, `get_de
 
 ## Voice
 
-On this file's path, never mention the template, the script, tool names, files, paths or this
-skill. Progress lines
+On this file's path, never mention the template, the script, tool names, files, paths, steps, the
+feature check or this skill. Progress lines
 speak in the user's words: "Setting up your page", "Publishing the page".
 
 ## Budget
 
 A live page that already exists opens after **one** turn with tool calls (Step 0). A first publish
-takes **three**: Step 0, Step 3 and Step 4. Step 1 and Step 2 apply what Step 0 read and make no
-call. When a tool is deferred, add the one turn Step 0 names. Add no other call. When a failure is not one this skill names, stop and tell the user
-what came back. Do not retry with a variation.
+takes **two**: Step 0, then Step 3 and Step 4 together in one message. Step 1 and Step 2 apply what
+Step 0 read and make no call. When a tool is deferred, add the one turn Step 0 names. Add no other
+call. When a step fails in a way this skill does not name, stop and tell the user in plain words what
+failed and what to try next. Do not paste raw tool output. Do not retry with a variation.
+
+## When a call fails
+
+| Call | Symptom | Tell the user |
+|---|---|---|
+| `get_current_user` | No answer, or no organization | Nothing. Leave the organization out and go on. |
+| `list_connectors` | No Carta entry | Nothing yet. Step 2 publishes with `Carta` and Step 5 says so. |
+| `crm_read_tool` | Refused, or no such tool | Nothing. Follow `references/v1.md`. |
+| Step 3 command | Exits with an error | The publish sent with it fails too. Say "I could not set up your page." Stop. Do not retry. |
+| Step 4 publish | Refused or fails | "I could not publish the page." Stop. Say what to try next. |
 
 ## The grant, and why it is this narrow
 
@@ -74,17 +88,16 @@ Artifact({action: "list", scope: "mine", limit: 50})
 - `get_current_user`, for its organization. If it fails or names no organization, leave the
   organization out and carry on.
 - `list_connectors`, for Step 2.
+- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` and
+  `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
+  `references/`, not this skill's). Do not search for them.
 - `crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })`, for the plugin
   v2 feature. When it answers `pluginV2: true`, follow this file. When it answers
   `pluginV2: false`, the tool does not exist, or the call fails, read
   `${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/references/v1.md` (this skill's own
   `references/`; do not search for it), follow its steps instead of this file's, and ignore the
   other answers of this turn. This plugin's root is `${CLAUDE_PLUGIN_ROOT}`: wherever
-  `references/v1.md` writes `<plugin_root>`, write this path out in full. Do not tell the user
-  about this check. The tool is read-only, so `crm_read_tool` must accept it; a refusal counts as a failed call.
-- `Read` `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` and
-  `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md` (the plugin's own
-  `references/`, not this skill's). Do not search for them.
+  `references/v1.md` writes `<plugin_root>`, write this path out in full. The tool is read-only, so `crm_read_tool` must accept it; a refusal counts as a failed call.
 
 When `Artifact`, `get_current_user` or `crm_read_tool` is deferred, replace each deferred call
 with one `ToolSearch` that loads all of them (`select:Artifact`, `get_current_user` and
@@ -123,8 +136,11 @@ to add the Carta connector, and it works once they do.
 
 ## Step 3: Write the page
 
-Run this as its own command on one line, with the script path exactly as written and every
-argument quoted. Chain nothing before or after it. Do not search for the script.
+Send one message: first the line "Anyone you share this page with reads your organization's deal
+flow through it.", then this command, then the Step 4 `Artifact` call. `Bash` runs first. The calls
+run in order, so the file exists when `Artifact` reads it. Make no turn between them. Run the command on one line,
+with the script path exactly as written and every argument quoted. Chain nothing before or after
+it. Do not search for the script.
 
 ```
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/deal-flow-analytics/scripts/build_live_page.py" --connector "<connector display name>" --organization "<organization>" --out "<outputs-directory>/deal-flow-analytics-<slug>.html"
@@ -135,7 +151,8 @@ with no organization. Leave `--organization` out when there is none.
 
 ## Step 4: Publish
 
-`url` is the only difference between a first publish and a redeploy.
+Part of the same message as Step 3. `url` is the only difference between a first publish and a
+redeploy.
 
 ```
 Artifact({
@@ -167,5 +184,5 @@ Give the user the URL and say what the page does:
 - It reads **live**: opening it, or its Refresh button, shows the current numbers for the
   trailing 12 months.
 - It **cannot write** to their CRM.
-- Anyone they share it with reads this organization's deal flow through it. Say this plainly.
 - When Step 2 found no connector: the page asks each viewer to add the Carta connector.
+- To change the page, ask for a rebuild.
