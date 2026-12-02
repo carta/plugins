@@ -1,0 +1,567 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pypdf"]
+# ///
+"""Find an investment adviser's own SEC Form ADV filing and read its registration status.
+
+    sec_adviser_lookup.py search --name "<firm name>" --funds <file of Carta fund names> [--reporting-date YYYY-MM-DD]
+    sec_adviser_lookup.py status --crd <crd number>
+
+`search` sends only the firm name to the SEC's public adviser search (api.adviserinfo.sec.gov),
+then downloads each active candidate's public Form ADV PDF (reports.adviserinfo.sec.gov) into
+memory and reads the private fund names in Schedule D 7.B.(1). It reports a candidate as the
+firm only when enough of those names match the firm's own fund names, which stay on this machine.
+The SEC site shows only an adviser's latest Form ADV, so the PDF cover also gives that filing's
+type (annual or other-than-annual amendment) and date, and `filing_use` says whether it can stand
+in for last year's filing relative to `--reporting-date`.
+`status` reads one adviser's live status by CRD number.
+
+The JSON result goes to stdout and nothing is written to disk. Every failure is a plain message
+on stderr: no retry, and no attempt to get around a block.
+
+Exit codes: 0 done (a firm that does not verify is a normal result), 1 the SEC could not be
+reached or answered badly on the search itself (a candidate whose own pages fail is listed unverified), 2 unusable input, 3 the SEC blocked the request (HTTP 403 or 429).
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any, Dict, List, Optional, Tuple
+
+USER_AGENT = "CartaFormADV/1.0"
+SEARCH_URL = "https://api.adviserinfo.sec.gov/search/firm?query=%s&hl=true&nrows=10&start=0"
+DETAIL_URL = "https://api.adviserinfo.sec.gov/search/firm/%s"
+PDF_URL = "https://reports.adviserinfo.sec.gov/reports/ADV/%s/PDF/%s.pdf"
+
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CRD = re.compile(r"^\d{1,9}$")
+
+MIN_INTERVAL = 0.6  # seconds between two requests
+MAX_REQUESTS = 60  # per run, counting every request
+MAX_CANDIDATES = 10
+JSON_TIMEOUT = 30
+PDF_TIMEOUT = 90
+MAX_PDF_BYTES = 80 * 1024 * 1024
+MIN_SEC_NAME_CHARS = 4  # a shorter fund name matches too much to count
+FUNDS_NEEDED = 2  # matched fund names that confirm a firm
+SMALL_FIRM_FUNDS = 3  # a firm with fewer funds needs one distinctive match instead
+
+
+class LookupFailed(Exception):
+    """The SEC could not be reached or answered badly. `blocked` is true for HTTP 403 and 429."""
+
+    def __init__(self, message: str, blocked: bool = False):
+        super().__init__(message)
+        self.blocked = blocked
+
+
+class BadInput(Exception):
+    pass
+
+
+class CapReached(Exception):
+    pass
+
+
+# -- requests -----------------------------------------------------------------
+
+class SecClient:
+    """One request at a time, spaced out, counted against a cap, never retried."""
+
+    def __init__(self, opener=None, sleep=None, clock=None, max_requests: Optional[int] = None):
+        self._open = opener or urllib.request.urlopen
+        self._sleep = sleep or time.sleep
+        self._clock = clock or time.monotonic
+        self.max_requests = MAX_REQUESTS if max_requests is None else max_requests
+        self.count = 0
+        self._last = None  # type: Optional[float]
+
+    def get(self, url: str, timeout: int, limit: Optional[int] = None) -> Optional[bytes]:
+        """The response body, or None for an HTTP 404. Raises LookupFailed for anything else."""
+        if self.count >= self.max_requests:
+            raise CapReached()
+        if self._last is not None:
+            wait = MIN_INTERVAL - (self._clock() - self._last)
+            if wait > 0:
+                self._sleep(wait)
+        self.count += 1
+        self._last = self._clock()
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with self._open(request, timeout=timeout) as response:
+                body = response.read() if limit is None else response.read(limit + 1)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return None
+            if exc.code in (403, 429):
+                raise LookupFailed("the SEC blocked the request (HTTP %d); not retrying" % exc.code, blocked=True)
+            raise LookupFailed("the SEC answered HTTP %d" % exc.code)
+        except urllib.error.URLError as exc:
+            raise LookupFailed("could not reach the SEC: %s" % getattr(exc, "reason", exc))
+        except (OSError, ValueError) as exc:  # includes socket timeouts
+            raise LookupFailed("could not reach the SEC: %s" % exc)
+        if limit is not None and len(body) > limit:
+            raise LookupFailed("the SEC's Form ADV file is larger than %d MB" % (limit // (1024 * 1024)))
+        return body
+
+    def get_json(self, url: str) -> Optional[Any]:
+        body = self.get(url, JSON_TIMEOUT)
+        if body is None:
+            return None
+        try:
+            return json.loads(body.decode("utf-8"))
+        except ValueError:
+            raise LookupFailed("the SEC answered something that is not JSON")
+
+
+# -- firm name variants -------------------------------------------------------
+
+_LEGAL = {"llc", "lp", "llp", "lllp", "inc", "incorporated", "ltd", "limited", "corp", "corporation", "co", "company", "plc", "pllc"}
+_GENERIC = {"capital", "partners", "ventures", "venture", "management", "advisors", "advisers", "group", "holdings", "investments", "investment", "investors"}
+
+
+def _words(name: str) -> List[str]:
+    cleaned = name.replace("&", " and ")
+    cleaned = re.sub(r"[,;:()\"]", " ", cleaned)
+    cleaned = re.sub(r"\b(l\.?\s?l\.?\s?c\.?|l\.?\s?p\.?|l\.?\s?l\.?\s?p\.?)(?=\s|$)", " ", cleaned, flags=re.I)
+    cleaned = cleaned.replace(".", "")
+    return cleaned.split()
+
+
+def name_variants(name: str) -> List[str]:
+    """Search strings for one firm name, most specific first, without repeats.
+
+    The SEC search takes firm names only and returns nothing for a query with a comma."""
+    words = _words(name)
+    if not words:
+        return []
+    no_legal = [w for w in words if w.lower() not in _LEGAL] or words
+    core = [w for w in no_legal if w.lower() not in _GENERIC] or no_legal
+    out = []  # type: List[str]
+
+    def add(text: str) -> None:
+        text = " ".join(text.split())
+        if text and text.lower() not in [v.lower() for v in out]:
+            out.append(text)
+
+    add(" ".join(words))
+    add(" ".join(no_legal))
+    add(" ".join(core))
+    add(" ".join(core) + " Management")
+    if len(core) > 1:
+        add("".join(core))  # "Blue Peak" -> "BluePeak"
+    else:
+        split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", core[0])  # "BluePeak" -> "Blue Peak"
+        add(split)
+    if len(core) > 1 and len(core[0]) >= 3:
+        add(core[0])  # first word alone
+    return out
+
+
+# -- fund name matching -------------------------------------------------------
+
+_ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9",
+          "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15"}
+_FUND_LEGAL = {"lp", "llc", "ltd", "llp", "inc", "l", "p", "the", "a"}
+# Words that name a kind of fund rather than a fund: a match made of these alone proves nothing.
+_FUND_GENERIC = {"fund", "funds", "capital", "partners", "ventures", "venture", "growth", "opportunity", "opportunities",
+                 "investors", "investment", "investments", "holdings", "series", "spv", "feeder", "parallel", "master",
+                 "co", "invest", "offshore", "onshore", "and", "of", "annual", "fund-of-funds"}
+# Words a fund name adds to name another vehicle of the same fund.
+_VEHICLE_WORDS = {"feeder", "parallel", "offshore", "onshore", "master", "blocker", "co", "invest", "aiv"}
+
+
+def normalize_fund(name: str) -> str:
+    """Case, punctuation, legal suffixes and roman numerals removed, so two spellings compare equal."""
+    text = name.lower().replace("&", " and ")
+    text = re.sub(r"\b(l\.\s?p\.|l\.\s?l\.\s?c\.)", " ", text)
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    tokens = [_ROMAN.get(t, t) for t in text.split() if t not in _FUND_LEGAL]
+    return " ".join(tokens)
+
+
+def _contains(haystack: str, needle: str) -> bool:
+    return (" " + needle + " ") in (" " + haystack + " ")
+
+
+def _distinctive(normalized: str) -> bool:
+    return any(t not in _FUND_GENERIC and not t.isdigit() for t in normalized.split())
+
+
+def _same_fund(a: str, b: str) -> bool:
+    """Two normalised names that name the same fund: equal, or the longer is the shorter plus vehicle words only,
+    with the same numbers."""
+    short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+    if short == long_:
+        return True
+    if not _contains(long_, short):
+        return False
+    short_tokens, long_tokens = short.split(), long_.split()
+    same_numbers = {t for t in short_tokens if t.isdigit()} == {t for t in long_tokens if t.isdigit()}
+    return same_numbers and all(t in short_tokens or t in _VEHICLE_WORDS for t in long_tokens)
+
+
+def match_funds(sec_names: List[str], carta_names: List[str]) -> List[str]:
+    """The SEC fund names that name the same fund as one of the Carta fund names.
+
+    "Zephyr Ridge Fund I" matches "Zephyr Ridge Fund I, L.P. (Feeder)" (only a vehicle word is added) but not
+    "Zephyr Ridge Fund" or "Zephyr Ridge Fund II", so a look-alike firm whose funds share this firm's stem is not matched.
+    Each SEC name counts once. A name under MIN_SEC_NAME_CHARS after normalising is ignored.
+    Returns them as `normalize_fund` spells them, so the caller can test distinctiveness."""
+    carta = [normalize_fund(c) for c in carta_names]
+    carta = [c for c in carta if len(c) >= MIN_SEC_NAME_CHARS]
+    matched = []  # type: List[str]
+    for raw in sec_names:
+        sec = normalize_fund(raw)
+        if len(sec) < MIN_SEC_NAME_CHARS or sec in matched:
+            continue
+        if any(_same_fund(sec, c) for c in carta):
+            matched.append(sec)
+    return matched
+
+
+def is_confirmed(matched: List[str], carta_fund_count: int) -> bool:
+    """At least two matched fund names; one distinctive match is enough for a firm with fewer than three funds."""
+    if len(matched) >= FUNDS_NEEDED:
+        return True
+    if carta_fund_count < SMALL_FIRM_FUNDS:
+        return any(_distinctive(m) for m in matched)
+    return False
+
+
+# -- reading the SEC's answers ------------------------------------------------
+
+def _clean(value: Any) -> Optional[str]:
+    return str(value).strip() if value not in (None, "") else None
+
+
+def parse_search(payload: Any) -> List[Dict[str, Any]]:
+    """Candidate firms from a search answer: crd, name, sec_file_number, active."""
+    out = []
+    try:
+        hits = payload["hits"]["hits"]
+    except (KeyError, TypeError):
+        raise LookupFailed("the SEC's search answer was not in the expected shape")
+    for hit in hits or []:
+        source = hit.get("_source") or {}
+        crd = _clean(source.get("firm_source_id"))
+        if not crd or not crd.isdigit():
+            continue
+        scope = (_clean(source.get("firm_ia_scope")) or "").upper()
+        out.append({
+            "crd": crd,
+            "name": _clean(source.get("firm_name")) or "",
+            "sec_file_number": _clean(source.get("firm_ia_full_sec_number")),
+            "active": scope != "INACTIVE",
+        })
+    return out
+
+
+def _iso_date(value: Optional[str]) -> Optional[str]:
+    """The SEC writes MM/DD/YYYY; return YYYY-MM-DD, or None when it is not a date."""
+    match = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})$", (value or "").strip())
+    if not match:
+        return None
+    return "%s-%02d-%02d" % (match.group(3), int(match.group(1)), int(match.group(2)))
+
+
+def parse_detail(payload: Any) -> Optional[Dict[str, Any]]:
+    """Status of one adviser from /search/firm/<crd>, or None when the SEC has no such firm."""
+    try:
+        hits = payload["hits"]["hits"]
+    except (KeyError, TypeError):
+        raise LookupFailed("the SEC's detail answer was not in the expected shape")
+    if not hits:
+        return None
+    try:
+        content = json.loads((hits[0].get("_source") or {}).get("iacontent") or "{}")
+    except ValueError:
+        raise LookupFailed("the SEC's detail answer was not in the expected shape")
+    basic = content.get("basicInformation") or {}
+    flags = content.get("orgScopeStatusFlags") or {}
+    number_type = _clean(basic.get("iaSECNumberType"))
+    number = _clean(basic.get("iaSECNumber"))
+    active = (_clean(basic.get("iaScope")) or "").upper() == "ACTIVE"
+    return {
+        "legal_name": _clean(basic.get("firmName")) or "",
+        "status": adviser_status(flags, number_type) if active else "inactive",
+        "sec_file_number": ("%s-%s" % (number_type, number)) if number_type and number else None,
+        "latest_filing_date": _iso_date(basic.get("advFilingDate")),
+        "active": active,
+        "has_pdf": _clean(basic.get("hasPdf")) == "Y",
+    }
+
+
+def adviser_status(flags: Dict[str, Any], sec_number_prefix: Optional[str] = None) -> str:
+    """registered, era, state-only or unknown (parse_detail says inactive for a firm that is no longer active).
+
+    The live flags decide. The SEC file number prefix (801- registered, 802- exempt reporting
+    adviser) answers only when the flags say nothing about the SEC."""
+    if flags.get("isSECRegistered") == "Y":
+        return "registered"
+    if flags.get("isSECERARegistered") == "Y":
+        return "era"
+    if sec_number_prefix == "801":
+        return "registered"
+    if sec_number_prefix == "802":
+        return "era"
+    if flags.get("isStateRegistered") == "Y" or flags.get("isStateERARegistered") == "Y":
+        return "state-only"
+    return "unknown"
+
+
+_FUND_LABEL = re.compile(r"Name of the private fund:\s*\n(.+)")
+
+
+def fund_names_from_text(page_texts: List[str]) -> List[str]:
+    """The private fund names in Schedule D 7.B.(1), from the PDF's page texts, without repeats."""
+    names = []  # type: List[str]
+    for text in page_texts:
+        for match in _FUND_LABEL.finditer(text or ""):
+            name = match.group(1).strip()
+            if name and not name.startswith("(") and name not in names:
+                names.append(name)
+    return names
+
+
+_COVER_TYPE = re.compile(r"^\s*(Other-Than-Annual Amendment|Annual Amendment|Initial (?:Filing|Application)|Final (?:Filing|Amendment))\b", re.M | re.I)
+_COVER_DATE = re.compile(r"(\d{1,2}/\d{1,2}/\d{4})\s+\d{1,2}:\d{2}:\d{2}\s*[AP]M")
+
+
+def parse_cover(first_page: str) -> Dict[str, Optional[str]]:
+    """Type and date of the filing from the first page of the PDF.
+
+    type is annual, other_than_annual, other (an initial or final filing) or None; date is YYYY-MM-DD or None."""
+    kind = None
+    match = _COVER_TYPE.search(first_page or "")
+    if match:
+        label = match.group(1).lower()
+        kind = "other_than_annual" if label.startswith("other-than") else "annual" if label.startswith("annual") else "other"
+    date = _COVER_DATE.search(first_page or "")
+    return {"type": kind, "date": _iso_date(date.group(1)) if date else None}
+
+
+def filing_use(cover_type: Optional[str], filed: Optional[str], reporting_date: Optional[str]) -> Optional[str]:
+    """Whether the latest filing the SEC shows can stand in for last year's filing.
+
+    last_year: an annual amendment filed on or before the reporting date. current_season: an annual
+    amendment filed after it, which is this season's filing, not last year's. other_than_annual: an
+    interim amendment, which may not have refreshed Item 5 or Schedule D. unknown: the type or date
+    could not be read. None when no reporting date was given."""
+    if not reporting_date:
+        return None
+    if cover_type == "annual" and filed:
+        return "current_season" if filed > reporting_date else "last_year"
+    if cover_type == "other_than_annual":
+        return "other_than_annual"
+    return "unknown"
+
+
+def pdf_page_texts(body: bytes) -> List[str]:
+    """Text of each page of a PDF held in memory. Raises LookupFailed when it cannot be read; search treats that as one
+    candidate left unverified."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise LookupFailed("the pypdf package is not available, so the Form ADV PDF cannot be read")
+    try:
+        reader = PdfReader(io.BytesIO(body))
+        return [page.extract_text() or "" for page in reader.pages]
+    except Exception as exc:  # a damaged PDF is one candidate that cannot be read
+        raise LookupFailed("could not read the Form ADV PDF: %s" % exc)
+
+
+# -- the two commands ---------------------------------------------------------
+
+def adviser_detail(client: SecClient, crd: str) -> Optional[Dict[str, Any]]:
+    payload = client.get_json(DETAIL_URL % crd)
+    return None if payload is None else parse_detail(payload)
+
+
+def candidate_filing(client: SecClient, crd: str) -> Optional[Tuple[List[str], Dict[str, Optional[str]]]]:
+    """Schedule D 7.B.(1) fund names and the cover's type and date from the latest Form ADV PDF,
+    or None when the SEC holds no PDF for the firm."""
+    body = client.get(PDF_URL % (crd, crd), PDF_TIMEOUT, limit=MAX_PDF_BYTES)
+    if body is None or not body.startswith(b"%PDF"):
+        return None
+    pages = pdf_page_texts(body)
+    return fund_names_from_text(pages), parse_cover(pages[0] if pages else "")
+
+
+def collect_candidates(client: SecClient, name: str) -> List[Dict[str, Any]]:
+    """Active candidates from every name variant, deduplicated by CRD, at most MAX_CANDIDATES."""
+    found = []  # type: List[Dict[str, Any]]
+    for variant in name_variants(name):
+        payload = client.get_json(SEARCH_URL % urllib.parse.quote(variant))
+        if payload is None:
+            continue
+        for hit in parse_search(payload):
+            if hit["active"] and hit["crd"] not in [c["crd"] for c in found]:
+                found.append(hit)
+    return found[:MAX_CANDIDATES]
+
+
+def _unconfirmed(cand: Dict[str, Any], matched: List[str]) -> Dict[str, Any]:
+    return {"crd": cand["crd"], "name": cand["name"], "matched_fund_names": len(matched)}
+
+
+def search(client: SecClient, name: str, carta_names: List[str], reporting_date: Optional[str] = None) -> Dict[str, Any]:
+    result = {"confirmed": False, "carta_fund_count": len(carta_names)}  # type: Dict[str, Any]
+    notes = []  # type: List[str]
+    candidates = []  # type: List[Dict[str, Any]]
+    try:
+        candidates = collect_candidates(client, name)
+    except CapReached:
+        notes.append("request_cap_reached")
+    verified = []  # type: List[Tuple[Dict[str, Any], Dict[str, Any], List[str], Dict[str, Optional[str]]]]
+    unverified = []  # type: List[Dict[str, Any]]
+    for cand in candidates:
+        listed = {"crd": cand["crd"], "name": cand["name"]}
+        if "request_cap_reached" in notes:
+            unverified.append(listed)
+            continue
+        try:
+            detail = adviser_detail(client, cand["crd"])
+            if detail is None or not detail["active"]:
+                continue  # the SEC lists the firm as gone: not a candidate
+            filing = candidate_filing(client, cand["crd"]) if detail["has_pdf"] else None
+        except CapReached:
+            notes.append("request_cap_reached")
+            unverified.append(listed)
+            continue
+        except LookupFailed as exc:
+            if exc.blocked:
+                raise  # a block on any request stops the whole run
+            unverified.append(listed)  # one unreadable or failing candidate does not end the search
+            continue
+        if filing is None:
+            unverified.append(listed)
+            continue
+        matched = match_funds(filing[0], carta_names)
+        if is_confirmed(matched, len(carta_names)):
+            verified.append((cand, detail, matched, filing[1]))
+        else:
+            unverified.append(_unconfirmed(cand, matched))
+    verified.sort(key=lambda v: len(v[2]), reverse=True)
+    # confirm only an adviser strictly ahead of every other verified one
+    if len(verified) == 1 or (len(verified) > 1 and len(verified[0][2]) > len(verified[1][2])):
+        cand, detail, matched, cover = verified[0]
+        filed = cover["date"] or detail["latest_filing_date"]
+        result.update({
+            "confirmed": True,
+            "crd": cand["crd"],
+            "legal_name": detail["legal_name"] or cand["name"],
+            "status": detail["status"],
+            "sec_file_number": detail["sec_file_number"] or cand["sec_file_number"],
+            "latest_filing_date": filed,
+            "latest_filing_type": cover["type"],
+            "filing_use": filing_use(cover["type"], filed, reporting_date),
+            "evidence": {"matched_fund_names": len(matched)},
+        })
+        for other, _, other_matched, _ in verified[1:]:
+            unverified.append(_unconfirmed(other, other_matched))
+    else:
+        if len(verified) > 1:
+            notes.append("several_advisers_match_equally")
+            for other, _, other_matched, _ in verified:
+                unverified.append(_unconfirmed(other, other_matched))
+        elif not candidates:
+            notes.append("no_candidates")
+    result["unconfirmed_candidates"] = unverified
+    result["notes"] = notes
+    result["requests_made"] = client.count
+    return result
+
+
+def status(client: SecClient, crd: str) -> Dict[str, Any]:
+    detail = adviser_detail(client, crd)
+    if detail is None:
+        return {"crd": crd, "found": False, "requests_made": client.count}
+    out = {"crd": crd, "found": True}  # type: Dict[str, Any]
+    for key in ("legal_name", "status", "sec_file_number", "latest_filing_date", "active"):
+        out[key] = detail[key]
+    out["requests_made"] = client.count
+    return out
+
+
+# -- command line -------------------------------------------------------------
+
+def read_fund_names(path: str) -> List[str]:
+    """Fund names from a JSON list or a text file with one name per line, without blanks or repeats."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise BadInput("cannot read the fund names file %s: %s" % (path, exc))
+    if text.lstrip().startswith("["):
+        try:
+            raw = json.loads(text)
+        except ValueError:
+            raise BadInput("the fund names file is not valid JSON")
+        if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
+            raise BadInput("the fund names file must be a JSON list of strings")
+    else:
+        raw = text.splitlines()
+    names = []  # type: List[str]
+    for item in raw:
+        item = item.strip()
+        if item and item not in names:
+            names.append(item)
+    if not names:
+        raise BadInput("the fund names file holds no fund names")
+    return names
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("search", help="find the firm's SEC filing and verify it against its fund names")
+    s.add_argument("--name", required=True, help="the firm's name; the only thing sent to the SEC search")
+    s.add_argument("--reporting-date", help="YYYY-MM-DD; says whether the latest filing can stand in for last year's")
+    s.add_argument("--funds", required=True, help="file of the firm's Carta fund names (one per line, or a JSON list)")
+    t = sub.add_parser("status", help="read one adviser's live status by CRD number")
+    t.add_argument("--crd", required=True, help="the adviser's CRD number")
+    return parser
+
+
+def run(argv: Optional[List[str]] = None, client: Optional[SecClient] = None) -> Tuple[int, Optional[Dict[str, Any]], str]:
+    """(exit code, JSON result or None, message for stderr)."""
+    args = _parser().parse_args(argv)
+    client = client or SecClient()
+    try:
+        if args.command == "search":
+            if not args.name.strip():
+                raise BadInput("--name is empty")
+            if args.reporting_date and not _DATE.match(args.reporting_date):
+                raise BadInput("--reporting-date must be YYYY-MM-DD, got %r" % args.reporting_date)
+            return 0, search(client, args.name, read_fund_names(args.funds), args.reporting_date), ""
+        crd = args.crd.strip()
+        if not _CRD.match(crd):
+            raise BadInput("--crd must be the numeric CRD number, got %r" % args.crd)
+        return 0, status(client, crd), ""
+    except BadInput as exc:
+        return 2, None, str(exc)
+    except LookupFailed as exc:
+        return (3 if exc.blocked else 1), None, "SEC lookup failed: %s" % exc
+    except CapReached:
+        return 1, None, "SEC lookup failed: stopped at the request limit of %d" % client.max_requests
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    code, result, message = run(argv)
+    if message:
+        print(message, file=sys.stderr)
+    if result is not None:
+        print(json.dumps(result, indent=1))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

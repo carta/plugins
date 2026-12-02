@@ -37,6 +37,7 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py *)
+  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/sec_adviser_lookup.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py *)
   - Bash(pwd)
@@ -49,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.78.0</carta-plugin>
+<carta-plugin>carta-investors:7.79.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -135,12 +136,44 @@ read_tool({"name": "dwh__execute__query", "arguments": {"sql": "...", "limit": 1
 
 If at least one fund has data, carry on. A fund with none shows `—` in both files and Step 5 names it. Both generators repeat this check: if it was skipped, they print the reason to stderr, exit 2 and write no file, and the user gets the message above.
 
-**Adviser type — ask once.** Item 5 is filed only by registered advisers, so what the guide holds depends on the answer. If the user has already said which they are, use that and do not ask. Otherwise ask with `AskUserQuestion`, here in the main conversation (a sub-agent cannot ask):
+**Adviser type — find the firm's SEC filing, then confirm.** Item 5 is filed only by registered advisers, so what the guide holds depends on whether the firm is a registered adviser or an exempt reporting adviser (ERA). The SEC's public adviser records say which, so look the firm up and let the user confirm instead of asking cold. If the user has already said which they are, use that, skip the lookup and the questions below, and pass no prior-filing flags to the build.
 
-- Question: "Is your firm a registered investment adviser or an exempt reporting adviser (ERA)? If you are not sure, last year's Form ADV cover page says."
-- Options: "Registered investment adviser", "Exempt reporting adviser (ERA)", "Not sure".
+1. Save the firm's fund names from Query 1 and read the firm name back (no row passes through your hands):
 
-Record the answer as `<adviser_type>`: `registered` for the first option, `era` for the second. For "Not sure", use `registered` and say, in the Step 5 message, that the Item 5 figures apply only to registered advisers and ask the user to check last year's Form ADV cover page; if they are an ERA, run the skill again. Never guess from the fund list or the firm name.
+   ```bash
+   uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py names --dir <DATA_DIR>
+   ```
+
+   It prints JSON with `firm_name`, `fund_names_file` and `fund_count`.
+
+2. Run the lookup once, with those values:
+
+   ```bash
+   uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/sec_adviser_lookup.py search --name "<firm_name>" --funds <fund_names_file> --reporting-date <reporting_date>
+   ```
+
+   Only the firm name goes to the SEC's public adviser search. For each active candidate it downloads the adviser's latest public Form ADV PDF into memory and compares the private fund names in its Schedule D §7.B.(1) with the firm's own fund names, which stay on this machine. It can take a minute. It prints JSON and writes no file. A firm is `confirmed` only when enough fund names match, so a similar-sounding firm with different funds is never confirmed.
+
+   The SEC's site shows only each adviser's **latest** Form ADV, never older ones. The result's `latest_filing_type` (`annual`, `other_than_annual`, `other` or null) and `latest_filing_date` come from that PDF's cover, and `filing_use` says what the filing can be: `last_year` (an annual amendment filed on or before the reporting date), `current_season` (an annual amendment filed after it: this season's filing, which the user has already made), `other_than_annual` or `unknown`. Never say or imply that older annual filings are available from the SEC.
+
+3. Read the result:
+
+   - **`confirmed: true` and `status` is `registered` or `era`.** Ask with `AskUserQuestion`: "The SEC lists **{legal_name}** (CRD {crd}) as {a registered investment adviser | an exempt reporting adviser (ERA)}. The latest Form ADV it shows is {an Annual Amendment | an Other-Than-Annual Amendment} filed {latest_filing_date}. Is this your firm? I'll set up the guide for {a registered adviser | an ERA}." Options: "Yes, this is my firm", "No, that is a different firm". On yes, `<adviser_type>` is `registered` for `registered` and `era` for `era`: the status is the default and the user only confirms it. On no, ask the combined question below and record nothing from the SEC result. Set `prior_filing` from `filing_use`, once the user says yes:
+     - `last_year`: source `sec_latest`, the CRD, `latest_filing_date` and `latest_filing_type`. Say plainly: "This is the latest filing the SEC shows, an Annual Amendment filed {latest_filing_date}."
+     - `other_than_annual`: source `sec_latest`, with the same values. Say plainly: "This is the latest filing the SEC shows, an Other-Than-Annual Amendment filed {latest_filing_date}. It may not have refreshed Item 5 or Schedule D."
+     - `current_season`, or `unknown`: do not record it as last year's. For `current_season`, say: "The latest filing the SEC shows is an Annual Amendment filed {latest_filing_date}, which is this season's filing for {reporting_date}. The SEC does not list older filings, so I don't have last year's." Then ask for last year's Form ADV (a link or a PDF in this chat; the user can download each filing's PDF from their own CRD or IARD filing history), by adding it to the end of the confirmation question's text before you ask it (one question, not two). A link or PDF becomes source `user` (the CRD, and the date and type if the user says them); no reply with one becomes source `none` with the CRD. For `unknown`, say the cover's filing type could not be read and treat it the same way.
+   - **`confirmed: true` and `status` is `state-only` or `unknown`.** Tell the user the SEC does not list this firm as an SEC-registered or SEC exempt reporting adviser (a state-only filer, or no longer filing), and set nothing from it. Ask the combined question below.
+   - **`confirmed: false`.** Ask the combined question below. `unconfirmed_candidates` are names the search returned that did not match the firm's funds: you may list up to three in the question as possibilities so the user can recognize their CRD, and never pick one or set anything from one.
+   - **The command exits non-zero** (the SEC is blocked, the network is offline, a timeout): ask the combined question below. Run the lookup once more only for exit 1; never for exit 2 or 3 (3 means the SEC blocked the request) and never a third time.
+
+**The combined question — ask once, in one `AskUserQuestion` call.** Put everything in the one question so the user answers it in one reply. Question: "I couldn't match your firm to an SEC filing automatically, so I need three things. (1) Are you a registered investment adviser or an exempt reporting adviser (ERA)? Last year's Form ADV cover page says. (2) Do you know your firm's CRD number? (3) Do you have last year's Form ADV to share, as a link or a PDF in this chat? The SEC's site shows only a firm's latest filing, so last year's has to come from you, from your own CRD or IARD filing history." Options: "Registered investment adviser", "Exempt reporting adviser (ERA)", "Not sure". Tell the user they can type everything under Other, for example `ERA, CRD 123456, last year's Form ADV: <link>`.
+
+- `<adviser_type>` is `registered` for the first option, `era` for the second. Never guess from the fund list or the firm name, and never use an unconfirmed candidate.
+- If they give a CRD, check it once: `uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/sec_adviser_lookup.py status --crd <crd>`. Show the legal name, status and latest filing date. When they chose "Not sure" and `status` is `registered` or `era`, use it as `<adviser_type>`. When they named a type and `status` disagrees, say so in one line and keep their answer. When `found` is false, say the SEC has no such CRD and carry on without it. A failed `status` is not retried: carry on without it.
+- If they share last year's Form ADV (a link or a PDF), record `prior_filing` with source `user`, their CRD if known, and the filing date and type (`annual` or `other_than_annual`) if they say them. This run only records it: do not fetch the link or read the PDF. If they share none, record source `none` (with the CRD if they gave one).
+- For "Not sure" with no verified CRD, use `registered` and say, in the Step 5 message, that the Item 5 figures apply only to registered advisers and ask the user to check last year's Form ADV cover page; if they are an ERA, run the skill again.
+
+Keep `<adviser_type>` and the `prior_filing` values (`source`, `crd`, `date`, `type`) for the build in Step 4: they become `--adviser-type`, `--prior-filing-source`, `--crd`, `--prior-filing-date` and `--prior-filing-type`.
 
 **Q11 gross asset value method — ask once.** Schedule D §7.B.(1) Q11 is filed two ways, so ask with `AskUserQuestion`, here in the main conversation, unless the user has already said which they use:
 
@@ -210,6 +243,8 @@ Without it, the guide is a saved file:
 
 Always give each path in full, as the script printed it — never a bare file name and never a path inside a temp folder.
 
+For a firm matched to its SEC filing, say in one line which filing it was matched to (legal name, CRD, and the latest filing's type and date) so the user can check it.
+
 For `era`, say in one line that the guide covers the items an exempt reporting adviser files (Schedule D §7.B.(1) per fund, and a checklist of the firm-level items to enter by hand) and has no Item 5 figures. For "Not sure", say that the Item 5 figures in the guide apply only to registered advisers, ask the user to check last year's Form ADV cover page, and add that if they are an exempt reporting adviser you can run the skill again with that answer.
 
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
@@ -269,6 +304,7 @@ Then close with the Escalation Contract reminder and Response Closing.
 | Permission denied (403) | User lacks Fund Administration access for this data | "I couldn't read your Form ADV data with this account. Ask your Carta admin to confirm you have Fund Administration access, or reconnect Carta in Settings → Connectors." |
 | All NAV fields null for a fund | Monthly NAV calculation hasn't run for that period | "NAV not calculated for [fund] as of [date] — performance and Net AUM will be blank. Ask your fund admin to run the NAV before filing." |
 | `reporting_currency` is null for a fund | Fund admin hasn't set the currency in Carta | "Reporting currency is not set for [fund name]; its amounts are shown without a currency until your fund admin sets it." |
+| `sec_adviser_lookup.py` exits non-zero (SEC blocked or unreachable, a timeout) | The SEC's public adviser site cannot be reached from this machine | Nothing about the failure beyond one plain line ("I couldn't reach the SEC's adviser records"). Ask the combined question in Step 3. Run `search` again at most once, only after exit 1, never after exit 2 or 3 (a block), and never guess the adviser type from the firm name. Not a stop: no `skill_failed` checkpoint. |
 | Fund count mismatch | Excluded entity type (e.g., GP entity), or a fund formed after the reporting date | "I found [N] Fund/SPV entities formed on or before {reporting_date}. If you expected [M], a fund formed later is named in the left-out line, or it may be a different entity type — check with your Carta admin." |
 | A generator exits 2 with "Carta holds no fund-accounting data" | Step 3's gate was skipped | The gate message in Step 3. Stop; do not retry or edit the data file; build no file. |
 | `build_form_adv_data.py` refuses a query result again after it was fetched and saved a second time (unreadable file, a page missing, a row cut off), or says `run clear` a second time in one run. Not a refusal that names `--outside-us`: that is the user's answer, and `references/filing-guide.md` says what to do | The reply was damaged or came back in a shape the script does not know | "I couldn't read all of your Form ADV data from Carta, so I stopped rather than build a guide from part of it. Try again in a few minutes; if it happens again, open an issue." |

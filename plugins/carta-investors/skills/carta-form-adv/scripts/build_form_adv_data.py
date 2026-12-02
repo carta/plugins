@@ -11,7 +11,10 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py funds --dir DIR
+    build_form_adv_data.py names --dir DIR
     build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD]
+                           [--crd CRD] [--prior-filing-source sec_latest|user|none] [--prior-filing-date YYYY-MM-DD]
+                           [--prior-filing-type annual|other_than_annual|other]
 
 `funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
 outside the US (Carta does not hold fund domicile where Query 1 can read it, so the user confirms it).
@@ -19,12 +22,17 @@ outside the US (Carta does not hold fund domicile where Query 1 can read it, so 
 (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
 carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.
 
+`names` writes the firm's fund names from Query 1, one per line, to DIR/fund_names.txt (the file
+`sec_adviser_lookup.py search --funds` reads) and prints the firm name, the file and the fund count as JSON.
+
+`--crd`, `--prior-filing-source`, `--prior-filing-date` and `--prior-filing-type` record `prior_filing` in the data file.
+
 `--gross-method` takes how the firm files each fund's Schedule D §7.B.(1) Q11 gross asset value:
 `gross_plus_uncalled` (gross assets plus uncalled commitments, the default) or `gross_only`. It is
 written to the data file as `gross_method`; both files headline that value and show the other beside it.
 Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever is chosen.
 
-`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `form_adv_data.json`) and
+`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `form_adv_data.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
 
 Files in DIR: `qN.json` for a one-page result, then `qN.part2.json`, `qN.part3.json`, ... for
@@ -55,6 +63,11 @@ ERA_QUERIES = (1, 2)
 GROSS_METHODS = ("gross_plus_uncalled", "gross_only")
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
+FUND_NAMES_FILE = "fund_names.txt"
+PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
+PRIOR_FILING_TYPES = ("annual", "other_than_annual", "other")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_CRD = re.compile(r"^\d{1,9}$")
 # The skill's Error Handling keys on "run clear" in this instruction.
 _RESTART = "run clear, then run every query again from Query 1"
 # The `--outside-us` words, and how a fund's domicile entered the data file.
@@ -400,6 +413,41 @@ def list_funds(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_fund_names(args: argparse.Namespace) -> int:
+    funds = _load_all(args, (1,))[1]
+    names = []  # type: List[str]
+    for f in funds:
+        name = str(f.get("fund_name") or "").strip()
+        if name and name not in names:
+            names.append(name)
+    firm = next((str(f["firm_name"]).strip() for f in funds if str(f.get("firm_name") or "").strip()), "")
+    path = os.path.abspath(os.path.join(args.dir, FUND_NAMES_FILE))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(names) + "\n")
+    print(json.dumps({"firm_name": firm, "fund_names_file": path, "fund_count": len(names)}))
+    return 0
+
+
+def prior_filing(args: argparse.Namespace, existing_path: str) -> Optional[Dict[str, Any]]:
+    """The `prior_filing` block: from the flags, else the one already in the data file, else none."""
+    crd, date, source, kind = args.crd, args.prior_filing_date, args.prior_filing_source, args.prior_filing_type
+    if crd is None and date is None and source is None and kind is None:
+        try:
+            with open(existing_path, encoding="utf-8") as fh:
+                kept = json.load(fh).get("prior_filing")
+        except (OSError, ValueError, AttributeError):
+            return None
+        return kept if isinstance(kept, dict) else None
+    source = source or "none"
+    if crd is not None and not _CRD.match(crd.strip()):
+        raise Unusable("--crd must be the numeric CRD number, got %r" % crd)
+    if date is not None and not _DATE.match(date):
+        raise Unusable("--prior-filing-date must be YYYY-MM-DD, got %r" % date)
+    if source == "none" and (date is not None or kind is not None):
+        raise Unusable("--prior-filing-date and --prior-filing-type need --prior-filing-source sec_latest or user")
+    return {"source": source, "crd": crd.strip() if crd is not None else None, "date": date, "type": kind}
+
+
 def build(args: argparse.Namespace) -> int:
     era = args.adviser_type == "era"
     loaded = _load_all(args, ERA_QUERIES if era else QUERIES)
@@ -428,6 +476,9 @@ def build(args: argparse.Namespace) -> int:
     data["gross_method"] = args.gross_method
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
+    prior = prior_filing(args, out)
+    if prior is not None:
+        data["prior_filing"] = prior
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
@@ -439,7 +490,7 @@ def build(args: argparse.Namespace) -> int:
     return 0
 
 
-_OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % re.escape(DEFAULT_NAME_FILE))
+_OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s|%s)$" % (re.escape(DEFAULT_NAME_FILE), re.escape(FUND_NAMES_FILE)))
 
 
 def clear(args: argparse.Namespace) -> int:
@@ -462,7 +513,7 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("names", write_fund_names), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
@@ -470,7 +521,7 @@ def _parser() -> argparse.ArgumentParser:
             continue
         for n in QUERIES:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
-        if name == "funds":
+        if name in ("funds", "names"):
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1 and 2")
@@ -480,6 +531,11 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
             p.add_argument("--out", help="default: DIR/%s" % DEFAULT_NAME_FILE)
+            p.add_argument("--crd", help="the adviser's CRD number, when known")
+            p.add_argument("--prior-filing-source", choices=PRIOR_FILING_SOURCES,
+                           help="where last year's Form ADV came from: sec_latest, user or none")
+            p.add_argument("--prior-filing-date", help="date of last year's Form ADV filing, YYYY-MM-DD")
+            p.add_argument("--prior-filing-type", choices=PRIOR_FILING_TYPES, help="cover type of that filing")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))

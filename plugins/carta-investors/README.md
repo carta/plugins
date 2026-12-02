@@ -59,6 +59,8 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 
 **ManCo reporting sends Carta a copy of your own budget reports.** `carta-manco-reporting` sends Carta a private copy of the Budget vs Actuals reports you imported, so the hosted ManCo app can show them; only you can see the copy. It does this only when you ask Claude to push your reports to the hosted app, choose **Sync to hosted app** on a report in the dashboard, or run `build_manco_datadir.py` without `--no-sync-sweep` (which starts a background sync after the build). It sends only reports that changed since the last push.
 
+**Form ADV looks up the firm on the SEC's public adviser site.** `carta-form-adv` sends your firm's name (nothing else) to the SEC's public adviser search at `api.adviserinfo.sec.gov`, reads each active candidate's registration status there, and downloads its latest public Form ADV PDF from `reports.adviserinfo.sec.gov` into memory to compare the private fund names in Schedule D with your fund names and read the filing's type and date from its cover. The comparison happens on your machine: your fund names and fund data are never sent to the SEC or anywhere else, and the lookup saves no file (the PDF stays in memory). It makes at most 60 requests per run, identifies itself as `CartaFormADV/1.0`, and uses the result only to suggest whether your firm is a registered adviser or an exempt reporting adviser, which you confirm. If the SEC site cannot be reached, it asks you instead.
+
 ### KYC
 
 | Skill | Description |

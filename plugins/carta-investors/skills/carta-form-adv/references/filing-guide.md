@@ -40,10 +40,12 @@ Never edit a saved file to get past a check, and never build from a result that 
 **Build.** After every query you ran passes `check`:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --gross-method <gross_method>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --adviser-type <registered_or_era> --outside-us <answer> --prior-filing-source <sec_latest_user_or_none> --crd <crd> --prior-filing-date <YYYY-MM-DD> --prior-filing-type <annual_other_than_annual_or_other> --gross-method <gross_method>
 ```
 
 `--adviser-type` is the `<adviser_type>` SKILL.md Step 3 recorded: `registered` or `era`. It defaults to `registered`. With `era` the script needs only Queries 1 and 2 and leaves out `firm_aggregates`, `lp_nav_by_currency` and `lp_detail`.
+
+`--prior-filing-source`, `--crd`, `--prior-filing-date` and `--prior-filing-type` are the `prior_filing` values `SKILL.md` Step 3 recorded; leave out any it did not record. Their values and when the key is written are in the data file paragraph below.
 
 `--gross-method` is the `<gross_method>` SKILL.md Step 3 recorded: `gross_plus_uncalled` or `gross_only`. It defaults to `gross_plus_uncalled`, and a data file without `gross_method` is read as that too. Both files headline each fund's Q11 gross asset value by that method and show the other beside it; Item 5.F.(2) regulatory AUM is gross assets + unfunded commitments either way.
 
@@ -65,11 +67,12 @@ The data file has these keys. The script fills them from the queries; you do not
   "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
   "lp_detail": [ "<one object per row of Query 6: reporting_currency, partner_id, partner_name, partner_country, residency, firm_partner_country, firm_residency, lp_nav>" ],
   "adviser_type": "registered | era",
+  "prior_filing": { "source": "sec_latest | user | none", "crd": "<CRD number or null>", "date": "<YYYY-MM-DD of the Form ADV or null>", "type": "annual | other_than_annual | other | null" },
   "gross_method": "gross_plus_uncalled | gross_only"
 }
 ```
 
-`adviser_type` is `registered` or `era` (an exempt reporting adviser, who does not complete Item 5). A file without it is read as `registered`. For `era` the guide and the Excel file drop the Item 5 content (regulatory AUM, 5.D, 5.F, 5.F.(3), asset composition) and show Schedule D §7.B.(1) per fund with Q11 (by `gross_method`: `total_gross_assets` + `unfunded_commitments` by default, or `total_gross_assets` alone, with the other beside it), Q13 (`total_beneficial_owners`), Q14 (`pct_gp_commitment` from Query 2, a dash when absent) and Q16 (`pct_non_us_lp_nav`); the three keys an ERA run does not fill are absent and are not read.
+`adviser_type` is `registered` or `era` (an exempt reporting adviser, who does not complete Item 5). A file without it is read as `registered`. `prior_filing` records where last year's Form ADV came from: `source` is `sec_latest` (the latest filing on the SEC's public adviser site, which shows no older ones), `user` (the user shared it) or `none`; `crd`, `date` (`YYYY-MM-DD`) and `type` (the filing's cover type: `annual`, `other_than_annual` or `other`) are filled when known, and `date` and `type` need source `sec_latest` or `user`. It is written when the build is given any of `--prior-filing-source`, `--crd`, `--prior-filing-date` or `--prior-filing-type`, and a rebuild without them keeps the one already in the data file. A file without it means no lookup ran, and neither generator reads it. For `era` the guide and the Excel file drop the Item 5 content (regulatory AUM, 5.D, 5.F, 5.F.(3), asset composition) and show Schedule D §7.B.(1) per fund with Q11 (by `gross_method`: `total_gross_assets` + `unfunded_commitments` by default, or `total_gross_assets` alone, with the other beside it), Q13 (`total_beneficial_owners`), Q14 (`pct_gp_commitment` from Query 2, a dash when absent) and Q16 (`pct_non_us_lp_nav`); the three keys an ERA run does not fill are absent and are not read.
 
 An empty block means the query found no rows; in a registered file only an absent key means the block is missing, and only then do the files warn (an ERA file leaves all three keys out and neither output warns). The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 
