@@ -67,7 +67,7 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 
 | Skill | Description |
 |-------|-------------|
-| `carta-kyc-dashboard-companion` | For a GP: work the firm's LP KYC (AML) dashboard from chat. Lists each LP's KYC status, counts PEP, adverse media, sanctions and high-risk jurisdiction flags, and builds KYC reports. For one LP it reads status notes, invitations and the review checklist, and gives a download link for their KYC documents (never read or repeated). After you confirm, it invites LPs, reminds the ones who have not finished, reopens a task, archives or restores rows, adds a participant, reassigns a task to another contact, and prefills an LP's form from documents you share. It never submits an LP's form. Needs Partners + Fund Admin on the fund, or firm admin. Internal-only. |
+| `carta-kyc-dashboard-companion` | For a GP: work the firm's LP KYC (AML) dashboard from chat. Lists each LP's KYC status, counts PEP, adverse media, sanctions and high-risk jurisdiction flags, counts investors by type (individual or institution, and each institution's entity type) from their KYC forms, and builds KYC reports. For one LP it reads status notes, invitations, the review checklist and what a flagged PEP, sanctions or adverse-media hit matched, and gives a download link for their KYC documents (never read or repeated). After you confirm, it invites LPs, reminds the ones who have not finished, reopens a task, archives or restores rows, adds a participant, reassigns a task to another contact, and prefills an LP's form from documents you share. It never submits an LP's form. Needs Partners + Fund Admin on the fund, or firm admin. Internal-only. |
 
 ### Budgeting (Excel)
 
