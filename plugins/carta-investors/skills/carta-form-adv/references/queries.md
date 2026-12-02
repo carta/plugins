@@ -22,7 +22,7 @@
 | Cash | JOURNAL_ENTRIES | account_type 1000–1099 | Sched D §7.B.(1): gross assets |
 | Cost of Investment | JOURNAL_ENTRIES | account_type 1100 | Sched D §7.B.(1): FMV (cost basis) |
 | Unrealized G/L | JOURNAL_ENTRIES | account_type 1101 | Sched D §7.B.(1): FMV (unrealized) |
-| Other Assets | JOURNAL_ENTRIES | account_type 1200–1899 | Sched D §7.B.(1): gross assets |
+| Other Assets | JOURNAL_ENTRIES | account_type 1102–1899 (includes receivables and any netting or contra-asset accounts, which carry negative balances) | Sched D §7.B.(1): gross assets |
 | Total Borrowings | JOURNAL_ENTRIES | account_type 2000–2099 (negated) — debt only | Sched D §7.B.(1): borrowings outstanding |
 | Other Liabilities | JOURNAL_ENTRIES | account_type 2100–2999 (negated) | Surfaced for review; not part of borrowings |
 | Unfunded Commitments | MONTHLY_NAV_CALCULATIONS | GREATEST(commitment − contributions, 0) | Regulatory AUM addback |
@@ -108,7 +108,7 @@ je_balances AS (
         SUM(CASE WHEN j.account_type BETWEEN 1000 AND 1099 THEN j.amount ELSE 0 END)  AS cash,
         SUM(CASE WHEN j.account_type = 1100                THEN j.amount ELSE 0 END)  AS cost_of_investment,
         SUM(CASE WHEN j.account_type = 1101                THEN j.amount ELSE 0 END)  AS unrealized_gl,
-        SUM(CASE WHEN j.account_type BETWEEN 1200 AND 1899 THEN j.amount ELSE 0 END)  AS other_assets,
+        SUM(CASE WHEN j.account_type BETWEEN 1102 AND 1899 THEN j.amount ELSE 0 END)  AS other_assets,
        -SUM(CASE WHEN j.account_type BETWEEN 2000 AND 2099 THEN j.amount ELSE 0 END)  AS total_borrowings,
        -SUM(CASE WHEN j.account_type BETWEEN 2100 AND 2999 THEN j.amount ELSE 0 END)  AS other_liabilities
     FROM FUND_ADMIN.JOURNAL_ENTRIES j
