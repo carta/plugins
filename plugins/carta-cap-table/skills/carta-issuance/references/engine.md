@@ -660,7 +660,7 @@ Loading a set by id or name, of any of the nine types, and entering the run on i
 The picklist source, default posture and what gets stamped for each field that picks among the
 company's records. Each one the files and prompt leave open is an item in the one ask
 ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)), never a question of
-its own.
+its own, except the option-grant schedule below.
 
 ### Vesting resolution
 
@@ -673,6 +673,11 @@ leave unset.
 | Certificate | Opt-in (only if the user volunteers) | Normal |
 | PIU | Opt-in (only if the user volunteers) | Normal |
 | Option grant | Required server-side | Accepted, but warn — atypical |
+
+On an option grant whose `issuance_defaults.default_vesting_template` is set, that template is the
+pick when no file or the prompt gives a schedule, as
+[companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 1 says; it is not an
+item in the ask.
 
 ### Acceleration resolution
 

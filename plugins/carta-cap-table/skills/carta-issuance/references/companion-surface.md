@@ -101,7 +101,11 @@ Once each:
    such as a non-ZEPO `0` exercise price, goes back to the user before any save, on every host:
    one `AskUserQuestion` that offers no value of your own. Save nothing until it is valid. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
-   given value, is a `needs_input` cell; so is the vesting schedule when nothing gives it.
+   given value, is a `needs_input` cell; so is the vesting schedule when nothing gives it, except
+   on an option grant whose `issuance_defaults.default_vesting_template` is set: save that
+   template as a `company_setup` pick with `label` `Most used at your company` (its `source`
+   `most_used`) or `The most common schedule` (`common`). A schedule a file or the prompt gives
+   always wins over it.
    A PIU's `threshold_value` that no file or the prompt gives is a `needs_input` cell, a
    [§ 6](#6-ask-whats-missing-once) item as [the card](#the-card)'s threshold row says; with
    neither value nor type given, the type comes from `draft_set_init.lastThresholds`
@@ -255,10 +259,14 @@ answers, the reply is these parts, in this order, and no other text:
    values: the issue date, the expiry date, the exemption, the currency, a new holder's type, and
    a vesting schedule, legend or document set picked as the only one or the company default. The
    source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
-   so today in Carta"), "the <plan name> term", "Carta's default", "the only one in your
-   account", "your default legend", "a person, Carta's default". A value that is the same on
-   every row is one line; one that differs says "differs per row". With no such value, leave out
-   the heading.
+   so today in Carta"), "the <plan name> term", for the vesting pick "most used at your company"
+   or "the most common schedule", as its `label` says, then "Change it if this grant is
+   different.", for the exemption its `field_spec` `default_rule` (`compensatory_grant`: "equity
+   pay for employees, directors, consultants and advisors of a private company";
+   `non_us_company`: "your company is outside the US"; `investor_security`: "your company's
+   exemption for investor securities"), else "Carta's default", "the only one in your account",
+   "your default legend", "a person, Carta's default". A value that is the same on every row is
+   one line; one that differs says "differs per row". With no such value, leave out the heading.
 2. "N things need you, in the card above.", with N the number of items. Then look in
    `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
    a field with `required` false, not `hidden` and with no `default_value`, that no row fills,
