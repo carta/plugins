@@ -176,6 +176,24 @@ const NON_DISCRETIONARY_ASSUMPTION = 'assumed; Carta does not track discretion';
 const MIXED_CURRENCY_ACTION = 'Convert them yourself before entering a single figure in IARD.';
 const MIXED_CURRENCY_NOTE = 'Funds report in more than one currency. Carta does not convert currencies, so amounts are shown per currency. ' + MIXED_CURRENCY_ACTION;
 const NO_CURRENCY_LABEL = 'No currency set';
+// Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US: for a private fund adviser the
+// clients are the funds, and most filers report this figure. The Excel generator carries the same wording.
+const NON_US_RAUM_LABEL = 'RAUM of funds organized outside the US';
+const NON_US_RAUM_TITLE = 'Item 5.F.(3) — ' + NON_US_RAUM_LABEL;
+const ITEM_5C2_TITLE = 'Item 5.C.(2) — Funds organized outside the US (% of clients)';
+const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style estimate)';
+const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
+const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
+const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
+const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
+const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
+const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
+const DOMICILE_SUGGESTED_MARK = ' (suggested, confirm)';
+const DOMICILE_USER = 'user';
+const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
+// {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
+const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is only Carta's suggestion (from reporting currency and legal structure), not your confirmation. Confirm each fund's domicile before filing.";
+const LOOK_THROUGH_NOTE = "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. The Excel generator's LP_RECORDS_LABEL uses the same wording.
 const LP_RECORDS_LABEL = 'LP records (an investor in several funds may count once per fund)';
 
@@ -217,6 +235,8 @@ function emptyRollup(code) {
   const r = { currency: code, fund_count: 0 };
   ROLLUP_KEYS.forEach(k => { r[k] = 0; });
   r.unfunded_commitments = null;  // stays null (shown as —) until a fund in the group has a figure
+  r.non_us_aum = 0;               // regulatory AUM of the funds organized outside the US, in this currency
+  r.non_us_funds = 0;
   return r;
 }
 // Amber warning box; `html` is the message, `marginBottom` the gap below in px.
@@ -297,6 +317,10 @@ function computeFirmRollups() {
     if (!groups.has(code)) groups.set(code, emptyRollup(code));
     const r = groups.get(code);
     r.fund_count += 1;
+    if (f.organized_outside_us === true) {
+      r.non_us_funds += 1;
+      r.non_us_aum += f.regulatory_aum || 0;
+    }
     ROLLUP_KEYS.forEach(k => {
       if (k === 'unfunded_commitments') {
         if (f[k] != null && f[k] !== '') r[k] = (r[k] || 0) + Number(f[k]);
@@ -308,6 +332,39 @@ function computeFirmRollups() {
   if (!groups.size) groups.set(null, emptyRollup(null));
   groups.forEach(r => { r.net_assets = r.total_gross_assets - r.total_borrowings_outstanding - r.other_liabilities; });
   return [...groups.values()].sort(byCurrency);
+}
+
+// Where each fund is organized, for Item 5.F.(3) and 5.C.(2). `complete` is false when any fund has no
+// organized_outside_us flag (a data file built without the domicile answer): the figures then show a dash.
+// `unconfirmed` counts funds whose answer is Carta's suggestion, not the user's.
+function domicileSummary() {
+  const funds = DATA.funds || [];
+  const flagged = funds.filter(f => typeof f.organized_outside_us === 'boolean');
+  const complete = funds.length > 0 && flagged.length === funds.length;
+  const nonUs = flagged.filter(f => f.organized_outside_us).length;
+  return {
+    complete, total: funds.length, nonUs,
+    unconfirmed: flagged.filter(f => f.domicile_source !== DOMICILE_USER).length,
+    pct: complete ? nonUs / funds.length * 100 : null,
+  };
+}
+
+// The warning about how far the domicile answers are confirmed; empty when every fund is.
+function domicileBasisWarning(dom) {
+  if (!dom.complete) {
+    return warningBanner(DOMICILE_MISSING_WARNING, 12);
+  }
+  if (dom.unconfirmed) {
+    return warningBanner(DOMICILE_UNCONFIRMED_WARNING.replace('{unconfirmed}', dom.unconfirmed).replace('{total}', dom.total), 12);
+  }
+  return '';
+}
+
+// A fund's domicile for the per-fund card: Yes or No, marked when it is only Carta's suggestion.
+function domicileText(f) {
+  if (typeof f.organized_outside_us !== 'boolean') return '—';
+  const answer = f.organized_outside_us ? 'Yes' : 'No';
+  return f.domicile_source === DOMICILE_USER ? answer : answer + DOMICILE_SUGGESTED_MARK;
 }
 
 // LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies.
@@ -522,6 +579,12 @@ function renderFirmTab() {
             ${drillPanel(panelId, 3, investors)}`;
   };
 
+  // Item 5.F.(3): the funds organized outside the US, one row pair per currency. A dash when domicile is missing.
+  const dom = domicileSummary();
+  const nonUsRows = rollups.map(r => `
+            <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
+            <tr><td>${ALL_FUNDS_RAUM_LABEL}${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
+
   // Balance sheet components: one table per currency.
   const balanceTables = rollups.map(r => `
       ${mixed ? `<div class="section-sub" style="font-weight:600">Funds reporting in ${currencyLabel(r.currency)}</div>` : ''}
@@ -591,8 +654,31 @@ function renderFirmTab() {
     </div>
 
     <div class="section">
-      <div class="section-title">Item 5.F.(3) — Non-US Clients ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are usually the funds, and these tables look through to each fund's investors, so they can differ from the figure you file; agree the method with your compliance team. Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
+      <div class="section-title">${NON_US_RAUM_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="section-sub">Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. ${CONFIRM_AGAINST_LAST_YEAR}</div>
+      ${domicileBasisWarning(dom)}
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Item 5.F.(3)</th><th class="num">Amount</th><th class="num"># Funds</th></tr></thead>
+          <tbody>
+            ${nonUsRows}
+          </tbody>
+        </table>
+      </div>
+      <div class="section-sub" style="margin-top:8px">${DOUBLE_COUNT_NOTE}</div>
+
+      <div class="section-title" style="margin-top:18px">${ITEM_5C2_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Item 5.C.(2)</th><th class="num">% of clients</th><th class="num"># Funds</th></tr></thead>
+          <tbody>
+            <tr><td>${FUNDS_OUTSIDE_US_LABEL} (${EACH_FUND_IS_ONE_CLIENT})</td><td class="num">${fmtPct(dom.pct)}</td><td class="num">${dom.complete ? `${fmtNum(dom.nonUs)} of ${fmtNum(dom.total)}` : '—'}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Residency</th><th class="num">LP records</th><th class="num">% of LP records</th></tr></thead>
@@ -675,6 +761,7 @@ function renderFundsTab() {
             ${kv('Formation date', fmtDate(f.formation_date))}
             ${kv('Fund family', f.fund_family_name || '—')}
             ${kv('Reporting currency', currencyLabel(normCurrency(cur)))}
+            ${kv(DOMICILE_FIELD_LABEL, domicileText(f))}
 
             <div class="fund-section-title" style="margin-top:16px">Balance Sheet ${badge('carta','Carta fills')}</div>
             ${kv('FMV (investments)', m(f.fair_market_value))}
@@ -775,7 +862,7 @@ function renderIARDTab() {
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
         ${step(2,  `Item 5.D — Client Type: select "Pooled Investment Vehicles" for 100% of clients. ${badge('carta','Carta fills')}`)}
         ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. Carta cannot tell which assets are non-discretionary: split them if some are.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${badge('carta','Carta fills')}`)}
-        ${step(4,  `Item 5.F.(3) — Non-US Clients: ${navChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
+        ${step(4,  `${NON_US_RAUM_TITLE}: ${nonUsChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q.13 — Enter beneficial owner counts (LP + GP) for each fund. ${badge('carta','Carta fills')}`)}
         ${step(7,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${badge('carta','Carta fills')}`)}
@@ -794,7 +881,9 @@ function renderIARDTab() {
           <tbody>
             <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles</td></tr>
             <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
-            <tr><td>Item 5.F.(3) — Non-US %</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
+            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed + regulatory AUM</td><td>Carta does not hold fund domicile where this filing can read it; confirm each fund</td></tr>
+            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed</td><td>Non-US funds out of all funds</td></tr>
+            <tr><td>${LOOK_THROUGH_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>
             <tr><td>Sched D §7.B.(1) — Formation date</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.vintage_date</td><td>GL vintage date — verify against formation docs</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund type</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.investment_strategy_code</td><td>Final SEC classification is a legal determination</td></tr>
@@ -821,15 +910,33 @@ function aumChecklistText() {
   return parts.join(' and ');
 }
 
-// Item 5.F.(3): the non-US share of LP NAV is one number per currency, and shares in different
+// Item 5.F.(3) and 5.C.(2) for the IARD checklist: the RAUM of the funds organized outside the US, per currency
+// (amounts in different currencies are never added), then the investor look-through for reference.
+function nonUsChecklistText() {
+  const dom = domicileSummary();
+  const rollups = computeFirmRollups();
+  const mixed = rollups.length > 1;
+  if (!dom.complete) {
+    return 'fund domicile is not in this data file, so there is no figure. Run the filing again and confirm which funds are organized outside the US. ' +
+      `${navChecklistText()}${mixed ? ` ${MIXED_CURRENCY_ACTION}` : ''}`;
+  }
+  const amounts = rollups.map(r => `<strong>${fmtMoney(r.non_us_aum, r.currency)}</strong>${currencySuffix(r.currency, mixed)}`).join(' and ');
+  const unconfirmed = dom.unconfirmed ? ` ${dom.unconfirmed} of ${dom.total} funds use Carta's suggestion for domicile: confirm each one first.` : '';
+  const convert = mixed ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : '';
+  return `enter the regulatory AUM of the funds organized outside the US: ${amounts}. ${CONFIRM_AGAINST_LAST_YEAR}${unconfirmed}${convert} ` +
+    `Item 5.C.(2): <strong>${fmtNum(dom.nonUs)} of ${fmtNum(dom.total)} funds</strong> (${fmtPct(dom.pct)}) are organized outside the US. ` +
+    `${navChecklistText()}`;
+}
+
+// The investor look-through, for reference: one non-US share of LP NAV per currency, and shares in different
 // currencies cannot be combined without converting the amounts behind them.
 function navChecklistText() {
   const navRows = getLpNavRows();
   if (!navRows.length || !navIsPerCurrency(navRows)) {
-    return 'enter the amount of regulatory AUM that belongs to non-US clients. The Firm Overview tab shows the non-US share of LP NAV as a look-through starting point; your compliance team decides whether the clients are the funds or their investors.';
+    return 'The investor look-through (Q16-style estimate) on the Firm Overview tab can differ from it; your compliance team decides which method to file.';
   }
   const parts = navRows.map(n => `<strong>${fmtPct(n.pct_non_us)}</strong>${currencySuffix(n.currency, true)}`);
-  return `the non-US share of LP NAV is ${parts.join(' and ')} — shown per currency. The form asks for a US-dollar amount, not a percentage. ${MIXED_CURRENCY_ACTION}`;
+  return `The investor look-through (Q16-style estimate) puts the non-US share of LP NAV at ${parts.join(' and ')}, shown per currency; it is a share, not an amount to enter.`;
 }
 
 function step(n, text) {

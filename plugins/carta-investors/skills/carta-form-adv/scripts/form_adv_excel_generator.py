@@ -17,6 +17,7 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
+from build_form_adv_data import DOMICILE_USER
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
@@ -65,6 +66,31 @@ INVESTOR_LIST_SHEET = "Investor List"
 # (its RESIDENCY map). NO_COUNTRY_LABEL is the group of LPs whose partner_country is empty.
 RESIDENCY_LABELS = {"us": "US persons", "non_us": "Non-US persons", "no_country": NO_COUNTRY_LABEL}
 RESIDENCY_ORDER = {key: i for i, key in enumerate(RESIDENCY_LABELS)}
+# Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US: for a private fund adviser the
+# clients are the funds, and most filers report this figure. The HTML template carries the same wording.
+NON_US_RAUM_LABEL = "RAUM of funds organized outside the US"
+NON_US_RAUM_TITLE = "Item 5.F.(3) — " + NON_US_RAUM_LABEL
+ITEM_5C2_TITLE = "Item 5.C.(2) — Funds organized outside the US (% of clients)"
+LOOK_THROUGH_TITLE = "Item 5.F.(3) — Investor look-through (Q16-style estimate)"
+CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing."
+DOUBLE_COUNT_NOTE = (
+    "Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some "
+    "assets twice. Remove any your filing leaves out.")
+FUNDS_OUTSIDE_US_LABEL = "Funds organized outside the US"
+ALL_FUNDS_RAUM_LABEL = "Regulatory AUM, all funds"
+EACH_FUND_IS_ONE_CLIENT = "each fund is one client"
+DOMICILE_FIELD_LABEL = "Organized outside the US? (Item 5.F.(3))"
+DOMICILE_SUGGESTED_MARK = " (suggested, confirm)"
+DOMICILE_MISSING_WARNING = (
+    "Fund domicile is not in the data file, so the figure is not shown. Run the filing again and "
+    "confirm which funds are organized outside the US.")
+# {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
+DOMICILE_UNCONFIRMED_WARNING = (
+    "The domicile of {unconfirmed} of {total} funds is only Carta's suggestion (from reporting currency and legal "
+    "structure), not your confirmation. Confirm each fund's domicile before filing.")
+LOOK_THROUGH_NOTE = (
+    "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. "
+    "It can differ from the figure above; agree the method with your compliance team.")
 # Carta does not record whether a fund's assets are managed with discretion, so Item 5.F's
 # non-discretionary figure is fixed at 0. The HTML template carries the same wording.
 NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
@@ -183,8 +209,37 @@ def rollup_by_currency(funds):
             r["unfunded_commitments"] = None
         r["currency"] = code
         r["fund_count"] = len(groups[code])
+        # Funds organized outside the US, added within this currency only.
+        outside = [f for f in groups[code] if f.get("organized_outside_us") is True]
+        r["non_us_fund_count"] = len(outside)
+        r["non_us_regulatory_aum"] = sum(f.get("regulatory_aum") or 0 for f in outside)
         rollups.append(r)
     return rollups
+
+
+def domicile_summary(funds):
+    """Where every fund is organized, for Item 5.F.(3) and 5.C.(2). `complete` is False when any fund has no
+    organized_outside_us flag (a data file built without the domicile answer): the figures then show a dash.
+    `unconfirmed` counts funds whose answer is the suggestion, not the user's."""
+    flagged = [f for f in funds if isinstance(f.get("organized_outside_us"), bool)]
+    complete = bool(funds) and len(flagged) == len(funds)
+    non_us = sum(1 for f in flagged if f["organized_outside_us"])
+    return {
+        "complete": complete,
+        "total": len(funds),
+        "non_us": non_us,
+        "unconfirmed": sum(1 for f in flagged if f.get("domicile_source") != DOMICILE_USER),
+        "pct": non_us / len(funds) * 100 if complete else None,
+    }
+
+
+def domicile_basis_note(dom):
+    """The sentence under the 5.F.(3) figure about how far the domicile answers are confirmed, or None."""
+    if not dom["complete"]:
+        return DOMICILE_MISSING_WARNING
+    if dom["unconfirmed"]:
+        return DOMICILE_UNCONFIRMED_WARNING.format(unconfirmed=dom["unconfirmed"], total=dom["total"])
+    return None
 
 def fmt_pct(v, decimals=1):
     if v is None: return "—"
@@ -295,7 +350,7 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list):
 
     ws.cell(row=8, column=1, value="Sheets").font = BOLD
     sheets = [
-        ("Firm Overview",         "Items 5.D and 5.F, with the non-US look-through (5.F.(3)) — regulatory AUM, non-US investor share and the balance sheet down to NAV"),
+        ("Firm Overview",         "Items 5.C.(2), 5.D and 5.F — regulatory AUM, RAUM of funds organized outside the US (5.F.(3)) with the investor look-through beside it, and the balance sheet down to NAV"),
         ("Per-Fund Detail",       "Schedule D §7.B.(1) — balance sheet, NAV, capital activity, investor counts per fund"),
         ("Investor Demographics", "US vs. non-US breakdown and entity type breakdown per fund"),
     ]
@@ -311,7 +366,8 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list):
 
     ws.cell(row=16, column=1, value="Data caveats").font = Font(bold=True, color="B45309")
     for i, text in enumerate([
-        "Non-US share (Item 5.F.(3)) is a look-through of each fund's investors by their country on file, and is approximate. The form asks for the part of regulatory AUM held by non-US clients; for a private fund adviser the clients are usually the funds, so agree the method with your compliance team.",
+        f"{NON_US_RAUM_TITLE}: for a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Carta does not hold fund domicile where this filing can read it, so each fund's answer comes from you or is a suggestion marked unconfirmed. {CONFIRM_AGAINST_LAST_YEAR}",
+        f"{LOOK_THROUGH_TITLE}: the non-US share held through each fund's investors, by their country on file. It is approximate and can differ from the figure you file; agree the method with your compliance team.",
         "Investor counts: 'point-in-time' = as of reporting date. 'Snapshot' = current state; verify against subscription register.",
         "Legal fund names may differ from display names in Carta. Always verify against fund formation documents.",
         "Fund type classification is derived from investment_strategy_code — confirm legal classification with counsel.",
@@ -415,8 +471,42 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         carta_count(ws, row, 2, lp_agg["total_lp"]); row += 1
 
     row += 1
-    # Item 5.F.(3)
-    sect(ws, row, "Item 5.F.(3) — Non-US Client AUM", 4); row += 1
+    # Item 5.F.(3), starting from the funds organized outside the US (what most filers report).
+    dom = domicile_summary(funds)
+    sect(ws, row, NON_US_RAUM_TITLE, 4); row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+    ws.cell(row=row, column=1, value=CONFIRM_AGAINST_LAST_YEAR).font = BOLD; row += 1
+    basis = domicile_basis_note(dom)
+    if basis:
+        warn_banner(ws, row, basis); row += 1
+    hdr(ws, row, ["Item", "Amount", "# Funds", "Notes"]); row += 1
+    for r in rollups:
+        cur = r["currency"]
+        suffix = currency_suffix(cur, mixed)
+        ws.cell(row=row, column=1, value=NON_US_RAUM_LABEL + suffix).font = BOLD
+        if dom["complete"]:
+            carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
+        else:
+            carta_count(ws, row, 2, None); carta_count(ws, row, 3, None)
+        row += 1
+        ws.cell(row=row, column=1, value=ALL_FUNDS_RAUM_LABEL + suffix).font = BOLD
+        carta_money(ws, row, 2, r["regulatory_aum"], cur); carta_count(ws, row, 3, r["fund_count"])
+        row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+    ws.cell(row=row, column=1, value=DOUBLE_COUNT_NOTE).font = ITALIC
+    row += 2
+
+    sect(ws, row, ITEM_5C2_TITLE, 4); row += 1
+    ws.cell(row=row, column=1, value=FUNDS_OUTSIDE_US_LABEL).font = BOLD
+    carta_count(ws, row, 2, dom["non_us"] if dom["complete"] else None)
+    carta_pct(ws, row, 3, dom["pct"])
+    ws.cell(row=row, column=4, value=f"out of {dom['total']} funds ({EACH_FUND_IS_ONE_CLIENT})").font = ITALIC
+    row += 2
+
+    # The investor look-through, beside it.
+    sect(ws, row, LOOK_THROUGH_TITLE, 4); row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+    ws.cell(row=row, column=1, value=LOOK_THROUGH_NOTE).font = ITALIC; row += 1
     hdr(ws, row, ["", "LP records", "% of LP records", "Approx. % of LP NAV"]); row += 1
 
     us_lp      = lp_agg["us_lp"]
@@ -450,7 +540,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     row += 1
-    sect(ws, row, "Item 5.F.(3) — LP NAV by currency", 7); row += 1
+    sect(ws, row, "Item 5.F.(3) — Investor look-through: LP NAV by currency", 7); row += 1
     hdr(ws, row, ["Currency", "Total LP NAV", "US LP NAV", "Non-US LP NAV",
                   NO_COUNTRY_LABEL, "% of LP NAV (non-US)", "% of LP NAV (US)"]); row += 1
     if nav_rows:
@@ -474,7 +564,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     ws.cell(row=row + 1, column=1,
-        value="⚠ Non-US % is a look-through of fund investors and is approximate; see the Legend.").font = ITALIC
+        value="⚠ The investor look-through is approximate; see the Legend.").font = ITALIC
     row += 3
 
     # Balance sheet: one block per currency, from gross assets down to NAV.
@@ -490,6 +580,15 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
                 ws.cell(row=row, column=4, value=note).font = ITALIC
             row += 1
         row += 1
+
+
+def domicile_cell(f):
+    """Yes or No for a fund's domicile, marked when it is only Carta's suggestion; a dash when none was given."""
+    flag = f.get("organized_outside_us")
+    if not isinstance(flag, bool):
+        return "—"
+    answer = "Yes" if flag else "No"
+    return answer if f.get("domicile_source") == DOMICILE_USER else answer + DOMICILE_SUGGESTED_MARK
 
 
 def build_per_fund_detail(wb, funds):
@@ -513,6 +612,7 @@ def build_per_fund_detail(wb, funds):
             ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True),
             ("Legal structure",                                  f.get("legal_structure"),              True),
             ("Reporting currency",                               currency_label(cur),                  True),
+            (DOMICILE_FIELD_LABEL,                              domicile_cell(f),                     True),
             ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True),
             ("Fiscal year end month",                            None,                                 False),
             ("Open to new investors? (Y/N)",                     None,                                 False),

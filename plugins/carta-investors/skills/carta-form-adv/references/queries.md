@@ -6,7 +6,7 @@
 
 | Table | Purpose |
 |---|---|
-| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
+| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. It has no domicile or jurisdiction column, and no other table this role can read has one, so Query 1 cannot return where a fund is organized: the user confirms it (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
 | `FUND_ADMIN.JOURNAL_ENTRIES` | Balance sheet: cash, cost of investment, unrealized G/L, other assets, borrowings (all account types) |
 | `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), unfunded commitments, cumulative and annual contributions/distributions |
 | `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown. |
@@ -30,8 +30,10 @@
 | Net Asset Value | MONTHLY_NAV_CALCULATIONS | ending_total_nav | Sched D §7.B.(1): NAV; Form PF |
 | # Beneficial Owners (per fund) | PARTNER_MONTHLY_NAV_CALCULATIONS | distinct partner_id at month_end_date | Sched D §7.B.(1) Q.13 |
 | # LP records (firm) | Query 3 firm_aggregates | distinct partner_id across funds; an investor in several funds usually has a different partner_id in each, so this is an upper bound on distinct investors | Item 5.D, 5.F.(3) — firm-level LP count |
-| % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) |
-| LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) |
+| RAUM of funds organized outside the US (per currency) | Query 1 `regulatory_aum` of the funds the user confirmed as organized outside the US (`organized_outside_us`), summed within one `reporting_currency` | Item 5.F.(3), the figure to start from. May count feeders and funds of funds twice; Carta does not mark them |
+| Funds organized outside the US, out of all funds | Count of funds with `organized_outside_us` over all funds in Query 1 | Item 5.C.(2) |
+| % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) investor look-through (Q16-style estimate) |
+| LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
 | Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
@@ -620,9 +622,9 @@ WHERE is_limited_partner  -- orphan PMN rows (no PARTNER_DATA match) and confirm
 
 ---
 
-### Query 4 — LP NAV by Currency (Item 5.F.(3) NAV)
+### Query 4 — LP NAV by Currency (Item 5.F.(3) investor look-through)
 
-Returns **one row per fund reporting currency** with LP NAV, US, non-US and no-country LP NAV, and the non-US share of LP NAV for Item 5.F.(3). Run after Query 3. Funds can report in different currencies and Carta does not convert them, so partner NAV is summed **only within one currency**, never across currencies. The generators read the rows from `lp_nav_by_currency` in the JSON data file.
+Returns **one row per fund reporting currency** with LP NAV, US, non-US and no-country LP NAV, and the non-US share of LP NAV, the Item 5.F.(3) investor look-through (Q16-style estimate). Run after Query 3. Funds can report in different currencies and Carta does not convert them, so partner NAV is summed **only within one currency**, never across currencies. The generators read the rows from `lp_nav_by_currency` in the JSON data file.
 
 > **Shares Query 3's logic.** Point-in-time membership, the LEFT JOIN to `PARTNER_DATA`, the `MAX(partner_country)` collapse, the US country list and the `is_limited_partner` filter match Query 3. Query 4 adds the `reporting_currency` column on `funds` and groups by it, so a partner's NAV is summed across the funds that share one currency.
 >

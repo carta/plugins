@@ -3,8 +3,8 @@ name: carta-form-adv
 version: 2.0.0
 description: >
   Pulls Form ADV Part 1A filing data from Carta fund administration and builds an
-  interactive HTML filing guide plus an Excel filing reference. Covers Items 5.D and 5.F
-  (with a look-through of the non-US share, 5.F.(3)), Schedule D §7.B.(1) per fund,
+  interactive HTML filing guide plus an Excel filing reference. Covers Items 5.C.(2), 5.D and 5.F
+  (5.F.(3): RAUM of non-US funds), Schedule D §7.B.(1) per fund,
   beneficial owner breakdown, asset class composition and capital activity, and flags
   the fields to enter by hand in IARD. Trigger on any of:
   "Form ADV", "Schedule D", "regulatory AUM", "Form PF" (NAV and fund data only, not
@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.75.7</carta-plugin>
+<carta-plugin>carta-investors:7.76.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -64,7 +64,7 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (Items 5.D and 5.F with the 5.F.(3) look-through, Schedule D §7.B.(1) per fund, IARD checklist). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Interactive HTML filing guide** (Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, Schedule D §7.B.(1) per fund, IARD checklist). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
 - **Excel filing reference** (same data, with a Manual Fields sheet for IARD entry). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
@@ -129,10 +129,10 @@ read_tool({"name": "dwh__execute__query", "arguments": {"sql": "...", "limit": 1
 
 1. **Query 1** — per-fund AUM, fund detail, capital activity, point-in-time portfolio composition.
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets).
-3. **Query 3** — firm-level LP aggregates (Items 5.D, 5.F.(3)). This block is **required**: the generators read LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
-4. **Query 4** — LP NAV by fund reporting currency (Item 5.F.(3)). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
+3. **Query 3** — firm-level LP aggregates (Item 5.D, and the Item 5.F.(3) investor look-through). This block is **required**: the generators read LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
+4. **Query 4** — LP NAV by fund reporting currency (the Item 5.F.(3) investor look-through). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
 5. **Query 5** — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Run it with the others. It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
-6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
+6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
 **Do not echo raw rows or render markdown tables** of the results.
 
@@ -141,6 +141,14 @@ read_tool({"name": "dwh__execute__query", "arguments": {"sql": "...", "limit": 1
 > "Carta has {N} funds for your firm, but none of them has a NAV or balance sheet as of {reporting_date}, so there is no fund-accounting data to build a filing from. Check the reporting date, and confirm with your Carta fund admin that these funds are onboarded to Carta Fund Administration with ledger data for that date."
 
 If at least one fund has data, carry on. A fund with none shows `—` in both files and Step 5 names it. Both generators repeat this check: if it was skipped, they print the reason to stderr, exit 2 and write no file, and the user gets the message above.
+
+**Confirm which funds are organized outside the US.** Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US ("RAUM of funds organized outside the US"), and Item 5.C.(2) counts those funds out of all funds: for a private fund adviser each fund is the client. Carta does not hold fund domicile where these queries can read it, so the user says which funds they are. List the funds, numbered in Query 1 order, each with a suggestion drawn from its reporting currency and legal structure:
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py funds --dir <DATA_DIR>
+```
+
+Then ask once with `AskUserQuestion`. Question: "Which of these funds are organized outside the US? Carta does not hold fund domicile, so please confirm. The suggestion comes from each fund's currency and legal structure and misses offshore funds that report in USD." Put the numbered fund list in the question text. Options: "Use the suggestion" (`suggested`), "None, all organized in the US" (`none`), "All organized outside the US" (`all`). The user types fund numbers such as `1,4,7` under Other. Keep the answer word or the numbers for the build in Step 4 (`--outside-us`). Ask at most twice: if the reply still does not map to numbers, or `AskUserQuestion` is not available, build without `--outside-us`: both files then mark every fund's domicile as a suggestion to confirm, and Step 5 says so. A prior-year run asks again.
 
 ### Step 4 — Build and deliver the filing guide and Excel file (MANDATORY)
 
@@ -182,6 +190,8 @@ Always give each path in full, as the script printed it — never a bare file na
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
 
 Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing.
+
+When the build ran without `--outside-us`, say: "Item 5.F.(3) uses a suggestion for which funds are organized outside the US, not your confirmation. Confirm each fund's domicile before filing." Also say one plain sentence: most filers report the fund-domicile figure ("RAUM of funds organized outside the US") for Item 5.F.(3), so confirm it against last year's filing. The investor look-through (Q16-style estimate) sits beside it as a second view.
 
 For a `formed_after_reporting_date` row: "Left out [fund] (formed {vintage_date}, after {reporting_date}). If it was formed on or before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the filing again." The formation date is Carta's GL vintage date, which can differ from the legal formation date, so ask the user to check it against the formation documents; that check leads into the correction step.
 
@@ -236,7 +246,7 @@ Then close with the Escalation Contract reminder and Response Closing.
 | `reporting_currency` is null for a fund | Fund admin hasn't set the currency in Carta | "Reporting currency is not set for [fund name]; its amounts are shown without a currency until your fund admin sets it." |
 | Fund count mismatch | Excluded entity type (e.g., GP entity), or a fund formed after the reporting date | "I found [N] Fund/SPV entities formed on or before {reporting_date}. If you expected [M], a fund formed later is named in the left-out line, or it may be a different entity type — check with your Carta admin." |
 | A generator exits 2 with "Carta holds no fund-accounting data" | Step 3's gate was skipped | The gate message in Step 3. Stop; do not retry or edit the data file; build no file. |
-| `build_form_adv_data.py` refuses a result again after it was fetched and saved a second time (unreadable file, a page missing, a row cut off), or says `run clear` a second time in one run | The reply was damaged or came back in a shape the script does not know | "I couldn't read all of your Form ADV data from Carta, so I stopped rather than build a guide from part of it. Try again in a few minutes; if it happens again, open an issue." |
+| `build_form_adv_data.py` refuses a query result again after it was fetched and saved a second time (unreadable file, a page missing, a row cut off), or says `run clear` a second time in one run. Not a refusal that names `--outside-us`: that is the user's answer, and `references/filing-guide.md` says what to do | The reply was damaged or came back in a shape the script does not know | "I couldn't read all of your Form ADV data from Carta, so I stopped rather than build a guide from part of it. Try again in a few minutes; if it happens again, open an issue." |
 | A query's `total_rows` is over 50,000 | The firm's data is too large to pull in one run | "Your firm's data is larger than I can pull in one run, so I stopped rather than build a guide from part of it. Open an issue so this can be handled for your firm." |
 | HTML generator fails | Missing `uv`, malformed JSON, or unwritable output path | "I couldn't generate the interactive filing guide. Try again, or open an issue if it persists." If the Excel file was saved, add its full path. |
 | Excel generator fails | Missing `uv`/`openpyxl`, malformed JSON, or unwritable path | "I couldn't generate the Excel filing reference. Try again or contact support." If the guide was published or saved, add its link or full path. |

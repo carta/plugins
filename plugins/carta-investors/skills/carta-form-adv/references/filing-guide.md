@@ -1,6 +1,6 @@
 # Form ADV — Interactive Filing Guide
 
-After running Query 1, Query 2, Query 3, Query 4, **and Query 6**, saving each result, and once SKILL.md's no-ledger-data gate has passed, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
+After running Query 1, Query 2, Query 3, Query 4, **and Query 6**, saving each result, and once SKILL.md's no-ledger-data gate has passed and the user has said which funds are organized outside the US, build both files. This is mandatory — the guide and the Excel file are the skill's deliverable, not a supplementary export.
 
 Tell the user once at the start: *"Building your Form ADV interactive filing guide and Excel reference..."*
 
@@ -40,8 +40,12 @@ Never edit a saved file to get past a check, and never build from a result that 
 **Build.** After all five results pass `check`:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD>
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py build --dir <DATA_DIR> --firm-name "<firm display name>" --reporting-date <YYYY-MM-DD> --outside-us <answer>
 ```
+
+`<answer>` is the user's reply from `SKILL.md` Step 3: `suggested`, `none`, `all`, or the fund numbers the `funds` command printed (`1,4,7`). Leave `--outside-us` out only when the user could not be asked; every fund then keeps the suggestion and both files mark it unconfirmed.
+
+If `build` exits 2 naming `--outside-us`, the answer did not map to fund numbers: turn it into numbers from the `funds` list (expand ranges) or ask again within Step 3's two asks; if it still does not map, build without `--outside-us`.
 
 It writes `<DATA_DIR>/form_adv_data.json` and prints its path and how many rows each block holds. Add `--q6 <file> <file>` (and so on for any query) to name the files of a query yourself, pages in order, when a reply saved a file for you. The script lowercases every column name and joins the pages. Query 1 must return rows. Queries 2, 3, 4 and 6 may be empty, because a firm can have no investors or no LP with NAV at that date: the script then writes the block as `{}` (Queries 2 and 3) or `[]` (Queries 4 and 6), and you never add it yourself. Query 3 never returns more than one row. It refuses to write the file while any result is incomplete or unreadable.
 
@@ -51,7 +55,7 @@ The data file has these keys. The script fills them from the queries; you do not
 {
   "firm_name": "<firm display name>",
   "reporting_date": "<YYYY-MM-DD>",
-  "funds": [ "<one object per row of Query 1>" ],
+  "funds": [ "<one object per row of Query 1, plus organized_outside_us (true or false) and domicile_source (user or hint)>" ],
   "investor_demographics": { "<fund_uuid>": "<the Query 2 row for that fund>" },
   "firm_aggregates": "<the one row of Query 3>",
   "lp_nav_by_currency": [ "<one object per row of Query 4: reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav>" ],
@@ -61,12 +65,14 @@ The data file has these keys. The script fills them from the queries; you do not
 
 An empty block means the query found no rows; only an absent key means the block is missing, and only then do the files warn. The script writes `{}` for an empty Query 2 or 3 and `[]` for an empty Query 4 or 6.
 
+> **Fund domicile (Item 5.F.(3) and 5.C.(2)).** Both files start Item 5.F.(3) from "RAUM of funds organized outside the US": each fund's `regulatory_aum` where `organized_outside_us` is true, added within one reporting currency and never across currencies. Item 5.C.(2) is the funds organized outside the US out of all funds. `domicile_source` is `user` when the filer confirmed the fund and `hint` when it is only the suggestion; both files warn about every `hint` fund. A fund with no `organized_outside_us` shows `—` for both figures. Carta does not mark feeders or funds that hold other funds of the same firm, so both files say the figure may count some assets twice. The investor look-through below it (Query 4) is labelled "Investor look-through (Q16-style estimate)", the Schedule D Question 16 view per fund.
+
 > **Currency.** Query 1 returns a `reporting_currency` column on every fund row; keep it in the `funds` array (the script keeps every column). Carta does not convert currencies, so both generators handle it the same way:
 >
 > - Every fund's amounts use that fund's own `reporting_currency`. The HTML guide formats them with the currency symbol; the Excel file prefixes the ISO code (`EUR 1,234,567`). A fund with no currency set shows a plain number.
 > - Firm-level amounts (Item 5.F, balance sheet components, asset composition) are subtotals per currency. When every fund shares one currency there is one set. When funds report in more than one currency (a fund with no currency set counts as its own group), there is no grand total: each currency gets its own subtotal, with the mixed-currency note both files show.
 > - Fund counts and LP record counts are not amounts and stay firm-wide.
-> - Item 5.F.(3) LP NAV comes from `lp_nav_by_currency` (Query 4), one row set per currency. `lp_nav_by_currency` is an array of `{reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav}`; a NULL `reporting_currency` stays NULL. `us_lp_nav`, `non_us_lp_nav` and the share count only LPs with a country on file, so the two shares add to 100%; `no_country_lp_nav` is the NAV of the LPs with none, shown on its own row and left out of both shares; when none has a country the share is NULL and both files show `—`, never 0%. If the key is missing, the NAV cells show `—` with a missing-block warning, and per-fund NAV is never summed across currencies. If the list is empty (no investor has NAV), the cells show `—` with a note saying so. The non-US share of LP NAV is one percentage per currency, and shares in different currencies cannot be combined without converting the amounts behind them. When the firm has more than one NAV row or more than one fund currency, both files label each NAV share with its currency, and the HTML checklist step for Item 5.F.(3) tells the user to convert before filing. The Excel Item 5.F.(3) table shows a single labelled share when there is one NAV row and points to the per-currency NAV table when there are several.
+> - Item 5.F.(3) RAUM of funds organized outside the US is one amount per currency. The investor look-through LP NAV comes from `lp_nav_by_currency` (Query 4), one row set per currency. `lp_nav_by_currency` is an array of `{reporting_currency, total_lp_nav, us_lp_nav, non_us_lp_nav, no_country_lp_nav, pct_non_us_lp_nav}`; a NULL `reporting_currency` stays NULL. `us_lp_nav`, `non_us_lp_nav` and the share count only LPs with a country on file, so the two shares add to 100%; `no_country_lp_nav` is the NAV of the LPs with none, shown on its own row and left out of both shares; when none has a country the share is NULL and both files show `—`, never 0%. If the key is missing, the NAV cells show `—` with a missing-block warning, and per-fund NAV is never summed across currencies. If the list is empty (no investor has NAV), the cells show `—` with a note saying so. The non-US share of LP NAV is one percentage per currency, and shares in different currencies cannot be combined without converting the amounts behind them. When the firm has more than one NAV row or more than one fund currency, both files label each NAV share with its currency, and the HTML checklist step for Item 5.F.(3) tells the user to convert before filing. The Excel Item 5.F.(3) table shows a single labelled share when there is one NAV row and points to the per-currency NAV table when there are several.
 
 > **`lp_detail`** (Query 6) feeds the investor lists under the guide's Item 5.F.(3) tables (each US, non-US and no-country row opens to show who is in it) and the Excel file's Investor List tab. `residency` (per currency, as Query 4 groups the NAV) and `firm_residency` (across the firm, as Query 3 counts) are each `us`, `non_us` or `no_country`. The guide's count table lists each investor under its `firm_residency` and `firm_partner_country`; its NAV table and the Excel tab, which has one row per currency, use `residency`. If the key is missing, the rows are plain labels with no lists and the Excel file has no Investor List tab. If the list is empty, the rows are plain labels and the Investor List tab has no investors. It is not summed across currencies: an LP in funds of two currencies has one row per currency.
 

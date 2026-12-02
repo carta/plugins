@@ -10,7 +10,14 @@ pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py check --dir DIR [--query N ...]
-    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD
+    build_form_adv_data.py funds --dir DIR
+    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--outside-us CHOICE]
+
+`funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
+outside the US (Carta does not hold fund domicile where Query 1 can read it, so the user confirms it).
+`--outside-us` takes the user's answer: `suggested`, `none`, `all`, or the fund numbers `funds` printed
+(`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
+carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.
 
 `clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `form_adv_data.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
@@ -38,6 +45,12 @@ QUERIES = (1, 2, 3, 4, 6)
 DEFAULT_NAME_FILE = "form_adv_data.json"
 # The skill's Error Handling keys on "run clear" in this instruction.
 _RESTART = "run clear, then run every query again from Query 1"
+# The `--outside-us` words, and how a fund's domicile entered the data file.
+_OUTSIDE_US_WORDS = ("suggested", "none", "all")
+# Legal structures that exist only outside the US (Carta's legal_structure also takes lp, llc and the like).
+_NON_US_STRUCTURES = frozenset({"corporation", "ltd", "sarl", "sa", "scsp", "scs", "sca"})
+DOMICILE_USER = "user"
+DOMICILE_HINT = "hint"
 
 # The MCP puts a summary ahead of the rows: `total_rows: N | offset: 0 | limit: L | next_offset: K`
 # as text, or the same keys as a JSON object.
@@ -324,9 +337,61 @@ def _load_all(args: argparse.Namespace, wanted) -> Dict[int, List[Dict[str, Any]
     return loaded
 
 
+def domicile_hint(fund: Dict[str, Any]) -> bool:
+    """A guess at whether the fund is organized outside the US: it reports in a currency other
+    than USD, or its legal structure is one of `_NON_US_STRUCTURES`. Only a starting point for the
+    user to confirm; an offshore fund that reports in USD with a US-style structure is missed. This
+    reads the currency to guess a domicile, it never labels an amount."""
+    code = str(fund.get("reporting_currency") or "").strip().upper()
+    structure = str(fund.get("legal_structure") or "").strip().lower()
+    return (bool(code) and code != "USD") or structure in _NON_US_STRUCTURES
+
+
+def _outside_us_choice(spec: str, funds: List[Dict[str, Any]]) -> List[bool]:
+    """Per fund, in Query 1 order: is it organized outside the US, as the user answered."""
+    word = spec.strip().lower()
+    if word == "suggested":
+        return [domicile_hint(f) for f in funds]
+    if word == "none":
+        return [False] * len(funds)
+    if word == "all":
+        return [True] * len(funds)
+    chosen = set()
+    for part in spec.split(","):
+        part = part.strip()
+        if not part.isdigit() or not 1 <= int(part) <= len(funds):
+            raise Unusable(
+                "--outside-us %r: use %s, or fund numbers from 1 to %d such as 1,4,7"
+                % (spec, ", ".join(_OUTSIDE_US_WORDS), len(funds)))
+        chosen.add(int(part))
+    return [i in chosen for i in range(1, len(funds) + 1)]
+
+
+def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str]) -> None:
+    """Set `organized_outside_us` and `domicile_source` on every fund row."""
+    if outside_us is None:
+        flags, source = [domicile_hint(f) for f in funds], DOMICILE_HINT
+    else:
+        flags, source = _outside_us_choice(outside_us, funds), DOMICILE_USER
+    for fund, flag in zip(funds, flags):
+        fund["organized_outside_us"] = flag
+        fund["domicile_source"] = source
+
+
+def list_funds(args: argparse.Namespace) -> int:
+    funds = _load_all(args, (1,))[1]
+    print("Funds in Query 1 order, with a suggestion for each (a guess from currency and legal structure):")
+    for i, f in enumerate(funds, 1):
+        print("%d. %s | %s | suggested: %s" % (
+            i, f.get("fund_name") or "(no name)", f.get("reporting_currency") or "no currency set",
+            "outside the US" if domicile_hint(f) else "US"))
+    return 0
+
+
 def build(args: argparse.Namespace) -> int:
     loaded = _load_all(args, QUERIES)
     funds = loaded[1]
+    apply_domicile(funds, args.outside_us)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")
@@ -377,7 +442,7 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
@@ -385,12 +450,15 @@ def _parser() -> argparse.ArgumentParser:
             continue
         for n in QUERIES:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
+        if name == "funds":
+            continue
         if name == "check":
             p.add_argument("--query", type=int, action="append", choices=QUERIES)
         else:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
             p.add_argument("--out", help="default: DIR/%s" % DEFAULT_NAME_FILE)
+            p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
     return parser
 
 
