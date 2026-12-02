@@ -8,8 +8,8 @@ description: >-
   recording an option exercise or a warrant exercise; changing the post-termination exercise
   periods of option grants, RSUs, SARs or CBUs; and approving or rejecting exercise requests.
   Also shows one security, or a list of one security type, in an app.
-  Not for a departure: someone who left and loses their unvested equity is a termination.
-  For a departure or a departed holder's exercise deadline, use carta-terminate-stakeholder.
+  For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
+  A grant whose holder is already terminated in Carta can get a new exercise period here.
   Not for a holder who exercises their own options: here an admin records an exercise on a
   named security. For a one-line fact about a holder's
   grants, use carta-cap-table.
@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.6</carta-plugin>
 
 # Manage securities
 

@@ -29,7 +29,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.6</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -77,8 +77,9 @@ to update the cap table."*
   reads what the stakeholder holds of each and reports it; nothing here changes them.
 - **Editing a grant's terms** outside a termination — that's `carta-manage-securities` / the
   Carta app. A PTEP change on grants outside a termination is `carta-manage-securities` too.
-- **Changing a grant's vesting** (its schedule, start date or acceleration) — that is
-  `carta-vesting`.
+- **Changing a grant's vesting** (its schedule, start date or acceleration), also an
+  acceleration the board approved for this departure — that is `carta-vesting`. This flow
+  cancels the unvested quantity; it never accelerates it.
 - **Cancelling or repurchasing a single security** without terminating the person. That is
   `carta-manage-securities`.
 - **Performing a share transfer** (to an estate, a trust, or a new holder) — that is

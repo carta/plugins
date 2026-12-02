@@ -3,7 +3,11 @@ name: carta-vesting
 description: >-
   Vesting changes with a preview first (schedules, start dates, removal, acceleration,
   performance conditions), and vesting of certificates, RSAs, warrants or PIUs or on another
-  date. Not for today's vesting of one person's options, RSUs, SARs or CBUs.
+  date. Also the acceleration that a board approves when someone leaves. Not for today's
+  vesting of one person's options, RSUs, SARs or CBUs (use carta-grant-vesting), to stop
+  vesting or cancel unvested equity at a departure (use carta-terminate-stakeholder), other
+  edits of an issued security (use carta-manage-securities), or new equity (use
+  carta-issuance).
 when_to_use: >-
   Use when the user asks to change vesting: "put ES-12 on the 4-year monthly schedule with a
   1-year cliff", "change Jane's vesting start date", "give RSU-4 a custom schedule", "remove
@@ -15,8 +19,7 @@ when_to_use: >-
   have vested on 06/30/2027"), and the company's vesting schedules, acceleration terms and
   performance conditions. For today's vesting of one person's or grant's options, RSUs, SARs
   or CBUs ("how much has Jane vested", "when does Jane's cliff hit"), use carta-grant-vesting.
-  Not for totals across the whole company, not to issue equity, not for edits of other fields,
-  and not to stop the vesting of someone who left (that is a termination).
+  Not for totals across the whole company.
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -35,15 +38,15 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.125.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.6</carta-plugin>
 
 # Vesting
 
 Read the vesting of issued securities, and change it. Carta checks each change in a
 **preview** and saves it as a plan. Nothing changes until the user approves and you apply it.
 To issue new equity, use `carta-issuance`. To stop the vesting of someone who left, that is a
-termination: say so, send the user to the termination flow in the Carta app, and change nothing
-here. An acceleration at a departure is done here.
+termination: say so, send the user to `carta-terminate-stakeholder`, and change nothing here. An
+acceleration at a departure is done here.
 
 Send `_instrumentation_v2: {"surface": "<surface>"}` with every Carta tool call, as a parameter
 of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is the closest of
