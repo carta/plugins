@@ -190,7 +190,14 @@ Once each:
      through cut). Its result's `filed` gives the `file_id` later calls send.
    A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
    or more) has `{name}` alone ([§ 10](#10-follow-through) names it). A `not_filed` file is
-   sent again, up to twice, as its `reason` says.
+   sent again, up to twice, as its `reason` says. A message read from a connector (an email, a
+   Slack message, a Google Doc) is `{name, file_kind: "message"}`, named by its subject (a Slack
+   message: its channel and date, such as `#hiring, Nov 12`; a file: its title), and an image is
+   `{name, file_kind: "image"}`: never filed, and never named as not filed (the page opens only
+   a PDF). Each value either gives is a document source with page `1` and its exact
+   words as the `quote`. A set read from a mailbox or cloud storage sends `intake` on each call
+   that records sources: `kind` `email` or `drive` (none for Slack), `label` where it came from
+   (*"Ana Silva's email"*, *"Google Drive"*) and `file_count`, the messages and files read.
    A document source is `{file: <key>, page, quote}`, with `alternatives` `[{file, page, quote,
    value}]` when documents disagree; any other source is `{kind, label, note}`. Leave out empty
    keys. Ask a gap with no Drafts column in the chat, with no source. Rows pasted in the chat take

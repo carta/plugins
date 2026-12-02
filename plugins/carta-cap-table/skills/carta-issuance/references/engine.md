@@ -285,7 +285,8 @@ add a path around any gate: Phase 1 still resolves, and the run still saves, che
 [companion-surface.md](companion-surface.md) says.
 
 Supported: `.xlsx` `.xlsm` `.csv` `.tsv` (deterministic) and `.pdf` `.docx` (text extraction).
-Parsing is a local script, so the phase needs `Bash`.
+Parsing is a local script, so the phase needs `Bash`. An image (a screenshot, photo or scan)
+needs neither: you read it, as the import sub-skill's *Image mode* says.
 
 **[../issuance-import/SKILL.md](../issuance-import/SKILL.md) owns this phase end to end**: the
 Bash check and what to say when there is none, locating the file, both parser runs, merging the

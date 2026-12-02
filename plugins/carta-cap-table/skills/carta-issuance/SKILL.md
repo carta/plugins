@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.21</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.0</carta-plugin>
 
 # Issue Securities
 
@@ -74,8 +74,8 @@ From raw input to issued securities on a Carta cap table. These nine types, and 
 | Cash bonus unit (CBU) | "1,000 phantom cash bonus units to Jane." |
 | Warrant | "A warrant for 20,000 shares to Jane under the Series A warrant block." |
 
-One run issues all nine ([§ The run](#the-run)), from a typed request or an award document
-or board consent (`.pdf`, `.docx`). A spreadsheet sources certificates, option grants and PIUs
+One run issues all nine ([§ The run](#the-run)), from a typed request, an award document
+or board consent (`.pdf`, `.docx`), or an image of one (a screenshot, photo or scan). A spreadsheet sources certificates, option grants and PIUs
 (a sheet for any other type goes to the Drafts UI, as the out-of-scope rule below says), and
 *"resume draft set 472"* re-enters a saved set of any of the nine types. To **fix** or cancel an already-issued
 security, use `carta-manage-securities`.
@@ -147,6 +147,11 @@ ignore it. Its environment comes from your session — its `## claude.ai <name>`
 pointer to one (*"help me issue options in Carta"*, *"can I issue grant awards?"*) — starts
 here, on every host: read [references/source-question.md](references/source-question.md)
 and ask its one question before anything else. Anything stated starts the run at once.
+
+**A request that names where the details are** — an email, a Drive file or a Slack message
+(*"issue Ana's options from her offer email"*) — reads that source first, as
+[source-question.md § A named source](references/source-question.md#a-named-source) says,
+then starts the run from what it gives.
 
 ## The run
 
@@ -293,5 +298,5 @@ In their `uv run` commands, swap the root variable for the path above; keep one 
 - `references/mutate-recovery.md` — on a server rejection a re-call can't clear.
 - `references/resume-flow.md` — *"resume draft set 472"*, for any of the nine types.
 - `references/incidents.md` — before weakening or arguing with any rule.
-- `issuance-import/SKILL.md` — the prompt points at a spreadsheet, CSV or award document. On
+- `issuance-import/SKILL.md` — the prompt points at a spreadsheet, CSV, award document or image. On
   every host, before any draft is saved. It owns parsing; **never hand-read a workbook**.

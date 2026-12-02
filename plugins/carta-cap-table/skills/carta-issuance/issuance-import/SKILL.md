@@ -2,7 +2,7 @@
 name: carta-cap-table:issuance-import
 description: >-
   Internal file-ingest sub-skill for carta-issuance. Turns an uploaded
-  spreadsheet (.xlsx/.xlsm/.csv/.tsv) or document (.pdf/.docx) into the
+  spreadsheet (.xlsx/.xlsm/.csv/.tsv), document (.pdf/.docx) or image into the
   prefilled rows the carta-issuance run consumes: a spreadsheet for
   certificates, option grants and profits interest units, a document
   for any of the nine types. Not invocable directly —
@@ -12,7 +12,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.124.21</carta-plugin>
+<carta-plugin>carta-cap-table:6.125.0</carta-plugin>
 
 # issuance-import
 
@@ -82,7 +82,8 @@ whole ingest and hands back the rows the run starts from. These are its steps; n
 ### Step 0 — Confirm you can actually run the parser
 
 The parser is a local script, so this phase needs `Bash`. **Check your own tool
-surface for Bash before promising an import** — no host guarantees it.
+surface for Bash before promising an import** — no host guarantees it. An image needs no Bash:
+go to [Image mode](#image-mode).
 
 No Bash → **do not hand-read the file.** Reading a workbook by eye is the failure this whole
 phase exists to prevent, and offering it as a fallback would make the parser's guarantees
@@ -242,8 +243,8 @@ document gives that you can't read for sure or match to a Carta record (a smudge
 name Carta does not have): Step 5 leaves that field unanswered, and the run asks for it.
 
 If the text comes back empty the file is a scan — the script exits 2 saying so.
-Route the admin to OCR it or give the values directly; never infer values
-from a filename.
+Read its pages yourself, as [Image mode](#image-mode) says; it is still a
+PDF, so it is filed as one. Never infer values from a filename.
 
 **A document for an RSA, RSU, SAR, CBU, warrant or convertible note** builds no rows in this
 schema: `ROW_KEYS` holds only certificate, option grant and PIU fields. Never reshape them into
@@ -266,6 +267,31 @@ an option grant. In this order:
 the company's own template name, so leave `vesting_template_id` unset rather than inferring it
 from prose like "vests monthly over four years" — that is the fuzzy match rule 1 forbids, done
 by hand.
+
+## Image mode
+
+A screenshot, photo or scan (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.heic`, or a picture
+attached in the chat) needs no parser and no Bash: read it yourself. Open a file on disk with
+`Read`. An image never runs the parser and never reads a parser output file.
+
+- **Take only what it shows.** A value you can't read for sure is not read: leave it out, and
+  the run asks for it. Never infer from a filename or a crop.
+- **Quote what you read** before the first save, in one line, then what is still missing:
+  *"From your screenshot: Ana Silva, 10,000 options, grant date Nov 3. I need the vesting
+  schedule."* This line stands in for Step 6.
+- **More than 5 rows of a sheet** (a screenshot of a grant list or a cap table): don't read the
+  rows. Ask for the file itself (`.xlsx`, `.csv`) — **never hand-read a workbook**, a picture of
+  one included. Up to 5 rows, read them as above.
+- **Sources**: record the image as
+  [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 3
+  says.
+
+Then run Step 3 with the names the image shows, and build the rows yourself as
+[Document mode](#document-mode-pdf--docx) does, reading the image in place of
+`_import_text.txt`: in this script's own row schema for a certificate, option grant or PIU, and
+for the other six types by Document mode's numbered list from its step 2. Skip Step 4, and set
+no id the `issuance_init` payload does not give exactly. There is no `_import_knowns.json` or
+`_import_report.json`: the rows you built are the batch.
 
 ## Row schema
 
