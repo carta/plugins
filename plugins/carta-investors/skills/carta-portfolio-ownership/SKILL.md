@@ -46,7 +46,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.81.1</carta-plugin>
+<carta-plugin>carta-investors:7.81.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -228,7 +228,7 @@ When a chat answer in this conversation listed companies from `firm_level_compan
 Use these to answer follow-up questions:
 
 - **Shares held** is the fund's position on the company's Carta cap table, counted the way the cap table counts fully diluted shares (as-converted, including warrants the fund holds).
-- **Outstanding ownership %** is shares held ÷ the company's outstanding shares. No outstanding-only position per fund exists, so when a fund holds warrants or options this reads slightly high. Point the user to the company's cap table in Carta for the exact outstanding figure. When the read leaves it blank for every company, Carta gives it on the firm's Investments page, for the firm as a whole or for one fund picked there: "Answer in chat" says how.
+- **Outstanding ownership %** is the figure the read gives for the fund. Never work it out from shares held and the company's outstanding shares. The read counts warrants and as-converted shares as issued shares, so it can read slightly high: point the user to the company's cap table in Carta for the exact outstanding figure. When the read leaves it blank for every company, Carta gives it on the firm's Investments page, for the firm as a whole or for one fund picked there: "Answer in chat" says how.
 - **Fully diluted ownership %** is shares held ÷ the company's fully diluted shares (all share classes, options, warrants and the option pool; notes and SAFEs that haven't converted are left out).
 - **Company totals** come from the company's cap table snapshot on or before the as-of date, so every fund of one company divides by the same total. That is why fund rows add up to the company row. A company's totals can be older than the as-of date when its cap table hasn't been updated since; say so using `cap_table_as_of`; the page also shows each company's snapshot date on hover.
 - **Shares held can be older than the totals.** Each fund's position is its latest ownership snapshot on or before the as-of date (`ownership_as_of`), and funds of one company can have different dates.

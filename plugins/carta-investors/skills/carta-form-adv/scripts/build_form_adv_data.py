@@ -19,7 +19,7 @@ pages of a paged result, and writes the file both generators read.
                            [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE]
 
 `funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
-outside the US (Carta does not hold fund domicile where Query 1 can read it, so the user confirms it).
+outside the US (Carta holds fund domicile, but the data role Query 1 runs as cannot read it, so the user confirms it).
 `--outside-us` takes the user's answer: `suggested`, `none`, `all`, or the fund numbers `funds` printed
 (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
 carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.

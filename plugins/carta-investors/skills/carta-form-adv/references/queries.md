@@ -6,7 +6,7 @@
 
 | Table | Purpose |
 |---|---|
-| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. It has no domicile or jurisdiction column, and no other table this role can read has one, so Query 1 cannot return where a fund is organized: the user confirms it (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
+| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. The warehouse holds a fund-country field, but this role cannot read it, so Query 1 cannot return where a fund is organized: the user confirms it (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
 | `FUND_ADMIN.JOURNAL_ENTRIES` | Balance sheet: cash, cost of investment, unrealized G/L, other assets, borrowings (all account types) |
 | `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), unfunded commitments, cumulative and annual contributions/distributions |
 | `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown. |
@@ -246,9 +246,17 @@ portfolio_summary AS (
         -- Asset type composition for Schedule D §5.K.(1) SMA reporting
         SUM(CASE WHEN p.is_active_investment AND p.is_public_asset
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_exchange_traded_equity,
+        -- Private equity: non-public ownership interests, plus active positions that carry no
+        -- category flag at all. Venture positions (preferred stock, SAFEs, notes) are not flagged
+        -- as ownership interests; the second arm counts them here. A NULL flag counts as FALSE in
+        -- every category filter, so each active position lands in exactly one place.
         SUM(CASE WHEN p.is_active_investment
-            AND NOT p.is_public_asset AND p.is_ownership_interest_asset
-            AND NOT p.is_investment_in_fund
+            AND NOT COALESCE(p.is_public_asset, FALSE)
+            AND NOT COALESCE(p.is_investment_in_fund, FALSE)
+            AND (COALESCE(p.is_ownership_interest_asset, FALSE)
+                 OR NOT (COALESCE(p.is_crypto_asset, FALSE)
+                         OR COALESCE(p.is_option_or_warrant_asset, FALSE)
+                         OR COALESCE(p.is_alternative_or_other_asset, FALSE)))
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_private_equity,
         SUM(CASE WHEN p.is_active_investment AND p.is_investment_in_fund
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_pooled_investment_vehicles,
@@ -257,7 +265,7 @@ portfolio_summary AS (
         SUM(CASE WHEN p.is_active_investment AND p.is_option_or_warrant_asset
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_options_and_warrants,
         SUM(CASE WHEN p.is_active_investment AND p.is_alternative_or_other_asset
-            AND NOT p.is_crypto_asset
+            AND NOT COALESCE(p.is_crypto_asset, FALSE)
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_other_alternatives,
         SUM(CASE WHEN p.is_active_investment
             THEN p.remaining_value ELSE 0 END)                                                AS total_active_fmv
@@ -372,7 +380,7 @@ Produces **per-fund** investor counts, US vs. non-US breakdown, and owner-type d
 >
 > **Entity-type buckets are mutually exclusive and count LPs only.** Each LP falls into exactly one bucket from Carta's `partner_entity_type` code (a code that is not listed, or none, is `uncategorized`, and both files show that bucket so the buckets add up to the LP count). GPs are not counted in any bucket. This prevents the percentages in Schedule D §7.B.(1) Q.16 from summing to >100%. Individuals include joint accounts, IRAs, estates and trusts of individuals, including Australian family, bare and testamentary trusts (Form ADV Item 5.D counts them as individuals); the buckets are an approximation for the filer to verify.
 >
-> **Country detection caveat:** `partner_country` is user-entered. Always spot-check before filing. Partners with no country on file are surfaced separately.
+> **Country detection caveat:** `partner_country` is user-entered. Always spot-check before filing. Partners with no country on file are surfaced separately. The US list covers the US territories (Puerto Rico, Guam, American Samoa, Northern Mariana Islands, the US Virgin Islands) by code and by name, because Form ADV's "United States person" follows rule 203(m)-1 and Regulation S, which count the territories and possessions as the United States. A bare `VIRGIN ISLANDS` is left as non-US: it can mean the British Virgin Islands, so only a `U.S.`/`US` spelling or the code `VI` counts.
 
 ```sql
 WITH
@@ -458,12 +466,18 @@ SELECT
     COUNT(DISTINCT CASE WHEN pc.is_limited_partner
         AND UPPER(TRIM(pc.partner_country)) IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
         THEN pc.partner_id END)                                            AS us_lp_investors,
     COUNT(DISTINCT CASE WHEN pc.is_limited_partner
         AND UPPER(TRIM(pc.partner_country)) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
         AND pc.partner_country IS NOT NULL
         THEN pc.partner_id END)                                            AS non_us_lp_investors,
     COUNT(DISTINCT CASE WHEN pc.is_limited_partner
@@ -475,7 +489,10 @@ SELECT
         COUNT(DISTINCT CASE WHEN pc.is_limited_partner
             AND UPPER(TRIM(pc.partner_country)) NOT IN (
                 'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+                'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+                'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+                'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
             AND pc.partner_country IS NOT NULL
             THEN pc.partner_id END)
         * 100.0
@@ -489,7 +506,10 @@ SELECT
         WHEN pc.is_limited_partner
             AND UPPER(TRIM(pc.partner_country)) NOT IN (
                 'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+                'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+                'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+                'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
             AND pc.partner_country IS NOT NULL
         THEN pc.ending_total_nav ELSE 0 END), 2)                           AS non_us_lp_nav,
     ROUND(SUM(CASE
@@ -500,7 +520,10 @@ SELECT
             WHEN pc.is_limited_partner
                 AND UPPER(TRIM(pc.partner_country)) NOT IN (
                     'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-                    'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+                    'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+                    'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+                    'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+                    'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
                 AND pc.partner_country IS NOT NULL
             THEN pc.ending_total_nav ELSE 0 END)
         * 100.0
@@ -597,12 +620,18 @@ SELECT
     COUNT(DISTINCT CASE
         WHEN UPPER(TRIM(partner_country)) IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
         THEN partner_id END)                                                   AS us_lp_investors,
     COUNT(DISTINCT CASE
         WHEN UPPER(TRIM(partner_country)) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
             AND partner_country IS NOT NULL
         THEN partner_id END)                                                   AS non_us_lp_investors,
     COUNT(DISTINCT CASE
@@ -612,7 +641,10 @@ SELECT
         COUNT(DISTINCT CASE
             WHEN UPPER(TRIM(partner_country)) NOT IN (
                 'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)')
+                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+                'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+                'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+                'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
                 AND partner_country IS NOT NULL
             THEN partner_id END)
         * 100.0
@@ -660,7 +692,10 @@ currency_lp_universe AS (
         -- Classified once per partner; both aggregates below read this flag.
         COALESCE(UPPER(TRIM(MAX(pd.partner_country))) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)'), FALSE)
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)'), FALSE)
                                                              AS is_non_us,
         SUM(pmn.ending_total_nav)                            AS partner_total_nav,
         BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner
@@ -702,7 +737,7 @@ ORDER BY reporting_currency
 
 ### Query 5 — Funds Not Placed (Formed After the Reporting Date, or Onboarding Status Empty)
 
-Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`. Run it after Query 2, for either adviser type (SKILL.md Step 3). It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
+Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`. The id, entity type and legal structure are what let the user tell two similarly named funds apart. Run it after Query 2, for either adviser type (SKILL.md Step 3). It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
 
 - `formed_after_reporting_date`: `is_onboarding` is `FALSE` and `vintage_date` is after the reporting date, the date test reversed from Queries 1–4.
 - `onboarding_status_unknown`: `is_onboarding` is empty (`NULL`), whatever the `vintage_date`. Queries 1–4 test `is_onboarding = FALSE`, which a `NULL` never meets, so they skip these entities. They are often wholly-owned subsidiary vehicles that roll up into a parent fund, so they may not belong on the filing; the user decides.
@@ -718,7 +753,10 @@ constants AS (
 )
 
 SELECT
+    f.fund_uuid,
     f.fund_name,
+    f.entity_type_name,
+    f.legal_structure,
     f.vintage_date,
     CASE
         WHEN f.is_onboarding IS NULL THEN 'onboarding_status_unknown'
@@ -767,7 +805,10 @@ currency_lp_universe AS (
         MAX(pd.partner_country)                              AS partner_country,
         COALESCE(UPPER(TRIM(MAX(pd.partner_country))) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)'), FALSE)
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)'), FALSE)
                                                              AS is_non_us,
         -- The country across every fund in scope, as Query 3 settles it. The window runs
         -- before the outer WHERE, so it covers the same rows as Query 3's MAX.
@@ -775,7 +816,10 @@ currency_lp_universe AS (
                                                              AS firm_partner_country,
         COALESCE(UPPER(TRIM(MAX(MAX(pd.partner_country)) OVER (PARTITION BY pmn.partner_id))) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)'), FALSE)
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)'), FALSE)
                                                              AS firm_is_non_us,
         SUM(pmn.ending_total_nav)                            AS partner_total_nav,
         BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner
@@ -945,7 +989,10 @@ SELECT
         WHEN partner_country IS NULL THEN 'no_country'
         WHEN UPPER(TRIM(partner_country)) IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
-            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)') THEN 'us'
+            'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+            'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+            'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+            'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)') THEN 'us'
         ELSE 'non_us'
     END                                                      AS residency,
     entity_bucket,

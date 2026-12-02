@@ -1073,9 +1073,32 @@
             return r <= 1 ? r : null;
         }
 
+        // The company's outstanding ownership is the sum of its held funds' `outstanding_ownership`
+        // from the read. A fund without one leaves the company blank: the page never works the
+        // figure out itself.
+        function outstandingOwnership(funds) {
+            const held = funds.filter(f => f.shares != null);
+            if (!held.length || held.some(f => f.outstandingPct == null)) return null;
+            const sum = held.reduce((total, f) => total + f.outstandingPct, 0);
+            return sum <= 1 + 1e-9 ? Math.min(sum, 1) : null;
+        }
+
+        // The Outstanding ownership % column shows only when some row of the read carries the figure.
+        // Decided once per read, wherever the rows are set.
+        let showOutstanding = false;
+        function setLoadedRows(rows) {
+            loadedRows = rows;
+            showOutstanding = rows.some(r => num(r.outstanding_ownership) != null);
+        }
+
+        function columns() {
+            return showOutstanding ? COLUMNS : COLUMNS.filter(col => col.key !== 'outstandingPct');
+        }
+
         // One company per company_key with a fund under it for every row of the funds
-        // in fundUuids. The company row sums its funds' shares and divides by the
-        // company totals, rather than adding percentages, so its funds always add up.
+        // in fundUuids. The company row sums its funds' shares and divides by the company's
+        // fully diluted total, so its funds add up; its outstanding ownership is the sum of
+        // the funds' figures from the read.
         function buildCompanies(rows, fundUuids) {
             const byKey = new Map();
             rows.forEach(r => {
@@ -1104,7 +1127,7 @@
                 c.funds.sort((a, b) => a.name.localeCompare(b.name));
                 const held = c.funds.filter(f => f.shares != null);
                 c.shares = held.length ? held.reduce((sum, f) => sum + f.shares, 0) : null;
-                c.outstandingPct = ratio(c.shares, c.outstanding);
+                c.outstandingPct = outstandingOwnership(c.funds);
                 c.fdPct = ratio(c.shares, c.fullyDiluted);
                 c.ownershipAsOf = c.funds.map(f => f.ownershipAsOf).filter(Boolean).sort().pop() || null;
                 return c;
@@ -1319,7 +1342,7 @@
         function errorRow({ message, onRetry }) {
             const tr = document.createElement('tr');
             const td = document.createElement('td');
-            td.colSpan = COLUMNS.length;
+            td.colSpan = columns().length;
             td.className = 'empty-state error';
             td.textContent = message;
             if (onRetry) {
@@ -1795,7 +1818,7 @@
 
         function renderHead() {
             const expanded = allExpanded();
-            document.getElementById('tableHead').innerHTML = '<tr>' + COLUMNS.map((col, i) => {
+            document.getElementById('tableHead').innerHTML = '<tr>' + columns().map((col, i) => {
                 const cls = ['sortable'];
                 if (col.num) cls.push('number');
                 if (sortCol === col.key) cls.push('active');
@@ -1812,8 +1835,12 @@
         }
 
         function numberCells(shares, outstandingPct, outstanding, fdPct, fullyDiluted) {
-            return [fmtShares(shares), fmtPct(outstandingPct), fmtShares(outstanding), fmtPct(fdPct), fmtShares(fullyDiluted)]
-                .map(v => `<td class="number">${v}</td>`).join('');
+            const cells = [
+                fmtShares(shares),
+                ...(showOutstanding ? [fmtPct(outstandingPct)] : []),
+                fmtShares(outstanding), fmtPct(fdPct), fmtShares(fullyDiluted),
+            ];
+            return cells.map(v => `<td class="number">${v}</td>`).join('');
         }
 
         // A company without a Carta cap table shows dashes throughout: whatever the
@@ -1846,9 +1873,9 @@
             renderHead();
             const data = sorted(filtered());
             if (!companies.length) {
-                tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="empty-state">No portfolio positions as of ${escHtml(fmtDate(asOf))}.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${columns().length}" class="empty-state">No portfolio positions as of ${escHtml(fmtDate(asOf))}.</td></tr>`;
             } else if (!data.length) {
-                tbody.innerHTML = `<tr><td colspan="${COLUMNS.length}" class="empty-state">No companies match your filter.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${columns().length}" class="empty-state">No companies match your filter.</td></tr>`;
             } else {
                 tbody.innerHTML = data.map(companyRows).join('');
             }
@@ -1881,7 +1908,7 @@
             syncAsOfButton();
             const seq = ++loadSeq;
             if (ownershipCache.has(date)) {
-                loadedRows = ownershipCache.get(date);
+                setLoadedRows(ownershipCache.get(date));
                 showCompanies();
                 return;
             }
@@ -1890,7 +1917,7 @@
                 const rows = await fetchOwnershipRowsPinningAgain(date);
                 ownershipCache.set(date, rows);
                 if (seq !== loadSeq) return;
-                loadedRows = rows;
+                setLoadedRows(rows);
                 showCompanies();
             } catch (error) {
                 if (seq !== loadSeq) return;
@@ -1925,17 +1952,22 @@
         // percent with three decimals, share counts unrounded.
         function ownershipCsv(list) {
             const pct = v => (v == null ? '' : (v * 100).toFixed(3));
-            const header = ['Company', 'Fund', 'Shares held', 'Outstanding ownership %', 'Outstanding shares',
-                            'Fully diluted ownership %', 'Fully diluted shares', 'Ownership as of', 'Cap table as of'];
+            const row = (name, fund, shares, outstandingPct, outstanding, fdPct, fullyDiluted, ownershipAsOf, capTableAsOf) => [
+                name, fund, shares,
+                ...(showOutstanding ? [outstandingPct] : []),
+                outstanding, fdPct, fullyDiluted, ownershipAsOf, capTableAsOf,
+            ];
+            const header = row('Company', 'Fund', 'Shares held', 'Outstanding ownership %', 'Outstanding shares',
+                               'Fully diluted ownership %', 'Fully diluted shares', 'Ownership as of', 'Cap table as of');
             const lines = [];
             list.forEach(c => {
                 const v = c.hasCapTable ? c : {};
-                lines.push([c.name, fundFilterLabel(), v.shares, pct(v.outstandingPct), v.outstanding, pct(v.fdPct),
-                            v.fullyDiluted, c.ownershipAsOf, c.capTableAsOf]);
+                lines.push(row(c.name, fundFilterLabel(), v.shares, pct(v.outstandingPct), v.outstanding, pct(v.fdPct),
+                               v.fullyDiluted, c.ownershipAsOf, c.capTableAsOf));
                 c.funds.forEach(f => {
                     const fv = c.hasCapTable ? f : {};
-                    lines.push([c.name, f.name, fv.shares, pct(fv.outstandingPct), v.outstanding, pct(fv.fdPct),
-                                v.fullyDiluted, f.ownershipAsOf, c.capTableAsOf]);
+                    lines.push(row(c.name, f.name, fv.shares, pct(fv.outstandingPct), v.outstanding, pct(fv.fdPct),
+                                   v.fullyDiluted, f.ownershipAsOf, c.capTableAsOf));
                 });
             });
             return '﻿' + [header, ...lines].map(r => r.map(csvCell).join(',')).join('\n');

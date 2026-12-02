@@ -202,6 +202,21 @@ function q11Figures(f) {
   const gross = numOrNull(f.total_gross_assets), uncalled = numOrNull(f.unfunded_commitments);
   return { [GROSS_ONLY]: gross, [GROSS_PLUS_UNCALLED]: gross != null && uncalled != null ? gross + uncalled : null };
 }
+// The fund values that must not be below zero: regulatory AUM (not shown for an ERA), gross assets, NAV.
+// Each entry is [label, amount] for a value that is negative; a missing value is not negative.
+const NEGATIVE_VALUE_NOTE = 'A fund value below zero is probably a data error. Check it with your fund admin before filing.';
+function negativeValues(f) {
+  const fields = [...(IS_ERA ? [] : [['Regulatory AUM', f.regulatory_aum]]),
+    ['Total gross assets', f.total_gross_assets], ['Net asset value (NAV)', f.net_asset_value]];
+  return fields.map(([label, v]) => [label, numOrNull(v)]).filter(([, n]) => n != null && n < 0);
+}
+function negativeValueBanner(f, m) {
+  const neg = negativeValues(f);
+  if (!neg.length) return '';
+  const list = neg.map(([label, n]) => `${label} ${m(n)}`).join(', ');
+  return warningBanner(`<strong>Negative value: ${list}.</strong> ${NEGATIVE_VALUE_NOTE}`, 12);
+}
+
 function q11Unknown(f) {
   const q = q11Figures(f);
   return q[GROSS_PLUS_UNCALLED] == null && q[GROSS_ONLY] != null;
@@ -933,7 +948,7 @@ function renderFundsTab() {
     card.innerHTML = `
       <div class="fund-header" onclick="this.closest('.fund-card').classList.toggle('open')">
         <div>
-          <div class="fund-name">${esc(f.fund_name)}</div>
+          <div class="fund-name">${esc(f.fund_name)}${negativeValues(f).length ? ` ${badge('flag','Negative value')}` : ''}</div>
           <div class="fund-meta">${esc(f.fund_type_classification)}  ·  ${esc(f.investment_strategy_code)}  ·  Formed ${fmtDate(f.formation_date)}</div>
         </div>
         <div style="display:flex;align-items:center">
@@ -942,6 +957,7 @@ function renderFundsTab() {
         </div>
       </div>
       <div class="fund-body">
+        <div style="margin-top:12px">${negativeValueBanner(f, m)}</div>
         <div class="fund-grid">
 
           <div>
@@ -1022,7 +1038,7 @@ function renderFundsTab() {
             </tbody>
           </table>
         </div>
-        <p class="section-sub">Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: positions with no flag, less any counted in two categories.</p>
+        <p class="section-sub">Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: zero when every position falls in exactly one, and negative when a position is counted in two.</p>
         `}
 
         <div class="pit-note">${isPIT ? '✓ ' : '⚠ '}${pitNote}</div>
@@ -1035,8 +1051,8 @@ function kv(label, value) {
   return `<div class="fund-kv"><span class="k">${label}</span><span class="v">${esc(value)}</span></div>`;
 }
 
-// What the six categories leave out of the total: positions Carta has no category flag for, less any
-// counted in two categories. The Excel generator's ASSET_CATEGORIES lists the same keys. Null
+// What the six categories leave out of the total: zero unless a position is counted in two
+// categories (then negative). The Excel generator's ASSET_CATEGORIES lists the same keys. Null
 // when the fund has no total, so a fund with no data shows a dash and not a made-up zero.
 const ASSET_CATEGORY_KEYS = ['fmv_exchange_traded_equity', 'fmv_private_equity', 'fmv_pooled_investment_vehicles',
   'fmv_digital_assets', 'fmv_options_and_warrants', 'fmv_other_alternatives'];
@@ -1128,7 +1144,7 @@ function renderIARDTab() {
           <tbody>
             <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles</td></tr>
             <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
-            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed + regulatory AUM</td><td>Carta does not hold fund domicile where this filing can read it; confirm each fund</td></tr>
+            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed + regulatory AUM</td><td>The data access this filing uses cannot read fund domicile; confirm each fund</td></tr>
             <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed</td><td>Non-US funds out of all funds</td></tr>
             <tr><td>${LOOK_THROUGH_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>

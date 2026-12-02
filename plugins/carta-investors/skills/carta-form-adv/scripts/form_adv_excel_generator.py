@@ -456,7 +456,7 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False):
         ]
     else:
         caveats = [
-            f"{NON_US_RAUM_TITLE}: for a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Carta does not hold fund domicile where this filing can read it, so each fund's answer comes from you or is a suggestion marked unconfirmed. {CONFIRM_AGAINST_LAST_YEAR}",
+            f"{NON_US_RAUM_TITLE}: for a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. The data access this filing uses cannot read fund domicile, so each fund's answer comes from you or is a suggestion marked unconfirmed. {CONFIRM_AGAINST_LAST_YEAR}",
             f"{LOOK_THROUGH_TITLE}: the non-US share held through each fund's investors, by their country on file. It is approximate and can differ from the figure you file; agree the method with your compliance team.",
             "Investor counts: 'point-in-time' = as of reporting date. 'Snapshot' = current state; verify against subscription register.",
             "Legal fund names may differ from display names in Carta. Always verify against fund formation documents.",
@@ -1112,7 +1112,7 @@ def build_asset_composition(wb, rollups):
             carta_money(ws, row, 2, val, cur)
             carta_pct(ws, row, 3, val / total_fmv * 100 if total_fmv else None); row += 1
 
-        # What the six categories leave out: positions with no category flag in Carta.
+        # What the six categories leave out: zero unless a position is counted in two categories.
         rest = total_fmv - sum(r.get(key) or 0 for _, key in ASSET_CATEGORIES)
         ws.cell(row=row, column=1, value="Not in a category").font = BOLD
         carta_money(ws, row, 2, rest, cur)
@@ -1123,7 +1123,7 @@ def build_asset_composition(wb, rollups):
         carta_pct(ws, row, 3, 100 if total_fmv else None)
         row += 1
         ws.cell(row=row, column=1,
-            value='Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: positions with no flag, less any counted in two categories.').font = ITALIC
+            value='Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: zero when every position falls in exactly one, and negative when a position is counted in two.').font = ITALIC
         row += 2
 
 

@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.81.1</carta-plugin>
+<carta-plugin>carta-investors:7.81.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -209,7 +209,7 @@ Then run the rest, in order:
 
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets). It also returns each fund's GP share of committed capital (`pct_gp_commitment`), which the ERA guide shows as Q14.
 
-Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its name, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
+Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
 
 For `registered`, also:
 
@@ -217,13 +217,13 @@ For `registered`, also:
 4. **Query 4** — LP NAV by fund reporting currency (the Item 5.F.(3) investor look-through). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
 6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
-**Registered advisers only: confirm which funds are organized outside the US.** Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US ("RAUM of funds organized outside the US"), and Item 5.C.(2) counts those funds out of all funds: for a private fund adviser each fund is the client. Carta does not hold fund domicile where these queries can read it, so the user says which funds they are. List the funds, numbered in Query 1 order, each with a suggestion drawn from its reporting currency and legal structure:
+**Registered advisers only: confirm which funds are organized outside the US.** Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US ("RAUM of funds organized outside the US"), and Item 5.C.(2) counts those funds out of all funds: for a private fund adviser each fund is the client. Carta holds fund domicile in its warehouse, but the data role these queries use cannot read it, so the user says which funds they are. List the funds, numbered in Query 1 order, each with a suggestion drawn from its reporting currency and legal structure:
 
 ```bash
 uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py funds --dir <DATA_DIR>
 ```
 
-Then ask once with `AskUserQuestion`. Question: "Which of these funds are organized outside the US? Carta does not hold fund domicile, so please confirm. The suggestion comes from each fund's currency and legal structure and misses offshore funds that report in USD." Put the numbered fund list in the question text. Options: "Use the suggestion" (`suggested`), "None, all organized in the US" (`none`), "All organized outside the US" (`all`). The user types fund numbers such as `1,4,7` under Other. Keep the answer word or the numbers for the build in Step 4 (`--outside-us`). Ask at most twice: if the reply still does not map to numbers, or `AskUserQuestion` is not available, build without `--outside-us`: both files then mark every fund's domicile as a suggestion to confirm, and Step 5 says so. A prior-year run asks again.
+Then ask once with `AskUserQuestion`. Question: "Which of these funds are organized outside the US? The data role I query with cannot read fund domicile, so please confirm. The suggestion comes from each fund's currency and legal structure and misses offshore funds that report in USD." Put the numbered fund list in the question text. Options: "Use the suggestion" (`suggested`), "None, all organized in the US" (`none`), "All organized outside the US" (`all`). The user types fund numbers such as `1,4,7` under Other. Keep the answer word or the numbers for the build in Step 4 (`--outside-us`). Ask at most twice: if the reply still does not map to numbers, or `AskUserQuestion` is not available, build without `--outside-us`: both files then mark every fund's domicile as a suggestion to confirm, and Step 5 says so. A prior-year run asks again.
 
 7. **Query 7** — positions in pooled vehicles, with the warehouse's own link (`invested_fund_uuid`) when the position is an investment in another fund of the firm.
 8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment.
@@ -260,9 +260,9 @@ Check for the `Artifact` tool the way `${CLAUDE_PLUGIN_ROOT}/references/gate-has
 
 If any sub-step fails, see **Error Handling** — do not silently skip.
 
-### Step 5 — Acknowledge in chat (no data tables)
+### Step 5 — Acknowledge in chat (no figure tables)
 
-Send a brief plain-text message. Substitute the resolved values. With the `Artifact` tool:
+Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 
 > Pulled your Form ADV Part 1A data for **{reporting_date}** across **{N} funds**. Two files are ready:
 >
@@ -288,7 +288,7 @@ For `era`, say in one line that the guide covers the items an exempt reporting a
 
 After the status, surface only caveats that **apply to this specific filing** (e.g., "NAV for [fund] is not calculated for [date] — those fields show `—`"). Do not enumerate every possible caveat — full caveat list is in the Excel file's Legend sheet.
 
-Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing.
+Always name every fund Query 5 returned, one line per fund, so that no fund is cut from the filing without the user knowing. Start each line with how to identify the fund: `[fund] ({entity_type_name}, {legal_structure}, id {fund_uuid})`, with the legal structure left out when it is empty. The lines below show it as `[fund]`; keep the identification wherever they say `[fund]`.
 
 For a registered adviser whose guide has a "Your own funds, counted once" section, say in one line how many funds and LP records were left out of the firm figures and that each fund still shows its own assets. Name each fund left out with its role and why (a Carta link, or a name match), and say that name matches the user did not answer are unconfirmed suggestions to check against the fund documents. If two funds hold each other, neither is taken out: name the pair and say to check it against the fund documents. If Queries 7 and 8 were not run, say feeders and own-fund LP records were not checked.
 
@@ -299,6 +299,8 @@ For a `formed_after_reporting_date` row: "Left out [fund] (formed {vintage_date}
 For an `onboarding_status_unknown` row: "[fund] has no onboarding status in Carta, so it is not in this filing. If your firm advises it, ask your fund admin to confirm its status in Carta, then run the filing again." Add one line saying such entities are often subsidiary vehicles that roll up into a parent fund, so the user decides whether any belongs on the filing. Never add one to the filing yourself.
 
 Also name every fund in Query 1 whose `formation_date` is null, one line per fund, because Carta cannot say when it was formed and it is kept in the filing. For one with no balance sheet, NAV or investor data (every amount `—`): "[fund] has no formation date and no data as of {reporting_date}. It is included in this filing: its Schedule D section, one of the Item 5.F accounts and one of the Item 5.D clients. If your firm does not advise it, leave its Schedule D section out and enter one fewer account in Item 5.F and one fewer client in Item 5.D." For `era`, drop the Item 5.F and 5.D parts: "It is included in this filing as one of the Schedule D sections. If your firm does not advise it, leave its Schedule D section out." For one with data: "[fund] has no formation date. Ask your fund admin to add it in Carta, then run the filing again." Form ADV asks for each private fund the firm advises, so whether an empty fund belongs in the filing is the user's and their compliance team's call. Never drop it.
+
+**More than 15 funds in the filing: one table, not one line per fund.** Do not write the per-fund lines above for the funds that are in the filing (no formation date, own funds left out or held by each other). Send one table instead, with a row for exactly the funds those lines would have named and a single "Review" cell with the reason each line would have given: no formation date; no formation date and no data as of {reporting_date}; own fund left out (Carta link); own fund left out (name match, unconfirmed); held by another fund it also holds (check the pair); domicile suggested as outside the US (only when the build ran without `--outside-us`). Funds with none of these get no row; end with one line saying how many of the {N} funds that is. The guide and the Excel file still show every fund. The funds Query 5 returned stay named one by one, because they are not in the filing.
 
 Then close with the Escalation Contract reminder and Response Closing.
 
