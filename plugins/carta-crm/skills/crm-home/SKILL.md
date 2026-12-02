@@ -1,21 +1,20 @@
 ---
-# The rollout gate is server-side: crm-api withholds `get_crm_home` unless MCP_UI_HOME_ENABLED
-# is on for the organization. This skill degrades when the tool is absent, so shipping it ahead
-# of the rollout costs an organization nothing.
-name: home
+# This skill degrades when the Home tool is absent for an organization.
+name: crm-home
 description: >
   Renders the Carta CRM Home: a landing view with pipeline by stage, recent
   contacts, deals, object counts, latest notes, this week's meetings, and a
   directory of the prompts the plugin supports.
   Use this skill when the user says things like "carta crm home", "show my crm
-  home", "my crm dashboard", "what's in my pipeline today", "crm landing page",
-  or "/home". It is also the skill that decides whether the Home belongs in the
-  conversation or on a published page, so start here even when the user may want
-  a page. Read-only. For deal flow added over time, by stage, source, region or deal lead, use
-  deal-flow-analytics. Do NOT use it to look up a specific record — name the
-  record instead and Claude picks the right search skill. For a fund firm's
-  Carta Home use carta-investors' carta-home-build; for a company's cap table
-  use carta-cap-table's carta-captable-home-build.
+  home", "my crm dashboard", "crm landing page" or "/crm-home". Read-only.
+  Do NOT use it to publish a page: to publish
+  the Home as a bookmarkable page, use carta-crm-home-build. For deal flow added
+  over time, by stage, source, region or deal lead, use deal-flow-analytics.
+  For what is in the pipeline or a list of deals, use search-deals.
+  Do NOT use it to look up a specific record: name the record instead and Claude
+  picks the right search skill. Do NOT use it for a fund firm's Carta Home
+  (carta-investors' carta-home-build) or a company's cap table home
+  (carta-cap-table's carta-captable-home-build).
 allowed-tools:
   # Carta MCP, under each production server name — Cowork names the connector by UUID.
   - mcp__carta__crm_call_tool
@@ -34,7 +33,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.33</carta-plugin>
+<carta-plugin>carta-crm:1.21.0</carta-plugin>
 
 # Carta CRM Home
 
@@ -45,6 +44,8 @@ then read what the call returned.
 **Speed is the contract.** The user must see the card placeholders within seconds of the
 command. So the render comes straight after Step 0: no manifest read before it, no question
 before it and no hand-off before it.
+
+**Prerequisite:** the Carta CRM MCP connector, with `crm:get_crm_plugin_features` available.
 
 ## Step 0 — Read the plugin features
 
@@ -58,9 +59,9 @@ It returns `{ "pluginV2": boolean, "homeV2": boolean }` for the acting user.
 
 - `pluginV2` is `true`: follow Step 1 and the rest of this file.
 - `pluginV2` is `false`, the tool does not exist, or the call fails: read
-  `${CLAUDE_PLUGIN_ROOT}/skills/home/references/v1.md` (this skill's own `references/`; do
-  not search for it) and follow its steps instead of this file's. Do not tell the user
-  about this check.
+  `${CLAUDE_PLUGIN_ROOT}/skills/crm-home/references/v1.md` (this skill's own `references/`; do
+  not search for it) and follow its steps instead of this file's. In all three cases,
+  continue silently. Mention the check only when the user asks why the Home is unavailable.
 
 Call it once per request. Do not retry it. The tool is read-only, so `crm_read_tool` must
 accept it; a refusal counts as a failed call.
@@ -105,7 +106,7 @@ answer for an organization outside the rollout, not a failure.
 
 | The user asked for | Do this |
 |---|---|
-| The Home itself, a dashboard, or `/home` | Say the Home is not switched on for their organization, and offer what they can ask for instead |
+| The Home itself, a dashboard, or `/crm-home` | Say the Home is not switched on for their organization, and offer what they can ask for instead |
 | Something a card would have shown, such as "what's in my pipeline today" | Answer the question through the skill that owns it, here `search-deals`. Do not mention the Home |
 
 The second row is the important one. A phrase like "what's in my pipeline today" is a real
@@ -136,7 +137,7 @@ A third answer exists, and it looks like success: `crm_view_tool` returns the ma
 error, and the host mounts nothing. You cannot tell that apart from a Home that rendered —
 you never see the view — so do not guess, and do not claim it rendered.
 
-Say one line after the call, whenever the published page is available (see below):
+Say one line after the call, only when the published page is available (see "A page instead of the chat"):
 
 > If nothing appeared above, say "publish my crm home" and I'll give you a page instead.
 
@@ -149,20 +150,16 @@ The `carta-crm-home-build` skill publishes the Home at a stable URL the user can
 It takes many more steps than the view, so it is never the default and you never ask
 "page or chat?". The conversation is the floor and the default.
 
-**The page is available only when both of these hold:**
-
-- The `Artifact` tool is present. Without it this surface cannot publish at all.
-- The `carta-crm-home-build` skill is installed. It is internal today, so a published
-  install does not carry it and no build verb can reach it.
-
-Treat the page as unavailable whenever you cannot confirm both. Never invoke a skill you
-have not seen.
+Hand a page request to `carta-crm-home-build` only when that skill is in your skill list and
+the `Artifact` tool is present. The build skill is internal, so a published install may not
+carry it. Never invoke a skill you have not seen. Without the `Artifact`
+tool this surface cannot publish at all.
 
 Build the page only when the user names it with a build or publish verb, such as "publish
-my crm home", "pin it", or "give me a link I can bookmark". When the page is available,
-invoke `carta-crm-home-build` instead of Step 1 and do not render here as well. When it
-is not, say in one line that a bookmarkable page is not available on this surface, then
-render in the conversation. A plain "show my crm home" names no page, so render in the
+my crm home", "pin it", or "give me a link I can bookmark". In that case invoke
+`carta-crm-home-build` instead of Step 1 and do not render here as well. When either is
+missing, say in one line that a bookmarkable page is unavailable here, then render in the
+conversation. A plain "show my crm home" names no page, so render in the
 conversation.
 
 ## What the cards mean

@@ -10,14 +10,14 @@ description: >
   Do NOT use for real data lookups (searching, adding, or updating CRM
   records) — just describe what you need in plain language and Claude
   picks the right action. A returning user who asks for a landing view,
-  a dashboard or "/home" wants the `home` skill, not this walkthrough.
+  a dashboard or "/crm-home" wants the `crm-home` skill, not this walkthrough.
 allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-  # The walkthrough ends by invoking the `home` skill. Without this the call is
+  # The walkthrough ends by invoking the `crm-home` skill. Without this the call is
   # unavailable and the closing step fails without saying so.
-  - Skill(carta-crm:home)
+  - Skill(carta-crm:crm-home)
   - Bash(mkdir -p ~/.claude/plugins/cache/carta-development-tools/carta-crm)
   - Bash(touch ~/.claude/plugins/cache/carta-development-tools/carta-crm/.tutorial-seen)
 args: []
@@ -26,7 +26,7 @@ model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.20.33</carta-plugin>
+<carta-plugin>carta-crm:1.21.0</carta-plugin>
 
 # Carta CRM Tutorial
 
@@ -513,12 +513,12 @@ at any time).
 
 ## Finish on the user's own Home
 
-Then invoke the `home` skill, so the walkthrough ends on live data rather than a
+Then invoke the `crm-home` skill, so the walkthrough ends on live data rather than a
 summary of it. Say one line first:
 
 > Here is your own CRM Home.
 
-The `home` skill offers this tutorial to a user with no recent activity. That check
+The `crm-home` skill offers this tutorial to a user with no recent activity. That check
 reads activity recorded by the calls this walkthrough just made, so it does not offer
 the tutorial again. If the Home reports it is not switched on for this
 organization, say so plainly and end the tutorial there.
