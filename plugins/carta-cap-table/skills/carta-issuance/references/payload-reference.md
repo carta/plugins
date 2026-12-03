@@ -217,29 +217,31 @@ The plan's own entry in `option_plans` carries all three inputs:
 |---|---|
 | `expiration_years` | the plan's term — usually 10, but read it, don't assume |
 | `minus_one_day` | whether the term ends a day short |
-| `expiration_date` | when the **plan** itself expires — the ceiling on any grant under it |
+| `expiration_date` | when the **plan** itself expires — the ceiling on an option grant under it |
 
 ```
 term_end = issue_date + expiration_years, minus 1 day if minus_one_day
-grant_expiration_date = min(term_end, plan.expiration_date)
+option grant:        grant_expiration_date = min(term_end, plan.expiration_date)
+RSU, SAR, CBU row:   grant_expiration_date = term_end
 ```
 
 A grant issued 08/31/2026 on a 10-year plan expires **08/30/2036** when `minus_one_day` is
 true, and 08/31/2036 when it is false. `minus_one_day` defaults **true** server-side, so a flat
 +10 years is wrong on more plans than it is right, and lands the date a day late.
 
-**Cap at the plan.** A grant cannot outlive the plan it sits on, and `validate_drafts` rejects
-the attempt — *"Grant expiration date of 09/10/2036 is after "2025 Unapproved Plan" expires on
-05/01/2035"* — one warning per row. A plan issued against late in its life is the normal way to
-hit this: a 2035-expiring plan with a 10-year term produces an over-run on every grant written
-after its tenth-to-last year. When the cap applies, tag the review `(capped — plan expires
+**Cap at the plan (option grants).** Carta checks only that the grant date is on or before the
+plan's `expiration_date`; it does not check the grant's expiration against it. The cap is this
+skill's own rule for option grants, so that no option grant outlives the plan it sits on. A plan
+issued against late in its life is the normal way to hit it: a 2035-expiring plan with a 10-year
+term caps every grant written after its tenth-to-last year. When the cap applies, tag the review `(capped — plan expires
 <date>)` instead of `(default — plan term)`, so the shortened term is visible rather than
 looking like an arithmetic slip. If `expiration_date` is absent, use `term_end` unchanged.
 
 `minus_one_day` is tri-state: `true` / `false` / **absent or `null`**, the last meaning the plan
 states no preference. Treat that case as the server does — apply the minus-one-day convention —
 and tag the review `(default — plan term)` either way, so the computed date is visible and
-correctable. If `expiration_years` itself is missing, fall back to 10 years and say so.
+correctable. If an option grant's plan has no `expiration_years`, fall back to 10 years and say
+so. An RSU, SAR or CBU row gets no cap and no 10-year fallback.
 
 ## so_type auto-fill rules
 

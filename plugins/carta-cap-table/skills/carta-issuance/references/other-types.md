@@ -47,6 +47,23 @@ A signed RSU award agreement approves the grant as
 says; for an RSU, send `board_approval_date` and `issue_date` also when `field_spec` does not
 list them.
 
+An RSU, SAR or CBU row's expiration date (save key `grant_expiration_date`) that no file or the
+prompt gives comes from its plan, as Carta's Drafts pages fill it: the RSU, SAR, CBU row result of
+[payload-reference.md § Grant expiration follows the plan](payload-reference.md#grant-expiration-follows-the-plan),
+from the set's plan, or from a dilutive CBU row's `option_plan`. Its source is
+`{kind: "company_setup", basis: "plan"}`, or `default_used` with `basis` `plan` when the set is
+built from documents, and its *I assumed* line is `- Expiration date <date> — the <plan name>
+term`. A row waiting for the board (no `issue_date`), a phantom CBU (no plan), or a plan with
+no `expiration_years` gets no date: the field is a `needs_input` cell only when `field_spec`
+requires it.
+
+An RSU or warrant row with a vesting schedule that is not milestone-based, and no vesting start
+date that a file or the prompt gives, takes its `issue_date` as `vesting_start_date`
+(MM/DD/YYYY), as an option grant does. Its source is `company_setup` (`default_used` when the set
+is built from documents) with `label` `The grant date`, and its *I assumed* line is `- Vesting
+start date <date> — the grant date. Change it if vesting starts on another date.` A row waiting
+for the board gets no start date from this rule.
+
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
 required. Never compare the base price to a 409A. An old 409A, or one with a financing after it,
 gets the warning of [engine.md § 409A checks](engine.md#409a-checks). The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or

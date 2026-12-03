@@ -312,11 +312,11 @@ answers, the reply is these parts, in this order, and no other text:
    `- <column label> <value> — <source>`. A value from a file, the prompt or an answer is never
    on it ("the date you gave" is no assumption), nor the price and its valuation. Before each
    line, look for its column in the items: when an item asks about that cell, write no line. The
-   values: the issue date, the expiry date, the exemption, the currency, a new holder's type, and
-   a vesting schedule, legend or document set picked as the only one or the company default, and
+   values: the issue date, the expiry date, a vesting start date taken from the grant date, the
+   exemption, the currency, a new holder's type, and a vesting schedule, legend or document set picked as the only one or the company default, and
    a legend picked because its name names the class. The
    source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
-   so today in Carta"), "the <plan name> term", for the vesting pick "most used at your company"
+   so today in Carta"), "the <plan name> term", "the grant date", for the vesting pick "most used at your company"
    or "the most common schedule", as its `label` says, then "Change it if this grant is
    different.", for the exemption its `field_spec` `default_rule` (`compensatory_grant`: "equity
    pay for employees, directors, consultants and advisors of a private company";
