@@ -192,7 +192,7 @@ Once each:
    `draft_pk` and the `revision`.
 3. `cap_table:mutate:draft_set_sources`, a source for every value you set, in calls of 50 rows
    (1–50, 51–100, …) until all rows are covered, on every host, also with no app. Each call has
-   `files: {<key>: {...}}`, each source file of those rows once by a short key; `shared.row_columns`, the columns one
+   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, and in the first call each upload, cited or not; `shared.row_columns`, the columns one
    quote on each row's page holds (a table's row: name, email, quantity, type, start date; a
    letter's equity sentence: quantity, type); and `rows: [{draft_pk, source, fields}]` with every
    row: `source` quoting those words, and `fields` (`{<column or save key>: source}`), each with
@@ -208,9 +208,9 @@ Once each:
      file's name in `filenames` (8 a call), then one Bash command that sends each file to its `uploads`
      entry's `url`, `fields` first, and prints each status:
      `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
-     Then one `draft_set_sources` call with only `files`: each file S3 answered `204` for, with
-     `file_key`, its `uploads` entry's `key`. Its result's `filed` gives the `file_id` later
-     calls send.
+     The first rows call sends each file S3 answered `204` for, with `file_key`, its `uploads`
+     entry's `key`: every such file, even one no row cites. Its result's `filed` gives the
+     `file_id` later calls send.
    - A file whose upload was not `204`, under 10 KB (`wc -c` below `10240`): before the rows, a
      `draft_set_sources` call of its own with only that entry in `files`: `file_content_base64`
      the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged, never retyped or
