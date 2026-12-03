@@ -90,6 +90,8 @@
     .q11-opt input { margin: 0; }
     .q11-opt.selected { border-color: var(--info-strong); background: var(--info-subtle); color: var(--info-strong); font-weight: 600; }
     .q11-opt:focus-within { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .save-bar { margin: 0 0 12px; }
+    .save-bar .save-progress { font-size: 13px; font-weight: 600; margin-right: 12px; }
     .copy-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
     .copy-btn { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
     .copy-btn:hover { background: var(--info-subtle); }
@@ -240,6 +242,8 @@
 
   <div class="metrics" id="metrics"></div>
 
+  <div id="save-bar"></div>
+
   <div class="tabs" id="tab-nav"></div>
 
   <div id="tab-firm" class="tab-pane active"></div>
@@ -291,6 +295,14 @@ const Q2_WORDS = (DATA.schedule_d_answers || {}).q2_words || {};
 const EDITED_LABEL = 'Edited';
 const YOU_ENTERED_LABEL = ANSWER_LABELS.entered || EDITED_LABEL;
 const Q11_YOU_CHOSE = 'You chose';
+// The saved answers file's format, key names and words come from saved_answers.py through the data file. Without them
+// (a data file from an older build) the page shows no save button and no saved answers.
+const SAVE_SPEC = DATA.saved_answers_spec || null;
+const SAVE_LABELS = (SAVE_SPEC || {}).labels || {};
+const SAVED = DATA.saved_answers || null;
+// What saving does, said once: on the limits note of the fund cards and the clients table.
+const SAVE_KEEPS_SENTENCE = SAVE_LABELS.save_keeps || '';
+const EARLIER_LABEL = (SAVED && SAVED.last_year ? SAVE_LABELS.earlier_last_year : SAVE_LABELS.earlier) || YOU_ENTERED_LABEL;
 const Q11_COPY_LABEL = 'Copy Q11 answers';
 const Q11_BOX_HEADER = 'Q11 amount to enter';
 const Q11_BOX_PLACEHOLDER = 'Enter the amount';
@@ -305,6 +317,8 @@ const METHOD_UNCONFIRMED = DATA.gross_method_confirmed !== true
 // The method the user picked on this page; null until they pick. It lives in memory only: the page may be shown
 // in a sandbox that allows no storage, so a reload starts again from the method the build used.
 let q11Choice = null;
+// True while the pick is the one read from the saved answers file.
+let q11PickedEarlier = false;
 // The method that is the Q11 answer now: the user's pick, else the one the build used.
 function q11Answer() { return q11Choice || GROSS_METHOD; }
 function q11Alternative() { return q11Other(q11Answer()); }
@@ -336,7 +350,7 @@ function q11Cell(f, method) {
 }
 // The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
 function q11SectionBadges() {
-  return q11Choice ? badge('user', Q11_YOU_CHOSE) : `${badge('carta', 'Carta fills')} ${badge('flag', 'Verify')}`;
+  return q11Choice ? badge('user', q11PickedEarlier ? EARLIER_LABEL : Q11_YOU_CHOSE) : `${badge('carta', 'Carta fills')} ${badge('flag', 'Verify')}`;
 }
 // What the Excel file holds against what the user picked; the build's method is the one in the file.
 function q11ExcelNote() {
@@ -419,8 +433,12 @@ function q11Copy() { copyWithFallback(q11CopyText(), Q11_COPY_STATUS_ID, Q11_COP
 // One store for every edit: pageEdits[fundId][key] = the user's value, where `key` is a question id such as "Q14" or
 // a data field name. Nothing here knows about any table; a table shows `effectiveValue(fund, key, base)` and writes
 // through setOverride and clearOverride. It lives in memory only: the page may be shown in a sandbox that allows no
-// storage, so a reload starts again from the build's values.
+// storage, so a reload starts again from the build's values; the save button writes the store to a file and the next
+// build reads it back (`applySavedAnswers`).
 const pageEdits = Object.create(null);
+// Values that are still the ones read from the saved answers file: any later change or reset by the user takes the mark off.
+const pageEarlier = Object.create(null);
+function isEarlier(fundId, key) { return !!pageEarlier[fundKey(fundId, key)]; }
 function overrideMap(fundId, create) {
   const id = String(fundId);
   if (!pageEdits[id] && create) pageEdits[id] = Object.create(null);
@@ -430,8 +448,9 @@ function isEdited(fundId, key) {
   const m = overrideMap(fundId, false);
   return !!m && Object.prototype.hasOwnProperty.call(m, key);
 }
-function setOverride(fundId, key, value) { overrideMap(fundId, true)[key] = value; }
+function setOverride(fundId, key, value) { delete pageEarlier[fundKey(fundId, key)]; overrideMap(fundId, true)[key] = value; }
 function clearOverride(fundId, key) {
+  delete pageEarlier[fundKey(fundId, key)];
   const m = overrideMap(fundId, false);
   if (m) delete m[key];
 }
@@ -449,8 +468,10 @@ function editedCount(fundId, keys) {
 }
 // What a box says beside itself once the user changed it; empty while it holds the build's value.
 function editedTag(fundId, key) {
-  return isEdited(fundId, key) ? YOU_ENTERED_LABEL : '';
+  return isEdited(fundId, key) ? enteredLabel(fundId, key, YOU_ENTERED_LABEL) : '';
 }
+// What a changed value is called: the saved answers' own words while it is still the saved one, else `own`.
+function enteredLabel(fundId, key, own) { return isEarlier(fundId, key) ? EARLIER_LABEL : own; }
 // Redraw every tab, keeping the fund cards and investor drill-downs that were open and the keyboard focus (the element
 // with `focusId`).
 function redrawPage(focusId) {
@@ -469,6 +490,7 @@ function redrawPage(focusId) {
 function q11Choose(method) {
   if (method !== GROSS_PLUS_UNCALLED && method !== GROSS_ONLY) return;
   q11Choice = method;
+  q11PickedEarlier = false;
   redrawPage('q11-method-' + method);
 }
 function numOrNull(v) {
@@ -568,7 +590,7 @@ const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} f
 // ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
 const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
 const CLIENTS_OUTSIDE_US_SUB = 'Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Item 5.C.(2) asks what percent of your clients are non-US persons: the clients outside the US out of all your clients, which is the client count Item 5.D shows. Both follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
-const CLIENTS_TABLE_HELP = "Change a fund's answers to see the totals, Item 5.D and the checklist follow. Your changes stay on this page while it is open.";
+const CLIENTS_TABLE_HELP = "Change a fund's answers to see the totals, Item 5.D and the checklist follow. Your changes stay on this page while it is open." + (SAVE_KEEPS_SENTENCE ? " " + SAVE_KEEPS_SENTENCE + "; client types and other clients carry into the guide only." : "");
 const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data: the same count Item 5.F shows as accounts.';
 const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
 // The client types of Item 5.D, in the form's order. Carta maps every fund to the pooled investment vehicles type.
@@ -595,7 +617,7 @@ const ITEM_5C2 = 'Item 5.C.(2)';
 const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
 const TOTAL_CLIENTS_LABEL = 'Total clients';
 const OWN_FUND_AS_BUILT_NOTE = "Your own-fund check is as built: what a feeder holds in another of your funds leaves the 5.F.(3) figure by the build's domicile answers, so check the funds that hold each other after you change one.";
-const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; ask me to rebuild it after you adjust funds here.";
+const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; save your answers and ask me to rebuild from that file to carry a fund's domicile into it.";
 const CLIENTS_COPY_LABEL = 'Copy 5.D, 5.C.(2) and 5.F.(3) answers';
 const CLIENTS_COPY_STATUS_ID = 'clients-copy-status';
 const CLIENTS_COPY_BOX_ID = 'clients-copy-box';
@@ -931,7 +953,7 @@ const RESET_FIELD_LABEL = "Reset to Carta's value";
 const RESET_ALL_LABEL = 'Reset all values on this fund';
 const CHECK_LABEL = 'Inputs add up to';
 const ENTITY_OVER_NOTE = 'The entity types add up to more than the LP records.';
-const EDIT_LIMITS_NOTE = 'You can change any value on a fund card: type amounts as 1,234,567 or $1.2m (brackets or a minus sign for a negative) and counts as whole numbers. Your changes stay on this page while it is open and flow into the Firm Overview and the IARD Checklist; closing or reloading the page clears them, and the Excel file keeps Carta\'s values, so copy what you need first.';
+const EDIT_LIMITS_NOTE = 'You can change any value on a fund card: type amounts as 1,234,567 or $1.2m (brackets or a minus sign for a negative) and counts as whole numbers. Your changes stay on this page while it is open and flow into the Firm Overview and the IARD Checklist.' + (SAVE_KEEPS_SENTENCE ? ' ' + SAVE_KEEPS_SENTENCE + ', so copy what you need first.' : '');
 const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists, the asset composition and the data checks are shown as built from Carta\'s data.';
 const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; your edits on this fund card are not included.';
 const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; the values you edited on fund cards are not included.';
@@ -1076,10 +1098,11 @@ function cardNote(f, key) {
   const s = CARD_BY_KEY[key], id = cardFieldId(f, key), parts = [];
   const problem = cardProblems[fundKey(f.fund_uuid, key)];
   if (problem) parts.push(`<span class="kv-problem" id="${id}-problem">${esc(problem.message)}</span>`);
-  if (isEdited(f.fund_uuid, key)) parts.push(badge('user', esc(s.derive ? YOU_ENTERED_LABEL : EDITED_LABEL)));
+  if (isEdited(f.fund_uuid, key)) parts.push(badge('user', esc(enteredLabel(f.fund_uuid, key, s.derive ? YOU_ENTERED_LABEL : EDITED_LABEL))));
   else if (s.derive && cardIsChanged(f, key)) parts.push(`<span class="kv-tag">${esc(RECALCULATED_LABEL)}</span>`);
   const tag = key === 'organized_outside_us' ? domicileTag(f) : '';
   if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
+  if (savedConflictText(f.fund_uuid, key) && !isEdited(f.fund_uuid, key)) parts.push(`<span class="kv-tag">${esc(savedConflictText(f.fund_uuid, key))}</span>`);
   const check = cardCheckLine(f, key);
   if (check) parts.push(`<span class="kv-check">${esc(check)}</span>`);
   if (key === 'uncategorized_investors' && (cardValue(f, key) || 0) < 0) parts.push(`<span class="kv-check">${esc(ENTITY_OVER_NOTE)}</span>`);
@@ -1639,7 +1662,7 @@ function domicileText(f) {
 function clientsDomId(f, part) { return fundDomId('cl', f.fund_uuid, part); }
 function clientsNote(f, key, label, tag) {
   const edited = isEdited(f.fund_uuid, key), parts = [];
-  if (edited) parts.push(badge('user', esc(YOU_ENTERED_LABEL)));
+  if (edited) parts.push(badge('user', esc(enteredLabel(f.fund_uuid, key, YOU_ENTERED_LABEL))));
   if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
   if (edited) parts.push(resetButtonHtml(f, key, label, 'clientsReset'));
   return parts.join(' ');
@@ -2111,7 +2134,8 @@ function answerKind(fund, row) {
 function answerStatusLabel(kind) { return ANSWER_LABELS[kind]; }
 // The Source cell: the user's own words replace where Carta's value came from.
 function answerSourceLabel(fund, row) {
-  return answerKind(fund, row) === 'entered' ? ANSWER_LABELS.entered : row.source_label;
+  if (answerKind(fund, row) === 'entered') return enteredLabel(fund.fund_uuid, row.id, ANSWER_LABELS.entered);
+  return row.source_label + (savedConflictText(fund.fund_uuid, row.id) && !isEdited(fund.fund_uuid, row.id) ? '. ' + savedConflictText(fund.fund_uuid, row.id) : '');
 }
 // Typing sets the box's value; typing Carta's value back clears the edit. Any edit also takes back the tick.
 function answerSet(fund, row, text) {
@@ -2486,11 +2510,18 @@ function actionAnswerRow(item) {
 // Done by the user's own answer elsewhere on the page, so the row's tick cannot be taken back here.
 function actionAnswered(item) {
   if (item.closes_with === 'q11_method') return q11Choice !== null;
+  if (item.closes_with === 'saved_choice') return false;
   if (item.closes_with !== 'answer') return false;
   const t = actionAnswerRow(item);
   return !!t && ['reviewed', 'entered'].indexOf(answerKind(t.f, t.r)) !== -1;
 }
-function actionDone(item) { return !!actionsTicked[item.id] || actionAnswered(item); }
+// A Choose row is Done while the user's earlier answer is the one in use, so its tick is the store, not a tick of its own.
+function actionChoice(item) { return item.closes_with === 'saved_choice' ? ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === item.fund_uuid && c.key === item.answer_id) || null : null; }
+function actionDone(item) {
+  const c = actionChoice(item);
+  if (c) return isEdited(c.fund_uuid, c.key);
+  return !!actionsTicked[item.id] || actionAnswered(item);
+}
 function actionsOpenCount() { return actionItems().filter(i => !actionDone(i)).length; }
 function actionsProgressText() {
   const total = actionItems().length;
@@ -2503,9 +2534,15 @@ function actionsCopyText() {
 }
 function actionsCopy() { copyWithFallback(actionsCopyText(), 'actions-copy-status', 'actions-copy-box'); }
 function actionTick(box) {
-  const id = box.dataset.id;
-  if (box.checked) actionsTicked[id] = true; else delete actionsTicked[id];
-  renderActionsTab();
+  const id = box.dataset.id, choice = actionChoice(actionItems().find(i => i.id === id) || {});
+  if (choice) {
+    if (box.checked) { setOverride(choice.fund_uuid, choice.key, choice.value); pageEarlier[fundKey(choice.fund_uuid, choice.key)] = true; }
+    else editReset(choice.fund_uuid, choice.key);
+    redrawPage();
+  } else {
+    if (box.checked) actionsTicked[id] = true; else delete actionsTicked[id];
+    renderActionsTab();
+  }
   const again = Array.from(document.querySelectorAll('.action-box')).find(b => b.dataset.id === id);
   if (again && again.focus) again.focus();
 }
@@ -2562,6 +2599,127 @@ function renderActionsTab() {
     </div>`;
   const btn = tabButtons['tab-actions'];
   if (btn) btn.textContent = actionsTabLabel();
+  const bar = document.getElementById('save-progress');
+  if (bar) bar.textContent = actionsProgressText();
+}
+
+// ── Saving the user's answers, and starting from a saved file ────────────────────────────────────────────────────
+// saved_answers.py holds the file's format, key names and words (`SAVE_SPEC`). The build applied a saved file as
+// `DATA.saved_answers`: those values go into the store first, marked as entered earlier. A saved answer whose Carta
+// value changed is in `conflicts` and is not applied; its Choose action puts it back.
+function applySavedAnswers() {
+  if (!SAVED) return;
+  (SAVED.applied || []).forEach(a => { setOverride(a.fund_uuid, a.key, a.value); pageEarlier[fundKey(a.fund_uuid, a.key)] = true; });
+  (SAVED.reviewed || []).forEach(r => { answersReviewed[fundKey(r.fund_uuid, r.row_id)] = true; });
+  (SAVED.actions_done || []).forEach(id => { actionsTicked[id] = true; });
+  // A method from last year's file starts this year's method (the build wrote it into gross_method) but confirms none.
+  if (SAVED.q11_method && !SAVED.last_year) { q11Choice = SAVED.q11_method; q11PickedEarlier = true; }
+}
+function savedConflict(fundId, key) { return ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === fundId && c.key === key) || null; }
+// "You had X; Carta now says Y." for a saved answer that Carta's new value did not allow to be applied. A card value is
+// written the way its box writes it (with the fund's currency); an answer box's text is shown as typed.
+function savedConflictText(fundId, key) {
+  const c = savedConflict(fundId, key), f = fundById(fundId);
+  if (!c) return '';
+  const spec = CARD_BY_KEY[key];
+  const show = (value, text) => spec ? cardText(spec, value, cardCurrency(f)) : key === Q11_KEY && typeof value === 'number' ? fmtMoney(value, cardCurrency(f)) : text;
+  return SAVE_LABELS.conflict.replace('{earlier}', show(c.value, c.text)).replace('{now}', show(c.carta_now, c.carta_text));
+}
+function savedBannerHtml() {
+  if (!SAVED) return '';
+  return infoBanner(esc((SAVE_LABELS.banner || '{file}: {summary}').replace('{file}', SAVED.file_name).replace('{summary}', SAVED.summary)), 12);
+}
+// Carta's value for a key as the build had it, which the next build compares with its own.
+function savedCartaValue(f, key) {
+  if (CARD_BY_KEY[key]) return cardBase(f, key);
+  if (key === Q11_KEY) return q11DefaultText(f);
+  const row = answerRowsBuilt(f.fund_uuid).find(r => r.id === key);
+  return row ? String(row.prefill) : null;
+}
+function savedEntry(value, carta) { return { [SAVE_SPEC.keys.value]: value, [SAVE_SPEC.keys.carta_value]: carta }; }
+// What the user entered, and any saved answer still waiting for a choice, so saving never drops the one for the other.
+// An answer carried from last year's file is this year's only once the user ticks the Confirm row of its fund (or the firm).
+function carriedConfirmed(fundId) {
+  const row = actionItems().find(i => i.closes_with === 'saved_carried' && (i.fund_uuid || SAVE_SPEC.firm_edits_id) === fundId);
+  return !row || !!actionsTicked[row.id];
+}
+function savedOverrides(fundId, carta) {
+  const m = overrideMap(fundId, false), out = {};
+  // From a last-year load only what the user acted on this year: a carried answer once its Confirm row is ticked, a
+  // picked Choose answer (a pick confirms that one answer); an undecided Choose answer is last year's and stays out.
+  Object.keys(m || {}).filter(k => !(SAVED && SAVED.last_year && isEarlier(fundId, k) && !savedConflict(fundId, k) && !carriedConfirmed(fundId)))
+    .forEach(k => { out[k] = savedEntry(m[k], carta(k)); });
+  ((SAVED && !SAVED.last_year && SAVED.conflicts) || []).filter(c => c.fund_uuid === fundId && !(m && Object.prototype.hasOwnProperty.call(m, c.key)))
+    .forEach(c => { out[c.key] = savedEntry(c.value, c.carta_then); });
+  return out;
+}
+function savedActionsFor(fundId) {
+  return actionItems().filter(i => (i.fund_uuid || null) === fundId && actionsTicked[i.id]).map(i => i.id);
+}
+// The whole file: only what the user entered or ticked, with the fund names for reading, never an investor.
+function savedAnswersFile() {
+  const k = SAVE_SPEC.keys, out = {};
+  out[k.kind] = SAVE_SPEC.kind;
+  out[k.format_version] = SAVE_SPEC.format_version;
+  out[k.firm_id] = DATA.firm_id == null ? null : String(DATA.firm_id);
+  out[k.reporting_date] = DATA.reporting_date;
+  out[k.build_id] = (DATA.build || {}).build_id || null;
+  out[k.built_at] = (DATA.build || {}).built_at || null;
+  out[k.funds] = (DATA.funds || []).filter(f => f.fund_uuid).map(f => {
+    const reviewed = {};
+    Object.keys(answersReviewed).forEach(key => {
+      const at = key.indexOf('|');
+      if (key.slice(0, at) === f.fund_uuid) reviewed[key.slice(at + 1)] = { [k.carta_value]: savedCartaValue(f, key.slice(at + 1)) };
+    });
+    return { [k.fund_id]: f.fund_uuid, [k.fund_name]: f.fund_name, [k.overrides]: savedOverrides(f.fund_uuid, key => savedCartaValue(f, key)),
+             [k.reviewed]: reviewed, [k.actions_done]: savedActionsFor(f.fund_uuid) };
+  }).filter(e => Object.keys(e[k.overrides]).length || Object.keys(e[k.reviewed]).length || e[k.actions_done].length);
+  const firm = { [k.overrides]: savedOverrides(SAVE_SPEC.firm_edits_id, () => null), [k.actions_done]: savedActionsFor(null) };
+  if (q11Choice !== null) firm[k.q11_method] = savedEntry(q11Choice, GROSS_METHOD);
+  out[k.firm] = firm;
+  return out;
+}
+function savedAnswersFileName() {
+  const safe = v => String(v == null || v === '' ? 'firm' : v).replace(/[^A-Za-z0-9_-]/g, '_');
+  return SAVE_SPEC.file_name.replace('{firm}', safe(DATA.firm_id)).replace('{date}', safe(DATA.reporting_date));
+}
+const SAVE_STATUS_ID = 'save-status', SAVE_BOX_ID = 'save-box';
+function saveStatus(msg) { const el = document.getElementById(SAVE_STATUS_ID); if (el) el.textContent = msg; }
+// Download the file; when the page may not download (a sandboxed view), show the same text selected in a box.
+function saveAnswers() {
+  const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.setAttribute('href', url); link.download = name;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    if (URL.revokeObjectURL) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveStatus(SAVE_LABELS.saved);
+  } catch (e) {
+    copyAnswersFile(true);
+  }
+}
+// Copy the file's text, or (when the clipboard is refused, or `blocked`) show it selected, with the file name to give it.
+function copyAnswersFile(blocked) {
+  const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
+  if (!blocked) { copyWithFallback(text, SAVE_STATUS_ID, SAVE_BOX_ID); return; }
+  const box = document.getElementById(SAVE_BOX_ID);
+  if (box) { box.hidden = false; box.value = text; if (box.focus) box.focus(); if (box.select) box.select(); }
+  saveStatus((SAVE_LABELS.blocked || '').replace('{name}', name));
+}
+function renderSaveBar() {
+  const el = document.getElementById('save-bar');
+  if (!el) return;
+  const buttons = SAVE_SPEC ? `
+      <div class="copy-actions">
+        <span class="save-progress" id="save-progress" role="status">${esc(actionsProgressText())}</span>
+        <button type="button" class="copy-btn" onclick="saveAnswers()">${esc(SAVE_LABELS.save)}</button>
+        <button type="button" class="copy-btn" onclick="copyAnswersFile(false)">${esc(SAVE_LABELS.copy)}</button>
+        <span class="copy-status" id="${SAVE_STATUS_ID}" role="status" aria-live="polite"></span>
+      </div>
+      <div class="section-sub">${esc(SAVE_LABELS.explain)}</div>
+      <textarea class="copy-box" id="${SAVE_BOX_ID}" rows="8" readonly hidden aria-label="${escRaw(SAVE_LABELS.save)}"></textarea>` : '';
+  el.innerHTML = `<div class="save-bar">${savedBannerHtml()}${buttons}</div>`;
 }
 
 // ── Footer ────────────────────────────────────────────────────────────────
@@ -2573,7 +2731,9 @@ function renderFooter() {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────
+applySavedAnswers();
 renderHeader();
+renderSaveBar();
 renderMetrics();
 initTabs();
 renderFirmTab();

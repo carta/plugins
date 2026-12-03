@@ -273,12 +273,16 @@ def domicile_confirmed(source: Any) -> bool:
     return source in DOMICILE_CONFIRMED_SOURCES
 
 
+# The id of the Schedule D Q2 row; saved_answers.py and the guide name the same row.
+Q2_ROW = "Q2"
+
+
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
     """Q2: the state or country as read where a source gave it, else only whether the fund is in the US."""
     outside = fund.get("organized_outside_us")
     label = LABEL_Q2
     if not isinstance(outside, bool):
-        return _manual("Q2", "Q2", label, NOTE_Q2_NONE, enter_from(FORMATION_DOCUMENTS))
+        return _manual("Q2", Q2_ROW, label, NOTE_Q2_NONE, enter_from(FORMATION_DOCUMENTS))
     source = fund.get("domicile_source")
     source = source if source in SOURCE_LABELS and source != SOURCE_DATA else SOURCE_HINT
     value = str(fund.get("domicile_value") or "").strip()
@@ -286,10 +290,10 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
         # A state or country a record named is a value to file: the box starts with it (the default prefill).
         origin = str(fund.get("domicile_from") or "").strip()
         note = NOTE_Q2_BY_SOURCE.get(source, NOTE_Q2_CHECK).format(origin=origin)
-        return _row("Q2", "Q2", label, value, VERIFY, source, note)
+        return _row("Q2", Q2_ROW, label, value, VERIFY, source, note)
     answer = Q2_PLACEHOLDER_OUTSIDE if outside else Q2_PLACEHOLDER_IN_US
     # Only whether it is in the US is known: the box stays empty until the user enters the state or country.
-    return _row("Q2", "Q2", label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
+    return _row("Q2", Q2_ROW, label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
                 NOTE_Q2_NO_VALUE, HINT_Q2, placeholder=answer, prefill="")
 
 

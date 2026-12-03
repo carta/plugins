@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import math
 import re
 import socket
 import sys
@@ -153,13 +154,14 @@ ITEMS = (
 
 
 def to_number(value: Any) -> Optional[float]:
-    """A float, or None for a missing or non-numeric value (a stored number is never text)."""
+    """A finite float, or None for a missing, non-numeric, nan or infinite value (a bool is not a number)."""
     if value is None or isinstance(value, bool):
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 NO_CURRENCY_LABEL = "No currency set"

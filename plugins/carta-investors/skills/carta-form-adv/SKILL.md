@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.90.3</carta-plugin>
+<carta-plugin>carta-investors:7.91.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -114,6 +114,7 @@ Each run records each checkpoint at most once, and exactly one of `skill_finishe
 - Accept any natural-language override ("December 2023", "end of 2022", "Dec 31, 2024") and resolve to YYYY-12-31. Do not silently use a hardcoded year.
 - If this is the first query, call `list_contexts` then `set_context` to establish the firm context.
 - See **Fund Scope Disambiguation** below if the user names a specific fund or fund count.
+- **Ask once whether they have a saved answers file.** Say it in the same message as the reporting date (a line of that message, not a question of its own, so the run still has no more than the one confirmation before the build): "If you saved your answers from an earlier run (the guide's Save my answers button writes a `form-adv-answers-...json` file), give me its path and I'll start from them." Without one, carry on. With one, pass it to the build as `--answers <ANSWERS_FILE>` (`filing-guide.md` Step 2). If the build refuses it, tell the user the build's message word for word, ask for the right file or for permission to build without it, and retry at most once; never skip the file silently and never edit it.
 
 ### Step 3 — Run the queries (silently)
 
@@ -338,7 +339,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
 
-**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them.
+**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them. Add one line that the guide's **Save my answers** button saves what the user types or ticks in a file on their own machine, to give the next run; when the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
 
 **What I decided.** Right after the files, give the decision lines the intake printed, verbatim and in order, then one line: "Change any of it on the guide's Actions tab, or tell me and I'll rebuild." When a confirmation was asked, the user has already read these lines: say only the changes they made, then that line (after an adviser-type change, give the new run's lines unless the ERA offshore question showed them). The adviser line names the SEC filing used when all of the firm's fund names matched, so the user can see it and correct it; never present it as something the user already confirmed. If `other_advisers` is not empty, add one line: "The SEC also lists {each name (CRD crd), joined with "and"} under a similar name; none of your funds appear in their filings, so I used {legal_name} (CRD {crd}). If that is not your firm, tell me and I'll rebuild the guide."
 

@@ -11,6 +11,8 @@ other home. Rows come from, in the order they hold the filing back:
 * Enter: every answer box of `schedule_d_answers` that starts empty (a Manual row, Q2 when no record named its state or country, a Q8.(a)
   Carta cannot answer), the per-fund fields no row asks (`schedule_d_answers.PER_FUND_ENTRIES`) and the firm-level
   items IARD asks for (`FIRM_ENTRIES_*` below);
+* Choose and Confirm saved answers, after a build that read a saved answers file (`saved_answers.py`): a saved answer whose Carta
+  value changed since it was saved, and each fund carrying answers from last year's file;
 * Verify: every filled answer the user has not already confirmed, and the Q11 method until the user picks it;
 * Check the data: the warnings in `checks` (`data_checks.py`), one row each: negative values, a ledger gap, funds with
   no data (still counted in Item 5.D and 5.F), a crypto fund with no digital assets, LP records named like the firm;
@@ -18,20 +20,24 @@ other home. Rows come from, in the order they hold the filing back:
 * Filing: funds left out of the filing (Query 5) and what differs from last year's filing.
 
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
-`answer_id`), or picks the Q11 method (`closes_with`). A row names a fund and a Form ADV item, never an investor.
+`answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use. A row names a fund and a Form ADV item, never an investor.
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from data_checks import is_era
 import own_funds
 import prior_filing
+import saved_answers
 import schedule_d_answers as answers
 
+GROUP_CHOOSE, GROUP_CARRIED = "choose", "carried"
 GROUP_ENTER, GROUP_VERIFY, GROUP_CHECK, GROUP_CONFIRM, GROUP_FILING = "enter", "verify", "check", "confirm", "filing"
-GROUPS = [(GROUP_ENTER, "Enter"), (GROUP_VERIFY, "Verify"), (GROUP_CHECK, "Check the data"),
+GROUPS = [(GROUP_ENTER, "Enter"), (GROUP_CHOOSE, "Choose"), (GROUP_CARRIED, "Confirm saved answers"), (GROUP_VERIFY, "Verify"), (GROUP_CHECK, "Check the data"),
           (GROUP_CONFIRM, "Confirm matches"), (GROUP_FILING, "Filing")]
 GROUP_LABELS = dict(GROUPS)
 GROUP_HELP = {
+    GROUP_CHOOSE: "Carta's value changed since you saved your answer; Carta's new value is shown. Tick a row to use your earlier answer.",
+    GROUP_CARRIED: "These answers come from last year's saved file; check each against this year's documents. A file you save keeps them only once you tick the row.",
     GROUP_ENTER: "Carta has no value; type it from the document named.",
     GROUP_VERIFY: "Carta gives a value; check it before filing.",
     GROUP_CHECK: "Something in the figures to look at with your fund admin.",
@@ -42,7 +48,7 @@ STATUS_OPEN, STATUS_DONE = "Open", "Done"
 TITLE = "Actions"
 SUB = "What to enter, check or confirm before filing, in the order they hold the filing back."
 # The guide's honest limit, and the Excel file's.
-LIMIT_NOTE = "Your ticks stay on this page only while it is open; they are not saved yet."
+LIMIT_NOTE = "Your ticks stay on this page while it is open; %s at the top keeps them for the next run." % saved_answers.SAVE_LABEL
 EXCEL_NOTE = "Set Status to Done as you go. The guide does not read this file."
 PROGRESS_TEMPLATE = "{done} of {total} actions done"
 COPY_LABEL = "Copy open actions"
@@ -77,6 +83,9 @@ PRIOR_REVIEW_TEXT = "Review {count} item{s} that differ from last year's filing 
 PRIOR_MISSING_TEXT = ("This fund is in last year's filing but not among Carta's funds for this date: check whether it "
                       "belongs in this filing.")
 PRIOR_ITEM = "Compared with last year"
+CHOOSE_TEXT = "{label}: {conflict} Carta's new value is shown; tick this row to use your earlier answer."
+CARRIED_TEXT = "Confirm the {count} answer{s} carried over from last year's saved file (marked \"{marker}\")."
+CARRIED_ITEM = "Saved answers"
 
 # Firm-level items IARD asks for that Carta cannot answer: (Form ADV item, the field, where to find it). The guide's
 # IARD Checklist tab lists the same items for an exempt reporting adviser; a test keeps the two in step.
@@ -266,9 +275,35 @@ def _prior(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    """One Choose row per saved answer whose Carta value changed, and one Confirm row per fund (or the firm) that carries
+    answers from last year's file. A row names a fund and an item, never an investor."""
+    block = data.get("saved_answers")
+    out = {GROUP_CHOOSE: [], GROUP_CARRIED: []}  # type: Dict[str, List[Dict[str, Any]]]
+    if not isinstance(block, dict):
+        return out
+    funds = _fund_lookup(data)
+    for c in block.get("conflicts") or []:
+        fund = funds.get(c["fund_uuid"])
+        text = CHOOSE_TEXT.format(label=c["label"], conflict=saved_answers.CONFLICT_TEXT.format(earlier=c["text"], now=c["carta_text"]))
+        out[GROUP_CHOOSE].append(_row("choose|%s|%s" % (c["fund_uuid"], c["key"]), GROUP_CHOOSE, fund, c["label"], text,
+                                      _fund_where(fund), _target(TAB_FUNDS, c["fund_uuid"]), c["key"], "saved_choice"))
+    for uuid in block.get("carried") or []:
+        n = sum(1 for a in block.get("applied") or [] if a["fund_uuid"] == uuid)
+        n += 1 if uuid == saved_answers.FIRM_EDITS_ID and block.get("q11_method") else 0
+        fund = funds.get(uuid)
+        out[GROUP_CARRIED].append(_row(
+            "carried|%s" % uuid, GROUP_CARRIED, fund, CARRIED_ITEM,
+            CARRIED_TEXT.format(count=n, s="" if n == 1 else "s", marker=saved_answers.EARLIER_LAST_YEAR_LABEL),
+            _fund_where(fund) if fund else WHERE[TAB_FIRM],
+            _target(TAB_FUNDS, uuid) if fund else _target(TAB_FIRM), None, "saved_carried"))
+    return out
+
+
 def build(data: Dict[str, Any]) -> Dict[str, Any]:
     got = _enter_and_verify(data)
-    items = (got[GROUP_ENTER] + got[GROUP_VERIFY] + _checks(data) + _confirms(data) + _left_out(data)
+    saved = _saved(data)
+    items = (got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _checks(data) + _confirms(data) + _left_out(data)
              + _prior(data))
     counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
     return {"title": TITLE, "sub": SUB, "status_open": STATUS_OPEN, "status_done": STATUS_DONE, "limit_note": LIMIT_NOTE, "excel_note": EXCEL_NOTE,
@@ -288,7 +323,12 @@ def ensure(data: Dict[str, Any]) -> None:
         attach(data)
 
 
-def summary(block: Dict[str, Any]) -> str:
-    """The one line the build prints and SKILL.md's closing message quotes: how many actions are open, by group."""
-    parts = ["%d %s" % (g["count"], g["label"].lower()) for g in block["groups"] if g["count"]]
-    return "actions: %d open (%s)" % (block["total"], ", ".join(parts)) if parts else "actions: 0 open"
+def summary(block: Dict[str, Any], done: Iterable[str] = ()) -> str:
+    """The one line the build prints and SKILL.md's closing message quotes: how many actions are open, by group. `done`
+    names the actions a saved answers file closes, which are not open (the guide and the Excel file show them Done)."""
+    closed = set(done)
+    counts = {g["key"]: g["count"] - sum(1 for i in block["items"] if i["group"] == g["key"] and i["id"] in closed)
+              for g in block["groups"]}
+    total = sum(counts.values())
+    parts = ["%d %s" % (counts[g["key"]], g["label"].lower()) for g in block["groups"] if counts[g["key"]]]
+    return "actions: %d open (%s)" % (total, ", ".join(parts)) if parts else "actions: 0 open"

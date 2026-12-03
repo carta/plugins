@@ -277,6 +277,8 @@ fund_detail AS (
         f.fund_name,
         -- The firm's name: `build_form_adv_data.py names` reads it from here, so the SEC lookup has it.
         f.firm_name,
+        -- The firm's id: a saved answers file is matched to the firm by it (`saved_answers.py`), never by the name.
+        f.firm_id,
         -- Per-fund reporting currency. Every amount in this row is denominated in it.
         -- NULL means the fund admin hasn't set a currency in Carta — surface as-is so
         -- the LLM can prompt the user to set it rather than silently labeling it USD.

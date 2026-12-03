@@ -18,6 +18,7 @@ import json
 import sys
 from pathlib import Path
 import actions
+import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from schedule_d_answers import BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY
 
@@ -58,10 +59,12 @@ def main() -> None:
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
 
-    # The guide shows these two texts, held in schedule_d_answers.py, so a data file never carries an older copy.
+    # The guide shows these two texts, held in schedule_d_answers.py, and the saved answers file's format and words,
+    # held in saved_answers.py, so a data file never carries an older copy.
     data["client_responsibility"] = CLIENT_RESPONSIBILITY
     data["before_you_file"] = BEFORE_YOU_FILE
     actions.ensure(data)
+    saved_answers.attach_spec(data)
 
     # Compact JSON; escape </ so </script> in values can't break out of the script block
     data_json = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")

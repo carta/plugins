@@ -116,6 +116,7 @@ import data_checks
 import fund_domicile
 import own_funds
 import prior_filing as prior_read
+import saved_answers
 import schedule_d_answers
 
 QUERIES = (1, 2, 3, 4, 6)
@@ -605,7 +606,7 @@ def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], plan:
 
 def _non_us_nav_pct(demographics: Dict[str, Dict[str, Any]], uuid: Any) -> Optional[float]:
     value = (demographics.get(uuid) or {}).get("pct_non_us_lp_nav")
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return prior_read.to_number(value) if isinstance(value, (int, float)) else None
 
 
 def _read_json(path: str, flag: str) -> Dict[str, Any]:
@@ -895,6 +896,22 @@ def list_gross_method(args: argparse.Namespace) -> int:
     return 0
 
 
+def apply_saved_answers(args: argparse.Namespace, data: Dict[str, Any]) -> None:
+    """Read the file `--answers` names and apply it to `data` (`saved_answers.py` holds the rules). A saved Q11 method
+    stands in for `--gross-method` unless the user confirmed one in this run."""
+    path = os.path.abspath(os.path.expanduser(args.answers))
+    try:
+        saved = saved_answers.load(path)
+        saved_answers.apply(data, saved, os.path.basename(path), q11_flag_given=bool(args.gross_method_confirmed))
+    except saved_answers.SavedAnswersError as exc:
+        raise Unusable(str(exc))
+    method = data["saved_answers"]["q11_method"]
+    if method:
+        # Last year's pick may start this year's method but never confirms it.
+        data["gross_method"] = method
+        data["gross_method_confirmed"] = not data["saved_answers"]["last_year"]
+
+
 def intake(args: argparse.Namespace) -> int:
     """The one confirmation before the build: what was decided for the user, in plain words, from the same functions
     the build uses (the domicile plan, the own-fund findings, the prior filing read), and whether anything needs the
@@ -1051,7 +1068,11 @@ def build(args: argparse.Namespace) -> int:
     data["adviser_type"] = args.adviser_type
     data["gross_method"] = args.gross_method
     data["gross_method_confirmed"] = bool(args.gross_method_confirmed)
+    data["firm_id"] = saved_answers.firm_id_of(funds)
+    data["build"] = saved_answers.build_stamp(data)
     schedule_d_answers.attach(data)
+    if args.answers:
+        apply_saved_answers(args, data)
     data_checks.attach(data)
     if _files_for(args, NOT_PLACED_QUERY):
         data["funds_not_placed"] = _load_all(args, (NOT_PLACED_QUERY,))[NOT_PLACED_QUERY]
@@ -1063,10 +1084,14 @@ def build(args: argparse.Namespace) -> int:
         if comparison is not None:
             prior["comparison"] = comparison
     actions.attach(data)
+    if args.answers:
+        saved_answers.attach_action_ticks(data)
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
-    print(actions.summary(data["actions"]))
+    print(actions.summary(data["actions"], saved_answers.done_action_ids(data)))
+    if args.answers:
+        print("saved answers: %s" % data["saved_answers"]["summary"])
     if fund_domicile.source_counts_text(plan):
         print("domicile: %s; asked about or suggested: %d" % (
             fund_domicile.source_counts_text(plan), sum(1 for d in plan if d["status"] != fund_domicile.SETTLED)))
@@ -1161,6 +1186,8 @@ def _parser() -> argparse.ArgumentParser:
                            % ", ".join(own_funds.OVERRIDE_WORDS))
             p.add_argument("--own-fund-lps", help="the user's answer about LP records that are the firm's own funds: %s"
                            % ", ".join(own_funds.OVERRIDE_WORDS))
+            p.add_argument("--answers", metavar="FILE", help="the saved answers file the guide's Save my answers button wrote in an earlier run; "
+                           "refused with the reason when it is not this firm's or this date's")
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
     return parser
 

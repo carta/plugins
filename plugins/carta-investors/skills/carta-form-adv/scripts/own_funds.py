@@ -46,7 +46,7 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, TYPE_FIELDS
-from prior_filing import format_amount
+from prior_filing import format_amount, to_number
 from sec_adviser_lookup import distinctive_name, normalize_fund
 
 # The share of a position the NAV of the matching LP record may differ by.
@@ -80,10 +80,7 @@ class BadOverride(Exception):
 
 
 def _num(value: Any) -> float:
-    try:
-        return float(value) if value is not None else 0.0
-    except (TypeError, ValueError):
-        return 0.0
+    return to_number(value) or 0.0
 
 
 def _code(value: Any) -> Optional[str]:

@@ -25,6 +25,7 @@ from form_adv_excel_live import (
     list_column, list_index, quote, residency_key, sheet_ref,
 )
 import actions
+import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era
@@ -32,6 +33,7 @@ from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EX
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, Q13_NOTE, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
+from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
@@ -43,6 +45,7 @@ HDR_FILL     = PatternFill("solid", fgColor="F1F5F9")   # pale grey   — column
 SECT_FILL    = PatternFill("solid", fgColor="E2E8F0")   # light grey  — section dividers
 FUND_FILL    = PatternFill("solid", fgColor="1E40AF")   # dark blue   — fund name banner
 WARN_FILL    = PatternFill("solid", fgColor="FEF3C7")   # light amber — warning banner
+SAVED_FILL   = PatternFill("solid", fgColor="DCFCE7")   # light green — an answer you saved in an earlier run
 
 # The spreadsheet convention: blue for a typed-in value, black for a formula.
 CARTA_FONT   = Font(color="0000FF")
@@ -933,6 +936,29 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
     write_private_fund_assets(ws, row + 2, data or {}, 6)
 
 
+# The card key of a Per-Fund Detail field that is written under another name, from the card table.
+CARD_KEY_OF_FIELD = {field: c.key for c in saved_answers.CARD for target, field in c.writes
+                     if target == "f" and field != c.key}
+NOTES_COL = 5
+NOTES_HEADER = saved_answers.NOTES_HEADER
+
+
+def mark_saved(ws, row, col, data, fund, key):
+    """Mark the cell as an answer saved in an earlier run, with Carta's value in the notes column; nothing when the saved
+    answers did not change this key of this fund."""
+    key = CARD_KEY_OF_FIELD.get(key, key)
+    marks = saved_answers.marks(data)
+    if (fund.get("fund_uuid"), key) not in marks or key not in saved_answers.CARD_BY_KEY:
+        return
+    carta_value = marks[(fund["fund_uuid"], key)]
+    shown = saved_answers.show_value(saved_answers.CARD_BY_KEY[key].kind, carta_value, norm_currency(fund.get("reporting_currency")))
+    ws.cell(row=row, column=col).fill = SAVED_FILL
+    note = ws.cell(row=row, column=NOTES_COL)
+    text = f"{saved_answers.earlier_label(data)}; Carta: {shown}"
+    note.value = f"{note.value}; {text}" if note.value else text
+    note.font = ITALIC
+
+
 def write_answers(ws, row, data, fund):
     """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
     Returns the next free row; nothing is written when the data file has none for the fund."""
@@ -940,19 +966,34 @@ def write_answers(ws, row, data, fund):
     rows = (block.get("by_fund") or {}).get(fund.get("fund_uuid"))
     if not rows:
         return row
+    if (fund.get("fund_uuid"), "organized_outside_us") in saved_answers.marks(data):
+        # The user's saved yes or no differs from the record's, so Q2 starts empty, as in the guide.
+        rows = [saved_answers.flipped_q2(fund) if r["id"] == saved_answers.Q2_ROW else r for r in rows]
     sect(ws, row, block.get("title", ""), 5); row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
     ws.cell(row=row, column=1, value=block.get("sub", "")).font = ITALIC; row += 1
     hdr(ws, row, ["Question", "Carta's answer", "Status", "Source", "Notes"]); row += 1
+    uuid = fund.get("fund_uuid")
+    saved = saved_answers.overrides_of(data, uuid)
+    reviewed = saved_answers.reviewed_rows(data)
     for r in rows:
         ws.cell(row=row, column=1, value=f"{r['q']} {r['label']}").font = BOLD
+        if r["id"] in saved:
+            # The user's saved answer stands in the answer cell; Carta's value is in the notes.
+            carta(ws, row, 2, saved[r["id"]]).fill = SAVED_FILL
+            ws.cell(row=row, column=3, value=saved_answers.earlier_label(data))
+            ws.cell(row=row, column=4, value=saved_answers.earlier_label(data))
+            carta_text = saved_answers.marks(data)[(uuid, r["id"])]
+            ws.cell(row=row, column=5, value=f"Carta: {carta_text.strip() or '—'}").font = ITALIC
+            row += 1
+            continue
         if r["status_kind"] == "manual":
             manual(ws, row, 2, r["display"])
         elif r.get("percent") is not None:
             carta_pct(ws, row, 2, r["percent"])
         else:
             carta(ws, row, 2, r["display"])
-        ws.cell(row=row, column=3, value=r["status"])
+        ws.cell(row=row, column=3, value=answers_reviewed_label if (uuid, r["id"]) in reviewed else r["status"])
         ws.cell(row=row, column=4, value=r["source_label"])
         ws.cell(row=row, column=5, value=r["note"]).font = ITALIC
         row += 1
@@ -1081,6 +1122,11 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
     ranges, tally, usable = live_list or (None, None, set())
 
     row = 1
+    saved = (data or {}).get("saved_answers")
+    if isinstance(saved, dict):
+        warn_banner(ws, row, f"{saved_answers.BANNER_TEMPLATE.format(file=saved['file_name'], summary=saved['summary'])} "
+                             f"{saved_answers.EXCEL_MARK_NOTE}", 5)
+        row += 2
     cells = []
     for fund_index, f in enumerate(funds):
         cur = norm_currency(f.get("reporting_currency"))
@@ -1095,21 +1141,22 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
 
         # Identification
         sect(ws, row, "Identification (Schedule D §7.B.(1))", 5); row += 1
-        for label, val, is_carta in [
-            (FIELD_LEGAL_NAME,                                    f.get("fund_name"),                  True),
-            (FIELD_FUND_ID,                                      None,                                 False),
-            ("Fund type classification",                         f.get("fund_type_classification"),    True),
-            ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True),
-            ("Legal structure",                                  f.get("legal_structure"),              True),
-            ("Reporting currency",                               currency_label(cur),                  True),
-            *([] if era else [(DOMICILE_FIELD_LABEL,            domicile_cell(f),                     True)]),
-            ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True),
-            (FIELD_FISCAL_YEAR_END,                               None,                                 False),
-            (FIELD_OPEN_TO_NEW,                                   None,                                 False),
-            (FIELD_EXEMPTION,                                    None,                                 False),
-            (FIELD_FORM_D,                                       None,                                 False),
-            (FIELD_MIN_INVESTMENT,                                None,                                 False),
-            (FIELD_OTHER_ADVISERS,                                None,                                 False),
+        # (label, value, filled from Carta, the card key of the value or None)
+        for label, val, is_carta, card_key in [
+            (FIELD_LEGAL_NAME,                                    f.get("fund_name"),                  True,  None),
+            (FIELD_FUND_ID,                                      None,                                 False, None),
+            ("Fund type classification",                         f.get("fund_type_classification"),    True,  "fund_type_classification"),
+            ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True,  "investment_strategy_code"),
+            ("Legal structure",                                  f.get("legal_structure"),              True,  "legal_structure"),
+            ("Reporting currency",                               currency_label(cur),                  True,  "reporting_currency"),
+            *([] if era else [(DOMICILE_FIELD_LABEL,            domicile_cell(f),                     True,  "organized_outside_us")]),
+            ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True, "formation_date"),
+            (FIELD_FISCAL_YEAR_END,                               None,                                 False, None),
+            (FIELD_OPEN_TO_NEW,                                   None,                                 False, None),
+            (FIELD_EXEMPTION,                                    None,                                 False, None),
+            (FIELD_FORM_D,                                       None,                                 False, None),
+            (FIELD_MIN_INVESTMENT,                                None,                                 False, None),
+            (FIELD_OTHER_ADVISERS,                                None,                                 False, None),
         ]:
             is_date = isinstance(val, datetime)
             kv(ws, row, label, val if is_date else fmt_val(val), is_carta=is_carta)
@@ -1117,11 +1164,13 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                 value_cell = ws.cell(row=row, column=2)
                 value_cell.number_format = DATE_FORMAT
                 value_cell.alignment = Alignment(horizontal="left")
+            if card_key:
+                mark_saved(ws, row, 2, data or {}, f, card_key)
             row += 1
 
         # Balance sheet
         sect(ws, row, "Balance Sheet" if era else "Balance Sheet & Regulatory AUM", 5); row += 1
-        hdr(ws, row, ["Field", "Amount", "", "", ""]); row += 1
+        hdr(ws, row, ["Field", "Amount", "", "", NOTES_HEADER]); row += 1
         headline, other = q11_columns(method)
         figures = q11_figures(f)
         lines = [
@@ -1148,6 +1197,7 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                      tally.fund_all_nav[f.get("fund_name")], f.get(key), fmt)
             else:
                 carta_money(ws, row, 2, f.get(key), cur)
+            mark_saved(ws, row, 2, data or {}, f, key)
             row += 1
         for q11_method, label in ((headline, q11_header(headline, unconfirmed=method_not_confirmed(data))),
                                   (other, q11_header(other, True))):
@@ -1182,6 +1232,7 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                      f.get(key), COUNT_FORMAT)
             else:
                 carta_count(ws, row, 2, f.get(key))
+            mark_saved(ws, row, 2, data or {}, f, key)
             row += 1
         ws.cell(row=row, column=1, value=Q13_NOTE).font = ITALIC; row += 1
         if f.get("q13_note"):
@@ -1204,7 +1255,7 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
 
         # Capital activity — annual
         sect(ws, row, "Capital Activity — Annual", 5); row += 1
-        hdr(ws, row, ["", "Total", "LP", "GP", ""]); row += 1
+        hdr(ws, row, ["", "Total", "LP", "GP", NOTES_HEADER]); row += 1
         for label, tk, lk, gk in [
             ("Subscriptions",  "annual_subscriptions",  "annual_lp_subscriptions",  "annual_gp_subscriptions"),
             ("Distributions",  "annual_distributions",  "annual_lp_distributions",  "annual_gp_distributions"),
@@ -1212,11 +1263,12 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, f.get(tk), cur)
             carta_money(ws, row, 3, f.get(lk), cur)
-            carta_money(ws, row, 4, f.get(gk), cur); row += 1
+            carta_money(ws, row, 4, f.get(gk), cur)
+            mark_saved(ws, row, 3, data or {}, f, lk); mark_saved(ws, row, 4, data or {}, f, gk); row += 1
 
         # Capital activity — ITD
         sect(ws, row, "Capital Activity — Inception-to-Date", 5); row += 1
-        hdr(ws, row, ["", "Total", "LP", "GP", ""]); row += 1
+        hdr(ws, row, ["", "Total", "LP", "GP", NOTES_HEADER]); row += 1
         for label, tk, lk, gk in [
             ("Contributions",     "contributions_since_inception", "lp_contributions_since_inception", "gp_contributions_since_inception"),
             ("Distributions",     "distributions_since_inception", "lp_distributions_since_inception", None),
@@ -1226,6 +1278,8 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             carta_money(ws, row, 2, f.get(tk), cur)
             if lk: carta_money(ws, row, 3, f.get(lk), cur)
             if gk: carta_money(ws, row, 4, f.get(gk), cur)
+            mark_saved(ws, row, 2, data or {}, f, tk)
+            if lk: mark_saved(ws, row, 3, data or {}, f, lk)
             row += 1
 
         row += 2  # spacer between funds
@@ -1623,9 +1677,9 @@ def build_data_checks(wb, checks):
     ws.freeze_panes = "A4"
 
 
-def build_actions(wb, block):
-    """The Actions sheet: `actions.py`'s list as it is, every row Open. The user sets Status in the Status column (the
-    header's filter lists a Status) and types an answer or a note beside it."""
+def build_actions(wb, block, done_ids=()):
+    """The Actions sheet: `actions.py`'s list as it is, every row Open except those the saved answers close (`done_ids`).
+    The user sets Status in the Status column (the header's filter lists a Status) and types an answer or a note beside it."""
     items = block.get("items") or []
     ws = wb.create_sheet(ACTIONS_SHEET)
     ncols = len(ACTIONS_HEADERS)
@@ -1649,7 +1703,8 @@ def build_actions(wb, block):
         if item.get("group") == actions.GROUP_ENTER:
             ws.cell(row=row, column=1).fill = MANUAL_FILL
             ws.cell(row=row, column=1).font = MANUAL_FONT
-        ws.cell(row=row, column=ACTIONS_STATUS_COL, value=item.get("status")).alignment = Alignment(vertical="top")
+        status = actions.STATUS_DONE if item.get("id") in done_ids else item.get("status")
+        ws.cell(row=row, column=ACTIONS_STATUS_COL, value=status).alignment = Alignment(vertical="top")
         validation.add(ws.cell(row=row, column=ACTIONS_STATUS_COL))
         ws.cell(row=row, column=ncols).alignment = Alignment(wrap_text=True, vertical="top")
     ws.freeze_panes = ws.cell(row=first, column=1)
@@ -1806,9 +1861,10 @@ def main():
     reporting_date   = data.get("reporting_date", "")
     era              = is_era(data)
     method           = gross_method(data)
-    funds            = sort_funds_by_amount(data.get("funds", []),
-                                         "total_gross_assets" if era else "regulatory_aum")
-    demos            = data.get("investor_demographics", {})
+    # With saved answers, the funds and investor rows hold the user's values; `saved_answers.marks` says which.
+    saved            = isinstance(data.get("saved_answers"), dict)
+    source_funds, demos = saved_answers.effective(data) if saved else (data.get("funds", []), data.get("investor_demographics", {}))
+    funds            = sort_funds_by_amount(source_funds, "total_gross_assets" if era else "regulatory_aum")
     firm_aggregates  = data.get("firm_aggregates")
     lp_nav_by_currency = data.get("lp_nav_by_currency")
     rollups          = rollup_by_currency(funds)
@@ -1851,7 +1907,7 @@ def main():
         build_own_funds(wb, data["own_funds"])
     if not era:
         build_asset_composition(wb, rollups, checks)
-    build_actions(wb, data["actions"])
+    build_actions(wb, data["actions"], saved_answers.done_action_ids(data))
     wb.move_sheet(ACTIONS_SHEET, offset=2 - len(wb.sheetnames))
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):
