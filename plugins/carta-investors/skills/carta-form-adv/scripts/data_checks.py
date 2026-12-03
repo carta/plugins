@@ -108,6 +108,14 @@ def _pct(part: float, whole: float) -> str:
     return _share_text(share_pct(part, whole))
 
 
+def named(names: List[str], limit: int) -> str:
+    """The first `limit` names, then "and N more"."""
+    return ", ".join(names[:limit]) + (" and %d more" % (len(names) - limit) if len(names) > limit else "")
+
+
+NAME_WITH_STATUS = "{name} ({status})"
+
+
 def _warning(code: str, fund: Optional[Dict[str, Any]], currency: Optional[str], headline: str, detail: str) -> Dict[str, Any]:
     return {"code": code, "fund_uuid": (fund or {}).get("fund_uuid"), "fund_name": (fund or {}).get("fund_name"),
             "currency": currency, "headline": headline, "detail": detail}
@@ -214,11 +222,13 @@ def no_nav_note(funds: List[Dict[str, Any]], era: bool = False) -> Optional[str]
     return "%s %s" % (sentence, NO_NAV_TEXTS["tail"]["era" if era else "registered"]["one" if missing == 1 else "many"])
 
 
-def _no_data_warning(funds: List[Dict[str, Any]], era: bool) -> List[Dict[str, Any]]:
+def _no_data_warning(funds: List[Dict[str, Any]], era: bool, listing: Dict[str, str]) -> List[Dict[str, Any]]:
+    """`listing` says per fund uuid whether a filing read lists the fund (`filing_checks.LISTED`); empty without a filing."""
     empty = funds_without_data(funds)
     if not empty:
         return []
-    names = ", ".join(str(f.get("fund_name") or f.get("fund_uuid")) for f in empty)
+    names = ", ".join(NAME_WITH_STATUS.format(name=f.get("fund_name") or f.get("fund_uuid"), status=listing[str(f.get("fund_uuid"))])
+                      if str(f.get("fund_uuid")) in listing else str(f.get("fund_name") or f.get("fund_uuid")) for f in empty)
     where = "Schedule D 7.B.(1)" if era else "Items 5.D and 5.F"
     detail = (NO_DATA_DETAIL_ONE if len(empty) == 1 else NO_DATA_DETAIL_MANY).format(names=names, where=where, count=len(empty))
     return [_warning("no_data", None, None, no_nav_count_sentence(funds), detail)]
@@ -314,8 +324,7 @@ def _affiliate_warning(data: Dict[str, Any]) -> List[Dict[str, Any]]:
             found.append(name)
     if not found:
         return []
-    shown = ", ".join(found[:AFFILIATE_NAMES_SHOWN]) + (" and %d more" % (len(found) - AFFILIATE_NAMES_SHOWN)
-                                                          if len(found) > AFFILIATE_NAMES_SHOWN else "")
+    shown = named(found, AFFILIATE_NAMES_SHOWN)
     return [_warning("affiliate_lp", None, None, "%d LP record%s named like your firm: %s." % (
         len(found), "" if len(found) == 1 else "s", shown), AFFILIATE_NOTE)]
 
@@ -326,7 +335,8 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
     warnings = []  # type: List[Dict[str, Any]]
     for fund in funds:
         warnings.extend(_fund_warnings(fund, era))
-    warnings.extend(_no_data_warning(funds, era))
+    filing = data.get("filing_checks") or {}
+    warnings.extend(_no_data_warning(funds, era, filing.get("listing") or {}))
     composition = {"threshold": POSITIONS_VS_LEDGER_MIN, "funds": {}, "by_currency": []}  # type: Dict[str, Any]
     if not era:
         rows = _composition_funds(funds, _held_by_fund(data))
@@ -339,6 +349,7 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
             if row["below_threshold"]:
                 warnings.append(_gap_warning(row))
         warnings.extend(_affiliate_warning(data))
+    warnings.extend(filing.get("warnings") or [])  # written by `filing_checks.attach`, which runs first
     return {"title": TITLE, "sub": SUB, "warnings": warnings, "composition": composition,
             # The negative-value rule, for the guide to run on a value typed into a fund card.
             "negative_rule": {"headline": NEGATIVE_VALUE_HEADLINE, "note": NEGATIVE_VALUE_NOTE,

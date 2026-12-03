@@ -63,7 +63,7 @@ assets (and so out of Section 2.B), no LP record is removed, and nothing is aske
 `--prior-filing-read` names the result of `prior_filing.py read` (last year's Form ADV, from the SEC or a client PDF). It
 is stored as `prior_filing.read`, fills the source, CRD, date and type the flags leave out (`sec` is `sec_latest`,
 `client` is `user`), and `prior_filing.comparison` sets last year's Schedule D 7.B.(1) values beside Carta's with a
-status per item. A read whose status is not `ok` is refused. `build --prior-read` names a read of an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`): only its Schedule D Q2 answers are used, for fund domicile.
+status per item. A read whose status is not `ok` is refused. `build --prior-read` names a read of an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`): it supplies fund domicile (Schedule D Q2), the Q10 fund type and the comparison checks.
 A fund the read flagged `suspect` (its values repeat another fund's) gives no Q2 record.
 
 `--gross-method` takes how the firm files each fund's Schedule D §7.B.(1) Q11 gross asset value:
@@ -115,6 +115,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import actions
 import data_checks
+import filing_checks
 import fund_domicile
 import own_funds
 import prior_filing as prior_read
@@ -815,11 +816,13 @@ def prior_filing(args: argparse.Namespace, existing_path: str) -> Optional[Dict[
     return block
 
 
-def _domicile_read(args: argparse.Namespace, prior: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The Form ADV read whose Q2 answers settle fund domicile in the build: `--prior-read` when it holds funds
-    (`prior_read.domicile_funds`: an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`)), else the `--prior-filing-read` kept in `prior`."""
+def _filing_read(args: argparse.Namespace, prior: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The Form ADV read the build takes from a filing. Three things use it: domicile (Schedule D Q2), the Q10 fund type
+    (`apply_fund_types`) and the comparison checks (`filing_checks.py`), so a change to which read this returns changes all three:
+    `--prior-read` when it holds funds (`prior_read.read_funds`: an `ok` read or a filing dated after the reporting date), else the
+    `--prior-filing-read` kept in `prior`."""
     read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
-    return read if prior_read.domicile_funds(read) else (prior or {}).get("read")
+    return read if prior_read.read_funds(read) else (prior or {}).get("read")
 
 
 def _own_fund_inputs(args: argparse.Namespace, era: bool = False) -> Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]:
@@ -859,13 +862,6 @@ def list_own_funds(args: argparse.Namespace) -> int:
     return 0
 
 
-def _filing_label(read: Dict[str, Any]) -> str:
-    """A filing read, in words: "Annual Amendment filed 2025-03-26, from the SEC's public adviser site"."""
-    kind = prior_read.TYPE_LABELS.get(read.get("filing_type"), prior_read.DEFAULT_TYPE_LABEL)
-    when = " filed %s" % read["filing_date"] if read.get("filing_date") else ""
-    return "%s%s, from %s" % (kind, when, prior_read.SOURCE_LABELS.get(read.get("source"), prior_read.DEFAULT_SOURCE_LABEL))
-
-
 def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]], has_prior_filing: bool) -> Dict[str, Any]:
     """Which Q11 method to start with, and whether the user must be told it is an assumption (`ask`).
 
@@ -880,7 +876,7 @@ def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]
     if isinstance(read, dict) and read.get(prior_read.SEASON_FUNDS):
         inferred = prior_read.infer_gross_method(funds, read[prior_read.SEASON_FUNDS])
     if inferred:
-        return {"ask": True, "recommended": inferred, "recommended_from": _filing_label(read)}
+        return {"ask": True, "recommended": inferred, "recommended_from": prior_read.filing_label(read)}
     if not has_prior_filing and not isinstance(read, dict):
         return {"ask": False, "method": DEFAULT_GROSS_METHOD, "reason": "no_prior_filing"}
     return {"ask": True, "recommended": DEFAULT_GROSS_METHOD, "recommended_from": None}
@@ -1030,8 +1026,8 @@ def _prior_line(args: argparse.Namespace) -> Tuple[str, bool]:
     if read is not None and read.get("status") == prior_read.READ_OK:
         if reason:
             return ("Last year's filing: read (%s), but %s, so it %s. %s"
-                    % (_filing_label(read), reason, prior_read.OTA_CAVEAT, _SHARE_ANNUAL % "use it instead")), True
-        line = "Last year's filing: read (%s), so the guide shows it beside Carta's values" % _filing_label(read)
+                    % (prior_read.filing_label(read), reason, prior_read.OTA_CAVEAT, _SHARE_ANNUAL % "use it instead")), True
+        line = "Last year's filing: read (%s), so the guide shows it beside Carta's values" % prior_read.filing_label(read)
         if read.get("filing_use") == "other_than_annual":  # a filer's own interim amendment: read, nothing to offer
             line += "; it %s" % prior_read.OTA_CAVEAT
         return line + ".", False
@@ -1053,7 +1049,7 @@ def build(args: argparse.Namespace) -> int:
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)
     form_d = _read_json(args.form_d_read, "--form-d-read") if args.form_d_read else None
-    filing_read = _domicile_read(args, prior)
+    filing_read = _filing_read(args, prior)
     plan = _domicile_inputs(args, funds, filing_read, form_d)
     apply_domicile(funds, args.outside_us, plan, era=era)
     apply_fund_types(funds, filing_read)
@@ -1100,6 +1096,7 @@ def build(args: argparse.Namespace) -> int:
     schedule_d_answers.attach(data)
     if args.answers:
         apply_saved_answers(args, data)
+    filing_checks.attach(data, filing_read)
     data_checks.attach(data)
     if _files_for(args, NOT_PLACED_QUERY):
         data["funds_not_placed"] = _load_all(args, (NOT_PLACED_QUERY,))[NOT_PLACED_QUERY]
@@ -1117,6 +1114,8 @@ def build(args: argparse.Namespace) -> int:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
     print(actions.summary(data["actions"], saved_answers.done_action_ids(data)))
+    if data.get("filing_checks"):
+        print(filing_checks.summary(data["filing_checks"]))
     if args.answers:
         print("saved answers: %s" % data["saved_answers"]["summary"])
     if fund_domicile.source_counts_text(plan):
@@ -1229,7 +1228,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-date", help="date of last year's Form ADV filing, YYYY-MM-DD")
             p.add_argument("--prior-filing-type", choices=PRIOR_FILING_TYPES, help="cover type of that filing")
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
-            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read (an ok read, or a filing dated after the reporting date): its Q2 answers settle fund domicile; nothing else is taken from it")
+            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read (an ok read, or a filing dated after the reporting date): it supplies fund domicile (Q2), the Q10 fund type and the comparison checks")
             p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search, which settles the funds no other record did")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)

@@ -33,6 +33,7 @@ import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from data_checks import funds_without_data, is_era
+import filing_checks
 import own_funds
 import prior_filing
 import required_fields
@@ -80,7 +81,7 @@ DOMICILE_FIRM_TEXT = ("{count} of {total} funds have a suggested domicile, not a
                       "may be counted as a US fund. Confirm each one under Schedule D Q2.")
 Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
                    "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
-Q11_METHOD_ITEM = "Schedule D 7.B.(1) Q11"
+Q11_METHOD_ITEM = prior_filing.Q11_ITEM
 CONFIRM_ROLE_TEXT = "Confirm this fund's own-fund role, {role} ({basis}), against the fund documents."
 CONFIRM_RECORDS_TEXT = ("Confirm {count} LP record{s} left out of the counts as your own funds ({basis}) against the "
                         "fund documents.")
@@ -320,6 +321,8 @@ def _checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     block = data.get("checks")
     out = []  # type: List[Dict[str, Any]]
     for n, w in enumerate((block.get("warnings") if isinstance(block, dict) else None) or []):
+        if w.get("code") in filing_checks.CODES:  # these are Verify rows (`_filing_checks`), the same sentence
+            continue
         fund = funds.get(w.get("fund_uuid"))
         text = w.get("detail") if w.get("code") in CHECK_USES_DETAIL else "%s %s" % (w.get("headline"), w.get("detail"))
         out.append(_row("check|%s|%s|%d" % (w.get("fund_uuid") or "firm", w.get("code"), n), GROUP_CHECK,
@@ -406,6 +409,20 @@ def _prior(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+def _filing_checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """One Verify row per finding of `filing_checks`: the sentence the Data checks show. A fund's finding is the fund's own row,
+    a firm-level finding names its funds in the sentence."""
+    funds = _fund_lookup(data)
+    out = []  # type: List[Dict[str, Any]]
+    for n, f in enumerate((data.get("filing_checks") or {}).get("findings") or []):
+        fund = funds.get(f.get("fund_uuid"))
+        out.append(_row("verify|%s|%s|%d" % (f.get("fund_uuid") or "firm", f["code"], n), GROUP_VERIFY, fund, f["item"],
+                        f["text"], _fund_where(fund) if fund else WHERE[TAB_FIRM],
+                        _target(TAB_FUNDS if fund else TAB_FIRM, f.get("fund_uuid") if fund else None),
+                        requirement=required_fields.of("filing_check")))
+    return out
+
+
 def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     """One Choose row per saved answer whose Carta value changed, and one Confirm row per fund (or the firm) that carries
     answers from last year's file. A row names a fund and an item, never an investor."""
@@ -436,7 +453,7 @@ def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
 def build(data: Dict[str, Any]) -> Dict[str, Any]:
     got = _enter_and_verify(data)
     saved = _saved(data)
-    items = (got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _checks(data) + _confirms(data) + _left_out(data)
+    items = (got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _filing_checks(data) + _checks(data) + _confirms(data) + _left_out(data)
              + _prior(data))
     counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
     return {"title": TITLE, "status_open": STATUS_OPEN, "status_done": STATUS_DONE,

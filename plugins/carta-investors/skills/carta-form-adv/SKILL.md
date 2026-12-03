@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.93.1</carta-plugin>
+<carta-plugin>carta-investors:7.93.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -343,7 +343,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 **The client-responsibility line.** End the message with the `client_responsibility:` line `generate_form_adv_artifact.py` printed (after the HTML path), **word for word, including its `[DRAFT - Legal review pending]` marker**. Do not write your own disclaimer, shorten it or reword it: the text is held in `schedule_d_answers.py` and Legal edits it there. The guide and the Excel file already show the same text, and the guide opens with a "Before you file" box. Say the line again whenever the user says they are about to file. Never say a file is correct, complete or ready to file.
 
-When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
+When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, a fund with no data, or a difference from the SEC filing the build read. When the build printed a `filing checks:` line, say it in one sentence (how many funds were compared and how many findings); the guide's "Filing comparison" block and the Excel Firm Overview hold the lists. Do not list them all in chat.
 
 **Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them. When the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
 

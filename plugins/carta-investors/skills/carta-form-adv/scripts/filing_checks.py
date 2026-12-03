@@ -1,0 +1,351 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
+"""Checks that set what a Form ADV filing says beside Carta's figures, written once for the guide, the Excel file and the build.
+
+`attach` writes `filing_checks` into the data file whenever the build was given a filing read (`prior_filing.read_funds`:
+last year's annual amendment, an other-than-annual amendment, or a filing dated after the reporting date). The values of
+the last two are the latest filing's, not last year's, and the source line says so.
+
+Only the funds Carta knows about are compared. `pair_funds` matches each filing fund to a Carta fund in two passes (`prior_filing.match_prior_funds`, the ID first in each):
+the same normalised name, then the loose rule (a vehicle word may differ) among the funds the first pass left unclaimed. Every
+fund then falls in one bucket:
+
+* compared: in Carta with data and matched to one filing fund;
+* in Carta with no value: Carta shows no NAV, or gross assets missing or zero (`has_no_value`); never summed into a match;
+* in the filing, not in Carta: listed once and left out of every total, percentage and gap;
+* cannot compare: the read flagged the filing fund `suspect` (its answers repeat another fund's);
+* no single filing fund matches a Carta fund that has data (none, or more than one).
+
+The findings (`findings`) are written as Data check warnings (`warnings`, which `data_checks.build` appends) and as Verify
+rows of the Actions list (`actions.py`); both carry the same sentence. The Q11 findings are always one firm-level line (names
+stop after `NAMES_MAX`); a Q13 or Q14 finding that would repeat for more than `FIRM_LEVEL_MIN` funds is one firm-level
+finding naming them. The firm-level Item 5 and Item 7.B.(1) figures the filing
+states sit beside Carta's in `table` (Firm Overview of both files). A filing amount is in US dollars (Form ADV asks for it
+so), a Carta amount in its fund's own currency, and nothing is added across currencies.
+"""
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+import prior_filing as pf
+import data_checks as dc
+from data_checks import NAME_WITH_STATUS, _share_text, _warning, is_era, named
+from sec_adviser_lookup import normalize_fund
+
+TITLE = "Filing comparison"
+FUND_GAP_PCT = 10        # a fund's gross assets differ from the filing's by more than this share
+FIRM_GAP_PCT = 20        # the firm total differs by more than this share
+NAMES_MAX = 8            # more funds than this are counted, not named
+FIRM_LEVEL_MIN = 5       # more funds than this make one firm-level finding
+Q13_CHANGE = 3           # a removal that moves Q13 by more than this many owners
+Q14_GAP_POINTS = 10
+
+NO_VALUE = "filing_no_value"
+FIRM_GAP = "filing_firm_gap"
+FUND_GAP = "filing_fund_gap"
+OWN_FUNDS = "filing_own_funds"
+Q14 = "filing_q14"
+ITEM5 = "filing_item5"
+CODES = (NO_VALUE, FIRM_GAP, FUND_GAP, OWN_FUNDS, Q14, ITEM5)
+
+LISTED, NOT_LISTED = "listed in the filing", "not listed in the filing"
+BASIS_ID = "same private fund ID"
+BASIS_NAME = "same name"
+BASIS_LOOSE = "same name apart from legal form or numeral"
+BASIS_VEHICLE = "same name plus a vehicle word"
+
+SOURCE_LAST_YEAR = "Source: {label}."
+SOURCE_LATEST = "Source: {label}; these are the latest filing's values."
+METHOD_WORDS = {pf.GROSS_PLUS_UNCALLED: "gross assets plus uncalled commitments", pf.GROSS_ONLY: "gross assets only"}
+BASIS_NOTE = "Carta's figure is {method}; the filing's basis may differ when uncalled commitments are non-zero."
+
+NO_VALUE_TEXT = ("Carta's gross assets for {count} fund{s} are zero or have no NAV, but the latest filing lists {amounts} for "
+                 "{them}; the firm total here is probably understated.{names}")
+FIRM_GAP_TEXT = ("Carta's Q11 total for the funds it knows, {carta}, is {share} below the latest filing's {filing} for the same "
+                 "funds.")
+FUND_GAP_TEXT = ("For {count} fund{s} with data, Carta's gross assets differ from the latest filing's by more than {pct}%: {names}.")
+OWN_FUNDS_TEXT = ("Taking out {count} {basis} LP record{s} moves Q13 from {before} to {after}; the latest filing says "
+                  "{filing}.")
+OWN_FUNDS_FIRM_TEXT = ("Taking out name- or amount-matched LP records moves Q13 away from the latest filing for {count} funds: "
+                       "{names}.")
+Q14_TEXT = "Q14: Carta {carta}, latest filing {filing}."
+Q14_FIRM_TEXT = "Q14 differs from the latest filing by more than {points} points for {count} funds: {names}."
+ITEM5_TEXT = ("Item 5 differs from the latest filing by more than {pct}% for {rows}.")
+ITEM5_NOTE_NOT_SERVED = "the filing's firm total includes funds Carta does not serve"
+ITEM5_NOTE_CURRENCY = "the filing is in US dollars and Carta's funds report in more than US dollars"
+ITEM5_NOTE_SUSPECT = "the filing's Item 5 figures could not be read consistently"
+
+LIST_NO_VALUE = "In Carta with no NAV or zero gross assets ({count}): {names}."
+LIST_NOT_IN_CARTA = "In the filing, not in Carta ({count}): {names}. They are left out of every total, percentage and gap."
+LIST_CANNOT = "Cannot compare ({count}): {names}. The filing repeats another fund's answers for them."
+LIST_UNPAIRED = "In Carta with data, with no single matching fund in the filing ({count}): {names}."
+LIST_LOOSE = "Matched by a looser name ({count}): {names}."
+TABLE_HEAD = ["Item", "Carta", "Latest filing", "Note"]
+ITEM_LABELS = {"raum": "Item 5.F.(2)(c) Regulatory AUM", "accounts": "Item 5.F.(2)(c) Number of accounts",
+               "non_us_raum": "Item 5.F.(3) Regulatory AUM, non-US clients", "funds": "Item 7.B.(1) Private funds"}
+SUB = "{label}. Only the funds Carta knows about are compared."
+# The Actions rows of a finding
+VERIFY_ITEMS = {NO_VALUE: pf.Q11_ITEM, FIRM_GAP: pf.Q11_ITEM, FUND_GAP: pf.Q11_ITEM,
+                OWN_FUNDS: "Item 5.D, Q13", Q14: "Schedule D 7.B.(1) Q14", ITEM5: "Item 5.F"}
+
+
+def named_funds(names: List[str]) -> str:
+    return named(names, NAMES_MAX)
+
+
+def _plural(count: int) -> str:
+    return "" if count == 1 else "s"
+
+
+def has_no_value(fund: Dict[str, Any]) -> bool:
+    """Carta shows no NAV for the fund or its gross assets are missing or zero."""
+    gross = pf.to_number(fund.get("total_gross_assets"))
+    return fund.get("net_asset_value") in (None, "") or gross is None or gross == 0
+
+
+def _spelled(name: str) -> str:
+    """The name's words as written, with no legal form or numeral rewritten."""
+    return " ".join(re.findall(r"[a-z0-9]+", name.lower()))
+
+
+def match_basis(carta_name: str, filing_name: str, how: Optional[str]) -> str:
+    """How a fund was paired, in words."""
+    if how == pf.MATCH_ID:
+        return BASIS_ID
+    if _spelled(carta_name) == _spelled(filing_name):
+        return BASIS_NAME
+    if normalize_fund(carta_name) == normalize_fund(filing_name):
+        return BASIS_LOOSE
+    return BASIS_VEHICLE
+
+
+def pair_funds(carta_funds: List[Dict[str, Any]], filing_funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Per Carta fund, in order: {"fund", "filing" (the filing fund or None), "basis"}. A filing fund pairs with at most one
+    Carta fund and the reverse. The first pass pairs equal normalised names (so "X Fund I LP" and "X Fund I Feeder LP" each pair
+    with their own); the second pairs the loose rule among the funds that pass left unclaimed. An ambiguous pair stays unpaired."""
+    matches = list(pf.match_prior_funds(carta_funds, filing_funds, same_name=lambda a, b: a == b))
+    claimed = {index for index, _ in matches if index is not None}
+    open_carta = [n for n, (index, _) in enumerate(matches) if index is None]
+    open_filing = [i for i in range(len(filing_funds)) if i not in claimed]
+    loose = pf.match_prior_funds([carta_funds[n] for n in open_carta], [filing_funds[i] for i in open_filing])
+    for n, (index, how) in zip(open_carta, loose):
+        if index is not None:
+            matches[n] = (open_filing[index], how)
+    out = []  # type: List[Dict[str, Any]]
+    for fund, (index, how) in zip(carta_funds, matches):
+        filing = filing_funds[index] if index is not None else None
+        out.append({"fund": fund, "filing": filing,
+                    "basis": match_basis(str(fund.get("fund_name") or ""), str(filing.get("name") or ""), how) if filing else None})
+    return out
+
+
+def _finding(code: str, fund: Optional[Dict[str, Any]], text: str, detail: str) -> Dict[str, Any]:
+    return {"code": code, "fund_uuid": (fund or {}).get("fund_uuid"), "fund_name": (fund or {}).get("fund_name"),
+            "item": VERIFY_ITEMS[code], "text": text, "detail": detail}
+
+
+def _carta_q11(fund: Dict[str, Any], method: str) -> float:
+    return pf.q11_figures(fund)[method] or 0.0
+
+
+def _currency_totals(amounts: List[Tuple[Optional[str], float]]) -> str:
+    totals = {}  # type: Dict[Optional[str], float]
+    for code, amount in amounts:
+        totals[code] = totals.get(code, 0.0) + amount
+    return "; ".join(pf.format_amount(c, totals[c]) for c in sorted(totals, key=pf.currency_sort_key))
+
+
+def _gap_share(carta: float, filing: float) -> Optional[float]:
+    """How far Carta is from the filing, in percent of the filing; None when the filing's figure is zero or less."""
+    return abs(carta - filing) * 100.0 / filing if filing > 0 else None
+
+
+def _differs(carta: float, filing: float, pct: float) -> bool:
+    """Carta is more than `pct` percent of the filing's figure away from it; against a filing figure of zero, any Carta amount differs."""
+    share = _gap_share(carta, filing)
+    return share > pct if share is not None else carta > 0
+
+
+def _q11_findings(pairs: List[Dict[str, Any]], method: str, detail: str, funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The Q11 findings. Funds with no value in Carta are one finding, which stands in for the firm-total gap (the total is
+    understated because of them); the gap of each fund with data is always checked."""
+    usable = [p for p in pairs if p["filing"] and not p["filing"].get(pf.SUSPECT) and pf.to_number(p["filing"].get("q11")) is not None]
+    note = BASIS_NOTE.format(method=METHOD_WORDS[method]) if pf.has_unfunded_commitments(funds) else ""
+    detail = (detail + " " + note).strip()
+    empty = [p for p in usable if has_no_value(p["fund"]) and p["filing"]["q11"] > 0]
+    out = []  # type: List[Dict[str, Any]]
+    if empty:
+        names = [str(p["fund"].get("fund_name")) for p in empty]
+        text = NO_VALUE_TEXT.format(
+            count=len(empty), s=_plural(len(empty)), them="it" if len(empty) == 1 else "them",
+            amounts=_currency_totals([(pf.FILING_CURRENCY, p["filing"]["q11"]) for p in empty]),
+            names=" Funds: %s." % ", ".join(names) if len(names) <= NAMES_MAX else "")
+        out.append(_finding(NO_VALUE, None, text, detail))
+    else:
+        carta_total = sum(_carta_q11(p["fund"], method) for p in usable)
+        filing_total = sum(p["filing"]["q11"] for p in usable)
+        share = _gap_share(carta_total, filing_total) if usable and all(pf.in_filing_currency(p["fund"]) for p in usable) else None
+        if share is not None and share > FIRM_GAP_PCT and carta_total < filing_total:
+            out.append(_finding(FIRM_GAP, None, FIRM_GAP_TEXT.format(
+                carta=pf.format_amount(pf.FILING_CURRENCY, carta_total), filing=pf.format_amount(pf.FILING_CURRENCY, filing_total),
+                share=_share_text(share)), detail))
+    off = [str(p["fund"].get("fund_name")) for p in usable
+           if not has_no_value(p["fund"]) and pf.in_filing_currency(p["fund"])
+           and _differs(_carta_q11(p["fund"], method), p["filing"]["q11"], FUND_GAP_PCT)]
+    if off:
+        out.append(_finding(FUND_GAP, None, FUND_GAP_TEXT.format(count=len(off), s=_plural(len(off)), pct=FUND_GAP_PCT,
+                                                                 names=named_funds(off)), detail))
+    return out
+
+
+def _own_fund_findings(data: Dict[str, Any], pairs: List[Dict[str, Any]], method: str, detail: str) -> List[Dict[str, Any]]:
+    block = data.get("own_funds")
+    if not isinstance(block, dict):
+        return []
+    demos = data.get("investor_demographics") or {}
+    records = {}  # type: Dict[Any, List[Dict[str, Any]]]
+    for r in block.get("lp_records") or []:
+        if not r.get("confirmed", True):
+            records.setdefault(r.get("fund_uuid"), []).append(r)
+    rows = []  # type: List[Dict[str, Any]]
+    for p in pairs:
+        fund, filing = p["fund"], p["filing"]
+        removed = records.get(fund.get("fund_uuid"))
+        if not removed or not filing or filing.get(pf.SUSPECT):
+            continue
+        said = pf.to_number(filing.get("q13"))
+        after = pf.carta_values(fund, demos.get(fund.get("fund_uuid")) or {}, method)["q13"]
+        if said is None or after is None:
+            continue
+        n = len(removed)
+        before = after + n
+        if abs(said - before) < abs(said - after) or (n > Q13_CHANGE and said != after):
+            matches = {r.get("match") or "name" for r in removed}
+            basis = "name-matched" if matches == {"name"} else "amount-matched" if matches == {"amount"} else "name- or amount-matched"
+            rows.append({"fund": fund, "count": n, "basis": basis, "before": before, "after": after, "filing": said})
+    def num(value: float) -> str:
+        return "%d" % round(value)
+    if len(rows) > FIRM_LEVEL_MIN:
+        names = ["%s (Carta %s, without the removal %s, filing %s)" % (r["fund"].get("fund_name"), num(r["after"]), num(r["before"]),
+                                                                   num(r["filing"])) for r in rows]
+        return [_finding(OWN_FUNDS, None, OWN_FUNDS_FIRM_TEXT.format(count=len(rows), names=named_funds(names)), detail)]
+    return [_finding(OWN_FUNDS, r["fund"], OWN_FUNDS_TEXT.format(
+        count=r["count"], basis=r["basis"], s=_plural(r["count"]), before=num(r["before"]), after=num(r["after"]),
+        filing=num(r["filing"])), detail) for r in rows]
+
+
+def _q14_findings(data: Dict[str, Any], pairs: List[Dict[str, Any]], detail: str) -> List[Dict[str, Any]]:
+    demos = data.get("investor_demographics") or {}
+    rows = []  # type: List[Tuple[Dict[str, Any], float, float]]
+    for p in pairs:
+        fund, filing = p["fund"], p["filing"]
+        if not filing or filing.get(pf.SUSPECT):
+            continue
+        said = pf.to_number(filing.get("q14"))
+        figure = pf.q14_figure(fund, demos.get(fund.get("fund_uuid")) or {})
+        if said is None or figure["state"] != pf.Q14_OK or figure["value"] is None:
+            continue
+        if abs(figure["value"] - said) > Q14_GAP_POINTS:
+            rows.append((fund, figure["value"], said))
+    if len(rows) > FIRM_LEVEL_MIN:
+        names = ["%s (Carta %s, latest filing %s)" % (f.get("fund_name"), _share_text(c), _share_text(s)) for f, c, s in rows]
+        return [_finding(Q14, None, Q14_FIRM_TEXT.format(points=Q14_GAP_POINTS, count=len(rows), names=named_funds(names)), detail)]
+    return [_finding(Q14, f, Q14_TEXT.format(carta=_share_text(c), filing=_share_text(s)), detail) for f, c, s in rows]
+
+
+def _carta_by_currency(funds: List[Dict[str, Any]], amount) -> str:
+    return _currency_totals([(pf.norm_currency(f.get("reporting_currency")), amount(f)) for f in funds])
+
+
+def _firm_table(data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[str], detail: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+    """(the Firm Overview table, the findings) for the filing's firm-level Item 5 and 7.B.(1) figures; no table for an
+    exempt reporting adviser (no Item 5) or a filing whose figures were not read."""
+    firm = read.get("firm")
+    if is_era(data) or not isinstance(firm, dict) or all(firm.get(k) is None for k in pf.FIRM_KEYS):
+        return None, []
+    funds = data.get("funds") or []
+    suspect = bool(firm.get(pf.SUSPECT))
+    values = {k: None if suspect and k != "private_fund_count" else firm.get(k) for k in pf.FIRM_KEYS}
+    in_usd = all(pf.in_filing_currency(f) for f in funds)
+    outside = [f for f in funds if f.get("organized_outside_us") is True]
+    domicile_known = all(isinstance(f.get("organized_outside_us"), bool) for f in funds)
+    carta = {"raum": _carta_by_currency(funds, pf.counted_raum), "accounts": str(len(funds)),
+             "non_us_raum": _carta_by_currency(funds, lambda f: pf.counted_raum(f) if f in outside else 0.0) if domicile_known else "—",
+             "funds": str(len(funds))}
+    comparable = in_usd and not not_in_carta and not suspect
+    sums = {"raum": sum(pf.counted_raum(f) for f in funds), "non_us_raum": sum(pf.counted_raum(f) for f in outside)}
+    rows, off = [], []  # type: List[List[str]], List[str]
+    for key, filing_key in (("raum", "raum"), ("accounts", "raum_accounts"), ("non_us_raum", "non_us_raum"), ("funds", "private_fund_count")):
+        said = values[filing_key]
+        text = "could not be read from the filing" if said is None else (
+            pf.format_amount(pf.FILING_CURRENCY, said) if key in sums else "%d" % round(said))
+        note = ""
+        if suspect and key != "funds" and firm.get(filing_key) is not None:
+            note = ITEM5_NOTE_SUSPECT
+        elif not_in_carta and said is not None:
+            note = ITEM5_NOTE_NOT_SERVED
+        elif key in sums and said is not None and not in_usd:
+            note = ITEM5_NOTE_CURRENCY
+        elif key in sums and said is not None and comparable and (domicile_known or key == "raum") and _differs(sums[key], said, FIRM_GAP_PCT):
+            note = "Carta differs by more than %d%%" % FIRM_GAP_PCT
+            off.append(ITEM_LABELS[key])
+        rows.append([ITEM_LABELS[key], carta[key], text, note])
+    findings = [_finding(ITEM5, None, ITEM5_TEXT.format(pct=FIRM_GAP_PCT, rows=", ".join(off)), detail)] if off else []
+    return {"head": list(TABLE_HEAD), "rows": rows}, findings
+
+
+def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The `filing_checks` block for the data file's funds against a filing read, or None when there is no filing to compare."""
+    filing_funds = pf.read_funds(read)
+    funds = data.get("funds") or []
+    if not filing_funds or not funds:
+        return None
+    method = pf.gross_method(data)
+    label = pf.filing_label(read)
+    detail = (SOURCE_LAST_YEAR if read.get("filing_use") == "last_year" else SOURCE_LATEST).format(label=label)
+    pairs = pair_funds(funds, filing_funds)
+    paired = {id(p["filing"]) for p in pairs if p["filing"]}
+    not_in_carta = [str(f.get("name")) for f in filing_funds if id(f) not in paired]
+    no_value = [p for p in pairs if has_no_value(p["fund"]) and not (p["filing"] or {}).get(pf.SUSPECT)]
+    cannot = [p for p in pairs if (p["filing"] or {}).get(pf.SUSPECT)]
+    unpaired = [p for p in pairs if not p["filing"] and not has_no_value(p["fund"])]
+    findings = (_q11_findings(pairs, method, detail, funds) + _own_fund_findings(data, pairs, method, detail)
+                + _q14_findings(data, pairs, detail))
+    table, firm_findings = _firm_table(data, read, not_in_carta, detail)
+    findings += firm_findings
+    listing = {str(p["fund"].get("fund_uuid")): LISTED if p["filing"] else NOT_LISTED for p in pairs}
+    lists = []  # type: List[str]
+    for template, names in ((LIST_NO_VALUE, [NAME_WITH_STATUS.format(name=p["fund"].get("fund_name"), status=listing[str(p["fund"].get("fund_uuid"))])
+                                             for p in no_value]),
+                            (LIST_NOT_IN_CARTA, not_in_carta),
+                            (LIST_CANNOT, [str(p["fund"].get("fund_name")) for p in cannot]),
+                            (LIST_UNPAIRED, [str(p["fund"].get("fund_name")) for p in unpaired]),
+                            (LIST_LOOSE, ["%s = %s (%s)" % (p["fund"].get("fund_name"), p["filing"].get("name"), p["basis"])
+                                          for p in pairs if p["filing"] and p["basis"] not in (BASIS_NAME, BASIS_ID)])):
+        if names:
+            lists.append(template.format(count=len(names), names=named_funds(names)))
+    return {
+        "title": TITLE, "sub": SUB.format(label=label), "filing_use": read.get("filing_use"),
+        "buckets": {"compared": sum(1 for p in pairs if p["filing"] and not has_no_value(p["fund"]) and not p["filing"].get(pf.SUSPECT)),
+                    "no_value": len(no_value), "not_in_carta": len(not_in_carta), "cannot_compare": len(cannot),
+                    "unpaired": len(unpaired)},
+        "listing": listing,
+        "findings": findings,
+        "warnings": [_warning(f["code"], f, None, f["text"], f["detail"]) for f in findings],
+        "lists": lists, "table": table,
+    }
+
+
+def attach(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> None:
+    """Write `filing_checks` into the data file. Run it before `data_checks.attach`, which appends its warnings."""
+    block = build(data, read)
+    if block is not None:
+        data["filing_checks"] = block
+
+
+def summary(block: Dict[str, Any]) -> str:
+    """The build's one line: how the funds sorted and how many findings were raised."""
+    b = block["buckets"]
+    return ("filing checks: %d compared, %d in Carta with no value, %d in the filing not in Carta, %d cannot compare, %d finding%s"
+            % (b["compared"], b["no_value"], b["not_in_carta"], b["cannot_compare"], len(block["findings"]), _plural(len(block["findings"]))))

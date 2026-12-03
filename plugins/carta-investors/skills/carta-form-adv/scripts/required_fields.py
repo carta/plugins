@@ -54,6 +54,8 @@ REQUIREMENTS.update({
     # A data check's marker follows what its warning asks. These two ask the filer to confirm something that changes the filing
     # (a fund's place in it, whether an LP record is a related person); every other warning is a figure that may be wrong.
     "check": IF_DATA_WRONG,
+    # A difference from the SEC filing is a reason to look, and to correct Carta's data only when Carta's figure is the wrong one.
+    "filing_check": IF_DATA_WRONG,
     "check|no_data": REQUIRED,
     "check|affiliate_lp": REQUIRED,
     "confirm": REQUIRED,

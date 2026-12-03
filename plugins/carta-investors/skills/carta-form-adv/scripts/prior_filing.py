@@ -76,8 +76,11 @@ GROSS_ONLY = "gross_only"
 # Both files add this to the Q11 header while the method is still the skill's default (`gross_method_confirmed` is
 # not true in the data file) and some fund's two methods differ.
 METHOD_NOT_CONFIRMED = "default method, verify"
-# A filing for this season's reporting date is no comparison for last year's values, but its Q11 shows the method.
+# A filing for this season's reporting date is no comparison for last year's values; `read_funds` hands its funds to the Q11 method
+# check, domicile and the filing comparison (`filing_checks.py`).
 SEASON_FUNDS = "season_funds"
+Q11_ITEM = "Schedule D 7.B.(1) Q11"
+FILING_CURRENCY = "USD"  # Form ADV Schedule D Q11 is asked in US dollars
 
 MATCH_ID = "fund_id"
 MATCH_NAME = "name"
@@ -190,6 +193,16 @@ def norm_currency(code: Any) -> Optional[str]:
     if isinstance(code, str) and re.fullmatch(r"[A-Za-z]{3}", code.strip()):
         return code.strip().upper()
     return None
+
+
+def counted_raum(fund: Dict[str, Any]) -> float:
+    """A fund's regulatory AUM after the part held through other funds of the firm left it."""
+    return (fund.get("regulatory_aum") or 0) - (fund.get("raum_excluded") or 0)
+
+
+def in_filing_currency(fund: Dict[str, Any]) -> bool:
+    """The fund reports in the currency Form ADV asks Q11 in, so its figures compare with the filing's."""
+    return norm_currency(fund.get("reporting_currency")) == FILING_CURRENCY
 
 
 def format_amount(code: Optional[str], amount: float) -> str:
@@ -371,6 +384,40 @@ def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
     return kept
 
 
+# Item 5.F.(2)(c) (regulatory AUM, with its account count), Item 5.F.(3) (the part attributable to non-US clients) and the
+# private fund count Item 7.B.(1) states. Each is the whole next number after its label, else None.
+FIRM_KEYS = ("raum", "raum_accounts", "non_us_raum", "private_fund_count")
+_F2_START = re.compile(r"\(2\)[^\n]*[Rr]egulatory\s+[Aa]ssets\s+[Uu]nder\s+[Mm]anagement")
+_F3_START = re.compile(r"\(3\)\s+What\s+is\s+the\s+approximate\s+amount\s+of\s+your\s+total\s+regulatory\s+assets\s+under\s+management"
+                       r"[^?]*non-United\s+States\s+persons\s*\?\s*\$?\s*" + _NUMBER, re.I)
+_F2_TOTAL = re.compile(r"Total:?\s*(?:\([a-z]\)\s*)?\$?\s*" + r"(\d[\d,]*)\s+(?:\([a-z]\)\s*)?(\d[\d,]*)(?!\S)")
+_FUND_COUNT = re.compile(r"[Nn]umber\s+of\s+private\s+funds[^:\n]*:\s*" + _NUMBER)
+
+
+def parse_firm_items(page_texts: List[str]) -> Dict[str, Any]:
+    """The filing's firm-level Item 5 and Item 7.B.(1) figures, from the cover and Items section (not Schedule D): `raum`
+    and `raum_accounts` (5.F.(2)(c) Total), `non_us_raum` (5.F.(3)) and `private_fund_count`. A figure the text does not
+    hold is None, never a guess. `suspect` is true when 5.F.(3) is more than 5.F.(2)(c): the two cannot both be read
+    right, so neither is used."""
+    text = "\n".join(_strip_page_header(p) for p in page_texts)
+    out = {k: None for k in FIRM_KEYS}  # type: Dict[str, Any]
+    start = _F2_START.search(text)
+    if start:
+        window = text[start.end():start.end() + 1500]
+        end = re.search(r"\(3\)\s+What", window)
+        totals = _F2_TOTAL.findall(window[:end.start()] if end else window)
+        if totals:
+            out["raum"], out["raum_accounts"] = _number(totals[-1][0]), _number(totals[-1][1])
+    f3 = _F3_START.search(text)
+    if f3:
+        out["non_us_raum"] = _number(f3.group(1))
+    count = _FUND_COUNT.search(text)
+    if count:
+        out["private_fund_count"] = _number(count.group(1))
+    out[SUSPECT] = out["raum"] is not None and out["non_us_raum"] is not None and out["non_us_raum"] > out["raum"]
+    return out
+
+
 def form_field_summary(reader: Any) -> Dict[str, Any]:
     """Whether the PDF carries form fields (where a filled Yes/No box is kept), and how many."""
     try:
@@ -459,33 +506,45 @@ def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_d
         out["status"] = READ_NOT_LAST_YEAR
         out["notes"].append(reason)
         if use == "current_season":
-            # Only for `infer_gross_method` and `domicile_funds`; never compared as last year's.
+            # Never last year's values; see SEASON_FUNDS for who reads them.
             out[SEASON_FUNDS] = parse_funds(pages)
+            out["firm"] = parse_firm_items(pages)
             out["notes"] += repeat_notes(out[SEASON_FUNDS])
         return out
     if reason:
         out["notes"].append(reason)
     out["funds"] = parse_funds(pages)
+    out["firm"] = parse_firm_items(pages)
     out["notes"] += repeat_notes(out["funds"])
     out["status"] = READ_OK if out["funds"] else READ_NO_FUNDS
     return out
 
 
-def domicile_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """The funds of a read whose Schedule D Q2 may settle a fund's domicile: the funds of an `ok` read (last year's
-    annual or an other-than-annual amendment), or the `season_funds` of a filing dated after the reporting date
-    (`filing_use` `current_season`). Where a fund is organized does not depend on which year's filing says it. Any other
-    read gives none, and so does a fund the read flagged `suspect`: its Q2 sits in the same misread block as the values
-    that were thrown out, so it gives no domicile record and no look-alike either."""
+def read_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Every fund of a read a filing's values may be compared with: the funds of an `ok` read (last year's annual or an
+    other-than-annual amendment), or the `season_funds` of a filing dated after the reporting date (`filing_use`
+    `current_season`). Funds the read flagged `suspect` are kept, so a caller can name them. Any other read gives none."""
     if not isinstance(read, dict):
         return []
     if read.get("status") == READ_OK:
-        funds = read.get("funds") or []
-    elif read.get("status") == READ_NOT_LAST_YEAR and read.get("filing_use") == "current_season":
-        funds = read.get(SEASON_FUNDS) or []
-    else:
-        return []
-    return [f for f in funds if not f.get(SUSPECT)]
+        return list(read.get("funds") or [])
+    if read.get("status") == READ_NOT_LAST_YEAR and read.get("filing_use") == "current_season":
+        return list(read.get(SEASON_FUNDS) or [])
+    return []
+
+
+def domicile_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The funds of a read whose Schedule D Q2 may settle a fund's domicile (`read_funds`). Where a fund is organized does
+    not depend on which year's filing says it. A fund the read flagged `suspect` gives none: its Q2 sits in the same
+    misread block as the values that were thrown out, so it gives no domicile record and no look-alike either."""
+    return [f for f in read_funds(read) if not f.get(SUSPECT)]
+
+
+def filing_label(read: Dict[str, Any]) -> str:
+    """A filing read, in words: "Annual Amendment filed 2025-03-26, from the SEC's public adviser site"."""
+    kind = TYPE_LABELS.get(read.get("filing_type"), DEFAULT_TYPE_LABEL)
+    when = " filed %s" % read["filing_date"] if read.get("filing_date") else ""
+    return "%s%s, from %s" % (kind, when, SOURCE_LABELS.get(read.get("source"), DEFAULT_SOURCE_LABEL))
 
 
 # -- fetching ------------------------------------------------------------------
@@ -616,7 +675,7 @@ def infer_gross_method(carta_funds: List[Dict[str, Any]], filed_funds: List[Dict
     points the same way."""
     shown = set()
     for fund, (index, _) in zip(carta_funds, match_prior_funds(carta_funds, filed_funds)):
-        if index is None or norm_currency(fund.get("reporting_currency")) != "USD":
+        if index is None or not in_filing_currency(fund):
             continue
         if filed_funds[index].get(SUSPECT):
             continue
@@ -705,7 +764,7 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
         carta_value = carta[key]
         # `currency` is the one Carta's amount is in; Form ADV asks Q11 in US dollars, so last year's is USD.
         row = {"item": item, "label": label, "carta": carta_value, "prior": prior_value,
-               "currency": (currency or None) if key == "q11" else None, "prior_currency": "USD" if key == "q11" else None,
+               "currency": (currency or None) if key == "q11" else None, "prior_currency": FILING_CURRENCY if key == "q11" else None,
                "status": NOT_IN_LAST_YEAR, "note": ""}  # type: Dict[str, Any]
         if suspect:
             row["status"] = NOT_COMPARABLE
@@ -718,7 +777,7 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
         elif carta_value is None:
             row["status"] = NOT_COMPARABLE
             row["note"] = "Carta has no figure for this fund"
-        elif key == "q11" and currency != "USD":
+        elif key == "q11" and not in_filing_currency(fund):
             row["status"] = NOT_COMPARABLE
             row["note"] = ("last year's figure is in US dollars and this fund reports in %s" % currency
                            if currency else "last year's figure is in US dollars and this fund has no reporting currency set")

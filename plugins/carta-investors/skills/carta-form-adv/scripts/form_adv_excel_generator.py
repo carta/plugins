@@ -36,7 +36,7 @@ from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EX
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
 from prior_filing import (
-    GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
+    GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, counted_raum, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
 )
 
@@ -287,11 +287,6 @@ def non_us_flag_formula(domicile_ref):
     def any_of(words):
         return "OR(" + ",".join(f'{w}="{x}"' for x in words) + ")"
     return f'=IF({any_of(saved_answers.YES_WORDS)},1,IF({any_of(saved_answers.NO_WORDS)},0,"—"))'
-
-
-def counted_raum(fund):
-    """A fund's regulatory AUM after the part held through other funds of the firm left it."""
-    return (fund.get("regulatory_aum") or 0) - (fund.get("raum_excluded") or 0)
 
 
 def rollup_by_currency(funds):
@@ -590,9 +585,32 @@ def fund_ref(fund_cells, index, key):
     return sheet_ref(PER_FUND_SHEET, fund_cells[index][key])
 
 
+def filing_comparison(ws, row, filing):
+    """The `filing_checks` block (filing_checks.py) on a Firm Overview: the filing's firm figures beside Carta's, then the
+    fund lists; returns the row below. Nothing is written for a data file without the block."""
+    if not isinstance(filing, dict) or not (filing.get("table") or filing.get("lists")):
+        return row
+    sect(ws, row, filing["title"], 4); row += 1
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+    ws.cell(row=row, column=1, value=filing["sub"]).font = ITALIC; row += 1
+    table = filing.get("table")
+    if table:
+        hdr(ws, row, table["head"]); row += 1
+        for cells in table["rows"]:
+            for col, value in enumerate(cells, 1):
+                ws.cell(row=row, column=col, value=value).font = BOLD if col == 1 else Font()
+            row += 1
+    for line in filing.get("lists") or []:
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
+        ws.cell(row=row, column=1, value=line).alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+        ws.row_dimensions[row].height = 15 * (len(line) // 120 + 1)  # a merged cell does not size its row
+        row += 1
+    return row + 1
+
+
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
                         own_funds_checked=False, own_funds_sheet=False, unconfirmed=False, fund_cells=None,
-                        live_list=None):
+                        live_list=None, filing=None):
     ws = wb.create_sheet("Firm Overview")
     set_widths(ws, [42, 22, 22, 44, 22, 22, 22])
     ranges, tally, usable = live_list or (None, None, set())
@@ -655,6 +673,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     row = build_q11_table(ws, row, funds, method, unconfirmed, fund_cells)
+    row = filing_comparison(ws, row, filing)
 
     # Item 5.D
     sect(ws, row, "Item 5.D — Client Types", 4); row += 1
@@ -1915,7 +1934,8 @@ def main():
         build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method,
                             own_funds_checked=isinstance(data.get("own_funds"), dict),
                             own_funds_sheet=has_own_funds_sheet(data),
-                            unconfirmed=method_not_confirmed(data), fund_cells=fund_cells, live_list=live_list)
+                            unconfirmed=method_not_confirmed(data), fund_cells=fund_cells, live_list=live_list,
+                            filing=data.get("filing_checks"))
     wb.move_sheet("Firm Overview", offset=1 - wb.sheetnames.index("Firm Overview"))
     build_investor_demographics(wb, funds, demos, live_list)
     if has_investor_list:

@@ -539,6 +539,23 @@ function dataChecksBlock() {
       ${warningBanner(`<ul style="margin:0;padding-left:18px">${items}</ul>`, 0)}
     </div>`;
 }
+// The filing's firm figures beside Carta's and the lists of funds, written by filing_checks.py and shown as they are; a data file
+// built without a filing read has none and nothing is shown.
+function filingComparisonBlock() {
+  const fc = DATA.filing_checks;
+  if (!fc || !(fc.table || (fc.lists || []).length)) return '';
+  const table = fc.table ? `<div class="tbl-wrap"><table>
+      <thead><tr>${fc.table.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${fc.table.rows.map(r => `<tr>${r.map((c, i) => `<td${i === 1 || i === 2 ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>` : '';
+  const lists = (fc.lists || []).map(l => `<div class="section-sub">${esc(l)}</div>`).join('');
+  return `
+    <div class="section">
+      <div class="section-title">${esc(fc.title)}</div>
+      <div class="section-sub">${esc(fc.sub)}</div>
+      ${table}${lists}
+    </div>`;
+}
 // One fund's asset composition measured against its ledger value, or null.
 function compositionCheck(f) {
   const funds = ((DATA.checks || {}).composition || {}).funds || {};
@@ -1714,6 +1731,7 @@ function renderEraFirmTab() {
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
+    ${filingComparisonBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
@@ -2083,6 +2101,7 @@ function renderFirmTab() {
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
+    ${filingComparisonBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
