@@ -16,7 +16,8 @@ or an https link the user pasted (only https, never a local or private address, 
 checked the same way). Both write the same result, tagged `source: sec` or `source: client`.
 
 The result is the filing's cover (type, date), the fund-level answers of Schedule D 7.B.(1) for each private fund
-(Q11 gross asset value, Q13 beneficial owners, Q14, Q15(a), Q16) and the private fund ID (805-...), and goes to
+(Q2 state and country organized, Q11 gross asset value, Q13 beneficial owners, Q14, Q15(a), Q16) and the private fund ID
+(805-...), and goes to
 `--out` and stdout. `build_form_adv_data.py build --prior-filing-read FILE` sets it against Carta's own figures.
 `compare` writes the words both generators show (`STATUS_LABELS`, `SOURCE_LABELS`, `TYPE_LABELS`), so neither
 generator holds its own copy.
@@ -38,7 +39,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import sec_adviser_lookup as sec
 
@@ -102,6 +103,45 @@ _Q14 = re.compile(r"\b14\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+t
 _Q15A = re.compile(r"\b15\.\s+\(a\)\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+\(in\s+the\s+aggregate\)\s+by\s+funds\s+of\s+funds:\s*(\d+(?:\.\d+)?)\s*%")
 _Q16 = re.compile(r"\b16\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+non-United\s+States\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
 
+# Question 2 prints "State:" and "Country:" labels with each answer on the line after its label: `State: Country:` then
+# `Cayman Islands`, or `State:` then `Delaware` then `Country:` then `United States`. The answer counts only when it is
+# followed by Question 3, so a page break that cut the answer off is never read as one.
+_Q2_START = re.compile(r"\b2\.\s+" + _words("Under the laws of what state or country is the private fund organized:") + r"[ \t]*\n")
+_Q2_LABELS = re.compile(r"^(State:)?\s*(Country:)?\s*(.*)$")
+_Q3_START = re.compile(r"^3\.\s")
+
+
+def parse_q2(block: str) -> Optional[Dict[str, Optional[str]]]:
+    """The state and country Question 2 gives for one fund's block of text, or None when it holds no complete answer."""
+    start = _Q2_START.search(block)
+    if not start:
+        return None
+    state = country = pending = None  # type: Optional[str]
+    for raw in block[start.end():].split("\n")[:8]:
+        line = raw.strip()
+        if not line:
+            continue
+        if _Q3_START.match(line):
+            return {"state": state, "country": country} if (state or country) else None
+        if line.startswith(("State:", "Country:")):
+            labels = _Q2_LABELS.match(line)
+            has_state, has_country, rest = bool(labels.group(1)), bool(labels.group(2)), labels.group(3).strip()
+            pending = "country" if has_country else "state"
+            if rest and pending == "state" and "Country:" in rest:  # both answers on one line
+                left, right = rest.split("Country:", 1)
+                state, country, pending = left.strip() or None, right.strip() or None, None
+            elif rest:
+                state, country = (state, rest) if pending == "country" else (rest, country)
+                pending = None
+        elif pending == "state":
+            state, pending = line, None
+        elif pending == "country":
+            country, pending = line, None
+        else:
+            return None
+    return None
+
+
 # What the guide compares, in order: (item, label, key in a fund's read values).
 ITEMS = (
     ("Q11", "Gross asset value", "q11"),
@@ -160,9 +200,9 @@ def _strip_page_header(text: str) -> str:
 
 
 def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
-    """The private funds of Schedule D 7.B.(1) with their fund ID and Q11, Q13, Q14, Q15(a) and Q16.
+    """The private funds of Schedule D 7.B.(1) with their fund ID, Q2 (`parse_q2`) and Q11, Q13, Q14, Q15(a) and Q16.
 
-    A value the filing does not hold is None."""
+    A value the filing does not hold is None. A fund counts when the filing holds any of its Q11 to Q16 answers."""
     text = "\n".join(_strip_page_header(p) for p in page_texts)
     starts = list(_FUND_START.finditer(text))
     funds = []  # type: List[Dict[str, Any]]
@@ -177,8 +217,11 @@ def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
         # A fund's section can open again on a later page, so its answers are spread over several blocks.
         row = next((f for f in funds if (fund_id and f["fund_id"] == fund_id) or (not fund_id and f["name"] == name)), None)
         if row is None:
-            row = {"name": name, "fund_id": fund_id, "q11": None, "q13": None, "q14": None, "q15a": None, "q16": None}
+            row = {"name": name, "fund_id": fund_id, "q2": None, "q11": None, "q13": None, "q14": None, "q15a": None,
+                   "q16": None}
             funds.append(row)
+        if row["q2"] is None:
+            row["q2"] = parse_q2(block)
         for key, pattern in (("q11", _Q11), ("q13", _Q13), ("q14", _Q14), ("q15a", _Q15A), ("q16", _Q16)):
             found = pattern.search(block)
             if found and row[key] is None:
@@ -480,11 +523,13 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
     return rows
 
 
-def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]]) -> List[Tuple[Optional[int], Optional[str]]]:
+def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]],
+                      same_name: Callable[[str, str], bool] = sec._same_fund) -> List[Tuple[Optional[int], Optional[str]]]:
     """Per Carta fund, in order: (index of the matching fund in last year's filing, how it matched).
 
-    The private fund ID (805-...) matches first, when the Carta row holds one (`private_fund_id`). Otherwise the
-    strict `sec_adviser_lookup._same_fund` name rule decides. A fund that matches more than one fund in the other
+    The private fund ID (805-...) matches first, when the Carta row holds one (`private_fund_id`). Otherwise
+    `same_name`, given two names as `sec.normalize_fund` spells them, decides: the strict `sec._same_fund` rule by default
+    (a feeder's name is its main fund's plus a vehicle word), or exact equality for a caller that must not match those. A fund that matches more than one fund in the other
     list, or that two funds of the other list match, is left unmatched rather than guessed."""
     prior_ids = [(f.get("fund_id") or "").strip().lower() for f in prior_funds]
     prior_names = [sec.normalize_fund(f.get("name") or "") for f in prior_funds]
@@ -496,7 +541,7 @@ def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[
             candidates.append((by_id, MATCH_ID))
             continue
         name = sec.normalize_fund(str(fund.get("fund_name") or ""))
-        by_name = [i for i, p in enumerate(prior_names) if len(name) >= sec.MIN_SEC_NAME_CHARS and len(p) >= sec.MIN_SEC_NAME_CHARS and sec._same_fund(name, p)]
+        by_name = [i for i, p in enumerate(prior_names) if len(name) >= sec.MIN_SEC_NAME_CHARS and len(p) >= sec.MIN_SEC_NAME_CHARS and same_name(name, p)]
         candidates.append((by_name, MATCH_NAME))
     claimed = {}  # type: Dict[int, int]
     for hits, _ in candidates:

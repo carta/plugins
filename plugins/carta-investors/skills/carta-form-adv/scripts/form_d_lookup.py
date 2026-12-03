@@ -1,0 +1,149 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
+"""Read where each fund says it is incorporated in its public SEC Form D filings.
+
+    form_d_lookup.py search --funds <file of fund names> --out FILE
+
+Asks EDGAR's public full-text search (efts.sec.gov) once per fund name, in the file's order and at most
+FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name, and keeps each filing
+entity's EDGAR code for its state or country of incorporation. The fund names in the file are the only thing sent, and
+every one is sent, including a fund that has filed no Form D. A name made only of generic words and numbers ("Growth
+Fund II") is not sent: any unrelated issuer can carry it, so it settles nothing. It uses the same client as `sec_adviser_lookup.py`: one request at a
+time, spaced out, the same generic User-Agent, never retried, and no attempt to get around a block. A block (HTTP 403 or
+429) ends the run, and so do FORMD_FAILURE_STREAK failures in a row; the cap ends the search with the funds not reached
+marked `skipped`. The result goes to `--out` and stdout only when the search finished or reached the cap.
+`build_form_adv_data.py funds --form-d-read FILE` and `build --form-d-read FILE` read the result.
+
+Exit codes: 0 done, 1 EDGAR could not be reached or failed FORMD_FAILURE_STREAK times in a row, 2 unusable input,
+3 EDGAR blocked the request (HTTP 403 or 429).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.parse
+from typing import Any, Dict, List, Optional, Tuple
+
+import sec_adviser_lookup as sec
+
+# EDGAR full-text search for Form D filings under an exact name (public, no key); `%s` is the quoted name.
+FORMD_URL = "https://efts.sec.gov/LATEST/search-index?q=%s&forms=D&size=100"
+FORMD_MAX_REQUESTS = 20  # per run, one per fund name: the funds beyond it are left to the user's answer
+FORMD_FAILURE_STREAK = 2  # failures in a row (not a block) that end the run
+SOURCE = "edgar_form_d"
+
+_ACCESSION = re.compile(r"^\d{10}-\d{2}-\d{6}$")
+_NAME_CIK = re.compile(r"\s*\(CIK\s+\d+\)\s*$")
+
+
+def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
+    """The Form D filing entities that carry exactly this fund name, from one full-text search answer.
+
+    A filing lists its issuer and related entities side by side (`display_names`, `ciks` and `inc_states` line up by
+    position), so an entity counts only when its own name equals the fund name after `normalize_fund`; a hit whose lists
+    do not line up, or whose accession number is not in EDGAR's form, is skipped. Each entity: cik, name, code (EDGAR's
+    state or country code of incorporation), filed (YYYY-MM-DD) and accession."""
+    try:
+        hits = payload["hits"]["hits"]
+    except (KeyError, TypeError):
+        raise sec.LookupFailed("EDGAR's search answer was not in the expected shape")
+    wanted = sec.normalize_fund(fund_name)
+    out = []  # type: List[Dict[str, Any]]
+    for hit in hits or []:
+        source = hit.get("_source") if isinstance(hit, dict) else None
+        if not isinstance(source, dict):
+            continue
+        names, ciks, codes = source.get("display_names"), source.get("ciks"), source.get("inc_states")
+        accession = sec._clean(source.get("adsh")) or ""
+        if not (isinstance(names, list) and isinstance(ciks, list) and isinstance(codes, list)
+                and len(names) == len(ciks) == len(codes)) or not _ACCESSION.match(accession):
+            continue
+        for name, cik, code in zip(names, ciks, codes):
+            bare = _NAME_CIK.sub("", str(name))
+            if sec.normalize_fund(bare) == wanted:
+                out.append({"cik": sec._clean(cik), "name": bare.strip(), "code": sec._clean(code),
+                            "filed": sec._clean(source.get("file_date")), "accession": accession})
+    return out
+
+
+def quoted_query(fund_name: str) -> str:
+    """The exact-phrase search text for a fund name: quotes inside the name are dropped so they cannot end the phrase."""
+    return urllib.parse.quote('"%s"' % " ".join(fund_name.replace('"', " ").split()), safe="")
+
+
+def search(client: sec.SecClient, fund_names: List[str]) -> Dict[str, Any]:
+    """One EDGAR search per fund name, in order, until the cap, a block, or FORMD_FAILURE_STREAK failures in a row.
+
+    A block is raised as it came. A name that is not `sec.distinctive_name` after normalising (too short, or no word
+    that is neither generic nor a number) is not searched. A fund not reached is
+    `skipped`; one EDGAR answered for is `found` or `not_found`; one whose request failed is `failed`."""
+    funds = []  # type: List[Dict[str, Any]]
+    notes = []  # type: List[str]
+    streak = 0
+    for name in fund_names:
+        item = {"name": name, "status": "skipped", "entities": []}  # type: Dict[str, Any]
+        funds.append(item)
+        if not sec.distinctive_name(sec.normalize_fund(name)) or "request_cap_reached" in notes:
+            continue
+        try:
+            payload = client.get_json(FORMD_URL % quoted_query(name))
+            entities = [] if payload is None else parse_hits(payload, name)
+        except sec.CapReached:
+            notes.append("request_cap_reached")
+            continue
+        except sec.LookupFailed as exc:
+            if exc.blocked:
+                raise
+            item["status"] = "failed"
+            streak += 1
+            if streak >= FORMD_FAILURE_STREAK:
+                raise sec.LookupFailed("EDGAR failed %d times in a row; stopped (last: %s)" % (streak, exc))
+            continue
+        streak = 0
+        item["entities"] = entities
+        item["status"] = "found" if entities else "not_found"
+    return {"source": SOURCE, "funds": funds, "notes": notes, "requests_made": client.count}
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("search", help="read the Form D filings under each fund's exact name")
+    s.add_argument("--funds", required=True, help="file of fund names (one per line, or a JSON list); each is sent to EDGAR")
+    s.add_argument("--out", required=True, help="where to write the JSON result")
+    return parser
+
+
+def run(argv: Optional[List[str]] = None, client: Optional[sec.SecClient] = None) -> Tuple[int, Optional[Dict[str, Any]], str]:
+    """(exit code, JSON result or None, message for stderr)."""
+    args = _parser().parse_args(argv)
+    client = client or sec.SecClient(max_requests=FORMD_MAX_REQUESTS, label="EDGAR")
+    try:
+        result = search(client, sec.read_fund_names(args.funds))
+        try:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(result, fh, indent=1)
+        except OSError as exc:
+            raise sec.BadInput("cannot write %s: %s" % (args.out, exc))
+        return 0, result, ""
+    except sec.BadInput as exc:
+        return 2, None, str(exc)
+    except sec.LookupFailed as exc:
+        return (3 if exc.blocked else 1), None, "Form D lookup failed: %s" % exc
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    code, result, message = run(argv)
+    if message:
+        print(message, file=sys.stderr)
+    if result is not None:
+        print(json.dumps(result, indent=1))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

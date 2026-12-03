@@ -30,12 +30,24 @@ SOURCE_DATA = "data"
 SOURCE_HINT = "hint"
 SOURCE_USER = "user"
 SOURCE_NONE = "none"
+# Where a fund's state or country of organization can come from, besides the user's answer and the hint. The one home
+# of these tags, their words and their order (`DOMICILE_PRECEDENCE`, first wins); `fund_domicile.py` reads them.
+SOURCE_ADV = "adv"
+SOURCE_FORMD = "formd"
+SOURCE_WAREHOUSE_INCORPORATION = "warehouse_incorporation"
+SOURCE_WAREHOUSE_DOMICILE = "warehouse_domicile"
+DOMICILE_PRECEDENCE = (SOURCE_USER, SOURCE_WAREHOUSE_INCORPORATION, SOURCE_ADV, SOURCE_FORMD, SOURCE_WAREHOUSE_DOMICILE,
+                       SOURCE_HINT)
+# Every domicile source except the hint is a record or the user's answer; the hint is a guess nobody has confirmed.
+DOMICILE_CONFIRMED_SOURCES = tuple(s for s in DOMICILE_PRECEDENCE if s != SOURCE_HINT)
 # A fund's domicile the user accepted as suggested is a SOURCE_HINT, and every place that shows it says this.
 SUGGESTION_LABEL = "Suggestion, not confirmed"
 # The dash is also what the "Carta's answer" column shows when Carta has no value, so the Source column matches it.
 DASH = "—"
 SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
-                 SOURCE_NONE: DASH}
+                 SOURCE_NONE: DASH, SOURCE_ADV: "From last year's Form ADV", SOURCE_FORMD: "From the SEC Form D filing",
+                 SOURCE_WAREHOUSE_INCORPORATION: "From Carta's incorporation address",
+                 SOURCE_WAREHOUSE_DOMICILE: "From Carta's fund terms"}
 
 # Item 8's note says a fund of funds invests 10 percent or more of its total assets in pooled vehicles.
 FUND_OF_FUNDS_SHARE = 10.0
@@ -78,8 +90,18 @@ HINT_Q26_B = "Enter the legal name from %s." % ADMINISTRATION_AGREEMENT
 HINT_Q26_REST = "Location, whether the administrator is a related person, and who sends investor account statements."
 PLACEHOLDER_Q8_A = "Enter Yes or No from %s" % FUND_DOCUMENTS
 
-NOTE_Q2_DOMICILE = "Carta does not hold the fund's state or country. Enter it from the formation documents."
-NOTE_Q2_NONE = "Carta holds no state or country of organization for the fund."
+NOTE_Q2_NO_VALUE = ("Only whether the fund is in the US is known, not its state or country. Enter it from the formation "
+                    "documents.")
+NOTE_Q2_NONE = "No filing or Carta record gives a state or country of organization for the fund."
+# What each source's value rests on; {origin} is the filing or record it was read from. Every one ends the same way.
+NOTE_Q2_CHECK = "Check it against the formation documents."
+NOTE_Q2_BY_SOURCE = {
+    SOURCE_ADV: "Read from the {origin}, so it is the answer given then; a fund formed since is not in that filing. " + NOTE_Q2_CHECK,
+    SOURCE_FORMD: "Read from the {origin}, a public filing for a fund with this exact name. " + NOTE_Q2_CHECK,
+    SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address for the fund gives this. " + NOTE_Q2_CHECK,
+    SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms give this as the fund's domicile. " + NOTE_Q2_CHECK,
+    SOURCE_HINT: "{origin}. " + NOTE_Q2_CHECK,
+}
 NOTE_Q3 = "Carta does not mark which GP partner record is the fund's general partner or manager."
 NOTE_Q6 = "Carta holds no master or feeder field. Answer 6.(a) to 6.(c) from the fund documents."
 NOTE_Q6_LINK = ("Carta's link between this fund and other funds of yours shows this. Carta holds no master or feeder "
@@ -180,7 +202,7 @@ def _row(q: str, id: str, label: str, display: str, status: str, source: str, no
          percent: Optional[float] = None) -> Dict[str, Any]:
     """One answer. `display` is what the Excel file prints beside the `note`. The guide shows an answer box that starts
     with `prefill` (by default `display` of a Verify row and nothing for a Manual row; a row whose `display` is not an
-    answer, such as Q2's or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
+    answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
     what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
     figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
     with a percent format, the guide shows `display`."""
@@ -198,15 +220,29 @@ def _manual(q: str, id: str, label: str, note: str, placeholder: str, hint: str 
     return _row(q, id, label, DASH, MANUAL, SOURCE_NONE, note, hint, placeholder)
 
 
+def domicile_confirmed(source: Any) -> bool:
+    """True when a fund's domicile came from a record or the user's answer; a hint, or no source, is a suggestion."""
+    return source in DOMICILE_CONFIRMED_SOURCES
+
+
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
+    """Q2: the state or country as read where a source gave it, else only whether the fund is in the US."""
     outside = fund.get("organized_outside_us")
     label = LABEL_Q2
     if not isinstance(outside, bool):
         return _manual("Q2", "Q2", label, NOTE_Q2_NONE, enter_from(FORMATION_DOCUMENTS))
-    source = SOURCE_USER if fund.get("domicile_source") == SOURCE_USER else SOURCE_HINT
+    source = fund.get("domicile_source")
+    source = source if source in SOURCE_LABELS and source != SOURCE_DATA else SOURCE_HINT
+    value = str(fund.get("domicile_value") or "").strip()
+    if value:
+        # A state or country a record named is a value to file: the box starts with it (the default prefill).
+        origin = str(fund.get("domicile_from") or "").strip()
+        note = NOTE_Q2_BY_SOURCE.get(source, NOTE_Q2_CHECK).format(origin=origin)
+        return _row("Q2", "Q2", label, value, VERIFY, source, note)
     answer = "Outside the US: enter the country" if outside else "In the US: enter the state"
-    # The answer is only whether it is in the US: the box stays empty until the user enters the state or country.
-    return _row("Q2", "Q2", label, answer, VERIFY, source, NOTE_Q2_DOMICILE, HINT_Q2, placeholder=answer, prefill="")
+    # Only whether it is in the US is known: the box stays empty until the user enters the state or country.
+    return _row("Q2", "Q2", label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
+                NOTE_Q2_NO_VALUE, HINT_Q2, placeholder=answer, prefill="")
 
 
 def _issuer_check(positions: List[Dict[str, Any]], gross: float):

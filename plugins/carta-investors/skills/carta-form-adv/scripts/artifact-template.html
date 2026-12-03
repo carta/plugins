@@ -506,6 +506,9 @@ const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
 const SUGGESTION_LABEL = 'Suggestion, not confirmed';
 const DOMICILE_SUGGESTED_MARK = ` (${SUGGESTION_LABEL})`;
 const DOMICILE_USER = 'user';
+// The sources that are a record or the user's answer; any other source (the hint) is a suggestion. A test keeps this
+// list in step with schedule_d_answers.DOMICILE_CONFIRMED_SOURCES.
+const DOMICILE_CONFIRMED_SOURCES = ['user', 'warehouse_incorporation', 'adv', 'formd', 'warehouse_domicile'];
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
 // {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
 const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.";
@@ -676,7 +679,7 @@ function domicileSummary() {
   const nonUs = flagged.filter(f => f.organized_outside_us).length;
   return {
     complete, total: funds.length, nonUs,
-    unconfirmed: flagged.filter(f => f.domicile_source !== DOMICILE_USER).length,
+    unconfirmed: flagged.filter(f => !DOMICILE_CONFIRMED_SOURCES.includes(f.domicile_source)).length,
     pct: complete ? nonUs / funds.length * 100 : null,
   };
 }
@@ -692,11 +695,14 @@ function domicileBasisWarning(dom) {
   return '';
 }
 
-// A fund's domicile for the per-fund card: Yes or No, marked when it is only Carta's suggestion.
+// A fund's domicile for the per-fund card: Yes or No, then the state or country a record gave. The user's own answer
+// stands alone, a record is named by its source, and a suggestion is marked as one.
 function domicileText(f) {
   if (typeof f.organized_outside_us !== 'boolean') return '—';
-  const answer = f.organized_outside_us ? 'Yes' : 'No';
-  return f.domicile_source === DOMICILE_USER ? answer : answer + DOMICILE_SUGGESTED_MARK;
+  const answer = (f.organized_outside_us ? 'Yes' : 'No') + (f.domicile_value ? ', ' + f.domicile_value : '');
+  if (f.domicile_source === DOMICILE_USER) return answer;
+  if (DOMICILE_CONFIRMED_SOURCES.includes(f.domicile_source)) return `${answer} (${f.domicile_label})`;
+  return answer + DOMICILE_SUGGESTED_MARK;
 }
 
 // LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies.
@@ -1314,9 +1320,9 @@ function renderFundsTab() {
 // Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 for one fund, exactly as build_form_adv_data.py wrote them
 // (schedule_d_answers.py holds the rules and the wording). Absent from an older data file: nothing is shown.
 const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, JOURNAL_ENTRIES, AGGREGATE_INVESTMENTS_HISTORY';
-const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country are empty boxes there, each saying where to find the answer";
+const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country when no record names it are empty boxes there, each saying where to find the answer";
 // ── The answers table: one editable box per question ─────────────────────
-// A box starts with the row's prefill: Carta's value for a Verify row that has one; empty for a Manual row, for Q2 and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
+// A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
 // the row's id; the reviewed tick is the only state kept apart from it.
 const answersReviewed = Object.create(null);
 function answerRows(fundId) { return ((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []; }
@@ -1554,7 +1560,7 @@ function renderIARDTab() {
             <tr><td>Sched D §7.B.(1) — Owner types</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_entity_type</td><td>Based on entity type labels — review for accuracy</td></tr>
             <tr><td>Sched D §7.B.(1) — Annual subs/dist</td><td>${badge('carta','Carta fills')}</td><td class="src">MONTHLY_NAV_CALCULATIONS annual activity</td><td>Calendar-year activity through reporting date</td></tr>
             <tr><td>Sched D §5.K.(1) — Asset classes</td><td>${badge('carta','Carta fills')}</td><td class="src">AGGREGATE_INVESTMENTS asset flags</td><td>FMV by asset type (equity, PE, pooled, crypto, etc.)</td></tr>
-            <tr><td>Sched D §7.B.(1) Q2 (in the US or outside it), Q8.(a), Q14, Q15.(a), Q26.(a) and (b)</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">${ANSWERS_SOURCES}</td><td>${ANSWERS_MANUAL_NOTE}</td></tr>
+            <tr><td>Sched D §7.B.(1) Q2 (the state or country a record names, else in the US or outside it), Q8.(a), Q14, Q15.(a), Q26.(a) and (b)</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">${ANSWERS_SOURCES}</td><td>${ANSWERS_MANUAL_NOTE}</td></tr>
             <tr><td>Legal names of funds</td><td>${badge('manual','Verify')}</td><td class="src">FUNDS.fund_name</td><td>Display names may differ from legal entity names</td></tr>
             <tr><td>IARD fund IDs</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Not stored in Carta — retrieve from IARD</td></tr>
             <tr><td>Fiscal year ends</td><td>${badge('manual','Verify')}</td><td class="src">—</td><td>Verify against fund LP agreements</td></tr>

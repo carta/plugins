@@ -209,6 +209,12 @@ def _distinctive(normalized: str) -> bool:
     return any(t not in _FUND_GENERIC and not t.isdigit() for t in normalized.split())
 
 
+def distinctive_name(normalized: str) -> bool:
+    """A normalised fund name long enough and specific enough to identify one fund: at least MIN_SEC_NAME_CHARS
+    characters and a word that is neither generic nor a number."""
+    return len(normalized) >= MIN_SEC_NAME_CHARS and _distinctive(normalized)
+
+
 def _same_fund(a: str, b: str) -> bool:
     """Two normalised names that name the same fund: equal, or the longer is the shorter plus vehicle words only,
     with the same numbers."""

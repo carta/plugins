@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from form_adv_ledger_gate import LEDGER_KEYS
 from prior_filing import NO_CURRENCY_LABEL, currency_sort_key, format_amount, norm_currency, to_number
-from sec_adviser_lookup import MIN_SEC_NAME_CHARS, _distinctive, firm_core_name, normalize_fund
+from sec_adviser_lookup import distinctive_name, firm_core_name, normalize_fund
 
 TITLE = "Data checks"
 SUB = ("Things to look at before filing. Each amount is in its fund's own currency; Carta does not convert "
@@ -254,7 +254,7 @@ def _gap_warning(row: Dict[str, Any]) -> Dict[str, Any]:
 def _affiliate_warning(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """LP records that carry the firm's own name (an aggregator or affiliate LLC): not flagged as related persons."""
     core = firm_core_name(str(data.get("firm_name") or ""))
-    if len(core) < MIN_SEC_NAME_CHARS or not _distinctive(core):
+    if not distinctive_name(core):
         return []
     own = {normalize_fund(str(f.get("fund_name") or "")) for f in data.get("funds") or []}
     found = []  # type: List[str]

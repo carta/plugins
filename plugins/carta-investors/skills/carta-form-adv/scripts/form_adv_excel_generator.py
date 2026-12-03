@@ -20,7 +20,7 @@ from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era
-from schedule_d_answers import MANUAL_FIELDS, NOTE_Q14, SUGGESTION_LABEL, UNCALLED_UNKNOWN_NOTE
+from schedule_d_answers import (MANUAL_FIELDS, NOTE_Q14, SUGGESTION_LABEL, UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
@@ -328,7 +328,7 @@ def domicile_summary(funds):
         "complete": complete,
         "total": len(funds),
         "non_us": non_us,
-        "unconfirmed": sum(1 for f in flagged if f.get("domicile_source") != DOMICILE_USER),
+        "unconfirmed": sum(1 for f in flagged if not domicile_confirmed(f.get("domicile_source"))),
         "pct": non_us / len(funds) * 100 if complete else None,
     }
 
@@ -839,12 +839,21 @@ def build_q11_table(wb_sheet, row, funds, method, unconfirmed=False):
 
 
 def domicile_cell(f):
-    """Yes or No for a fund's domicile, marked when it is only Carta's suggestion; a dash when none was given."""
+    """Yes or No for a fund's domicile, then the state or country a record gave. The user's own answer stands alone, a
+    record is named by its source, and a suggestion is marked as one; a dash when none was given."""
     flag = f.get("organized_outside_us")
     if not isinstance(flag, bool):
         return "—"
     answer = "Yes" if flag else "No"
-    return answer if f.get("domicile_source") == DOMICILE_USER else answer + DOMICILE_SUGGESTED_MARK
+    value = str(f.get("domicile_value") or "").strip()
+    if value:
+        answer += ", " + value
+    source = f.get("domicile_source")
+    if source == DOMICILE_USER:
+        return answer
+    if domicile_confirmed(source):
+        return "%s (%s)" % (answer, f.get("domicile_label"))
+    return answer + DOMICILE_SUGGESTED_MARK
 
 
 def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UNCALLED, data=None):

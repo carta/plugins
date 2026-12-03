@@ -46,7 +46,7 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from prior_filing import format_amount
-from sec_adviser_lookup import MIN_SEC_NAME_CHARS, _distinctive, normalize_fund
+from sec_adviser_lookup import distinctive_name, normalize_fund
 
 # The share of a position the NAV of the matching LP record may differ by.
 AMOUNT_TOLERANCE = 0.01
@@ -122,7 +122,7 @@ class _OwnFunds:
         name, never by substring."""
         for text in (str(name or ""), strip_class_suffix(name)):
             key = normalize_fund(text)
-            if len(key) < MIN_SEC_NAME_CHARS or not _distinctive(key):
+            if not distinctive_name(key):
                 continue
             found = [u for u, k in self._names if k == key]
             if found:

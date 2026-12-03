@@ -10,26 +10,37 @@ pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
-    build_form_adv_data.py funds --dir DIR [--adviser-type registered|era]
+    build_form_adv_data.py domicile-names --dir DIR [--adviser-type registered|era] [--prior-read FILE]
+    build_form_adv_data.py funds --dir DIR [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
     build_form_adv_data.py gross-method --dir DIR [--prior-read FILE] [--prior-filing-source sec_latest|user|none] [--crd CRD]
     build_form_adv_data.py names --dir DIR
     build_form_adv_data.py own-funds --dir DIR [--adviser-type registered|era]
     build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD] [--gross-method-confirmed]
                            [--feeders CHOICE] [--own-fund-lps CHOICE]
                            [--crd CRD] [--prior-filing-source sec_latest|user|none] [--prior-filing-date YYYY-MM-DD]
-                           [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE]
+                           [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE] [--form-d-read FILE]
 
-`funds` prints what the domicile question shows (Carta holds fund domicile, but the data role Query 1 runs as cannot
-read it, so the user confirms it): the funds that look organized outside the US, numbered in Query 1 order, each with
-why, a count of the other funds, and a `question:` line (`exceptions`, `count_only`, `list_all` or, for an exempt
-reporting adviser with nothing to ask, `none`). It reads Queries 7 and 8 and Query 2 when they are saved. It also
+Where each fund is organized comes from records first, in the order of `schedule_d_answers.DOMICILE_PRECEDENCE` (the
+user's answer, Carta's incorporation address from the optional Query 9, the Form ADV's Schedule D Q2, the Form D filing, Carta's
+domicile country when it is outside the US, then the name, currency and structure hint); `fund_domicile.py` reads them.
+The Form ADV comes from `--prior-filing-read` (`--prior-read` for `domicile-names` and `funds`) and the Form D filing from
+`--form-d-read`. A fund whose records agree is settled and never asked about.
+`domicile-names` writes the funds no record has settled (the ones that look offshore first) to DIR/form_d_names.txt, the
+file `form_d_lookup.py search --funds` reads, and prints its path and count as JSON.
+`funds` prints what the domicile question shows: what the records settled (`settled_count`, `settled_outside_us`,
+`settled_sources`, `adv_filing`), the funds whose sources disagree (`conflict_count`, one line each), the funds no record
+settled that look organized outside the US, numbered in Query 1 order, each with why, a count of the other funds, and a
+`question:` line (`exceptions`, `count_only`, `list_all` or `none`). It reads Queries 2, 7, 8 and 9 when they are saved. It also
 writes every fund, numbered the way `--outside-us` reads, to DIR/fund_numbers.txt (`<number>. <name> | id <fund_uuid>`)
 and prints that path as `fund_numbers_file:`: a fund the user names that the question did not show is mapped to its
 number from that file only, so the user is never shown a line for every fund.
-`--outside-us` takes the user's answer: `suggested` (use the split `funds` showed), `none`, `all`, or the fund numbers
-`funds` printed (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund. `suggested`, and no answer,
-store the suggestion as `hint`, which both files label "Suggestion, not confirmed"; only `none`, `all` and numbers are
-`user` ("You confirmed"). For an `era` run the answer fills Q2 only for the funds asked about (see `apply_domicile_era`).
+`--outside-us` takes the user's answer: `suggested` (keep the suggestion for the funds asked about), `none`, `all`, or the fund
+numbers `funds` printed (`1,4,7`). It covers the funds asked about; a settled fund keeps its record unless its number is
+listed. It sets `organized_outside_us`, `domicile_source` and `domicile_label` on every fund asked about, and
+`domicile_value` and `domicile_from` where a record gave a state or country. `suggested`, and no answer, store the suggestion
+as `hint`, which both files label "Suggestion, not confirmed"; only `none`, `all` and numbers are `user` ("You confirmed").
+For an `era` run the answer fills Q2 only for the funds asked about (see `apply_domicile` with `era=True`), and records fill it
+for the funds they settle.
 
 `own-funds` reads Queries 7 and 8 and prints the firm's own funds that would be counted twice: what is applied from
 the warehouse link without a question, what rests on a name or amount match alone, what the build takes out per currency, and
@@ -96,6 +107,7 @@ import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import data_checks
+import fund_domicile
 import own_funds
 import prior_filing as prior_read
 import schedule_d_answers
@@ -110,12 +122,17 @@ ERA_OWN_FUND_QUERIES = (7,)
 # 5.D, so an ERA run saves Queries 1 and 2 alone. `adviser_type` is written to the data file either way.
 ADVISER_TYPES = ("registered", "era")
 ERA_QUERIES = (1, 2)
+# Query 9 reads the two optional fund-country columns of FUND_ADMIN.FUNDS. It is run once and saved only when it
+# succeeds: a warehouse without the columns gives no file, and the build then works without it.
+WAREHOUSE_DOMICILE_QUERY = 9
 # How a fund's Q11 gross asset value is figured; a data file without `gross_method` is the default.
 GROSS_METHODS = (prior_read.GROSS_PLUS_UNCALLED, prior_read.GROSS_ONLY)
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
 FUND_NAMES_FILE = "fund_names.txt"
 FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
+FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form_d_lookup.py search`, written by `domicile-names`
+FORM_D_READ_FILE = "form_d_read.json"  # where SKILL.md has `form_d_lookup.py search` write its result
 PRIOR_READ_FILE = "prior_read.json"  # where SKILL.md has `prior_filing.py read` write its result
 PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
 PRIOR_FILING_TYPES = ("annual", "other_than_annual", "other")
@@ -126,8 +143,7 @@ _RESTART = "run clear, then run every query again from Query 1"
 # The `--outside-us` words, and how a fund's domicile entered the data file.
 # `suggested` accepts the split `funds` showed; the user's own answer (`none`, `all`, fund numbers) is a confirmation.
 _OUTSIDE_US_WORDS = ("suggested", "none", "all")
-# Where the flags come from. A fund-country column from the warehouse, once Query 1 can select it, replaces these
-# hints in `domicile_reasons` and nowhere else, with the source `data`.
+# The hints below are the last source of a fund's domicile (`schedule_d_answers.DOMICILE_PRECEDENCE` holds the order).
 # Words in a fund's name that say it is probably organized outside the US. Matched as whole words after
 # `_name_words` folds case, accents and full stops, so "S.a r.l." reads "sa rl" and "S.a.r.l." and "SARL" read "sarl".
 # Each entry is (what the folded name holds, how the reason words it).
@@ -148,7 +164,7 @@ REASON_FEEDER_NAME = "its name says " + " or ".join(ERA_FEEDER_NAME_WORDS)
 MAJORITY_NON_US_LP_NAV = 50.0
 # Up to this many funds with nothing flagged are listed in full; above it only the count is shown.
 LIST_ALL_FUNDS_UP_TO = 8
-# The domicile sources are the ones schedule_d_answers.py labels "You confirmed" and "Suggestion, not confirmed".
+# The domicile sources are the ones schedule_d_answers.py labels ("You confirmed", "Suggestion, not confirmed", ...).
 DOMICILE_USER = schedule_d_answers.SOURCE_USER
 DOMICILE_HINT = schedule_d_answers.SOURCE_HINT
 
@@ -501,63 +517,75 @@ def _extras(funds: List[Dict[str, Any]], feeders: Set[str], era: bool) -> List[O
     return [REASON_FEEDER_LINK if f.get("fund_uuid") in feeders else None for f in funds]
 
 
-def _outside_us_choice(spec: str, funds: List[Dict[str, Any]], extras: List[Optional[str]]) -> List[bool]:
-    """Per fund, in Query 1 order: is it organized outside the US, as the user answered."""
+def _user_choice(spec: str, count: int) -> List[bool]:
+    """Per fund, in Query 1 order: is it outside the US, as the user answered `none`, `all` or fund numbers."""
     word = spec.strip().lower()
-    if word == "suggested":
-        return [domicile_hint(f, x) for f, x in zip(funds, extras)]
     if word == "none":
-        return [False] * len(funds)
+        return [False] * count
     if word == "all":
-        return [True] * len(funds)
+        return [True] * count
     chosen = set()
     for part in spec.split(","):
         part = part.strip()
-        if not part.isdigit() or not 1 <= int(part) <= len(funds):
+        if not part.isdigit() or not 1 <= int(part) <= count:
             raise Unusable(
                 "--outside-us %r: use %s, or fund numbers from 1 to %d such as 1,4,7"
-                % (spec, ", ".join(_OUTSIDE_US_WORDS), len(funds)))
+                % (spec, ", ".join(_OUTSIDE_US_WORDS), count))
         chosen.add(int(part))
-    return [i in chosen for i in range(1, len(funds) + 1)]
+    return [i in chosen for i in range(1, count + 1)]
 
 
-def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], feeders: Optional[Set[str]] = None) -> None:
-    """Set `organized_outside_us` and `domicile_source` on every fund row of a registered adviser.
+def domicile_plan(funds: List[Dict[str, Any]], extras: List[Optional[str]], prior: Optional[Dict[str, Any]] = None,
+                  form_d: Optional[Dict[str, Any]] = None,
+                  warehouse: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Per fund, in Query 1 order, what every source says and the state it leaves the fund in (`fund_domicile.decide`).
+    `prior` is the `prior_filing.py read` result (used when its status is ok), `form_d` the `form_d_lookup.py search`
+    result, `warehouse` the rows of Query 9. With none of them every fund is `hint` or `unmatched`."""
+    reasons = [domicile_reasons(f, x) for f, x in zip(funds, extras)]
+    place_reasons = [domicile_reasons(f) for f in funds]
+    return [fund_domicile.decide(r) for r in fund_domicile.collect(funds, reasons, place_reasons, prior, form_d, warehouse)]
 
-    Accepting the suggestion (`suggested`, or no answer) stores it as a hint: it is never "You confirmed".
-    Only the user's own answer (`none`, `all`, fund numbers) is a confirmation."""
-    extras = _extras(funds, feeders or set(), era=False)
+
+def _hint_fields(decision: Dict[str, Any]) -> Dict[str, Any]:
+    """A fund nobody settled, as the suggestion: the hint's own answer, or for a conflict the first record's, never
+    confirmed. A conflict whose records name no place the skill knows suggests outside the US."""
+    status, winner = decision["status"], decision["winner"]
+    if status == fund_domicile.CONFLICT:
+        outside = True if winner is None or winner["in_us"] is None else not winner["in_us"]
+        return {"organized_outside_us": outside, "domicile_source": DOMICILE_HINT,
+                "domicile_value": winner["value"] if winner else None, "domicile_from": fund_domicile.conflict_text(decision)}
+    return {"organized_outside_us": status == fund_domicile.HINT_ONLY, "domicile_source": DOMICILE_HINT}
+
+
+def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], plan: List[Dict[str, Any]],
+                   era: bool = False) -> None:
+    """Set `organized_outside_us`, `domicile_source`, its `domicile_label` and, where a record gave one, `domicile_value`
+    and `domicile_from`.
+
+    A fund the sources settled takes its answer without being asked. The user's answer (`none`, `all` or fund numbers)
+    covers the other funds, the ones asked about, and is "You confirmed"; a fund number also overrides a settled fund.
+    Accepting the suggestion (`suggested`, or no answer) stores the other funds as hints, never as a confirmation.
+    An exempt reporting adviser files no Item 5.F.(3): only Q2 reads these fields, so a fund that was not asked about
+    (no record, no hint) is left unset, and so are the funds asked about when there is no answer."""
     word = None if outside_us is None else outside_us.strip().lower()
-    flags = _outside_us_choice(outside_us if outside_us is not None else "suggested", funds, extras)
-    source = DOMICILE_HINT if word in (None, "suggested") else DOMICILE_USER
-    for fund, flag in zip(funds, flags):
-        fund["organized_outside_us"] = flag
-        fund["domicile_source"] = source
-
-
-def apply_domicile_era(funds: List[Dict[str, Any]], outside_us: Optional[str]) -> None:
-    """An exempt reporting adviser files no Item 5.F.(3); the answer only fills Q2 for the funds it was asked about.
-
-    Those are the funds `domicile_reasons` flags (name, reporting currency or legal structure) or whose name says
-    feeder, blocker or master, plus any fund the user numbers. `all` and `none` answer for the funds asked about; fund numbers say which are outside the US and
-    the other funds asked about are in the US. Every answer is the user's own. Other funds are left unset, so
-    their Q2 stays manual. No answer sets nothing."""
-    if outside_us is None:
-        return
-    word = outside_us.strip().lower()
-    if word == "suggested":
+    if era and word == "suggested":
         raise Unusable("--outside-us suggested is for a registered adviser; an exempt reporting adviser answers "
                        "all, none or the fund numbers")
-    extras = _extras(funds, set(), era=True)
-    asked = {i for i, (f, x) in enumerate(zip(funds, extras)) if domicile_hint(f, x)}
-    if word in ("all", "none"):
-        outside = set(asked) if word == "all" else set()
-    else:
-        outside = {i for i, flag in enumerate(_outside_us_choice(outside_us, funds, extras)) if flag}
-        asked |= outside
-    for i in asked:
-        funds[i]["organized_outside_us"] = i in outside
-        funds[i]["domicile_source"] = DOMICILE_USER
+    answered = word not in (None, "suggested")
+    chosen = _user_choice(outside_us, len(funds)) if answered else []
+    numbered = answered and word not in ("none", "all")
+    for i, (fund, decision) in enumerate(zip(funds, plan)):
+        status = decision["status"]
+        fields = fund_domicile.fund_fields(decision)
+        asked = status in (fund_domicile.CONFLICT, fund_domicile.HINT_ONLY) or (status == fund_domicile.UNMATCHED and not era)
+        if numbered and chosen[i]:
+            fields, asked = None, True  # the user listed this fund as outside the US: their own answer wins
+        if fields is None and asked and answered:
+            fields = {"organized_outside_us": chosen[i], "domicile_source": DOMICILE_USER}
+        elif fields is None and asked and not era:
+            fields = _hint_fields(decision)
+        if fields is not None:
+            fund.update(fields, domicile_label=schedule_d_answers.SOURCE_LABELS[fields["domicile_source"]])
 
 
 def _non_us_nav_pct(demographics: Dict[str, Dict[str, Any]], uuid: Any) -> Optional[float]:
@@ -565,53 +593,122 @@ def _non_us_nav_pct(demographics: Dict[str, Dict[str, Any]], uuid: Any) -> Optio
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def list_funds(args: argparse.Namespace) -> int:
-    """What the domicile question shows: the funds likely organized outside the US (numbered as `--outside-us` reads
-    them) and a count of the rest. Reads Query 1, and Queries 2, 7 and 8 when they are saved."""
+def _read_json(path: str, flag: str) -> Dict[str, Any]:
+    """A result file another script wrote, whatever its status (its readers decide whether it is usable)."""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as fh:
+            value = json.load(fh)
+    except (OSError, ValueError) as exc:
+        raise Unusable("%s: cannot read %s: %s" % (flag, path, exc))
+    if not isinstance(value, dict):
+        raise Unusable("%s: %s is not a result file" % (flag, path))
+    return value
+
+
+def _warehouse_rows(args: argparse.Namespace) -> Optional[List[Dict[str, Any]]]:
+    """Query 9's rows, or None when it is not saved (the warehouse had no such column, or it was not run)."""
+    if not _files_for(args, WAREHOUSE_DOMICILE_QUERY):
+        return None
+    return _load_all(args, (WAREHOUSE_DOMICILE_QUERY,))[WAREHOUSE_DOMICILE_QUERY]
+
+
+def _domicile_inputs(args: argparse.Namespace, funds: List[Dict[str, Any]], era: bool,
+                     prior: Optional[Dict[str, Any]], form_d: Optional[Dict[str, Any]],
+                     own_inputs: Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]] = None) -> List[Dict[str, Any]]:
+    """The plan `list_funds`, `domicile-names` and `build` all use: feeders, hints and every record read. `own_inputs` is
+    Queries 7 and 8 when the caller has loaded them already (a registered adviser's feeders come from them)."""
+    feeders = set()  # type: Set[str]
+    if not era:
+        feeders = detected_feeders(funds, own_inputs if own_inputs is not None else _own_fund_inputs(args))
+    return domicile_plan(funds, _extras(funds, feeders, era), prior, form_d, _warehouse_rows(args))
+
+
+def _plan_inputs(args: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """(Query 1 funds, domicile plan) for the commands that read `--prior-read` and `--form-d-read` files."""
     era = args.adviser_type == "era"
     funds = _load_all(args, (1,))[1]
+    prior = _read_json(args.prior_read, "--prior-read") if getattr(args, "prior_read", None) else None
+    form_d = _read_json(args.form_d_read, "--form-d-read") if getattr(args, "form_d_read", None) else None
+    return funds, _domicile_inputs(args, funds, era, prior, form_d)
+
+
+def list_funds(args: argparse.Namespace) -> int:
+    """What the domicile question shows: the funds whose sources disagree, the funds likely organized outside the US
+    that no record settled (numbered as `--outside-us` reads them) and a count of the rest. Reads Query 1, and Queries 2, 7,
+    8 and 9, `--prior-read` and `--form-d-read` when given. A fund a record settled is counted, never asked about."""
+    era = args.adviser_type == "era"
+    funds, plan = _plan_inputs(args)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     if _files_for(args, 2):
         demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
-    feeders = set()  # type: Set[str]
-    if not era:
-        feeders = detected_feeders(funds, _own_fund_inputs(args))
-    extras = _extras(funds, feeders, era)
     # "<number>. <name>", written once; each output adds its own suffix.
     labels = ["%d. %s" % (i, f.get("fund_name") or "(no name)") for i, f in enumerate(funds, 1)]
     flagged = []  # type: List[str]
-    for i, (f, x) in enumerate(zip(funds, extras), 1):
-        reasons = domicile_reasons(f, x)
-        pct = _non_us_nav_pct(demographics, f.get("fund_uuid"))
-        majority = pct is not None and pct > MAJORITY_NON_US_LP_NAV
-        if not reasons:
-            continue
-        note = "; ".join(reasons)
-        if majority:
-            note += "; most LP NAV is from investors outside the US (%.0f%%), which alone does not make a fund offshore" % pct
-        flagged.append("%s | %s | %s" % (labels[i - 1], f.get("reporting_currency") or "no currency set", note))
+    conflicts = []  # type: List[str]
+    unmatched = []  # type: List[int]
+    for i, (f, d) in enumerate(zip(funds, plan)):
+        if d["status"] == fund_domicile.CONFLICT:
+            conflicts.append("%s | %s | %s" % (labels[i], f.get("reporting_currency") or "no currency set", fund_domicile.conflict_text(d)))
+        elif d["status"] == fund_domicile.HINT_ONLY:
+            pct = _non_us_nav_pct(demographics, f.get("fund_uuid"))
+            note = d["winner"]["from"]
+            if pct is not None and pct > MAJORITY_NON_US_LP_NAV:
+                note += "; most LP NAV is from investors outside the US (%.0f%%), which alone does not make a fund offshore" % pct
+            flagged.append("%s | %s | %s" % (labels[i], f.get("reporting_currency") or "no currency set", note))
+        elif d["status"] == fund_domicile.UNMATCHED:
+            unmatched.append(i)
     path = os.path.abspath(os.path.join(args.dir, FUND_NUMBERS_FILE))
     with open(path, "w", encoding="utf-8") as fh:
         for i, f in enumerate(funds, 1):
             fh.write("%s | id %s\n" % (labels[i - 1], f.get("fund_uuid") or "none"))
     print("fund_count: %d" % len(funds))
     print("fund_numbers_file: %s" % path)
+    settled = [d for d in plan if d["status"] == fund_domicile.SETTLED]
+    if settled:
+        print("settled_count: %d" % len(settled))
+        print("settled_outside_us: %d" % sum(1 for d in settled if not d["winner"]["in_us"]))
+        print("settled_sources: %s" % fund_domicile.source_counts_text(plan))
+        adv = next((d["winner"]["from"] for d in settled if d["winner"]["source"] == schedule_d_answers.SOURCE_ADV), None)
+        if adv:
+            print("adv_filing: %s; its answers are from then, and a fund formed since is not in it" % adv)
+    if conflicts:
+        print("conflict_count: %d" % len(conflicts))
+        print("Sources disagree (number, name, currency, what each says):")
+        print("\n".join(conflicts))
     print("flagged_count: %d" % len(flagged))
     if flagged:
         print("Likely organized outside the US (number, name, currency, why):")
         print("\n".join(flagged))
-        print("other_funds_assumed_us: %d" % (len(funds) - len(flagged)))
+    if conflicts or flagged:
+        print("other_funds_assumed_us: %d" % len(unmatched))
         print("question: exceptions")
-    elif era:
+    elif era or not unmatched:
         print("question: none")
-    elif len(funds) > LIST_ALL_FUNDS_UP_TO:
-        print("other_funds_assumed_us: %d" % len(funds))
+    elif len(unmatched) > LIST_ALL_FUNDS_UP_TO:
+        print("other_funds_assumed_us: %d" % len(unmatched))
         print("question: count_only")
     else:
         print("Funds (number, name, currency); none looks organized outside the US:")
-        for i, f in enumerate(funds, 1):
-            print("%s | %s" % (labels[i - 1], f.get("reporting_currency") or "no currency set"))
+        for i in unmatched:
+            print("%s | %s" % (labels[i], funds[i].get("reporting_currency") or "no currency set"))
         print("question: list_all")
+    return 0
+
+
+def domicile_names(args: argparse.Namespace) -> int:
+    """Write the fund names no record has settled, hinted funds first, to DIR/form_d_names.txt, the file
+    `form_d_lookup.py search --funds` reads, and print its path and count as JSON."""
+    funds, plan = _plan_inputs(args)
+    ranked = sorted((d["status"] != fund_domicile.HINT_ONLY, i) for i, d in enumerate(plan) if fund_domicile.needs_form_d(d))
+    names = []  # type: List[str]
+    for _, i in ranked:
+        name = str(funds[i].get("fund_name") or "").strip()
+        if name and name not in names:
+            names.append(name)
+    path = os.path.abspath(os.path.join(args.dir, FORM_D_NAMES_FILE))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(names) + ("\n" if names else ""))
+    print(json.dumps({"form_d_names_file": path, "count": len(names)}))
     return 0
 
 
@@ -756,10 +853,12 @@ def build(args: argparse.Namespace) -> int:
     loaded = _load_all(args, ERA_QUERIES if era else QUERIES)
     funds = loaded[1]
     extra = None if era else _own_fund_inputs(args)
-    if era:  # an ERA files no Item 5.F.(3); the answer only fills Q2 for the funds it was asked about
-        apply_domicile_era(funds, args.outside_us)
-    else:
-        apply_domicile(funds, args.outside_us, detected_feeders(funds, extra))
+    out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
+    out = os.path.abspath(os.path.expanduser(out))
+    prior = prior_filing(args, out)
+    form_d = _read_json(args.form_d_read, "--form-d-read") if args.form_d_read else None
+    plan = _domicile_inputs(args, funds, era, (prior or {}).get("read"), form_d, extra)
+    apply_domicile(funds, args.outside_us, plan, era=era)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")
@@ -799,9 +898,6 @@ def build(args: argparse.Namespace) -> int:
     data["gross_method_confirmed"] = bool(args.gross_method_confirmed)
     schedule_d_answers.attach(data)
     data_checks.attach(data)
-    out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
-    out = os.path.abspath(os.path.expanduser(out))
-    prior = prior_filing(args, out)
     if prior is not None:
         data["prior_filing"] = prior
         # The comparison is rebuilt from the read each time, so it always matches this run's figures.
@@ -812,6 +908,9 @@ def build(args: argparse.Namespace) -> int:
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
+    if fund_domicile.source_counts_text(plan):
+        print("domicile: %s; asked about or suggested: %d" % (
+            fund_domicile.source_counts_text(plan), sum(1 for d in plan if d["status"] != fund_domicile.SETTLED)))
     block = data.get("own_funds")
     if block:
         print("own_funds: detected=%s funds_with_raum_excluded=%d lp_records_excluded=%d unconfirmed=%d" % (
@@ -826,7 +925,8 @@ def build(args: argparse.Namespace) -> int:
 
 
 _OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % "|".join(
-    re.escape(n) for n in (DEFAULT_NAME_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE)))
+    re.escape(n) for n in (DEFAULT_NAME_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE, FORM_D_NAMES_FILE,
+                           FORM_D_READ_FILE)))
 
 
 def clear(args: argparse.Namespace) -> int:
@@ -849,19 +949,23 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("gross-method", list_gross_method), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
         if name == "clear":
             continue
-        for n in QUERIES + OWN_FUND_QUERIES:
+        for n in QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,):
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
         if name == "names":
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1, 2 and 7")
-        if name in ("funds", "own-funds"):
+        if name in ("funds", "domicile-names"):
+            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read; a Form ADV that was read (status ok) settles the funds it lists")
+        if name == "funds":
+            p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search")
+        if name in ("funds", "own-funds", "domicile-names"):
             continue
         if name == "gross-method":
             p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read, whatever its status")
@@ -869,7 +973,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--crd", help="the adviser's CRD number when the SEC confirmed the firm: a firm with a CRD has filed before")
             continue
         if name == "check":
-            p.add_argument("--query", type=int, action="append", choices=QUERIES + OWN_FUND_QUERIES)
+            p.add_argument("--query", type=int, action="append", choices=QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,))
         else:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
@@ -880,6 +984,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-date", help="date of last year's Form ADV filing, YYYY-MM-DD")
             p.add_argument("--prior-filing-type", choices=PRIOR_FILING_TYPES, help="cover type of that filing")
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
+            p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search, which settles the funds no other record did")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
             p.add_argument("--gross-method-confirmed", action="store_true",
@@ -895,7 +1000,7 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     args.dir = os.path.expanduser(args.dir)
-    for n in QUERIES + OWN_FUND_QUERIES:
+    for n in QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,):
         files = getattr(args, "q%d" % n, None)
         if files:
             setattr(args, "q%d" % n, [os.path.expanduser(f) for f in files])

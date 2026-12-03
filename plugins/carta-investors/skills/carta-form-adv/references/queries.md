@@ -6,7 +6,7 @@
 
 | Table | Purpose |
 |---|---|
-| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. The warehouse holds a fund-country field, but this role cannot read it, so Query 1 cannot return where a fund is organized: the user confirms it (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
+| `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. The warehouse holds a fund-country field, but this role cannot read it, so Query 1 cannot return where a fund is organized. Query 9 reads the two optional country columns when the warehouse has them; where they are missing or blank, a filing or the user's own answer says where a fund is organized (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
 | `FUND_ADMIN.JOURNAL_ENTRIES` | Balance sheet: cash, cost of investment, unrealized G/L, other assets, borrowings (all account types) |
 | `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), unfunded commitments, cumulative and annual contributions/distributions |
 | `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown. |
@@ -1034,4 +1034,29 @@ SELECT
 FROM lp_records
 WHERE is_limited_partner
 ORDER BY fund_uuid, partner_name, partner_id
+```
+
+---
+
+### Query 9 — Fund Incorporation and Domicile Country (optional)
+
+Returns **one row per fund in Query 1's fund set** with the two country columns Carta is adding to `FUND_ADMIN.FUNDS`:
+
+- `fund_incorporation_country`: the country of the incorporation address on the fund's Tax page, which is where the fund is legally organized. Blank when the fund has no such address.
+- `fund_domicile_country`: the domicile country from the fund's terms. It **defaults to the US**, so a blank or US value is not evidence and the build uses it only when it names a place outside the US.
+
+Both are hand-entered text: ISO two- or three-letter codes (`US`, `KY`, `LUX`) and full names (`United States`, `Cayman Islands`) are mixed, and `fund_domicile.normalize_country` reads them all; a US territory is the US, and text it does not know is shown to the user, never read as the US.
+
+The columns reach the warehouse only after their changes ship, so **run this query once, on its own (SKILL.md Step 3 says when), and never as part of Query 1** (a missing column would fail the whole query). Save the result as `q9.json` only when it succeeds. If it fails for any reason, above all an error saying the column does not exist or is an invalid identifier, make no second attempt with another form of the query, say nothing to the user, and carry on: the build and the domicile step work without it.
+
+```sql
+SELECT
+    f.fund_uuid,
+    TRIM(f.fund_incorporation_country) AS fund_incorporation_country,
+    TRIM(f.fund_domicile_country)      AS fund_domicile_country
+FROM FUND_ADMIN.FUNDS f
+WHERE f.entity_type_name IN ('Fund', 'SPV')
+  AND f.is_onboarding = FALSE
+  AND (f.vintage_date IS NULL OR f.vintage_date <= LAST_DAY('{reporting_date}'::DATE))
+ORDER BY f.fund_uuid
 ```
