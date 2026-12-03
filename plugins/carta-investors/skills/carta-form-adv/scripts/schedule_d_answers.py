@@ -113,7 +113,13 @@ Q2_PLACEHOLDER_OUTSIDE = "Outside the US: enter the country"
 Q2_PLACEHOLDER_IN_US = "In the US: enter the state"
 # The words of Q2's box once the user's yes or no differs from the one the build's record gave: the record's state or
 # country no longer fits, so the box starts empty (the source then reads `ANSWER_LABELS["domicile_user"]`).
-Q2_WORDS = {"outside": Q2_PLACEHOLDER_OUTSIDE, "in_us": Q2_PLACEHOLDER_IN_US, "hint": HINT_Q2}
+# The warning on a fund whose Q2 box names a place on the other side of the US line from its "Organized outside the US?"
+# answer: 5.F.(3) and 5.C.(2) follow that answer, never the text in Q2. `{place}` is what the user typed.
+Q2_WARN_OUTSIDE = 'Q2 names {place}, which is outside the US, but "{field}" is No.'
+Q2_WARN_IN_US = 'Q2 names {place}, which is in the US, but "{field}" is Yes.'
+Q2_WARN_DETAIL = 'Item 5.F.(3) and Item 5.C.(2) follow the answer to "{field}", not the state or country in Q2. Change one of them.'
+Q2_WORDS = {"outside": Q2_PLACEHOLDER_OUTSIDE, "in_us": Q2_PLACEHOLDER_IN_US, "hint": HINT_Q2,
+            "warn_outside": Q2_WARN_OUTSIDE, "warn_in_us": Q2_WARN_IN_US, "warn_detail": Q2_WARN_DETAIL}
 HINT_Q23 = "One answer for 23.(a) to (h)."
 HINT_Q26_A = "Carta also sets this mark for investments-only access; check it against %s." % ADMINISTRATION_AGREEMENT
 HINT_Q26_B = "Enter the legal name from %s." % ADMINISTRATION_AGREEMENT
@@ -535,6 +541,7 @@ def _pooled_positions(data: Dict[str, Any]) -> Optional[Dict[str, List[Dict[str,
 
 def attach(data: Dict[str, Any]) -> None:
     """Write `schedule_d_answers` into the data file: rows per fund, and Section 2.B for an ERA."""
+    from fund_domicile import q2_place_keys  # fund_domicile imports this module, so the import waits for the call
     funds = data.get("funds") or []
     demos = data.get("investor_demographics") or {}
     positions = _pooled_positions(data)
@@ -546,7 +553,7 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "guide_sub": GUIDE_SUB, "answer_labels": ANSWER_LABELS,
-             "q2_words": Q2_WORDS, "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
+             "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block

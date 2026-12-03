@@ -329,7 +329,9 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
     return {"title": TITLE, "sub": SUB, "status_open": STATUS_OPEN, "status_done": STATUS_DONE, "limit_note": LIMIT_NOTE, "excel_note": EXCEL_NOTE,
             "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
             "groups": [{"key": g, "label": label, "help": GROUP_HELP[g], "count": counts[g]} for g, label in GROUPS],
-            "where": WHERE, "total": len(items), "items": items}
+            "where": WHERE, "total": len(items), "items": items,
+            # The guide words a Q2 row again from this template when the user changes the fund's yes or no.
+            "enter_text": ENTER_TEXT}
 
 
 def attach(data: Dict[str, Any]) -> None:

@@ -219,6 +219,18 @@ _STATE_BY_KEY = {_key(name): name for name in US_PLACES.values()}
 _STATE_BY_KEY.update({_key(code): name for code, name in US_PLACES.items()})
 
 
+def q2_place_keys() -> Dict[str, List[str]]:
+    """The texts the guide reads as a place typed in Q2 (state or country organized), as `_key` words, for the page.
+
+    `us`: a state, the District of Columbia or a territory (name or code) and any spelling of the United States.
+    `non_us`: a country by name, alias or ISO code. A text that is both (`CO` is Colorado and Colombia) or that
+    `normalize_country` leaves unknown (`Georgia`, `Virgin Islands`) is in neither list, so the page says nothing."""
+    us = set(_STATE_BY_KEY) | _US_COUNTRY_NAMES | {_key(code) for code in _US_TERRITORY_CODES}
+    non_us = {key for key in _COUNTRY_INDEX if not (normalize_country(key) or {}).get("in_us", True)}
+    clash = us & non_us | _AMBIGUOUS_COUNTRY_TEXT
+    return {"us": sorted(us - clash), "non_us": sorted(non_us - clash)}
+
+
 def _place(value: Optional[str], in_us: Optional[bool]) -> Dict[str, Any]:
     return {"value": value, "in_us": in_us}
 

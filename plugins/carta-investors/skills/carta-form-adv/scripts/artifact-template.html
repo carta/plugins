@@ -291,6 +291,10 @@ const Q11_COPY_BOX_ID = 'q11-copy-box';
 const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
 // The words of Q2's empty box when the user changes whether a fund is organized outside the US (also from schedule_d_answers.py).
 const Q2_WORDS = (DATA.schedule_d_answers || {}).q2_words || {};
+// The texts that name a US place and those that name another country, in the words `placeKey` makes of a text
+// (`fund_domicile.q2_place_keys` wrote them, from the build's own tables).
+const Q2_US_PLACES = new Set(((DATA.schedule_d_answers || {}).q2_places || {}).us || []);
+const Q2_NON_US_PLACES = new Set(((DATA.schedule_d_answers || {}).q2_places || {}).non_us || []);
 // What a box says once the user changed it; an older data file without the words says "Edited" everywhere.
 const EDITED_LABEL = 'Edited';
 const YOU_ENTERED_LABEL = ANSWER_LABELS.entered || EDITED_LABEL;
@@ -515,11 +519,12 @@ function fundWarnings(f) {
 // A warning is worked out from the figures as built (the wording and rules live in data_checks.py), so a fund the user
 // edited says so beside its warnings rather than showing a figure that no longer follows the card.
 function fundWarningBanner(f) {
-  const ws = fundWarnings(f), typed = editNegativeWarning(f);
-  if (!ws.length && !typed) return '';
+  const ws = fundWarnings(f), typed = editNegativeWarning(f), domicile = domicileMismatchWarning(f);
+  if (!ws.length && !typed && !domicile) return '';
   const lines = ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`);
   if (ws.length && cardEditsOn(f)) lines.push(`<em>${esc(CHECKS_AS_BUILT_NOTE)}</em>`);
   if (typed) lines.push(`<strong>${esc(typed.headline)}</strong> ${esc(typed.detail)}`);
+  if (domicile) lines.push(`<strong>${esc(domicile.headline)}</strong> ${esc(domicile.detail)}`);
   return warningBanner(lines.join('<br>'), 12);
 }
 // The one block listing every warning, on the Firm Overview tab.
@@ -684,7 +689,6 @@ function emptyRollup(code) {
   r.unfunded_commitments = null;  // stays null (shown as —) until a fund in the group has a figure
   r.non_us_aum = 0;               // regulatory AUM of the funds organized outside the US, in this currency
   r.non_us_funds = 0;
-  r.raum_before_exclusion = 0;    // regulatory AUM with the firm's own funds counted twice
   r.raum_excluded = 0;            // taken out because it is held through another fund of the firm
   return r;
 }
@@ -1392,7 +1396,6 @@ function computeFirmRollups() {
         r[k] += f[k] || 0;
       }
     });
-    r.raum_before_exclusion += f.regulatory_aum || 0;
     r.raum_excluded += f.raum_excluded || 0;
   });
   if (!groups.size) groups.set(null, emptyRollup(null));
@@ -1406,7 +1409,6 @@ function computeFirmRollups() {
     if (e.gross.length) { r.total_gross_assets = null; r.net_assets = null; }
     if (e.keys.has('unfunded_commitments')) r.unfunded_commitments = null;
     r.regulatory_aum = null;
-    r.raum_before_exclusion = null;
     if (e.non_us.length) r.non_us_aum = null;
   });
   return [...groups.values()].sort(byCurrency);
@@ -1806,6 +1808,26 @@ function domicileText(f) {
   const row = q2Row(f);
   return row ? answerValue(rawFund(f), row) : String(effectiveValue(rawFund(f), Q2_KEY, domicileBaseText(f)));
 }
+// The text as `fund_domicile._key` reads it: lower-case words, full stops and punctuation folded.
+function placeKey(raw) {
+  return String(raw == null ? '' : raw).trim().toLowerCase().replace(/&/g, ' and ').replace(/ç/g, 'c').replace(/ü/g, 'u')
+    .replace(/\./g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// True for a US place typed in Q2, false for another country, null for a text neither list holds (nothing to compare).
+function q2PlaceInUs(text) {
+  const key = placeKey(text);
+  return Q2_US_PLACES.has(key) ? true : Q2_NON_US_PLACES.has(key) ? false : null;
+}
+// Items 5.F.(3) and 5.C.(2) follow the fund's yes or no, never the text in Q2. When the two sit on opposite sides of the
+// US line the page says so and changes neither.
+function domicileMismatchWarning(f) {
+  const outside = cardValue(f, 'organized_outside_us');
+  if (typeof outside !== 'boolean') return null;
+  const place = domicileText(f).trim(), inUs = q2PlaceInUs(place);
+  if (inUs === null || inUs === !outside) return null;
+  const fill = text => String(text || '').replace('{place}', place).replace('{field}', DOMICILE_FIELD_LABEL);
+  return { headline: fill(inUs ? Q2_WORDS.warn_in_us : Q2_WORDS.warn_outside), detail: fill(Q2_WORDS.warn_detail) };
+}
 
 function clientsDomId(f, part) { return fundDomId('cl', f.fund_uuid, part); }
 function clientsNote(f, key, label, tag) {
@@ -1817,7 +1839,11 @@ function clientsNote(f, key, label, tag) {
 }
 // The words under the yes or no are the card's (`domicileTag`): where the answer came from, with the state or country a
 // record gave as text; Q2's box is the one place to edit the place.
-function clientsOutsideNote(f) { return clientsNote(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, domicileTag(f)); }
+function clientsOutsideNote(f) {
+  const warning = domicileMismatchWarning(f);
+  return clientsNote(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, domicileTag(f))
+    + (warning ? ` <span class="kv-check">${esc(warning.headline)}</span>` : '');
+}
 function clientsClientNote(f) { return clientsNote(f, 'client_type', CLIENTS_COLUMNS.client, isEdited(f.fund_uuid, 'client_type') ? '' : ANSWER_LABELS.carta || ''); }
 function clientsSelectHtml(f, part, key, label, options, selected) {
   const id = clientsDomId(f, part);
@@ -2358,6 +2384,10 @@ function answerRefresh(f, r, i) {
   if (check) check.checked = kind === 'reviewed';
   const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
   if (progress) progress.textContent = answerProgress(f);
+  if (r.id === Q2_KEY) {
+    set(cardFieldId(f, 'warnings'), fundWarningBanner(f));
+    set(clientsDomId(f, 'outside-note'), clientsOutsideNote(f));
+  }
   renderActionsTab();
 }
 // Draw a fund's Q2 box from the rows as the page has them (`answerRows`): its value, placeholder and hint, then its status,
@@ -2754,13 +2784,20 @@ function actionGo(id) {
     }
   } else if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
 }
+// A Q2 row's text is the build's until the user changes the fund's yes or no; the record's state or country then no longer
+// fits, so the row asks for the place in the words of Q2's empty box (`domicilePlaceholder`), as the build words an empty box.
+function actionText(item) {
+  const f = item.answer_id === Q2_KEY ? actionFund(item) : null;
+  const row = f && domicileChanged(f) ? answerRows(f.fund_uuid).find(r => r.id === Q2_KEY) : null;
+  return row && ACTIONS.enter_text ? String(ACTIONS.enter_text).replace('{label}', row.label).replace('{placeholder}', row.placeholder) : item.text;
+}
 function actionRowHtml(item, n) {
   const done = actionDone(item), derived = actionAnswered(item);
   const label = `${item.fund}, ${item.item}`;
   const go = esc(item.where) + (item.target ? `<div style="margin-top:6px"><button type="button" class="action-go" data-id="${escRaw(item.id)}" onclick="actionGo(this.dataset.id)" aria-label="Show ${escRaw(label)} in ${escRaw(item.where)}">Show</button></div>` : '');
   return `<tr class="${done ? 'action-done' : ''}">
         <td><input type="checkbox" class="action-box" data-id="${escRaw(item.id)}"${done ? ' checked' : ''}${derived ? ' disabled' : ''} onchange="actionTick(this)" aria-label="Done: ${escRaw(label)}"></td>
-        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(item.text)}</td><td>${go}</td>
+        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(actionText(item))}</td><td>${go}</td>
         <td>${badge(done ? 'user' : 'manual', esc(done ? ACTIONS.status_done : ACTIONS.status_open))}</td></tr>`;
 }
 function renderActionsTab() {
