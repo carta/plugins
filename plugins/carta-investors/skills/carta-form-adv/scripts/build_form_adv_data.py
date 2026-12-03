@@ -12,6 +12,7 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py domicile-names --dir DIR [--adviser-type registered|era] [--prior-read FILE]
     build_form_adv_data.py funds --dir DIR [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
+    build_form_adv_data.py intake --dir DIR --adviser-source SOURCE [--legal-name NAME] [--crd CRD] [--offer-prior-filing] [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
     build_form_adv_data.py gross-method --dir DIR [--prior-read FILE] [--prior-filing-source sec_latest|user|none] [--crd CRD]
     build_form_adv_data.py names --dir DIR
     build_form_adv_data.py own-funds --dir DIR [--adviser-type registered|era]
@@ -142,6 +143,13 @@ FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form
 FORM_D_READ_FILE = "form_d_read.json"  # where SKILL.md has `form_d_lookup.py search` write its result
 PRIOR_READ_FILE = "prior_read.json"  # where SKILL.md has `prior_filing.py read` write its result
 PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
+# Where the adviser type came from, for the intake summary: all the firm's fund names matched an SEC filing; the user
+# confirmed an SEC filing (a partial match, or the status of the CRD they gave); the user said it; the user was not sure
+# which they are and no CRD settled it.
+ADVISER_SOURCES = ("sec_full", "sec_confirmed", "you", "unsure")
+# The `intake` lines that are for the agent, not the user: SKILL.md lists them once, and `_agent_line` prints only these.
+AGENT_ONLY_LINES = ("adviser_type", "Fund count", "ask", "build_flags")
+ADVISER_LABELS = {"registered": "a registered investment adviser", "era": "an exempt reporting adviser (ERA)"}
 PRIOR_FILING_TYPES = ("annual", "other_than_annual", "other")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CRD = re.compile(r"^\d{1,9}$")
@@ -639,67 +647,95 @@ def _plan_inputs(args: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[D
     return funds, _domicile_inputs(args, funds, era, prior, form_d)
 
 
+class _Domicile:
+    """Where each fund is organized, sorted into what the user is asked about: `conflicts` and `flagged` (one
+    `(fund index, text)` per fund; the text is "number. name | currency | why"), the `unmatched` fund indexes, and
+    the `labels` ("<number>. <name>") the numbered lists use. `list_funds` and `intake` both read it, so the domicile
+    question and the intake summary cannot disagree."""
+
+    def __init__(self, args: argparse.Namespace):
+        self.era = args.adviser_type == "era"
+        self.funds, self.plan = _plan_inputs(args)
+        demographics = {}  # type: Dict[str, Dict[str, Any]]
+        if _files_for(args, 2):
+            demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
+        self.labels = ["%d. %s" % (i, f.get("fund_name") or "(no name)") for i, f in enumerate(self.funds, 1)]
+        self.conflicts = []  # type: List[Tuple[int, str]]
+        self.flagged = []  # type: List[Tuple[int, str]]
+        self.unmatched = []  # type: List[int]
+        for i, (f, d) in enumerate(zip(self.funds, self.plan)):
+            currency = f.get("reporting_currency") or prior_read.NO_CURRENCY_LABEL.lower()
+            if d["status"] == fund_domicile.CONFLICT:
+                self.conflicts.append((i, "%s | %s | %s" % (self.labels[i], currency, fund_domicile.conflict_text(d))))
+            elif d["status"] == fund_domicile.HINT_ONLY:
+                pct = _non_us_nav_pct(demographics, f.get("fund_uuid"))
+                note = d["winner"]["from"]
+                if pct is not None and pct > MAJORITY_NON_US_LP_NAV:
+                    note += "; most LP NAV is from investors outside the US (%.0f%%), which alone does not make a fund offshore" % pct
+                self.flagged.append((i, "%s | %s | %s" % (self.labels[i], currency, note)))
+            elif d["status"] == fund_domicile.UNMATCHED:
+                self.unmatched.append(i)
+        self.settled = [d for d in self.plan if d["status"] == fund_domicile.SETTLED]
+
+    @property
+    def question(self) -> str:
+        """`none`, `exceptions`, `count_only` or `list_all`: what the domicile question has to cover."""
+        if self.conflicts or self.flagged:
+            return "exceptions"
+        if self.era or not self.unmatched:
+            return "none"
+        return "count_only" if len(self.unmatched) > LIST_ALL_FUNDS_UP_TO else "list_all"
+
+    @property
+    def settled_outside_us(self) -> int:
+        return sum(1 for d in self.settled if not d["winner"]["in_us"])
+
+    @property
+    def adv_filing(self) -> Optional[str]:
+        return next((d["winner"]["from"] for d in self.settled if d["winner"]["source"] == schedule_d_answers.SOURCE_ADV), None)
+
+
 def list_funds(args: argparse.Namespace) -> int:
     """What the domicile question shows: the funds whose sources disagree, the funds likely organized outside the US
     that no record settled (numbered as `--outside-us` reads them) and a count of the rest. Reads Query 1, and Queries 2, 7,
     8 and 9, `--prior-read` and `--form-d-read` when given. A fund a record settled is counted, never asked about."""
-    era = args.adviser_type == "era"
-    funds, plan = _plan_inputs(args)
-    demographics = {}  # type: Dict[str, Dict[str, Any]]
-    if _files_for(args, 2):
-        demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
-    # "<number>. <name>", written once; each output adds its own suffix.
-    labels = ["%d. %s" % (i, f.get("fund_name") or "(no name)") for i, f in enumerate(funds, 1)]
-    flagged = []  # type: List[str]
-    conflicts = []  # type: List[str]
-    unmatched = []  # type: List[int]
-    for i, (f, d) in enumerate(zip(funds, plan)):
-        if d["status"] == fund_domicile.CONFLICT:
-            conflicts.append("%s | %s | %s" % (labels[i], f.get("reporting_currency") or "no currency set", fund_domicile.conflict_text(d)))
-        elif d["status"] == fund_domicile.HINT_ONLY:
-            pct = _non_us_nav_pct(demographics, f.get("fund_uuid"))
-            note = d["winner"]["from"]
-            if pct is not None and pct > MAJORITY_NON_US_LP_NAV:
-                note += "; most LP NAV is from investors outside the US (%.0f%%), which alone does not make a fund offshore" % pct
-            flagged.append("%s | %s | %s" % (labels[i], f.get("reporting_currency") or "no currency set", note))
-        elif d["status"] == fund_domicile.UNMATCHED:
-            unmatched.append(i)
-    path = os.path.abspath(os.path.join(args.dir, FUND_NUMBERS_FILE))
-    with open(path, "w", encoding="utf-8") as fh:
-        for i, f in enumerate(funds, 1):
-            fh.write("%s | id %s\n" % (labels[i - 1], f.get("fund_uuid") or "none"))
-    print("fund_count: %d" % len(funds))
+    dom = _Domicile(args)
+    labels, unmatched = dom.labels, dom.unmatched
+    path = _write_fund_numbers(args, dom)
+    print("fund_count: %d" % len(dom.funds))
     print("fund_numbers_file: %s" % path)
-    settled = [d for d in plan if d["status"] == fund_domicile.SETTLED]
-    if settled:
-        print("settled_count: %d" % len(settled))
-        print("settled_outside_us: %d" % sum(1 for d in settled if not d["winner"]["in_us"]))
-        print("settled_sources: %s" % fund_domicile.source_counts_text(plan))
-        adv = next((d["winner"]["from"] for d in settled if d["winner"]["source"] == schedule_d_answers.SOURCE_ADV), None)
-        if adv:
-            print("adv_filing: %s; its answers are from then, and a fund formed since is not in it" % adv)
-    if conflicts:
-        print("conflict_count: %d" % len(conflicts))
+    if dom.settled:
+        print("settled_count: %d" % len(dom.settled))
+        print("settled_outside_us: %d" % dom.settled_outside_us)
+        print("settled_sources: %s" % fund_domicile.source_counts_text(dom.plan))
+        if dom.adv_filing:
+            print("adv_filing: %s; its answers are from then, and a fund formed since is not in it" % dom.adv_filing)
+    if dom.conflicts:
+        print("conflict_count: %d" % len(dom.conflicts))
         print("Sources disagree (number, name, currency, what each says):")
-        print("\n".join(conflicts))
-    print("flagged_count: %d" % len(flagged))
-    if flagged:
+        print("\n".join(text for _, text in dom.conflicts))
+    print("flagged_count: %d" % len(dom.flagged))
+    if dom.flagged:
         print("Likely organized outside the US (number, name, currency, why):")
-        print("\n".join(flagged))
-    if conflicts or flagged:
+        print("\n".join(text for _, text in dom.flagged))
+    question = dom.question
+    if question == "exceptions" or question == "count_only":
         print("other_funds_assumed_us: %d" % len(unmatched))
-        print("question: exceptions")
-    elif era or not unmatched:
-        print("question: none")
-    elif len(unmatched) > LIST_ALL_FUNDS_UP_TO:
-        print("other_funds_assumed_us: %d" % len(unmatched))
-        print("question: count_only")
-    else:
+    elif question == "list_all":
         print("Funds (number, name, currency); none looks organized outside the US:")
         for i in unmatched:
-            print("%s | %s" % (labels[i], funds[i].get("reporting_currency") or "no currency set"))
-        print("question: list_all")
+            print("%s | %s" % (labels[i], dom.funds[i].get("reporting_currency") or prior_read.NO_CURRENCY_LABEL.lower()))
+    print("question: %s" % question)
     return 0
+
+
+def _write_fund_numbers(args: argparse.Namespace, dom: "_Domicile") -> str:
+    """Every fund with the number `--outside-us` reads, one line each; returns the file's path."""
+    path = os.path.abspath(os.path.join(args.dir, FUND_NUMBERS_FILE))
+    with open(path, "w", encoding="utf-8") as fh:
+        for i, f in enumerate(dom.funds, 1):
+            fh.write("%s | id %s\n" % (dom.labels[i - 1], f.get("fund_uuid") or "none"))
+    return path
 
 
 def domicile_names(args: argparse.Namespace) -> int:
@@ -818,6 +854,13 @@ def list_own_funds(args: argparse.Namespace) -> int:
     return 0
 
 
+def _filing_label(read: Dict[str, Any]) -> str:
+    """A filing read, in words: "Annual Amendment filed 2025-03-26, from the SEC's public adviser site"."""
+    kind = prior_read.TYPE_LABELS.get(read.get("filing_type"), prior_read.DEFAULT_TYPE_LABEL)
+    when = " filed %s" % read["filing_date"] if read.get("filing_date") else ""
+    return "%s%s, from %s" % (kind, when, prior_read.SOURCE_LABELS.get(read.get("source"), prior_read.DEFAULT_SOURCE_LABEL))
+
+
 def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]], has_prior_filing: bool) -> Dict[str, Any]:
     """Which Q11 method to start with, and whether the user must be told it is an assumption (`ask`).
 
@@ -832,10 +875,7 @@ def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]
     if isinstance(read, dict) and read.get(prior_read.SEASON_FUNDS):
         inferred = prior_read.infer_gross_method(funds, read[prior_read.SEASON_FUNDS])
     if inferred:
-        type_label = prior_read.TYPE_LABELS.get(read.get("filing_type"), prior_read.DEFAULT_TYPE_LABEL)
-        return {"ask": True, "recommended": inferred,
-                "recommended_from": "%s filed %s, from %s" % (type_label, read.get("filing_date"),
-                                                              prior_read.SOURCE_LABELS.get(read.get("source"), prior_read.DEFAULT_SOURCE_LABEL))}
+        return {"ask": True, "recommended": inferred, "recommended_from": _filing_label(read)}
     if not has_prior_filing and not isinstance(read, dict):
         return {"ask": False, "method": DEFAULT_GROSS_METHOD, "reason": "no_prior_filing"}
     return {"ask": True, "recommended": DEFAULT_GROSS_METHOD, "recommended_from": None}
@@ -853,6 +893,113 @@ def list_gross_method(args: argparse.Namespace) -> int:
     has_prior = bool(args.crd) or args.prior_filing_source in ("sec_latest", "user")
     print(json.dumps(gross_method_plan(funds, read, has_prior)))
     return 0
+
+
+def intake(args: argparse.Namespace) -> int:
+    """The one confirmation before the build: what was decided for the user, in plain words, from the same functions
+    the build uses (the domicile plan, the own-fund findings, the prior filing read), and whether anything needs the
+    user. Ends with `ask: none` (build, then say what was decided) or `ask: confirm` (show these lines in the one
+    confirmation question), and `build_flags:`, the answers "Build with these" stands for."""
+    era = args.adviser_type == "era"
+    dom = _Domicile(args)
+    _write_fund_numbers(args, dom)
+    funds = dom.funds
+    lines = [_agent_line("adviser_type", args.adviser_type), _adviser_line(args)]
+    if args.adviser_source == "unsure" and not era:
+        lines.append("Item 5 applies only to registered advisers, so check last year's Form ADV cover page; "
+                     "if you are an exempt reporting adviser, tell me and I will run it again.")
+    lines.append(_agent_line("Fund count", len(funds)))
+    lines += _domicile_lines(dom, era)
+    own_ask = False
+    own_inputs = _own_fund_inputs(args, era)
+    if own_inputs is None:
+        lines.append("Own funds: not checked, because %s not saved." % ("Query 7 was" if era else "Queries 7 and 8 were"))
+    else:
+        own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], own_inputs[1], era=era)
+        lines += own_lines
+    lines.append(_prior_line(args))
+    domicile_ask = dom.question != "none"
+    flags = []  # type: List[str]
+    if not era:
+        if domicile_ask:
+            flags.append("--outside-us suggested")
+        if own_ask:
+            flags.append("--feeders suggested --own-fund-lps suggested")
+    lines.append(_agent_line("ask", "confirm" if domicile_ask or own_ask else "none"))
+    lines.append(_agent_line("build_flags", " ".join(flags) or "none"))
+    print("\n".join(lines))
+    return 0
+
+
+def _agent_line(key: str, value: Any) -> str:
+    """An `intake` line for the agent, not the user; SKILL.md lists the keys once, as `AGENT_ONLY_LINES`."""
+    assert key in AGENT_ONLY_LINES, key
+    return "%s: %s" % (key, value)
+
+
+def _adviser_line(args: argparse.Namespace) -> str:
+    kind = ADVISER_LABELS[args.adviser_type]
+    who = "%s (CRD %s)" % (args.legal_name, args.crd) if args.legal_name and args.crd else (args.legal_name or "your firm")
+    if args.adviser_source == "sec_full":
+        why = "from the SEC's records: all of your Carta fund names are in %s's Form ADV" % who
+    elif args.adviser_source == "sec_confirmed":
+        why = "from the SEC's records: you confirmed %s is your firm" % who
+    elif args.adviser_source == "you":
+        why = "from your answer"
+    else:
+        why = "set to registered because you were not sure which you are"
+    return "Adviser type: %s, %s." % (kind, why)
+
+
+def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
+    """Where each fund is organized, as the build takes it. Only the funds nobody settled are listed. A registered
+    adviser's build keeps a suggestion for them (`--outside-us suggested`); an ERA's build takes only the user's answer
+    for Schedule D Q2, so its lines say the answer fills Q2 and name no suggestion."""
+    total = len(dom.funds)
+    out = []  # type: List[str]
+    if dom.settled:
+        out.append("Where funds are organized: %d of %d settled from your records (%s); %d of those are outside the US."
+                   % (len(dom.settled), total, fund_domicile.source_counts_text(dom.plan), dom.settled_outside_us))
+        if dom.adv_filing:
+            out.append("The Form ADV answers are from %s, so a fund formed since is not in it." % dom.adv_filing)
+    if era:
+        groups = (("Records disagree on these funds (number, name, currency, what each says); your answer fills "
+                   "Schedule D Q2:", dom.conflicts),
+                  ("Look organized outside the US (number, name, currency, why); your answer fills Schedule D Q2:",
+                   dom.flagged))
+    else:
+        groups = (("Records disagree on these funds (number, name, currency, what each says), each taken as shown, "
+                   "not confirmed:", dom.conflicts),
+                  ("Taken as organized outside the US from the name, currency or structure, not confirmed "
+                   "(number, name, currency, why):", dom.flagged))
+    for heading, items in groups:
+        if items:
+            out.append(heading)
+            for i, text in items:
+                is_conflict = dom.plan[i]["status"] == fund_domicile.CONFLICT
+                suffix = ""
+                if is_conflict and not era:
+                    suffix = "; taken as %s" % ("outside the US" if _hint_fields(dom.plan[i])["organized_outside_us"] else "in the US")
+                out.append(text + suffix)
+    if dom.unmatched and not era:
+        out.append("%d other fund%s: no filing or record names a place, and none looks offshore, so %s taken as "
+                   "organized in the US, not confirmed." % (len(dom.unmatched), "" if len(dom.unmatched) == 1 else "s",
+                                                           "it is" if len(dom.unmatched) == 1 else "they are"))
+    if not out:
+        out.append("Where funds are organized: no fund to place.")
+    return out
+
+
+def _prior_line(args: argparse.Namespace) -> str:
+    """Last year's filing: read, or the file is wanted (`--offer-prior-filing`, which SKILL.md passes only when it would
+    ask for one), or none is used."""
+    read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
+    if read is not None and read.get("status") == prior_read.READ_OK:
+        return "Last year's filing: read (%s), so the guide shows it beside Carta's values." % _filing_label(read)
+    if args.offer_prior_filing:
+        return ("Last year's filing: not found, so last year's values are not carried forward. "
+                "Share the Form ADV as a link or a PDF and I will add it.")
+    return "Last year's filing: none used, so last year's values are not carried forward."
 
 
 def build(args: argparse.Namespace) -> int:
@@ -961,7 +1108,7 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("intake", intake), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
@@ -973,10 +1120,18 @@ def _parser() -> argparse.ArgumentParser:
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1, 2 and 7")
-        if name in ("funds", "domicile-names"):
+        if name in ("funds", "domicile-names", "intake"):
             p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read; a Form ADV that was read (status ok) settles the funds it lists")
-        if name == "funds":
+        if name in ("funds", "intake"):
             p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search")
+        if name == "intake":
+            p.add_argument("--adviser-source", required=True, choices=ADVISER_SOURCES,
+                           help="where the adviser type came from")
+            p.add_argument("--legal-name", help="the adviser's legal name from the SEC match")
+            p.add_argument("--crd", help="the adviser's CRD number from the SEC match")
+            p.add_argument("--offer-prior-filing", action="store_true",
+                           help="say last year's filing was not found and offer to add it, only when the skill would ask for it")
+            continue
         if name in ("funds", "own-funds", "domicile-names"):
             continue
         if name == "gross-method":

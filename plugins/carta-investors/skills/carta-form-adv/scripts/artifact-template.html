@@ -101,6 +101,21 @@
     .q11-table th, .q11-table td { padding-left: 10px; padding-right: 10px; }
     .q11-table .q11-box { min-width: 130px; }
     .q11-table .q11-box .ans-input { min-width: 120px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .clients-table { table-layout: fixed; width: 100%; }
+    .clients-table th { white-space: normal; vertical-align: bottom; }
+    .clients-table th, .clients-table td { padding: 8px 8px; overflow-wrap: anywhere; }
+    .clients-table th:nth-child(1) { width: 22%; } .clients-table th:nth-child(2) { width: 10%; } .clients-table th:nth-child(3) { width: 16%; }
+    .clients-table th:nth-child(4) { width: 24%; } .clients-table th:nth-child(5) { width: 28%; }
+    .cl-select { display: block; width: 100%; min-width: 0; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); text-overflow: ellipsis; }
+    .cl-select:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .clients-table .kv-note { text-align: left; }
+    .cl-note { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
+    .cl-other { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; font-size: 13px; }
+    .cl-other-box { max-width: 110px; }
+    .cl-pair { display: inline-flex; align-items: center; gap: 8px; }
+    .cl-check { margin-bottom: 12px; font-size: 12px; }
+    .cl-check:empty { display: none; }
     .answers-table td:first-child { min-width: 170px; width: 28%; }
     .answers-table td:nth-child(2) { min-width: 230px; width: 38%; }
     .ans-input { display: block; width: 100%; min-width: 150px; font: inherit; font-size: 13px; padding: 6px 8px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); }
@@ -270,6 +285,8 @@ const Q11_COPY_BOX_ID = 'q11-copy-box';
 // The words for an answer box (reviewed, you entered, the progress line) come from schedule_d_answers.py through the
 // data file; an older file without them shows no status words.
 const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
+// The words of Q2's empty box when the user changes whether a fund is organized outside the US (also from schedule_d_answers.py).
+const Q2_WORDS = (DATA.schedule_d_answers || {}).q2_words || {};
 // What a box says once the user changed it; an older data file without the words says "Edited" everywhere.
 const EDITED_LABEL = 'Edited';
 const YOU_ENTERED_LABEL = ANSWER_LABELS.entered || EDITED_LABEL;
@@ -523,7 +540,6 @@ const NO_CURRENCY_LABEL = 'No currency set';
 // clients are the funds, and most filers report this figure. The Excel generator carries the same wording.
 const NON_US_RAUM_LABEL = 'RAUM of funds organized outside the US';
 const NON_US_RAUM_TITLE = 'Item 5.F.(3) — ' + NON_US_RAUM_LABEL;
-const ITEM_5C2_TITLE = 'Item 5.C.(2) — Funds organized outside the US (% of clients)';
 const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style estimate)';
 const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
 const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
@@ -536,12 +552,10 @@ const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken
 const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once. See the section "Your own funds, counted once".';
 // Shown only when the own-fund check did not run.
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
-const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
 // The all-funds line names its currency in the label: "all CHF funds". A group with no currency set keeps "all funds".
 function allFundsRaumLabel(code) { return code ? ALL_FUNDS_RAUM_LABEL.replace('all funds', `all ${code} funds`) : ALL_FUNDS_RAUM_LABEL; }
 const ASSET_REMAINDER_NOTE = 'Categories come from the asset flags Carta holds for each position, and each position is counted in one category. "Not in a category" is total active FMV minus the six categories: zero when every position is in a category, and never shown below zero.';
-const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
 const SUGGESTION_LABEL = 'Suggestion, not confirmed';
 const DOMICILE_USER = 'user';
@@ -551,6 +565,44 @@ const DOMICILE_CONFIRMED_SOURCES = ['user', 'warehouse_incorporation', 'adv', 'f
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
 // {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
 const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.";
+// ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
+const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
+const CLIENTS_OUTSIDE_US_SUB = 'Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Item 5.C.(2) asks what percent of your clients are non-US persons: the clients outside the US out of all your clients, which is the client count Item 5.D shows. Both follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
+const CLIENTS_TABLE_HELP = "Change a fund's answers to see the totals, Item 5.D and the checklist follow. Your changes stay on this page while it is open.";
+const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data: the same count Item 5.F shows as accounts.';
+const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
+// The client types of Item 5.D, in the form's order. Carta maps every fund to the pooled investment vehicles type.
+const CLIENT_TYPES = [
+  'Individuals (other than high net worth individuals)', 'High net worth individuals', 'Banking or thrift institutions',
+  'Investment companies', 'Business development companies', CLIENT_TYPE_POOLED,
+  'Pension and profit sharing plans', 'Charitable organizations', 'State or municipal government entities',
+  'Other investment advisers', 'Insurance companies', 'Sovereign wealth funds and foreign official institutions',
+  'Corporations or other businesses not listed above', 'Other',
+];
+const CLIENT_TYPE_HELP = 'Choose one of the client types of Item 5.D.';
+const CLIENT_TYPE_FIELD_LABEL = 'Client type (Item 5.D)';
+const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: 'Regulatory AUM', outside: 'Organized outside the US?', client: 'Client type' };
+const NOT_ANSWERED_OPTION = '—';
+const ASSUMES_FUNDS_CHECK = 'This assumes these clients are all funds; count other clients you advise.';
+const OTHER_CLIENTS_LABEL = 'Other clients you advise (not funds)';
+const OTHER_CLIENTS_NON_US_LABEL = 'Of which non-US persons';
+const OTHER_CLIENTS_OVER_NOTE = 'The non-US persons cannot be more than the other clients; the share counts at most all of them.';
+const OTHER_CLIENTS_ROW_LABEL = 'Other clients you entered (add their types in IARD)';
+const NON_US_CLIENTS_LABEL = 'Clients who are non-US persons';
+// The Excel generator carries the same words (EACH_FUND_IS_ONE_CLIENT).
+const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
+const ITEM_5C2 = 'Item 5.C.(2)';
+const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
+const TOTAL_CLIENTS_LABEL = 'Total clients';
+const OWN_FUND_AS_BUILT_NOTE = "Your own-fund check is as built: what a feeder holds in another of your funds leaves the 5.F.(3) figure by the build's domicile answers, so check the funds that hold each other after you change one.";
+const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; ask me to rebuild it after you adjust funds here.";
+const CLIENTS_COPY_LABEL = 'Copy 5.D, 5.C.(2) and 5.F.(3) answers';
+const CLIENTS_COPY_STATUS_ID = 'clients-copy-status';
+const CLIENTS_COPY_BOX_ID = 'clients-copy-box';
+// The store's id for what belongs to the firm and not to one fund, and the answer row Q2 holds a fund's state or country.
+const FIRM_EDITS_ID = '__firm__';
+const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
+const Q2_KEY = 'Q2';
 const LOOK_THROUGH_NOTE = "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
 // are this wording, and a test keeps the two in step.
@@ -662,7 +714,7 @@ function badge(type, text) {
 // Three parts: the pure rules (what a derived value adds up to, how typed text is read), the table of card fields, and
 // what the card and the firm figures do with the user's edits. Edits live in the one store above under the field's
 // own name (`fair_market_value`, `cash` and so on); a field the user did not touch shows Carta's value.
-const MONEY = 'money', COUNT = 'count', TEXT = 'text', DATE = 'date', CODE = 'code', YESNO = 'yesno';
+const MONEY = 'money', COUNT = 'count', TEXT = 'text', DATE = 'date', CODE = 'code', YESNO = 'yesno', CLIENT = 'client';
 
 // Sum of the values that are known; null when none is.
 function sumKnown(values) {
@@ -738,8 +790,15 @@ function parseYesNo(text) {
   if (['no', 'n', 'false'].indexOf(s) !== -1) return readOk(false);
   return readBad(YESNO_HELP);
 }
+// An empty box means Carta's mapping.
+function parseClientType(text) {
+  const s = String(text == null ? '' : text).trim();
+  if (s === '') return readOk(CLIENT_TYPE_POOLED);
+  const hit = CLIENT_TYPES.find(t => t.toLowerCase() === s.toLowerCase());
+  return hit ? readOk(hit) : readBad(CLIENT_TYPE_HELP);
+}
 function parseText(text) { const s = String(text == null ? '' : text).trim(); return readOk(s === '' ? null : s); }
-const CARD_PARSERS = { [MONEY]: parseMoney, [COUNT]: parseCount, [DATE]: parseDate, [CODE]: parseCode, [YESNO]: parseYesNo, [TEXT]: parseText };
+const CARD_PARSERS = { [MONEY]: parseMoney, [COUNT]: parseCount, [DATE]: parseDate, [CODE]: parseCode, [YESNO]: parseYesNo, [CLIENT]: parseClientType, [TEXT]: parseText };
 
 // One entry per card value. `read(f, d)` is Carta's value from the fund row `f` and its investor row `d`; `write` puts
 // the user's value into the copies the firm figures read. A derived value has `inputs` (the fields it adds up from) and
@@ -772,6 +831,8 @@ const CARD_SPECS = [
         ef.organized_outside_us = v;
         if (v != null) Object.assign(ef, { domicile_source: DOMICILE_USER, domicile_label: ANSWER_LABELS.domicile_user });
       } }),
+    { key: 'client_type', label: CLIENT_TYPE_FIELD_LABEL, kind: CLIENT, read: () => CLIENT_TYPE_POOLED,
+      write: (ef, ed, v) => { ef.client_type = v; } },
   ]),
 
   ...inGroup('assets', [
@@ -854,7 +915,7 @@ CARD_SPECS.forEach(s => { CARD_BY_KEY[s.key] = s; });
 // The keys a user can type into: everything except the percentages.
 const CARD_KEYS = CARD_SPECS.filter(s => !s.readOnly).map(s => s.key);
 // What the card does not show for an exempt reporting adviser, which files no Item 5.
-const ERA_HIDDEN_KEYS = ['regulatory_aum', 'organized_outside_us'];
+const ERA_HIDDEN_KEYS = ['regulatory_aum', 'organized_outside_us', 'client_type'];
 function cardKeyShown(key) { return !(IS_ERA && ERA_HIDDEN_KEYS.indexOf(key) !== -1); }
 function cardKeysShown() { return CARD_KEYS.filter(cardKeyShown); }
 // The rows of one group of the card this adviser sees, in the table's order; `order` names keys to put first, in that order.
@@ -944,6 +1005,22 @@ function currencyDelta(key) {
 
 // ── Typing, resetting and what the card says about each value ──────────────
 const cardProblems = Object.create(null);
+// The rules every editable box shares, whether it is a fund's or the firm's (`fundId` is FIRM_EDITS_ID for the firm's).
+// A reset gives back Carta's value and drops a reason held for text that could not be read; a read parses typed text and
+// holds it back with its reason when it cannot be read; a box shows the held text while there is one.
+function editReset(fundId, key) { clearOverride(fundId, key); delete cardProblems[fundKey(fundId, key)]; }
+function editRead(fundId, key, text, parse) {
+  const r = parse(text), problem = fundKey(fundId, key);
+  if (!r.ok) cardProblems[problem] = { message: r.message, text: String(text) }; else delete cardProblems[problem];
+  return r;
+}
+function editBoxText(fundId, key, shown) {
+  const problem = cardProblems[fundKey(fundId, key)];
+  return problem ? problem.text : shown;
+}
+function resetButtonHtml(f, key, label, handler) {
+  return `<button type="button" class="kv-reset" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(`Reset ${label} to Carta's value for ${fundLabel(f)}`)}" onclick="${handler}(this)">${esc(RESET_FIELD_LABEL)}</button>`;
+}
 function cardFieldId(f, key) { return fundDomId('fc', f.fund_uuid, key); }
 function sameCardValue(kind, a, b) {
   if (a == null || b == null) return a == null && b == null;
@@ -961,18 +1038,16 @@ function cardText(spec, value, currency) {
 function cardCurrency(f) { return cardValue(f, 'reporting_currency'); }
 // What a box holds: the text the user typed while it could not be read (shown beside the reason), else the value.
 function cardBoxText(f, key) {
-  const problem = cardProblems[fundKey(f.fund_uuid, key)];
-  return problem ? problem.text : cardText(CARD_BY_KEY[key], cardValue(f, key), cardCurrency(f));
+  return editBoxText(f.fund_uuid, key, cardText(CARD_BY_KEY[key], cardValue(f, key), cardCurrency(f)));
 }
 // Read what the user typed. Text that cannot be read is not stored: the box keeps showing it with the reason, and the
 // value stays what it was. Text is not an edit only when it equals what the field would show with no value of the
 // user's own for this key: what its inputs add up to when one of them changed, else Carta's value. A total the user
 // types that differs from Carta's, even when it equals what its inputs add up to, is theirs and stays.
 function cardEnter(f, key, text) {
-  const s = CARD_BY_KEY[key], id = f.fund_uuid, problem = fundKey(id, key);
-  const r = CARD_PARSERS[s.kind](text);
-  if (!r.ok) { cardProblems[problem] = { message: r.message, text: String(text) }; return r; }
-  delete cardProblems[problem];
+  const s = CARD_BY_KEY[key], id = f.fund_uuid;
+  const r = editRead(id, key, text, CARD_PARSERS[s.kind]);
+  if (!r.ok) return r;
   const inputsChanged = !!s.derive && s.inputs.some(k => cardIsChanged(f, k));
   const shown = inputsChanged ? cardDerived(f, key) : cardBase(f, key);
   const isCarta = s.isCartaValue ? s.isCartaValue(f, r.value) : sameCardValue(s.kind, r.value, shown);
@@ -1009,7 +1084,7 @@ function cardNote(f, key) {
   if (check) parts.push(`<span class="kv-check">${esc(check)}</span>`);
   if (key === 'uncategorized_investors' && (cardValue(f, key) || 0) < 0) parts.push(`<span class="kv-check">${esc(ENTITY_OVER_NOTE)}</span>`);
   if (isEdited(f.fund_uuid, key)) {
-    parts.push(`<button type="button" class="kv-reset" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(`Reset ${specLabel(s)} to Carta's value for ${fundLabel(f)}`)}" onclick="cardResetField(this)">${esc(RESET_FIELD_LABEL)}</button>`);
+    parts.push(resetButtonHtml(f, key, specLabel(s), 'cardResetField'));
   }
   return parts.join('');
 }
@@ -1058,9 +1133,10 @@ function cardRefresh(f, skipKey) {
   set(cardFieldId(f, 'warnings'), el => { el.innerHTML = fundWarningBanner(f); });
   set(cardFieldId(f, 'comp-note'), el => { el.hidden = !cardEditsOn(f); });
 }
-// A change reaches every place that reads the fund: the card, then the firm figures, the checklist and the actions.
+// A change reaches every place that reads the fund: the card, Q2's box, then the firm figures, the checklist and the actions.
 function cardAfterChange(f, skipKey) {
   cardRefresh(f, skipKey);
+  q2Refresh(f);
   renderMetrics();
   renderFirmTab();
   renderIARDTab();
@@ -1080,8 +1156,7 @@ function cardCommit(input) {
 function cardResetField(button) {
   const f = fundOf(button);
   if (!f) return;
-  clearOverride(f.fund_uuid, button.dataset.key);
-  delete cardProblems[fundKey(f.fund_uuid, button.dataset.key)];
+  editReset(f.fund_uuid, button.dataset.key);
   cardAfterChange(f, null);
   const box = document.getElementById(cardFieldId(f, button.dataset.key));
   if (box && box.focus) box.focus();
@@ -1089,7 +1164,7 @@ function cardResetField(button) {
 function cardResetAll(button) {
   const f = fundOf(button);
   if (!f) return;
-  CARD_KEYS.forEach(k => { clearOverride(f.fund_uuid, k); delete cardProblems[fundKey(f.fund_uuid, k)]; });
+  CARD_KEYS.forEach(k => editReset(f.fund_uuid, k));
   cardAfterChange(f, null);
   const first = document.getElementById(cardFieldId(f, cardKeysShown()[0]));
   if (first && first.focus) first.focus();
@@ -1166,6 +1241,11 @@ const ROLLUP_KEYS = [
   'regulatory_aum', 'fair_market_value', 'cash', 'other_assets', 'total_gross_assets',
   'unfunded_commitments', 'total_borrowings_outstanding', 'other_liabilities', 'net_asset_value',
 ];
+// What Item 5.F.(3) counts of one fund: its regulatory AUM when it is organized outside the US, less what it holds
+// through another fund of the firm that is also outside the US (counted there).
+function fundNonUsAmount(f) {
+  return f.organized_outside_us === true ? (f.regulatory_aum || 0) - (f.raum_excluded_outside_us || 0) : 0;
+}
 function computeFirmRollups() {
   const groups = new Map();
   effectiveFunds().forEach(f => {
@@ -1177,7 +1257,7 @@ function computeFirmRollups() {
     const counted = (f.regulatory_aum || 0) - (f.raum_excluded || 0);
     if (f.organized_outside_us === true) {
       r.non_us_funds += 1;
-      r.non_us_aum += (f.regulatory_aum || 0) - (f.raum_excluded_outside_us || 0);
+      r.non_us_aum += fundNonUsAmount(f);
     }
     ROLLUP_KEYS.forEach(k => {
       if (k === 'unfunded_commitments') {
@@ -1196,18 +1276,49 @@ function computeFirmRollups() {
   return [...groups.values()].sort(byCurrency);
 }
 
+// Item 5.D's clients: every fund is one client of its type, plus the other clients the user entered. `funds` are the
+// funds as the user has them; the types come from the card's client type.
+function clientTypeOf(f) { return cardValue(f, 'client_type'); }
+function clientBreakdown(funds, otherClients) {
+  const other = otherClients || 0, total = funds.length + other, counts = new Map();
+  funds.forEach(f => { const t = clientTypeOf(f); counts.set(t, (counts.get(t) || 0) + 1); });
+  const rows = CLIENT_TYPES.filter(t => counts.has(t)).map(t => ({ type: t, count: counts.get(t), pct: total ? counts.get(t) / total * 100 : null }));
+  return { total, other, otherPct: total && other ? other / total * 100 : null, rows, allFunds: other === 0 && rows.every(r => r.type === CLIENT_TYPE_POOLED) };
+}
+// The firm's own entries, kept in the one store under FIRM_EDITS_ID; a count the user typed that is not a whole number
+// is held back with its reason, as on the cards.
+function firmEntry(key) { return numOrNull(effectiveValue({ fund_uuid: FIRM_EDITS_ID }, key, null)); }
+function otherClients() { return firmEntry(OTHER_CLIENTS_KEY) || 0; }
+function otherClientsNonUsTyped() { return firmEntry(OTHER_CLIENTS_NON_US_KEY) || 0; }
+// The non-US persons among the other clients, never more than the other clients.
+function otherClientsNonUs() { return Math.min(otherClientsNonUsTyped(), otherClients()); }
+function otherClientsEnter(key, text) {
+  const r = editRead(FIRM_EDITS_ID, key, text, parseCount);
+  if (!r.ok) return r;
+  if (r.value == null) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value);
+  return r;
+}
+function otherClientsBoxText(key) {
+  const v = firmEntry(key);
+  return editBoxText(FIRM_EDITS_ID, key, v == null ? '' : fmtNum(v));
+}
+
 // Where each fund is organized, for Item 5.F.(3) and 5.C.(2). `complete` is false when any fund has no
 // organized_outside_us flag (a data file built without the domicile answer): the figures then show a dash.
-// `unconfirmed` counts funds whose answer is Carta's suggestion, not the user's.
+// `unconfirmed` counts funds whose answer is Carta's suggestion, not the user's. Item 5.C.(2) is the clients outside the
+// US (the funds organized outside it, plus the other clients the user says are non-US persons) out of the clients
+// Item 5.D shows.
 function domicileSummary() {
   const funds = effectiveFunds();
   const flagged = funds.filter(f => typeof f.organized_outside_us === 'boolean');
   const complete = funds.length > 0 && flagged.length === funds.length;
-  const nonUs = flagged.filter(f => f.organized_outside_us).length;
+  const nonUsFunds = flagged.filter(f => f.organized_outside_us).length;
+  const clients = clientBreakdown(funds, otherClients()).total;
+  const nonUs = nonUsFunds + otherClientsNonUs();
   return {
-    complete, total: funds.length, nonUs,
+    complete, total: funds.length, clients, nonUsFunds, nonUs,
     unconfirmed: flagged.filter(f => !DOMICILE_CONFIRMED_SOURCES.includes(f.domicile_source)).length,
-    pct: complete ? nonUs / funds.length * 100 : null,
+    pct: complete && clients ? nonUs / clients * 100 : null,
   };
 }
 
@@ -1500,6 +1611,181 @@ function ownFundsSection() {
     </div>`;
 }
 
+// ── One row per fund: where it is organized and what type of client it is ────
+// The fund's domicile is one record in the page's state: the yes or no is the card's `organized_outside_us`, the state or
+// country is the answer to Q2 (edited only in Q2's box), both in the one edit store. Q2's box, Item 5.F.(3) and Item
+// 5.C.(2) all read them, so a change shows in all of them.
+function domicileChanged(f) { return isEdited(rawFund(f).fund_uuid, 'organized_outside_us'); }
+function builtQ2Row(f) { return answerRowsBuilt(rawFund(f).fund_uuid).find(r => r.id === Q2_KEY) || null; }
+// What the record named, or nothing once the user's yes or no differs from the build's (the record no longer fits).
+function domicileBaseText(f) {
+  if (domicileChanged(f)) return '';
+  const row = builtQ2Row(f);
+  return row ? String(row.prefill) : String(rawFund(f).domicile_value || '');
+}
+function domicilePlaceholder(f) {
+  const outside = cardValue(f, 'organized_outside_us');
+  if (outside === true) return Q2_WORDS.outside || '';
+  if (outside === false) return Q2_WORDS.in_us || '';
+  const row = builtQ2Row(f);
+  return row ? row.placeholder : '';
+}
+function q2Row(f) { return answerRows(rawFund(f).fund_uuid).find(r => r.id === Q2_KEY) || null; }
+function domicileText(f) {
+  const row = q2Row(f);
+  return row ? answerValue(rawFund(f), row) : String(effectiveValue(rawFund(f), Q2_KEY, domicileBaseText(f)));
+}
+
+function clientsDomId(f, part) { return fundDomId('cl', f.fund_uuid, part); }
+function clientsNote(f, key, label, tag) {
+  const edited = isEdited(f.fund_uuid, key), parts = [];
+  if (edited) parts.push(badge('user', esc(YOU_ENTERED_LABEL)));
+  if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
+  if (edited) parts.push(resetButtonHtml(f, key, label, 'clientsReset'));
+  return parts.join(' ');
+}
+// The words under the yes or no are the card's (`domicileTag`): where the answer came from, with the state or country a
+// record gave as text; Q2's box is the one place to edit the place.
+function clientsOutsideNote(f) { return clientsNote(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, domicileTag(f)); }
+function clientsClientNote(f) { return clientsNote(f, 'client_type', CLIENTS_COLUMNS.client, isEdited(f.fund_uuid, 'client_type') ? '' : ANSWER_LABELS.carta || ''); }
+function clientsSelectHtml(f, part, key, label, options, selected) {
+  const id = clientsDomId(f, part);
+  const opts = options.map(o => `<option value="${escRaw(o.value)}"${o.value === selected ? ' selected' : ''}>${escRaw(o.text)}</option>`).join('');
+  return `<select class="cl-select" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(label + ' for ' + fundLabel(f))}" aria-describedby="${id}-note" onchange="clientsSelect(this)">${opts}</select>`;
+}
+// Yes or No as the card writes a domicile answer, and an empty string for none.
+function yesNoText(v) { return cardText(CARD_BY_KEY.organized_outside_us, v, null); }
+const YES_NO_OPTIONS = [{ value: '', text: NOT_ANSWERED_OPTION }, ...[true, false].map(v => ({ value: yesNoText(v), text: yesNoText(v) }))];
+// "1 client", "5 clients".
+function clientsText(n) { return `${fmtNum(n)} client${n === 1 ? '' : 's'}`; }
+function clientsRowHtml(f) {
+  const ef = effectiveFund(f), cur = cardCurrency(f), id = part => clientsDomId(f, part);
+  const counted = fundNonUsAmount(ef);
+  const counts = ef.organized_outside_us === true && counted !== (ef.regulatory_aum || 0)
+    ? `<div class="cl-note">${fmtMoney(counted, cur)} counts toward Item 5.F.(3)</div>` : '';
+  const outside = cardValue(f, 'organized_outside_us');
+  return `<tr>
+        <td class="cl-fund">${esc(f.fund_name)}</td>
+        <td>${esc(currencyLabel(cur))}</td>
+        <td class="num">${fmtMoney(ef.regulatory_aum, cur)}${counts}</td>
+        <td>${clientsSelectHtml(f, 'outside', 'organized_outside_us', CLIENTS_COLUMNS.outside, YES_NO_OPTIONS, yesNoText(outside))}
+            <div class="kv-note" id="${id('outside-note')}">${clientsOutsideNote(f)}</div></td>
+        <td>${clientsSelectHtml(f, 'client', 'client_type', CLIENTS_COLUMNS.client, CLIENT_TYPES.map(t => ({ value: t, text: t })), cardValue(f, 'client_type'))}
+            <div class="kv-note" id="${id('client-note')}">${clientsClientNote(f)}</div></td>
+      </tr>`;
+}
+function clientsTableHtml() {
+  const c = CLIENTS_COLUMNS;
+  return `<div class="tbl-wrap"><table class="clients-table">
+        <caption class="sr-only">${esc(CLIENTS_OUTSIDE_US_TITLE)}: one row per fund</caption>
+        <thead><tr><th scope="col">${c.fund}</th><th scope="col">${c.currency}</th><th scope="col" class="num">${c.raum}</th><th scope="col">${c.outside}</th><th scope="col">${c.client}</th></tr></thead>
+        <tbody>${(DATA.funds || []).map(clientsRowHtml).join('')}</tbody>
+      </table></div>`;
+}
+// The boxes for clients that are not funds. Typing in them updates the totals in place, so they keep the keyboard focus.
+function otherClientsBoxHtml(key, id, label) {
+  const problem = cardProblems[fundKey(FIRM_EDITS_ID, key)];
+  return `<span class="cl-pair"><label class="cl-other-label" for="${id}">${esc(label)}</label><input type="text" class="kv-input cl-other-box" id="${id}" data-key="${key}" inputmode="numeric" value="${escRaw(otherClientsBoxText(key))}" placeholder="—" aria-describedby="clients-check"${problem ? ' aria-invalid="true"' : ''} oninput="clientsOtherInput(this)"></span>`;
+}
+function otherClientsHtml() {
+  return `<div class="cl-other">${otherClientsBoxHtml(OTHER_CLIENTS_KEY, 'clients-other', OTHER_CLIENTS_LABEL)}${otherClientsBoxHtml(OTHER_CLIENTS_NON_US_KEY, 'clients-other-non-us', OTHER_CLIENTS_NON_US_LABEL)}</div>`;
+}
+// Under the boxes: the reason a count was not read, and the check that the clients are funds.
+function clientsCheckHtml() {
+  const b = clientBreakdown(effectiveFunds(), otherClients()), parts = [];
+  [OTHER_CLIENTS_KEY, OTHER_CLIENTS_NON_US_KEY].forEach(k => {
+    const problem = cardProblems[fundKey(FIRM_EDITS_ID, k)];
+    if (problem) parts.push(`<span class="kv-problem">${esc(problem.message)}</span>`);
+  });
+  if (!b.allFunds) parts.push(`<span class="kv-check">${esc(ASSUMES_FUNDS_CHECK)}</span>`);
+  if (otherClientsNonUsTyped() > otherClients()) parts.push(`<span class="kv-check">${esc(OTHER_CLIENTS_OVER_NOTE)}</span>`);
+  return parts.join('');
+}
+function clientsTotalsHtml() {
+  const rollups = computeFirmRollups(), mixed = rollups.length > 1, dom = domicileSummary();
+  const sfx = r => currencySuffix(r.currency, mixed);
+  const raumRows = rollups.map(r => `
+            <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
+            <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
+  const domicileEdited = (DATA.funds || []).some(domicileChanged), ownFundExclusion = (DATA.funds || []).some(f => (f.raum_excluded || 0) > 0);
+  return `
+      ${domicileBasisWarning(dom)}
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Totals from the rows above</th><th class="num">Amount or share</th><th class="num">Funds or clients</th></tr></thead>
+          <tbody>
+            ${raumRows}
+            <tr class="total-row"><td>${NON_US_CLIENTS_LABEL} (${ITEM_5C2})</td><td class="num">${fmtPct(dom.pct)}</td><td class="num">${dom.complete ? `${fmtNum(dom.nonUs)} of ${fmtNum(dom.clients)}` : '—'}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="section-sub">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}${domicileEdited && ownFundExclusion ? ' ' + esc(OWN_FUND_AS_BUILT_NOTE) : ''}</div>`;
+}
+function clientTypeTableHtml() {
+  const b = clientBreakdown(effectiveFunds(), otherClients());
+  const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td></tr>`).join('')
+    + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td></tr>` : '');
+  return `
+      <div class="section-sub">Based on fund entity types: Carta maps every fund to pooled investment vehicles; change a fund's client type in the table below. ${CLIENT_COUNT_NOTE}</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th></tr></thead>
+          <tbody>${rows}
+            <tr class="total-row"><td>${TOTAL_CLIENTS_LABEL}</td><td class="num">${b.total ? fmtPct(100) : '—'}</td><td class="num">${fmtNum(b.total)}</td></tr>
+          </tbody>
+        </table>
+      </div>`;
+}
+// Set what depends on the rows, without redrawing the boxes the user may be typing in, then the checklist.
+function clientsRefresh() {
+  const set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('clients-5d', clientTypeTableHtml());
+  set('clients-totals', clientsTotalsHtml());
+  set('clients-check', clientsCheckHtml());
+  renderIARDTab();
+}
+function clientsSelect(select) {
+  const f = fundOf(select);
+  if (!f) return;
+  cardEnter(f, select.dataset.key, select.value);
+  redrawPage(select.id);
+}
+function clientsReset(button) {
+  const f = fundOf(button), key = button.dataset.key;
+  if (!f) return;
+  editReset(f.fund_uuid, key);
+  redrawPage(clientsDomId(f, key === 'client_type' ? 'client' : 'outside'));
+}
+function clientsOtherInput(input) {
+  otherClientsEnter(input.dataset.key, input.value);
+  clientsRefresh();
+}
+// What the user has for Items 5.D, 5.F.(3) and 5.C.(2), then each fund's row.
+function clientsCopyText() {
+  const funds = effectiveFunds(), b = clientBreakdown(funds, otherClients()), dom = domicileSummary();
+  const rollups = computeFirmRollups(), mixed = rollups.length > 1;
+  const lines = ['Item 5.D — Client type'];
+  b.rows.forEach(r => lines.push(`${r.type}: ${clientsText(r.count)} (${fmtPct(r.pct)})`));
+  if (b.other) lines.push(`${OTHER_CLIENTS_ROW_LABEL}: ${clientsText(b.other)} (${fmtPct(b.otherPct)})`);
+  lines.push('', NON_US_RAUM_TITLE);
+  rollups.forEach(r => lines.push(`${NON_US_RAUM_LABEL}${currencySuffix(r.currency, mixed)}: ${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}`));
+  lines.push('', ITEM_5C2_TITLE, `${NON_US_CLIENTS_LABEL}: ${dom.complete ? `${fmtNum(dom.nonUs)} of ${clientsText(dom.clients)} (${fmtPct(dom.pct)})` : '—'}`);
+  lines.push('', 'By fund:');
+  (DATA.funds || []).forEach(f => {
+    const outside = cardValue(f, 'organized_outside_us'), place = domicileText(f).trim();
+    lines.push(`${fundLabel(f)}: organized outside the US ${yesNoText(outside) || '—'}; state or country ${place === '' ? '—' : place}; client type ${cardValue(f, 'client_type')}`);
+  });
+  return lines.join('\n');
+}
+function clientsCopy() { copyWithFallback(clientsCopyText(), CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID); }
+function clientTypeChecklistText() {
+  const b = clientBreakdown(effectiveFunds(), otherClients());
+  if (b.allFunds) return `select "Pooled Investment Vehicles" for 100% of clients.`;
+  const parts = b.rows.map(r => `${esc(r.type)}: <strong>${fmtNum(r.count)}</strong> (${fmtPct(r.pct)})`);
+  if (b.other) parts.push(`${esc(OTHER_CLIENTS_ROW_LABEL)}: <strong>${fmtNum(b.other)}</strong> (${fmtPct(b.otherPct)})`);
+  return `enter ${parts.join('; ')}. ${esc(ASSUMES_FUNDS_CHECK)}`;
+}
+
 function renderFirmTab() {
   if (IS_ERA) { renderEraFirmTab(); return; }
   const rollups = computeFirmRollups();
@@ -1516,7 +1802,6 @@ function renderFirmTab() {
   const pctNonUsCount = lp.pct_non_us_count != null ? lp.pct_non_us_count
                        : (totalKnown > 0 ? nonUsLPs / totalKnown * 100 : null);
 
-  const totalFunds = funds.length;
   const sfx = r => currencySuffix(r.currency, mixed);
 
   // 5.F: one row set per currency (a single set when all funds share one currency).
@@ -1553,12 +1838,6 @@ function renderFirmTab() {
     return `<tr><td>${drillLabel(panelId, RESIDENCY[residency], investors.length > 0)}</td><td class="num">${fmtNum(count)}</td><td class="num">${share}</td></tr>
             ${drillPanel(panelId, 3, investors)}`;
   };
-
-  // Item 5.F.(3): the funds organized outside the US, one row pair per currency. A dash when domicile is missing.
-  const dom = domicileSummary();
-  const nonUsRows = rollups.map(r => `
-            <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
-            <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
   const q11Rows = funds.map((f, i) => {
@@ -1642,41 +1921,19 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Item 5.D — Client Type ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">Based on fund entity types. 100% Pooled Investment Vehicles (private funds).</div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th></tr></thead>
-          <tbody>
-            <tr><td>Pooled Investment Vehicles (other than registered investment companies or BDCs)</td>
-                <td class="num">100%</td><td class="num">${fmtNum(totalFunds)}</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div id="clients-5d">${clientTypeTableHtml()}</div>
     </div>
 
     <div class="section">
-      <div class="section-title">${NON_US_RAUM_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}${dom.unconfirmed ? ' ' + badge('flag', esc(SUGGESTION_LABEL)) : ''}</div>
-      <div class="section-sub">Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. ${CONFIRM_AGAINST_LAST_YEAR}</div>
-      ${domicileBasisWarning(dom)}
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Item 5.F.(3)</th><th class="num">Amount</th><th class="num"># Funds</th></tr></thead>
-          <tbody>
-            ${nonUsRows}
-          </tbody>
-        </table>
-      </div>
-      <div class="section-sub" style="margin-top:8px">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}</div>
-
-      <div class="section-title" style="margin-top:18px">${ITEM_5C2_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Item 5.C.(2)</th><th class="num">% of clients</th><th class="num"># Funds</th></tr></thead>
-          <tbody>
-            <tr><td>${FUNDS_OUTSIDE_US_LABEL} (${EACH_FUND_IS_ONE_CLIENT})</td><td class="num">${fmtPct(dom.pct)}</td><td class="num">${dom.complete ? `${fmtNum(dom.nonUs)} of ${fmtNum(dom.total)}` : '—'}</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="section-title">${CLIENTS_OUTSIDE_US_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="section-sub">${CLIENTS_OUTSIDE_US_SUB} ${CONFIRM_AGAINST_LAST_YEAR}</div>
+      <div class="section-sub">${CLIENTS_TABLE_HELP}</div>
+      ${copyControl(CLIENTS_COPY_LABEL, 'onclick="clientsCopy()"', CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID, Math.max(8, funds.length + 10))}
+      ${clientsTableHtml()}
+      ${otherClientsHtml()}
+      <div class="cl-check" id="clients-check" role="status">${clientsCheckHtml()}</div>
+      <div id="clients-totals">${clientsTotalsHtml()}</div>
+      <div class="section-sub">${esc(EXCEL_AS_BUILT_NOTE)}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
@@ -1831,8 +2088,16 @@ const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, 
 // the row's id; the reviewed tick is the only state kept apart from it.
 const answersReviewed = Object.create(null);
 // A data file built before the answer boxes has rows without an id or a prefill: such a row gets no box.
-function answerRows(fundId) {
+function answerRowsBuilt(fundId) {
   return (((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []).filter(r => r && r.id != null && r.prefill !== undefined);
+}
+// The rows as the page has them: once the user changes whether a fund is organized outside the US, the state or country
+// a record named no longer fits, so Q2's box starts empty with the words for the user's answer.
+function answerRows(fundId) {
+  const f = fundById(fundId);
+  return answerRowsBuilt(fundId).map(r => f && r.id === Q2_KEY && domicileChanged(f)
+    ? Object.assign({}, r, { prefill: domicileBaseText(f), placeholder: domicilePlaceholder(f), hint: Q2_WORDS.hint || '', source_label: ANSWER_LABELS.domicile_user || r.source_label })
+    : r);
 }
 function answerCartaValue(row) { return String(row.prefill); }
 function answerValue(fund, row) { return String(effectiveValue(fund, row.id, answerCartaValue(row))); }
@@ -1888,15 +2153,20 @@ function answerStatusBadge(fund, row) {
   const kind = answerKind(fund, row);
   return badge(kind === 'reviewed' || kind === 'entered' ? 'user' : row.status_kind, esc(answerStatusLabel(kind)));
 }
+// The answer box and the helper line under it: the part of a row that follows the row's value, placeholder and hint.
+function answerBoxHtml(f, r, i) {
+  const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), name = `${r.q} ${r.label}`;
+  const hint = r.hint ? `<div class="ans-hint" id="${id('hint')}">${esc(r.hint)}</div>` : '';
+  const describedBy = r.hint ? ` aria-describedby="${id('hint')}"` : '';
+  return `<input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}`;
+}
 function answerRowHtml(f, r, i) {
   const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), kind = answerKind(f, r);
   const name = `${r.q} ${r.label}`;
-  const hint = r.hint ? `<div class="ans-hint" id="${id('hint')}">${esc(r.hint)}</div>` : '';
-  const describedBy = r.hint ? ` aria-describedby="${id('hint')}"` : '';
   const check = r.status_kind === 'manual' ? '' : `
           <label class="ans-review" id="${id('review')}"${answerReviewHidden(kind) ? ' hidden' : ''}><input type="checkbox" id="${id('check')}" data-fund="${escRaw(fid)}" data-row="${i}"${kind === 'reviewed' ? ' checked' : ''} onchange="answerTick(this)">${esc(ANSWER_LABELS.looks_right)}</label>`;
   return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label></td>
-        <td><input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}</td>
+        <td id="${id('box')}">${answerBoxHtml(f, r, i)}</td>
         <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
 }
 // Which fund and row a box in the page belongs to.
@@ -1917,6 +2187,16 @@ function answerRefresh(f, r, i) {
   const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
   if (progress) progress.textContent = answerProgress(f);
   renderActionsTab();
+}
+// Draw a fund's Q2 box from the rows as the page has them (`answerRows`): its value, placeholder and hint, then its status,
+// source, progress and the Actions tab (`answerRefresh`). A change to the fund's yes or no (typing it on the card, a reset)
+// reaches Q2 this way, since the state or country the record gave stops fitting once the user has answered.
+function q2Refresh(f) {
+  const rows = answerRows(f.fund_uuid), i = rows.findIndex(r => r.id === Q2_KEY);
+  if (i < 0) return;
+  const cell = document.getElementById(answerRowDomId(f.fund_uuid, i, 'box'));
+  if (cell) cell.innerHTML = answerBoxHtml(f, rows[i], i);
+  answerRefresh(f, rows[i], i);
 }
 function answerInput(input) {
   const t = answerTarget(input);
@@ -2046,7 +2326,7 @@ function renderIARDTab() {
       ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
-        ${step(2,  `Item 5.D — Client Type: select "Pooled Investment Vehicles" for 100% of clients. ${badge('carta','Carta fills')}`)}
+        ${step(2,  `Item 5.D — Client Type: ${clientTypeChecklistText()} ${badge('carta','Carta fills')}`)}
         ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. Carta cannot tell which assets are non-discretionary: split them if some are.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${badge('carta','Carta fills')}`)}
         ${step(4,  `${NON_US_RAUM_TITLE}: ${nonUsChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${esc(q11ChecklistNote())} ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
@@ -2065,10 +2345,10 @@ function renderIARDTab() {
         <table class="coverage-table">
           <thead><tr><th>Form ADV Item</th><th>Status</th><th>Carta Source</th><th>Notes</th></tr></thead>
           <tbody>
-            <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles</td></tr>
+            <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles until you change a fund's client type in the fund-by-fund table</td></tr>
             <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
             <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()}) + regulatory AUM</td><td>The data access this filing uses cannot read fund domicile; confirm each fund</td></tr>
-            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()})</td><td>Non-US funds out of all funds</td></tr>
+            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()})</td><td>Non-US clients out of all clients (the count Item 5.D shows); ${EACH_FUND_IS_ONE_CLIENT}</td></tr>
             <tr><td>${LOOK_THROUGH_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>
             <tr><td>Sched D §7.B.(1) — Formation date</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.vintage_date</td><td>GL vintage date — verify against formation docs</td></tr>
@@ -2111,7 +2391,7 @@ function nonUsChecklistText() {
   const unconfirmed = dom.unconfirmed ? ` ${dom.unconfirmed} of ${dom.total} funds are a suggestion for domicile, not confirmed: confirm each one first.` : '';
   const convert = mixed ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : '';
   return `enter the regulatory AUM of the funds organized outside the US: ${amounts}. ${CONFIRM_AGAINST_LAST_YEAR}${unconfirmed}${convert} ` +
-    `Item 5.C.(2): <strong>${fmtNum(dom.nonUs)} of ${fmtNum(dom.total)} funds</strong> (${fmtPct(dom.pct)}) are organized outside the US. ` +
+    `${ITEM_5C2}: <strong>${fmtNum(dom.nonUs)} of ${clientsText(dom.clients)}</strong> (${fmtPct(dom.pct)}) are non-US persons${dom.clients === dom.total ? ` (${EACH_FUND_IS_ONE_CLIENT}, organized outside the US)` : ''}. ` +
     `${navChecklistText()}`;
 }
 

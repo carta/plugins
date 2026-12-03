@@ -56,6 +56,8 @@ SOURCE_HINT = "hint"
 SOURCE_USER = "user"
 # The heading `summary` prints over the findings that rest on a name or amount match; SKILL.md's question points at it.
 NAME_OR_AMOUNT_HEADING = "Own funds found by name or amount only"
+# Heads the money that rests on a name or amount match alone, in `summary` and in `intake_lines`.
+NAME_ONLY_EFFECT_HEADING = "Of that, matched by name or amount only (suggestion, not confirmed):"
 # The role words every file shows (the guide, the Own Funds sheet and the questions the skill asks).
 ROLE_HOLDS = "Holds other funds of yours"
 ROLE_HELD = "Is held by another fund of yours"
@@ -688,6 +690,12 @@ def _effect_lines(funds: List[Dict[str, Any]], found: Dict[str, Any],
     return out
 
 
+def _name_only_effect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], found: Dict[str, Any]) -> List[str]:
+    """What the build takes out that rests on a name or amount match alone: the effect minus what the warehouse link
+    alone would take out."""
+    return _effect_lines(funds, found, detect(funds, positions, [], include_hints=False)["funds"])
+
+
 def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: List[Dict[str, Any]],
             era: bool = False) -> List[str]:
     """Plain lines for the skill to read before it builds: what is applied without a question, what rests on
@@ -726,9 +734,31 @@ def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: L
     out.append("What the build takes out, per currency:")
     out += effect or ["nothing"]
     if not era:
-        linked = detect(funds, positions, [], include_hints=False)["funds"]
-        name_only_effect = _effect_lines(funds, found, linked)
-        out.append("Of that, resting on a name or amount match alone (the question asks about this):")
-        out += name_only_effect or ["nothing"]
+        out.append(NAME_ONLY_EFFECT_HEADING)
+        out += _name_only_effect(funds, positions, found) or ["nothing"]
     out.append("ask: %s" % ("yes" if not era and needs_confirmation(found) else "no"))
     return out
+
+
+def intake_lines(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: List[Dict[str, Any]],
+                 era: bool = False) -> Tuple[List[str], bool]:
+    """The own-fund lines the intake summary shows, and whether they need the user (`summary`'s `ask: yes`): what the
+    build takes out, per currency, and how much of it rests on a name or amount match alone. The same `detect` and
+    `_effect_lines` as `summary`, so this text and the build agree."""
+    found = detect(funds, positions, [] if era else lps, include_hints=not era)
+    effect = _effect_lines(funds, found)
+    out = []  # type: List[str]
+    if not effect:
+        out.append("Own funds: none of your funds holds another of your funds, so nothing is taken out.")
+    else:
+        out.append("Own funds taken out so they are not counted twice:")
+        out += effect
+        if not era:
+            name_only = _name_only_effect(funds, positions, found)
+            if name_only:
+                out.append(NAME_ONLY_EFFECT_HEADING)
+                out += name_only
+    if found["findings"]:
+        out.append("Could not settle (check these against the fund documents):")
+        out += [f["text"] for f in found["findings"]]
+    return out, (not era and needs_confirmation(found))

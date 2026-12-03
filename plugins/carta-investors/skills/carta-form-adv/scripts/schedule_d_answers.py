@@ -105,6 +105,13 @@ SUBSCRIPTION_AGREEMENTS = "the subscription agreements"
 AUDIT_LETTER = "the audit engagement letter"
 ADMINISTRATION_AGREEMENT = "your administration agreement"
 HINT_Q2 = "Enter the state or country from %s." % FORMATION_DOCUMENTS
+# What Q2's empty box says when only whether the fund is in the US is known; the guide also says it when the user
+# changes that answer, so the words live here alone (`q2_words` in the data file).
+Q2_PLACEHOLDER_OUTSIDE = "Outside the US: enter the country"
+Q2_PLACEHOLDER_IN_US = "In the US: enter the state"
+# The words of Q2's box once the user's yes or no differs from the one the build's record gave: the record's state or
+# country no longer fits, so the box starts empty (the source then reads `ANSWER_LABELS["domicile_user"]`).
+Q2_WORDS = {"outside": Q2_PLACEHOLDER_OUTSIDE, "in_us": Q2_PLACEHOLDER_IN_US, "hint": HINT_Q2}
 HINT_Q23 = "One answer for 23.(a) to (h)."
 HINT_Q26_A = "Carta also sets this mark for investments-only access; check it against %s." % ADMINISTRATION_AGREEMENT
 HINT_Q26_B = "Enter the legal name from %s." % ADMINISTRATION_AGREEMENT
@@ -280,7 +287,7 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
         origin = str(fund.get("domicile_from") or "").strip()
         note = NOTE_Q2_BY_SOURCE.get(source, NOTE_Q2_CHECK).format(origin=origin)
         return _row("Q2", "Q2", label, value, VERIFY, source, note)
-    answer = "Outside the US: enter the country" if outside else "In the US: enter the state"
+    answer = Q2_PLACEHOLDER_OUTSIDE if outside else Q2_PLACEHOLDER_IN_US
     # Only whether it is in the US is known: the box stays empty until the user enters the state or country.
     return _row("Q2", "Q2", label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
                 NOTE_Q2_NO_VALUE, HINT_Q2, placeholder=answer, prefill="")
@@ -509,7 +516,7 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "guide_sub": GUIDE_SUB, "answer_labels": ANSWER_LABELS,
-             "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
+             "q2_words": Q2_WORDS, "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block
