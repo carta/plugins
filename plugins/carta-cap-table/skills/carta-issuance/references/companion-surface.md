@@ -62,6 +62,9 @@ The steps below say "the type's" where these differ.
 | Signed agreement `document_type` | `Stock Purchase Agreement`, `Equity Agreement` | `Option Agreement` | `PIU Award Agreement` |
 | Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a preferred share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
 
+A value a board consent approves overrides the *Never recommend* row: a `documents_disagree`
+item recommends it for every field ([the card](#the-card)).
+
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 [other-types.md](other-types.md): its columns add to this table, its
 § No block yet comes before [§ 5](#5-build-the-draft-set) saves a note or warrant set, and its
@@ -106,10 +109,25 @@ When the user names a saved draft set of this type, or gives files (rows pasted 
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
 again: follow that section in place of this one.
 
+**Before the first save, ask only these**: the company check above, a value engine.md § Phase 1
+pushes back on, a gate or warning engine.md § Phase 0.5 or the type's fields file asks before
+the first save, the certificate plan question of step 1, the currency when no source gives it,
+and a note or warrant block ([other-types.md](other-types.md)). Put them in one
+`AskUserQuestion` when you can. Each other question is a card item after the save
+([§ 6](#6-ask-whats-missing-once)).
+
 Once each:
 
 1. Resolve every row from the files and prompt, as [engine.md § Phase 1](engine.md) does.
-   Leave out any unknown value; never guess or wait. An `issue_date` no file or the prompt gives
+   **Fill each value in this order**, and never wait for one: first the files or the prompt;
+   then the company's data or habit that Carta gives (an `issuance_init` section, its
+   `issuance_defaults` and `knowns_seed`, `draft_set_init.lastThresholds` and the
+   `company_profile` read); then the type's market default, as this file or the type's reference
+   names it. Each value that the company or the market default gives gets an
+   [*I assumed*](#the-reply) line. Leave a cell empty only when no source gives it or
+   [a guardrail](#what-the-fill-order-never-fills) covers the field. A new holder whose name
+   ends in Trust, LLC, LP, Inc., Corp., Ltd or Fund, or whom a document names as an entity,
+   takes `stakeholder_kind` `ORGANIZATION` (*Non-individual*). An `issue_date` no file or the prompt gives
    is `knowns_seed.today_iso`, never asked (none on a row waiting for the board), with the source
    `{kind: "company_setup", basis: "today"}`, or `{kind: "default_used", basis: "today"}` when
    the set is built from documents. A value engine.md § Phase 1 pushes back on,
@@ -119,7 +137,7 @@ Once each:
    [certificate-fields.md § Under an equity plan](certificate-fields.md#under-an-equity-plan)
    says. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
-   given value, is a `needs_input` cell; so is the vesting schedule when nothing gives it, except
+   value the fill order gives, is a `needs_input` cell; so is the vesting schedule when nothing gives it, except
    on an option grant whose `issuance_defaults.default_vesting_template` is set: save that
    template as a `company_setup` pick with `label` `Most used at your company` (its `source`
    `most_used`) or `The most common schedule` (`common`). A schedule a file or the prompt gives
@@ -131,8 +149,9 @@ Once each:
    neither value nor type given, the type comes from `draft_set_init.lastThresholds`
    ([piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type)).
    No other field is a gap, except one the type's own reference names (a debt note's maturity
-   date): with no given value, leave it out and Carta's default stands (when `field_spec` does not
-   require it, an option grant with no board approval date is asked once before the save, as
+   date): with no given value, leave it out and Carta's default stands (an option grant with no
+   board approval in the files or the prompt is saved pending board approval, with no question
+   before the save, as
    [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
    says).
    `field_spec` comes from the § 3 `issuance_init` call: make no
@@ -144,18 +163,20 @@ Once each:
      only one in its `issuance_init` section (`document_sets`, `legends`) as a `company_setup`
      pick, else for `legend_id` the legend [certificate-fields.md § Legend resolution](certificate-fields.md#legend-resolution-certificate)
      picks with no ask, as a `company_setup` pick with `label` `Default legend` (`<class> legend`
-     when the class name picks it), else a `needs_input` cell.
-   - `rule_144_date`: when `required` and no file or the prompt gives it, a `needs_input` cell.
+     when the class name picks it), else a `needs_input` cell. A `document_set_id` item
+     recommends the newest set, the one with the highest `id`.
+   - `rule_144_date` on a certificate or an RSA: when `required` and no file or the prompt gives
+     it, the row's issue date at a US company, with an *I assumed* line, else a `needs_input`
+     cell.
    - `currency`, on a row the type's fields file or `so_type` autofill gives `USD` (a
-     certificate, a PIU, an `ISO`, `NSO` or `INTL` grant): `USD` only when the `company_profile`
-     `country` is `USA`. Else the currency the files or prompt give, else ask once for the run,
-     before the save, in the same `AskUserQuestion` as any other question before it. With a
-     country: "Your company is in <country name>. Are these <securities> in <local currency> or
-     USD?", the local currency and `USD` as options. With no country (the read failed): "Are
-     these <securities> in USD or another currency?", `USD` and `Another currency` as options;
-     on `Another currency`, ask which currency in one more question and use the code given (such
-     as `CAD`). Neither recommended. The answer is the `currency` of every such row, with an `added_by_you`
-     source.
+     certificate, a PIU, an `ISO`, `NSO` or `INTL` grant): the currency the files or prompt give,
+     else `knowns_seed.currency`, else the currency of the `company_profile` `country` (`USD` for
+     `USA`, `CAD` for `CAN`), with an *I assumed* line. Ask only when neither is known (no
+     `knowns_seed.currency` and the read failed): once for the run, before the save, in the same
+     `AskUserQuestion` as any other question before it: "Are these <securities> in USD or
+     another currency?", `USD` and `Another currency` as options, neither recommended; on
+     `Another currency`, ask which currency in one more question and use the code given (such
+     as `CAD`). The answer is the `currency` of every such row, with an `added_by_you` source.
    - `exemption` on a certificate: its `default_value` when it has one, as for a PIU; when
      `required` with no `default_value`, from each row's share class and holder's relationship, as [certificate-fields.md § Exemption](certificate-fields.md#exemption) says.
    - Each field, not `hidden`, with no `default_value` and no given value, whose
@@ -236,6 +257,20 @@ Once each:
    changes nothing: carry on, and [§ 10](#10-follow-through) names the file.
 5. Reply as [§ 6](#6-ask-whats-missing-once) says.
 
+### What the fill order never fills
+
+- A PIU's `threshold_value`: the last PIU's value is only a hint in its item's `body`.
+- A note's maturity date and interest rate, and a block term no file gives: their items offer
+  only the presets of [other-types.md](other-types.md), none recommended.
+- A price that follows a valuation, other than an option's exercise price and a SAR's base
+  price from the latest 409A ([engine.md § 409A checks](engine.md#409a-checks)). With no 409A,
+  US option grants and RSUs do not issue.
+- `cash_paid`, other than on a preferred class
+  ([certificate-fields.md § Payment](certificate-fields.md#payment)).
+- The exemption: it follows the holder's relationship and country, never a habit.
+- What the type's *Never recommend* row lists, a preferred class, which person a name means,
+  and which company. A value a board consent approves overrides this in a `documents_disagree`
+  item ([the card](#the-card)). The company check above still applies.
 
 ## An existing draft set
 
@@ -288,7 +323,8 @@ The **items** are the things that need the user and are on a cell, one item per 
 `needs_input` cell, every value two documents disagree on, and every other cell with a check
 error or check warning (`validation.errors` and `validation.warnings`, by `draft_pk` and
 column), also when the prompt or a document gave that cell's value, except a check warning on a
-value the user just gave ([§ 7](#7-answers)). After each `needs_input` item come its dependent
+value the user just gave ([§ 7](#7-answers)) and a check warning you have no other value for: the
+page shows it under Worth a look. After each `needs_input` item come its dependent
 fields, as [§ 5](#5-build-the-draft-set) step 1 says. A check message on a cell
 that is already an item (a gap, or two documents that disagree) goes in that item's `body`, and
 is not a second item. A check message on a cell is never a line of text. A
@@ -310,19 +346,27 @@ answers, the reply is these parts, in this order, and no other text:
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    Then **I assumed**: that heading, then one line for each value this run filled on its own, as
    `- <column label> <value> — <source>`. A value from a file, the prompt or an answer is never
-   on it ("the date you gave" is no assumption), nor the price and its valuation. Before each
+   on it ("the date you gave" is no assumption), nor a price from a valuation, which the summary
+   gives. Before each
    line, look for its column in the items: when an item asks about that cell, write no line. The
-   values: the issue date, the expiry date, a vesting start date taken from the grant date, the
-   exemption, the currency, a new holder's type, and a vesting schedule, legend or document set picked as the only one or the company default, and
-   a legend picked because its name names the class. The
+   values: each value that [§ 5](#5-build-the-draft-set) step 1's fill order took from the
+   company or the market default, such as the issue date, the expiry date, a vesting start date
+   taken from the grant date, the exemption, the currency, the grant type, the board approval,
+   the Rule 144 date, the dividend accrual start date, a preferred class price, an RSA in place
+   of a certificate, a new holder's type, a plan, block, vesting schedule, legend or document set
+   picked as the only one, the newest or the company default, and a legend picked because its
+   name names the class. The
    source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
-   so today in Carta"), "the <plan name> term", "the grant date", for the vesting pick "most used at your company"
+   so today in Carta"), "the <plan name> term", "the grant date", "the issue date", for the vesting pick "most used at your company"
    or "the most common schedule", as its `label` says, then "Change it if this grant is
    different.", for the exemption its `field_spec` `default_rule` (`compensatory_grant`: "equity
    pay for employees, directors, consultants and advisors of a private company";
    `non_us_company`: "your company is outside the US"; `investor_security`: "your company's
-   exemption for investor securities"), else "Carta's default", "the only one in your account",
-   "your default legend", "the legend that names <class>", "a person, Carta's default". A value
+   exemption for investor securities"), else "Carta's default", "your company is in <country
+   name>", "the <class> original issue price", "the newest live plan with room left", "the only
+   one in your account", "your default legend", "the legend that names <class>", "a person,
+   Carta's default", "<name> is an entity". The board approval line is word for word: "- Board
+   approval pending — tell me the date if the board approved". A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
@@ -381,19 +425,22 @@ to the company's. Each `body` says why the item needs the user and what Carta ne
 |---|---|
 | a gap with `field_spec` `values` | `pick_one`, options from its `values` and `enum_labels`, the recommended one first |
 | a gap with a `source` | `pick_one`, options from its `issuance_init` section, by `id` and `name` |
-| another gap | `type_value`, with `input` (`text`, `email`, `date` or `number`) from its `type` |
+| another gap | by its `type`: an integer, a currency amount or a percentage is a `type_value` with `input` `number` (digits only, a percentage from 0 to 100, and the `body` names the currency of an amount); a date is `input` `date`; an email is `input` `email`; a boolean is a `pick_one` of `Yes` and `No`; an enum is a `pick_one` of its values; other text is `input` `text` |
 | a PIU's missing `threshold_value` | `type_value` with `input` `number`, never an option of the last PIU's value. Its `body` gives the last PIU's value and date only as a hint and asks the value on the issue date in the unit of the row's `threshold_value_type` (per unit for `Unit`, for the whole company for `Overall`), worded as [piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type) says |
 | a check warning on a filled cell | `pick_one` on that cell: the value you propose, then `Keep <current value>` with the cell's current value; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
 | a check error on a filled cell | `pick_one` on that cell with only the values you propose, no `Keep`; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
 | a name that can be several people | `which_person`, with `term`, the name as the documents give it, and options from the stakeholder search |
-| two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it unless the type's *Never recommend* row lists that field, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
+| two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it, also for a field the type's *Never recommend* row lists, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
 
-Recommend an option only when a document or the prompt states it, its detail cites the company's
-habit ("Your last 2 grants used it"), it is the only candidate, or the type's reference names it. Never recommend what the
-type's *Never recommend* row lists. A proposed fix follows the same rule: it is an option, and
+Recommend the option that the fill order of [§ 5](#5-build-the-draft-set) step 1 gives: a
+document or the prompt states it, the company's data or habit gives it (its `detail` names that
+source, such as `Most used at your company`), it is the only candidate, or the type's reference
+names it as the market default. Never recommend what the
+type's *Never recommend* row lists, except a value a board consent approves in a
+`documents_disagree` item: that overrides the row. A proposed fix follows the same rule: it is an option, and
 recommended only when the rule allows. A check item never offers a value that no document, the
 prompt, the company's data or the check's message gives: with no value to propose, a check error is a `type_value`
-item on that cell, and a check warning is a `pick_one` with only `Keep <current value>`.
+item on that cell, and a check warning is no item.
 
 ### No card host
 
@@ -489,7 +536,10 @@ items post one by one, so the revision such a message names can be older than yo
 apply it anyway. An answer that brings a document (a file, an upload or text pasted in the chat)
 gets the company check of [§ 5](#5-build-the-draft-set) first. Then:
 
-1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk`.
+1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk`. A save
+   that sets a row's `vesting_template` or `issue_date` also sets each field that depends on
+   it, such as `vesting_start_date`, filled in [§ 5](#5-build-the-draft-set) step 1's fill
+   order.
 2. `cap_table:mutate:validate_drafts`.
 3. `cap_table:mutate:draft_set_sources` for changed values, in [§ 5](#5-build-the-draft-set)
    step 3's calls of 50 rows, each value in its row's `fields` as `added_by_you`, with no

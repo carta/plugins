@@ -25,7 +25,7 @@ holds a value before review, and a `None` or empty is a skill bug.
                                                                    # certificate row
                                                                    # (certificate-fields.md)
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
-    "so_type":                 <user/picklist>,                   # always
+    "so_type":                 <file/user, else US: ISO for an Employee, NSO otherwise>,  # always — § Grant type
     "quantity":                <user>,                            # always
     "exercise_price":          <user or "0" for ZEPO>,            # always except ZEPO; a "0" on
                                                                    # any other type goes back to
@@ -36,7 +36,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "board_approval_date":     <user, YYYY-MM-DD>,                # omit when needs_board_approval=true
     "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always — OMIT when needs_board_approval is true
     "vesting_template":        <template.id | null>,              # always — null only after explicit "No vesting"
-    "vesting_start_date":      <issue_date as MM/DD/YYYY>,        # non-milestone template (CharField)
+    "vesting_start_date":      <the file's start or commencement date, else issue_date, as MM/DD/YYYY>,  # non-milestone template (CharField)
     # A pending grant has no issue date: the server refuses one before the board approves.
     "grant_expiration_date":   <plan term from issue_date, capped at the plan's own expiration, as MM/DD/YYYY>,  # always — silent default; CharField (MM/DD/YYYY only)
     "exemption":               <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
@@ -94,7 +94,8 @@ wrong](incidents.md#reading-server-data-wrong)).
 
 Use the `document_sets` list the gate validated — init's section, or the gate's fallback fetch
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag
-`(default — only template)`. Multiple → `AskUserQuestion` (one per set, last `"Cancel"`).
+`(default — only template)`. Multiple → a `needs_input` cell, asked in the card after the save,
+that recommends the newest set (the highest `id`).
 **Never emit** `form_of_option_doc` / `form_of_exercise_doc` / `equity_incentive_plan_doc` /
 `attachments_uuid` — the server populates them from `document_set_id`. Also stamp the chosen
 set's `name` onto every row as `document_set_label` ([Review-only
@@ -117,21 +118,35 @@ on that date. If the board has not approved them, tell me and I will send them f
 When the user says the board has not, save those rows again with `needs_board_approval = true`
 and no `board_approval_date`. An option row also drops `issue_date`; an RSU row keeps it.
 
-With none, and `field_spec` requires `board_approval_date`: `needs_board_approval = false` and
-the date is a gap. With none, and not required: before the save that builds the set, on every
-host, ask once for the set with one `AskUserQuestion`: "Has the board already approved these
-grants?", with the options `Yes, I'll type the approval date` and `Not yet`. Put it in the same
-`AskUserQuestion` as any other question before that save. It comes before the save because the
-answer decides the row's shape: a pending grant has no issue date.
+With none: save the rows pending board approval, and ask nothing before the save:
+`needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
+empty string errors; a date contradicts pending). Never save a grant as approved with no
+document or user word for it. *I assumed* has the line "- Board approval pending — tell me the
+date if the board approved", and *What I drafted* says the grants wait for board approval in
+Carta, and offers once to draft a board consent for them. When `field_spec` requires
+`board_approval_date` also on a pending row, the date is a `needs_input` cell in the card.
 
-- A typed date: `needs_board_approval = false` and that date, with an `added_by_you` source.
-  `Yes` with no date: `needs_board_approval = false` and the date is a `needs_input` cell.
-- `Not yet`, or any other answer: `needs_board_approval = true` and **omit
-  `board_approval_date` from the row entirely** (an empty string errors; a date contradicts
-  pending). *What I drafted* says the grants wait for board approval in Carta, and offers once
-  to draft a board consent for them.
+When the user then gives the date, save the rows again with `needs_board_approval = false`, that
+date as `board_approval_date` with an `added_by_you` source, the `issue_date` of
+[companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 1, and the
+`vesting_start_date` of [§ Vesting start date](#vesting-start-date).
 
 Render the review's Board approval cell as `Pending — needs board approval` when `true`.
+
+### Grant type
+
+`so_type` comes from the files or the prompt first. Else, at a US company: `ISO` for a row
+whose `issue_date_relationship` is `Employee`, `NSO` for every other row, with the *I assumed*
+line `- Grant type ISO — <holder> is an employee` (`NSO — <holder> is not an employee`). A row
+with no known relationship, and a grant outside the US, keeps the grant type that no file or
+the prompt gives as a `needs_input` cell in the card.
+
+### Vesting start date
+
+On a schedule that is not milestone-based, `vesting_start_date` is the vesting start or vesting
+commencement date the files or the prompt give. Else it is the row's `issue_date`, with the
+*I assumed* line `- Vesting start date <date> — the grant date. Change it if vesting starts on
+another date.` A row waiting for the board gets no start date from this rule.
 
 ### Tax note
 

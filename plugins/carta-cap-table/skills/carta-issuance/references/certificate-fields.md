@@ -21,7 +21,11 @@ With no signal, ask nothing. With one, find the company's live equity plans: the
 rows whose `is_expired` is false. A certificate's `issuance_init` has no `option_plans` section,
 so read `cap_table:list:equity_plans` once, as
 [engine.md § Phase 0.5](engine.md#phase-05--configure-the-issuance)'s fallback table names it.
-With no live plan, ask nothing. Else ask once for the set, never per row, in one
+With no live plan, ask nothing. When a document says "RSPA", or "restricted stock" under a plan,
+and that plan is the one live plan or a live plan the document names, ask nothing: those rows
+are an RSA under that plan, as **Yes** below says, with the *I assumed* line `- Security type
+RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are
+standalone certificates.` Else ask once for the set, never per row, in one
 `AskUserQuestion` before the save that names only the holders whose rows carry a signal, with
 the plan the source names, else each live plan:
 
@@ -79,18 +83,20 @@ Read these from Phase 0.5's `issuance_init`, each only when Carta sends it, and 
 the files and prompt do not give:
 
 - **Price per share** (`law_firm_price`):
-  - a preferred class (`is_common` false): its `original_issue_price`, recommended with `detail`
-    `<class> original issue price` (most preferred shares are issued at it);
+  - a preferred class (`is_common` false): fill its `original_issue_price` (most preferred
+    shares are issued at it), with the *I assumed* line `- Price per share <price> — the <class>
+    original issue price`;
   - a common class: a choice of its `par_value` and the `issuance_defaults.latest_409a` price,
     each labelled with its source, none recommended.
 - **Outside the US, a price below the class's `par_value`** is a check before the save: *"Shares
   cannot be issued below their nominal value of <par_value>."* Ask for another price.
 - **Holder type** (`stakeholder_kind`) of a new holder of a preferred class: recommend
-  `ORGANIZATION` (*"Non-individual"*), since funds buy most preferred shares. A matched holder
-  keeps their record's kind.
-- **Rule 144 date**, when `field_spec` requires it: its item offers *"Same as the issue date"*,
-  recommended with `detail` `Most US shares use the issue date`, and the user may type another.
-  The same date needs no difference reason.
+  `ORGANIZATION` (*"Non-individual"*), since funds buy most preferred shares. A new holder named
+  as an entity takes it as [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
+  step 1 says. A matched holder keeps their record's kind.
+- **Rule 144 date**, when `field_spec` requires it, on a certificate or an RSA at a US company:
+  fill the row's issue date (most US shares use it), as `MM/DD/YYYY`, with the *I assumed* line
+  `- Rule 144 date <date> — the issue date`. The same date needs no difference reason.
 
 ## Legend resolution (certificate)
 
@@ -112,9 +118,9 @@ and the user is attesting to it, so a row that skips this stamp opens an empty m
 
 Certificate only. Read the resolved share class's `dividend` field:
 
-- `"Non-cash"` → `AskUserQuestion`: `"Use the issue date…"` / `"Use a different date"`
-  (collect as `MM/DD/YYYY`). Stamp `dividend_accrual_start_date` on every row carrying that
-  class. Skip the prompt if the user volunteered the date.
+- `"Non-cash"` → the date the files or the prompt give, else the row's issue date, with the
+  *I assumed* line `- Dividend accrual start date <date> — the issue date`. Stamp
+  `dividend_accrual_start_date` on every row carrying that class. Ask nothing.
 - `"Cash"` / `"No dividend"` / `null` → do not prompt, do not include the field (the server rejects it).
   `"No dividend"` is a class that pays no dividend at all; nothing accrues on it.
 
@@ -122,7 +128,8 @@ Certificate only. Read the resolved share class's `dividend` field:
 
 ## Rule 144 difference reason
 
-Certificate only; only when `rule_144_date` ≠ `issue_date`. When `rule_144_date` is a
+Certificate only; only when `rule_144_date` ≠ `issue_date`: ask it only when the files, the
+prompt or the user give a Rule 144 date that is not the issue date. When `rule_144_date` is a
 `needs_input` cell, ask it as [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
 step 1 says for a field that depends on it. One option per enum (label →
 value): "Has determined 144 date" →
@@ -209,10 +216,10 @@ holds a value before review, and a `None` or empty is a skill bug.
     "law_firm_price":          <user>,                            # paid issuances; 0 only for LLC corps; offers: § Price
     "board_approval_date":     <user, YYYY-MM-DD>,                # always
     "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
-    "rule_144_date":           <user as MM/DD/YYYY, or omit>,     # US restricted (CharField — MM/DD/YYYY only); the issue date is offered, never filled; a gap: companion-surface.md § 5
+    "rule_144_date":           <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
     "legend_id":               <legend.id>,                       # US — NEVER body
     "exemption":               <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
-    "dividend_accrual_start_date": <user or omit>,               # only when share class has non-cash dividends
+    "dividend_accrual_start_date": <user, else the issue date>,  # only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
     "notes":                   <user or omit>,                    # optional
     "vesting_template":        <template.id or omit>,             # opt-in — unlike grants, omit entirely on "No vesting"

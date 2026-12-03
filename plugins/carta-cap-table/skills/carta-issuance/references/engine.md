@@ -34,9 +34,12 @@ five bind too, because they govern building the rows and the payload.
    stop. Do not save a draft for it unless the user asks for one. Vesting terms that no company
    schedule matches are not a stop: create the schedule as
    [new-vesting-schedule.md](new-vesting-schedule.md) says.
-3. **No id sniffing.** Required values come from user input, the stakeholder roster this run
-   resolved against, or a documented default — never scraped from another grant or certificate.
-   If none of the three applies, ask via `AskUserQuestion`.
+3. **No id sniffing.** Required values come from the files or user input, the stakeholder
+   roster this run resolved against, a habit Carta computes (`issuance_defaults`, such as the
+   most used vesting schedule, and `draft_set_init.lastThresholds`, the last PIU's thresholds),
+   or a documented default. Never read other grants or certificates by hand to find a value.
+   If none applies, the value is an item in the card after the save
+   ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)).
 4. **Pre-save assertion.** Before *any* `save_drafts` call, walk every row
    and confirm each `always` field (per [Row templates](#row-templates)) holds a non-null value.
    If one is missing, recover **before** the call, in order: (a) the row template's documented
@@ -647,7 +650,8 @@ against the `issuance_init` payload's `stakeholders` section, which carries `ful
 
 **Precedence for the two fields the files or prompt can also supply:** a non-empty
 `relationship` stamps `issue_date_relationship`, and `stakeholder_kind` (defaulting to
-`INDIVIDUAL`) stamps itself — but **only when the lookup found no match**. For an existing
+`INDIVIDUAL`, or `ORGANIZATION` for an entity as
+[companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 1 says) stamps itself — but **only when the lookup found no match**. For an existing
 stakeholder the cap-table record always wins.
 
 Dropping any of `email`, `issue_date_relationship`, `stakeholder_kind`, or `stakeholder_id`

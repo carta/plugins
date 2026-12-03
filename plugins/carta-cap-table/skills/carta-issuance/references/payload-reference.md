@@ -78,7 +78,7 @@ issuance. Do not add percentages to unit counts.
 
 | Field | Required | Type / format | Notes |
 |---|---|---|---|
-| `so_type` | always | enum (case-sensitive) | |
+| `so_type` | always | enum (case-sensitive) | US, none given: `ISO` for an Employee, `NSO` otherwise ([option-grant-fields.md § Grant type](option-grant-fields.md#grant-type)) |
 | `quantity` | always | positive integer | |
 | `exercise_price` | always except ZEPO | decimal | **ZEPO: hard-set `"0"`**. ISO warns if `< FMV` |
 | `needs_board_approval` | always | bool | `true` = grant is pending board approval (omit `board_approval_date`). `false` = grant already approved (collect `board_approval_date`). Resolved via Board approval resolution. |
@@ -246,6 +246,8 @@ so. An RSU, SAR or CBU row gets no cap and no 10-year fallback.
 ## so_type auto-fill rules
 
 Apply before review. Tag each as `(autofill — <so_type> rule)`. Override only on explicit user input.
+A US grant with no `so_type` in the files or the prompt is `ISO` for an Employee and `NSO`
+otherwise, as [option-grant-fields.md § Grant type](option-grant-fields.md#grant-type) says.
 
 | `so_type` | `currency` | `exemption` |
 |---|---|---|

@@ -9,7 +9,7 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 
 | | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 |---|---|---|---|---|---|---|
-| Account gate | one note block per set, from `note_block_terms`: the one the files or prompt name, else ask which in the chat, each block and `New terms`; with none, or `New terms`, [§ No block yet](#no-block-yet). Its `id` is `note_block_id` on the first save | stop when `option_plans` is empty: the company needs an equity plan in Carta | each row's block, from `warrant_blocks`, saved as its `prefix`: the one the files or prompt name, else an open input; with none, or new terms, [§ No block yet](#no-block-yet) | stop when `option_plans` has no live plan or `document_sets` is empty. The plan the files or prompt name, else the only live one, else ask which in the chat; its `id` is `equity_plan_id` on the first save | the RSU gate | none: the plan is optional. A dilutive row (`from_plan` true) takes the `id` of a plan in `option_plans` as `option_plan` or, with no plan, of a share class in `certificate_share_classes` as `share_class`, never both; a phantom row (`from_plan` false) takes neither. Never send `equity_plan_id` |
+| Account gate | one note block per set, from `note_block_terms`: the one the files or prompt name, else the one block of the note type the files name when the files give no other terms, with an *I assumed* line, else, before the first save, one `AskUserQuestion`: the block whose note type and terms the files give, recommended, with `detail` naming the document, each other block, and with none that fits `Create <name> (<terms>)` from the files, recommended; on `Create`, or with no block at all, [§ No block yet](#no-block-yet). Its `id` is `note_block_id` on the first save | stop when `option_plans` is empty: the company needs an equity plan in Carta | each row's block, from `warrant_blocks`, saved as its `prefix`: the one the files or prompt name, else the one block of the share class the files name when the files give no other price, with an *I assumed* line, else an open input, the block whose share class and price the files give recommended, `detail` naming the document. With no such block, before the first save, ask an admin in one `AskUserQuestion`: `Create <name> (<class>, <price>)` from the files, recommended, each other block, and `Add it in Carta myself`; on `Create`, [§ No block yet](#no-block-yet); on `Add it in Carta myself`, save nothing and stop until they say it is added | stop when `option_plans` has no live plan or `document_sets` is empty. The plan the files or prompt name, else the newest live plan with room left (`is_expired` false, `available_quantity` above 0, the highest `id`), with an *I assumed* line; its `id` is `equity_plan_id` on the first save | the RSU gate | none: the plan is optional. A dilutive row (`from_plan` true) takes the `id` of a plan in `option_plans` as `option_plan` or, with no plan, of a share class in `certificate_share_classes` as `share_class`, never both; a phantom row (`from_plan` false) takes neither. Never send `equity_plan_id` |
 | `company_setup` picks | note block | plan, legend, vesting template, acceleration, document set | warrant block, legend, vesting template | plan, vesting template, acceleration, document set | plan, vesting template, acceleration, document set | plan, share class, vesting template, acceleration |
 | Summary adds | the note block, the total principal per currency | price per share and where it comes from, plan room left | each block and its share class, shares added to fully diluted | the plan and its pool room left | the plan, the base price and the pool room left, and what a SAR is, in [engine.md § Voice & defaults](engine.md#voice--defaults)'s sentence | the base value or threshold, and the plan room left for dilutive rows |
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
@@ -17,7 +17,10 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
 | Signed agreement `document_type` | `Convertible Note / SAFE` | `Restricted Stock Award`, `Stock Purchase Agreement` | `Warrant` | `RSU Award Agreement` | none | none |
-| Never recommend | a note block, a valuation cap, a discount, an interest rate, a maturity | a purchase price | a warrant block, a share class, a prefix, an exercise price | a plan, a tax filing status | a plan, a base price | a plan, a share class, a base value or threshold |
+| Never recommend | a valuation cap, a discount, an interest rate or a maturity no file gives | a purchase price | a share class, a prefix or an exercise price no file gives | a tax filing status | a base price that no file or 409A gives | a plan, a share class, a base value or threshold |
+
+A value a board consent approves overrides the *Never recommend* row, as
+[companion-surface.md § The card](companion-surface.md#the-card)'s `documents_disagree` row says.
 
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else
 `issued`. Its payment columns follow [certificate-fields.md § Payment](certificate-fields.md#payment)'s
@@ -28,7 +31,7 @@ in *What I drafted* and again after the set issues.
 An RSA row's document set is the agreement each holder signs, and Carta generates it from that
 set's template. Carta does not require one, but [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
 step 1 resolves `document_set_id` on every RSA set as though `field_spec` required it, its
-Documents item recommending none. In *What I drafted*, name the set: "Each holder signs <set
+Documents item recommending the newest set (the highest `id`). In *What I drafted*, name the set: "Each holder signs <set
 name>." When `document_sets` has `count` 0, or the user says their own agreement is not in
 Carta, save none and say: "These RSAs issue with no agreement. To use your own, add it as an RSA
 document set at \<BASE_URL\>/corporations/\<CORP_ID\>/templates/#js-document-sets, then tell
@@ -57,16 +60,17 @@ term`. A row waiting for the board (no `issue_date`), a phantom CBU (no plan), o
 no `expiration_years` gets no date: the field is a `needs_input` cell only when `field_spec`
 requires it.
 
-An RSU or warrant row with a vesting schedule that is not milestone-based, and no vesting start
-date that a file or the prompt gives, takes its `issue_date` as `vesting_start_date`
-(MM/DD/YYYY), as an option grant does. Its source is `company_setup` (`default_used` when the set
+An RSU or warrant row with a vesting schedule that is not milestone-based takes the vesting
+start or vesting commencement date a file or the prompt gives, else its `issue_date`, as `vesting_start_date`
+(MM/DD/YYYY), as an option grant does. A start date from the `issue_date` has the source `company_setup` (`default_used` when the set
 is built from documents) with `label` `The grant date`, and its *I assumed* line is `- Vesting
 start date <date> — the grant date. Change it if vesting starts on another date.` A row waiting
 for the board gets no start date from this rule.
 
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
-required. Never compare the base price to a 409A. An old 409A, or one with a financing after it,
-gets the warning of [engine.md § 409A checks](engine.md#409a-checks). The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
+required. The base price is the one the files or the prompt give, else the
+`issuance_defaults.latest_409a` price, which the summary names with its date. An old 409A, or
+one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks). The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
 There Carta calls SARs UARs: say UARs, and use the LLC `set_label` and Issue button.
 
@@ -120,7 +124,8 @@ sends you here:
      `cap_table:list:share_classes` (a `read_tool` call), never a name; `prefix`; `exercise_price`; and
      `board_approval_date` when the user gives it.
 2. Once every term it needs is known, one `AskUserQuestion` shows every term you will send,
-   defaults included, and confirms them. Confirm the block once. That question asks only about
+   defaults included, and confirms them. Confirm the block once: a picked `Create <name>
+   (<terms>)` that shows every term you will send is that confirm. That question asks only about
    the block: a row's gap, such as a warrant's expiration date, is not a block term. It is a
    `needs_input` cell that the run's § 6 asks after the save.
 3. Call the command with `company` and the terms. Its `id` is the note set's `note_block_id`;
