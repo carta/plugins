@@ -36,7 +36,7 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 | Skill | Description |
 |-------|-------------|
 | `carta-explore-data` | Query and explore investors data — NAV, partners, investments, accounting |
-| `carta-form-adv` | Form ADV Schedule D regulatory data and firm rollup for registered advisers; Schedule D per-fund data and a manual-entry checklist for exempt reporting advisers |
+| `carta-form-adv` | Form ADV Schedule D regulatory data and firm rollup for registered advisers; Schedule D per-fund data and a manual-entry checklist for exempt reporting advisers. Both read the firm's positions in its own funds from Carta (read-only) so assets held through another of the firm's funds are counted once |
 | `carta-fund-performance` | Fund performance page, and chat answers comparing a fund against peer benchmark cohorts |
 | `carta-round-benchmarks` | Carta-wide round size, pre- and post-money valuation and percent-sold percentiles by stage, sector and US metro, and where a given round falls among them. Needs Data Explorer enabled for the active firm. |
 | `carta-fund-forecasting` | Read-only Carta Fund Forecasting (formerly Tactyc) — list funds, fund-wide KPIs (TVPI, DPI, IRR, MOIC, NAV, reserves), performance tables, and per-investment analytics. |

@@ -127,6 +127,12 @@ def norm_currency(code: Any) -> Optional[str]:
     return None
 
 
+def format_amount(code: Optional[str], amount: float) -> str:
+    """An amount in its own currency, whole units: "EUR 1,234". A fund with no currency set shows a plain number."""
+    text = format(round(amount), ",")
+    return "%s %s" % (code, text) if code else text
+
+
 def currency_sort_key(code: Optional[str]) -> Tuple[bool, str]:
     """Sort order for anything grouped by currency: codes A-Z, the no-currency group last."""
     return (code is None, code or "")
@@ -341,12 +347,61 @@ def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
     return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
 
 
+Q14_OK = "ok"
+Q14_NONE = "none"                    # Carta has no committed capital for the fund's partners
+Q14_NO_INVESTOR = "no_investor"      # every investor record was one of the firm's own funds
+Q14_NO_COMMITMENT = "no_commitment"  # the GP holds NAV but no commitment is on record
+
+
+def gp_nav_share(fund: Dict[str, Any]) -> Optional[float]:
+    """The GP's share of the fund's NAV, in percent: GP NAV over the partners' NAV, else over the fund's NAV."""
+    gp, lp = to_number(fund.get("gp_nav")), to_number(fund.get("lp_nav"))
+    whole = gp + lp if gp is not None and lp is not None else to_number(fund.get("net_asset_value"))
+    return round(gp * 100.0 / whole, 1) if gp is not None and whole is not None and whole > 0 else None
+
+
+def q14_figure(fund: Dict[str, Any], demo: Dict[str, Any]) -> Dict[str, Any]:
+    """Q14, the share owned by the adviser and its related persons: the one definition every file shows.
+
+    It is the GP's commitments plus the commitments of the LP records that are the firm's own funds (the build
+    removes those records from the counts and keeps their commitments in `own_fund_committed`), over the fund's total
+    commitments before any record was removed (`committed_before_removal`, else `total_committed_all_partners`).
+    `state` says how far to trust `value`: `ok`; `none` (no commitments); `no_investor` (every investor record was one
+    of the firm's own funds, so no share is given); `no_commitment` (the GP holds NAV but no commitment is on record,
+    so 0% is not a reading). Without the commitment totals the value is Query 2's own `pct_gp_commitment`."""
+    demo = demo or {}
+    gp = to_number(demo.get("total_gp_committed"))
+    total = to_number(demo.get("committed_before_removal"))
+    if total is None:
+        total = to_number(demo.get("total_committed_all_partners"))
+    own = to_number(demo.get("own_fund_committed")) or 0.0
+    records = int(to_number(demo.get("own_fund_records")) or 0)
+    out = {"state": Q14_OK, "value": None, "gp_committed": gp, "own_fund_committed": own, "own_fund_records": records,
+           "total_committed": total, "gp_nav_share": gp_nav_share(fund),
+           "own_fund_source": demo.get("own_fund_source")}  # type: Dict[str, Any]
+    if gp is None or total is None:
+        out["value"] = to_number(demo.get("pct_gp_commitment"))
+        out["state"] = Q14_OK if out["value"] is not None else Q14_NONE
+        return out
+    if total <= 0:
+        out["state"] = Q14_NONE
+        return out
+    left = to_number(demo.get("total_active_investors"))
+    if records and left is not None and left <= 0:
+        out["state"] = Q14_NO_INVESTOR
+        return out
+    out["value"] = round((gp + own) * 100.0 / total, 1)
+    if gp + own <= 0 and (out["gp_nav_share"] or 0) > 0:
+        out["state"] = Q14_NO_COMMITMENT
+    return out
+
+
 def carta_values(fund: Dict[str, Any], demo: Dict[str, Any], method: str) -> Dict[str, Optional[float]]:
     owners = to_number(fund.get("total_beneficial_owners"))
     if owners is None:
         owners = to_number((demo or {}).get("total_active_investors"))
     return {"q11": q11_figures(fund)[method], "q13": owners,
-            "q14": to_number((demo or {}).get("pct_gp_commitment")),
+            "q14": q14_figure(fund, demo or {})["value"],
             "q15a": to_number((demo or {}).get("pct_fund_of_funds_nav")),
             "q16": to_number((demo or {}).get("pct_non_us_lp_nav"))}
 

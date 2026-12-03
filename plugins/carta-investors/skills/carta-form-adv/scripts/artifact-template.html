@@ -173,7 +173,7 @@ const DATA = {{DATA}};
 // registered adviser. The Excel generator's ERA_BANNER and GP_SHARE_NOTE use the same wording.
 const IS_ERA = String(DATA.adviser_type || '').trim().toLowerCase() === 'era';
 const ERA_BANNER = 'Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)';
-const GP_SHARE_NOTE = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s share of committed capital, which can miss related persons or read 0% when the GP commitment is not recorded.';
+const GP_SHARE_NOTE = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
 
 // Schedule D 7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
 // default, the SEC's reading of private fund value for RAUM) or gross assets only. The method values and wording
@@ -239,11 +239,13 @@ const ITEM_5C2_TITLE = 'Item 5.C.(2) — Funds organized outside the US (% of cl
 const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style estimate)';
 const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
 const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
-const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Feeder assets and positions held through another of your funds, counted there';
+const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Positions held through another of your funds, counted there';
 const OWN_FUNDS_NOTHING_REMOVED = 'Own-fund check: nothing was removed from the firm figures.';
+// The Excel generator carries the same sentence (OWN_FUNDS_EXPLAINED).
+const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts, owners (Q13) and the Q16 look-through; its commitment counts toward Q14. Never added across currencies.';
 // {names} is the funds that hold each other; both files say it whatever else the check removed.
 const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out; check them against the fund documents: {names}.';
-const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): feeders and funds held through your other funds are counted once. See the section "Your own funds, counted once".';
+const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once. See the section "Your own funds, counted once".';
 // Shown only when the own-fund check did not run.
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
 const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
@@ -389,7 +391,7 @@ function computeFirmRollups() {
     if (!groups.has(code)) groups.set(code, emptyRollup(code));
     const r = groups.get(code);
     r.fund_count += 1;
-    // A feeder's assets, or a position held through another fund of the firm, are counted in that other fund.
+    // A position held through another fund of the firm is counted in that other fund.
     const counted = (f.regulatory_aum || 0) - (f.raum_excluded || 0);
     if (f.organized_outside_us === true) {
       r.non_us_funds += 1;
@@ -620,6 +622,10 @@ function infoBanner(html, marginBottom) {
 }
 
 // ── Tab 1 for an exempt reporting adviser: Schedule D 7.B.(1) per fund, no Item 5 ──
+// Q14 as schedule_d_answers.py worked it out (display, extra_note, value); {} when the data file has none.
+function q14For(f) {
+  return ((DATA.schedule_d_answers || {}).q14_by_fund || {})[f.fund_uuid] || {};
+}
 function renderEraFirmTab() {
   const rollups = computeFirmRollups();
   const demos = DATA.investor_demographics || {};
@@ -631,9 +637,11 @@ function renderEraFirmTab() {
             <td class="num">${fmtMoney(q[GROSS_METHOD], f.reporting_currency)}</td>
             <td class="num">${fmtMoney(q[Q11_OTHER_METHOD], f.reporting_currency)}</td>
             <td class="num">${fmtNum(f.total_beneficial_owners)}</td>
-            <td class="num">${fmtPct(d.pct_gp_commitment)}</td>
+            <td class="num">${esc(q14For(f).display || '—')}</td>
             <td class="num">${fmtPct(d.pct_non_us_lp_nav)}</td></tr>`;
   }).join('');
+  const q14Notes = (DATA.funds || []).map(f => [f, q14For(f).extra_note]).filter(([, n]) => n)
+    .map(([f, n]) => `<div class="section-sub">⚠ ${esc(f.fund_name)}: Q14. ${esc(n)}</div>`).join('');
   document.getElementById('tab-firm').innerHTML = `
     ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
@@ -647,20 +655,22 @@ function renderEraFirmTab() {
       <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} Q16 is the non-US share of LP NAV by each investor's country on file; investors with no country on file are left out of it.</div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Fund</th><th class="num">${esc(q11Header(GROSS_METHOD))}</th><th class="num">${esc(q11Header(Q11_OTHER_METHOD, true))}</th><th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser (GP share of commitments)</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
+          <thead><tr><th>Fund</th><th class="num">${esc(q11Header(GROSS_METHOD))}</th><th class="num">${esc(q11Header(Q11_OTHER_METHOD, true))}</th><th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser and related persons</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
           <tbody>${rows}
           </tbody>
         </table>
       </div>
     </div>
+    ${q14Notes}
     ${privateFundAssetsBlock()}
   `;
 }
 
 // ── Tab 1: Firm Overview ──────────────────────────────────────────────────
 // ── The firm's own funds, counted once ────────────────────────────────────
-// A feeder's assets are its master's, and an LP record named like another of the firm's funds is the firm's
-// own fund. The build takes both out of the firm figures (own_funds block); this section shows what and why.
+// A position a fund holds in another fund of the firm is counted in that fund, and an LP record named like another of
+// the firm's funds is the firm's own fund. The build takes both out of the firm figures (own_funds block); this
+// section shows what and why.
 function ownFundsSection() {
   const block = DATA.own_funds;
   if (!block) {
@@ -668,8 +678,9 @@ function ownFundsSection() {
   }
   const pairs = (block.circular || []).length
     ? ' ' + OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
+  const findings = (block.findings || []).map(t => `<div class="section-sub">⚠ ${esc(t)}</div>`).join('');
   if (!block.detected) {
-    return `<div class="section-sub">${OWN_FUNDS_NOTHING_REMOVED}${pairs}</div>`;
+    return `<div class="section-sub">${OWN_FUNDS_NOTHING_REMOVED}${pairs}</div>${findings}`;
   }
   // The build writes the words (basis_label); the badge colour follows where the finding comes from.
   const basis = (source, label) => badge(source === 'data' ? 'carta' : source === 'user' ? 'manual' : 'flag', label);
@@ -693,8 +704,9 @@ function ownFundsSection() {
   return `
     <div class="section">
       <div class="section-title">Your own funds, counted once ${badge('carta','Carta fills')} ${badge('flag','Verify')}</div>
-      <div class="section-sub">A feeder's assets are its master's, so they are left out of the firm's regulatory AUM (Item 5.F.(2), 5.F.(3)); each fund still shows its own assets below and in Schedule D. An LP record that is one of your own funds is left out of the investor counts (Item 5.D), the owners (Q13) and the Q16 look-through. Amounts are per currency and never added across currencies.${pairs}</div>
-      ${unconfirmed ? warningBanner(`<strong>${fmtNum(unconfirmed)} of these rest on names alone, not on a link in Carta.</strong> They are applied as suggestions and are unconfirmed. If one is wrong, tell me which and I will rebuild the guide without it.`, 12) : ''}
+      <div class="section-sub">${OWN_FUNDS_EXPLAINED}${pairs}</div>
+      ${findings}
+      ${unconfirmed ? warningBanner(`<strong>${fmtNum(unconfirmed)} of these rest on a name or amount match alone, not on a link in Carta.</strong> They are applied as suggestions and are unconfirmed. If one is wrong, tell me which and I will rebuild the guide without it.`, 12) : ''}
       ${raum ? `<div class="tbl-wrap"><table>
         <thead><tr><th>Item 5.F.(2)</th><th class="num">Before</th><th class="num">Held through your other funds</th><th class="num">Counted</th></tr></thead>
         <tbody>${raum}</tbody></table></div>` : ''}
@@ -1004,6 +1016,7 @@ function renderFundsTab() {
             ${kv('LP investors', fmtNum(d.lp_investors || f.beneficial_owners_lp))}
             ${kv('GP investors', fmtNum(d.gp_investors || f.beneficial_owners_gp))}
             ${IS_ERA ? kv('Total investors (Q13)', fmtNum(f.total_beneficial_owners)) : kv('Total investors', fmtNum(d.total_active_investors || f.total_beneficial_owners))}
+            ${f.q13_note ? `<div class="section-sub">⚠ ${esc(f.q13_note)}</div>` : ''}
             ${kv('US LP investors', fmtNum(d.us_lp_investors))}
             ${kv('Non-US LP investors', fmtNum(d.non_us_lp_investors))}
             ${kv('No country on file', fmtNum(d.lp_investors_no_country_on_file))}

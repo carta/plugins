@@ -40,7 +40,7 @@
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
 | Administered by Carta | FUNDS | is_administered_by_carta | Sched D §7.B.(1) Q26 (administrator); investments-only access sets it too |
 | % owned by funds of funds | Query 2 | `pct_fund_of_funds_nav`: NAV of LPs whose `partner_entity_type` is `fund_of_funds` over the NAV of all partners | Sched D §7.B.(1) Q15.(a) |
-| % owned by the adviser (GP share) | Query 2 | `pct_gp_commitment`: GP partners' committed capital over all partners' | Sched D §7.B.(1) Q14, GP only: related persons are not identified |
+| % owned by the adviser (GP share) | Query 2 | `pct_gp_commitment`: GP partners' committed capital over all partners' | Sched D §7.B.(1) Q14: GP commitments, plus (registered advisers) the commitments of LP records that are the firm's own funds, over all commitments before those records leave; other related persons are not identified |
 | Fund Type | FUNDS | investment_strategy_code (a hint; null when the fund has no NAV and no journal entries) | Sched D §7.B.(1) Q10 fund type classification |
 
 ### Important: Date Field
@@ -879,12 +879,12 @@ ORDER BY reporting_currency, residency, lp_nav DESC, partner_name, partner_id
 
 ### Query 7 — Positions in Pooled Vehicles (Funds the Firm Holds Through Its Own Funds)
 
-Returns **one row per active position that is an investment in a fund or other pooled vehicle**, for the funds in the filing. Registered advisers run it after Query 6; an ERA skips it. `build_form_adv_data.py` reads it with Query 8 to find the firm's own funds that Items 5.F, 5.D and Schedule D §7.B.(1) would count twice. It is saved as `q7.json` like any other result.
+Returns **one row per active position that may be an investment in another fund of the firm**, for the funds in the filing. Registered advisers and exempt reporting advisers (ERAs) both run it; an ERA runs it after Query 2 and skips Query 8. `build_form_adv_data.py` reads it (with Query 8 for a registered adviser) to find the assets Items 5.F, 5.D, Schedule D §7.B.(1) and, for an ERA, Section 2.B would count twice. It is saved as `q7.json` like any other result.
 
-Two signals, strongest first:
+A position comes back when any of these holds, so a position the warehouse did not flag as a fund investment is still checked by name:
 
-- `invested_fund_uuid` is the warehouse's own link from the position to another Fund or SPV in the same firm. It is set only when that fund is one of the funds in this filing (the `CASE` below); a position in a fund this run does not place comes back with it empty. **A hard link, not a guess.**
-- `issuer_name` is the position's issuer as the general ledger spells it. When `invested_fund_uuid` is empty the build compares it with the firm's own fund names and takes a match only when the two names are equal once case, punctuation and legal suffixes are ignored (a name that adds "co-invest" or "offshore" is a different vehicle), and never to the fund the position sits in; a match is applied as a **hint**, marked unconfirmed until the user answers.
+- `is_investment_in_fund` is set, or `invested_fund_uuid` is the warehouse's own link from the position to another Fund or SPV in the same firm. The link is set only when that fund is one of the funds in this filing (the `CASE` below); a position in a fund this run does not place comes back with it empty. **A hard link, not a guess.**
+- `issuer_name`, with case, spaces and punctuation taken out, contains or is contained in another fund's name the same way (both at least 6 characters). This is a wide net on purpose: the build keeps a position only when the two names are equal once case, punctuation, legal suffixes (`LP`, `L.P.`, `LLC`) are ignored; a name that matches no fund is also tried with a trailing `- Class A` or `Units` dropped. A name that adds `Blocker`, `Feeder`, `Parallel`, `co-invest` or `offshore` is a different vehicle and never matches by substring. A name match never points at the fund the position sits in, and when two of the firm's funds normalise to the same name the position is listed for the user as a finding, never guessed. A match is applied as a **hint**, marked unconfirmed until the user answers (a registered adviser only; an ERA uses the warehouse link alone).
 
 A pooled position whose issuer is a fund outside the firm (a third-party fund) matches neither and is never removed: that is a fund-of-funds holding, not a double count.
 
@@ -897,12 +897,21 @@ constants AS (
 ),
 
 funds AS (
-    SELECT f.fund_uuid, f.firm_id, c.reporting_date
+    SELECT f.fund_uuid, f.fund_name, f.firm_id, c.reporting_date
     FROM FUND_ADMIN.FUNDS f
     CROSS JOIN constants c
     WHERE f.entity_type_name IN ('Fund', 'SPV')
       AND f.is_onboarding = FALSE
       AND (f.vintage_date IS NULL OR f.vintage_date <= c.reporting_date)
+),
+
+-- A name with case, spaces and punctuation taken out, for the wide first pass below.
+fund_keys AS (
+    SELECT fund_uuid,
+           REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+               LOWER(fund_name), ' ', ''), ',', ''), '.', ''), '-', ''), '&', ''), '(', ''), ')', ''), '/', ''), '_', '') AS name_key
+    FROM funds
+    WHERE fund_name IS NOT NULL
 ),
 
 positions AS (
@@ -912,7 +921,9 @@ positions AS (
         aih.issuer_name,
         aih.invested_fund_uuid,
         aih.is_investment_in_fund,
-        aih.remaining_value
+        aih.remaining_value,
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(
+            LOWER(aih.issuer_name), ' ', ''), ',', ''), '.', ''), '-', ''), '&', ''), '(', ''), ')', ''), '/', ''), '_', '') AS issuer_key
     FROM FUND_ADMIN.AGGREGATE_INVESTMENTS_HISTORY aih
     INNER JOIN funds f ON aih.fund_uuid = f.fund_uuid
     WHERE aih.effective_date <= f.reporting_date
@@ -920,6 +931,20 @@ positions AS (
         PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id
         ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
     ) = 1
+),
+
+-- Whether the issuer's name looks like another fund of the firm (never the fund the position sits in).
+named AS (
+    SELECT
+        p.*,
+        COUNT(k.fund_uuid) OVER (PARTITION BY p.fund_uuid, p.general_ledger_issuer_id) > 0 AS looks_like_own_fund,
+        ROW_NUMBER() OVER (PARTITION BY p.fund_uuid, p.general_ledger_issuer_id ORDER BY k.fund_uuid) AS pick
+    FROM positions p
+    LEFT JOIN fund_keys k
+           ON k.fund_uuid <> p.fund_uuid
+          AND LENGTH(p.issuer_key) >= 6
+          AND LENGTH(k.name_key) >= 6
+          AND (CONTAINS(p.issuer_key, k.name_key) OR CONTAINS(k.name_key, p.issuer_key))
 )
 
 SELECT
@@ -928,10 +953,11 @@ SELECT
     -- Empty unless the invested fund is one of the funds in this filing.
     CASE WHEN g.fund_uuid IS NOT NULL THEN p.invested_fund_uuid END  AS invested_fund_uuid,
     ROUND(p.remaining_value, 2)                                      AS position_value
-FROM positions p
+FROM named p
 LEFT JOIN funds g ON g.fund_uuid = p.invested_fund_uuid
-WHERE p.remaining_value <> 0
-  AND (p.is_investment_in_fund OR p.invested_fund_uuid IS NOT NULL)
+WHERE p.pick = 1
+  AND p.remaining_value <> 0
+  AND (p.is_investment_in_fund OR p.invested_fund_uuid IS NOT NULL OR p.looks_like_own_fund)
 ORDER BY p.fund_uuid, p.issuer_name, p.general_ledger_issuer_id
 ```
 
@@ -939,7 +965,7 @@ ORDER BY p.fund_uuid, p.issuer_name, p.general_ledger_issuer_id
 
 ### Query 8 — LP Records per Fund (Which Ones Are the Firm's Own Funds)
 
-Returns **one row per LP record per fund** at the reporting date, with the name, country group, entity bucket, NAV and commitment. Registered advisers run it after Query 7; an ERA skips it. `build_form_adv_data.py` matches each `partner_name` with the firm's own fund names (equal once case, punctuation and legal suffixes are ignored, and never the fund the record sits in) and takes a match out of that fund's owner counts, the firm's LP counts and the Item 5.F.(3) look-through, record by record, listing what it removed. A match with a position link from Query 7 is applied as data; a name match alone is applied as a hint and marked unconfirmed.
+Returns **one row per LP record per fund** at the reporting date, with the name, country group, entity bucket, NAV and commitment. Registered advisers run it after Query 7; an ERA skips it (its LP records stay in Q13 and Q16). `build_form_adv_data.py` matches each `partner_name` with the firm's own fund names (equal once case, punctuation, and legal suffixes are ignored, and never the fund the record sits in; a name that matches no fund is also tried with a trailing `- Class A` or `Units` dropped) and takes a match out of that fund's owner counts, the firm's LP counts and the Item 5.F.(3) look-through, record by record, listing what it removed. A match with a position link from Query 7 is applied as data; a name match alone is applied as a hint and marked unconfirmed. When Query 7 links a position to the fund but no record carries the holding fund's name, the one record whose NAV equals the position within 1% is taken as a hint (records are never added together); when none or more than one fits, the guide says "linked position, investor record not identified". Q14 keeps the commitments of the records it removes, because they are the adviser's related persons.
 
 > **Shares Query 2's logic.** Same fund set, point-in-time membership from `PARTNER_MONTHLY_NAV_CALCULATIONS`, the same entity buckets and US country list. It has no `fund_name`: join it to Query 1 by `fund_uuid`.
 
