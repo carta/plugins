@@ -139,13 +139,7 @@ nav_data AS (
         n.cumulative_total_distributions,
         n.cumulative_lp_distributions,
         n.cumulative_gp_distributions,
-        GREATEST(n.cumulative_commitment_amount - n.cumulative_total_contributions, 0) AS unfunded_commitments,
-        n.total_tvpi,
-        n.total_moic,
-        n.total_dpi,
-        n.lp_tvpi,
-        n.lp_dpi,
-        n.lp_moic
+        GREATEST(n.cumulative_commitment_amount - n.cumulative_total_contributions, 0) AS unfunded_commitments
     FROM FUND_ADMIN.MONTHLY_NAV_CALCULATIONS n
     INNER JOIN funds f ON n.fund_uuid = f.fund_uuid
     WHERE n.is_firm_rollup = FALSE
@@ -357,13 +351,7 @@ fund_detail AS (
         ROUND(ps.fmv_digital_assets, 2)                                                 AS fmv_digital_assets,
         ROUND(ps.fmv_options_and_warrants, 2)                                           AS fmv_options_and_warrants,
         ROUND(ps.fmv_other_alternatives, 2)                                             AS fmv_other_alternatives,
-        ROUND(ps.total_active_fmv, 2)                                                   AS total_active_fmv,
-        -- Performance
-        ROUND(nav.total_dpi, 4)                                                         AS total_dpi,
-        ROUND(nav.total_tvpi, 4)                                                        AS total_tvpi,
-        ROUND(nav.total_moic, 4)                                                        AS total_moic,
-        ROUND(nav.lp_dpi, 4)                                                            AS lp_dpi,
-        ROUND(nav.lp_tvpi, 4)                                                           AS lp_tvpi
+        ROUND(ps.total_active_fmv, 2)                                                   AS total_active_fmv
     FROM funds f
     LEFT JOIN je_balances       je  ON f.fund_uuid = je.fund_uuid
     LEFT JOIN nav_data          nav ON f.fund_uuid = nav.fund_uuid

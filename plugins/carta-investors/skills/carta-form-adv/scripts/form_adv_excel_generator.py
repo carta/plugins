@@ -6,15 +6,16 @@
 Form ADV Part 1A — Excel Filing Reference Generator
 Reads form_adv_data.json, writes a multi-sheet .xlsx workbook.
 
-Blue cells  = Carta-sourced value. Safe to use directly in IARD.
+Blue text   = Carta-sourced value. Safe to use directly in IARD.
 Orange cells = Must be entered manually in the IARD web portal.
 """
 
-import json, argparse, re, sys
+import json, argparse, re, sys, textwrap
 from datetime import datetime
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+from openpyxl.cell.cell import MergedCell
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
@@ -26,27 +27,28 @@ from prior_filing import (
 )
 
 # ── Colour palette ───────────────────────────────────────────────────────────
-CARTA_FILL   = PatternFill("solid", fgColor="DBEAFE")   # light blue  — Carta-sourced
 MANUAL_FILL  = PatternFill("solid", fgColor="FED7AA")   # light orange — manual IARD entry
-HDR_FILL     = PatternFill("solid", fgColor="1E40AF")   # dark blue   — column headers
+HDR_FILL     = PatternFill("solid", fgColor="F1F5F9")   # pale grey   — column headers
 SECT_FILL    = PatternFill("solid", fgColor="E2E8F0")   # light grey  — section dividers
 FUND_FILL    = PatternFill("solid", fgColor="1E40AF")   # dark blue   — fund name banner
 WARN_FILL    = PatternFill("solid", fgColor="FEF3C7")   # light amber — warning banner
 
 CARTA_FONT   = Font(color="1E3A5F")
 MANUAL_FONT  = Font(color="7C2D12", italic=True)
-HDR_FONT     = Font(color="FFFFFF", bold=True)
+HDR_FONT     = Font(color="1E293B", bold=True)
 WARN_FONT    = Font(bold=True, color="78350F")
 BOLD         = Font(bold=True)
 ITALIC       = Font(italic=True, color="6B7280")
-THIN         = Border(bottom=Side(style="thin", color="CBD5E1"))
+# Every table cell, in every block of every sheet, carries this one border.
+_EDGE        = Side(style="thin", color="CBD5E1")
+THIN         = Border(left=_EDGE, right=_EDGE, top=_EDGE, bottom=_EDGE)
 RIGHT        = Alignment(horizontal="right")
+LEFT         = Alignment(horizontal="left")
 
 # Number formats: cells hold numbers and these set how they read.
 COUNT_FORMAT    = "#,##0"
 FUND_COUNT_FORMAT = '0" private fund(s)"'
 PCT_FORMAT      = "0.0%"
-MULTIPLE_FORMAT = '0.00"x"'
 DATE_FORMAT     = "yyyy-mm-dd"
 
 # Zoom each sheet opens at. The investor table is eleven columns wide, so a larger zoom
@@ -342,7 +344,6 @@ def fmt_val(v):
 
 def carta(ws, row, col, value, number_format=None):
     c = ws.cell(row=row, column=col, value=value)
-    c.fill = CARTA_FILL
     c.font = CARTA_FONT
     c.border = THIN
     if number_format:
@@ -371,9 +372,6 @@ def carta_pct(ws, row, col, v):
     """`v` is in percent points (24.3 for 24.3%); the cell stores the fraction."""
     return carta_number(ws, row, col, v, PCT_FORMAT, scale=100, digits=6)
 
-def carta_multiple(ws, row, col, v):
-    return carta_number(ws, row, col, v, MULTIPLE_FORMAT)
-
 def carta_count(ws, row, col, v, number_format=COUNT_FORMAT):
     return carta_number(ws, row, col, v, number_format, digits=0)
 
@@ -384,28 +382,35 @@ def manual(ws, row, col, label="[Enter in IARD]"):
     c.border = THIN
     return c
 
+def set_widths(ws, col_widths):
+    for i, w in enumerate(col_widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
 def hdr(ws, row, values, col_widths=None):
+    # Left here; polish_sheet right-aligns the header of a column whose cells hold numbers.
     for i, v in enumerate(values, 1):
         c = ws.cell(row=row, column=i, value=v)
         c.fill = HDR_FILL
         c.font = HDR_FONT
-        c.alignment = Alignment(horizontal="center", wrap_text=True)
+        c.border = THIN
+        c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
     if col_widths:
-        for i, w in enumerate(col_widths, 1):
-            ws.column_dimensions[get_column_letter(i)].width = w
+        set_widths(ws, col_widths)
+
+def banner(ws, row, ncols, text, fill, font):
+    """A merged band across `ncols` columns: every banner on every sheet is left-aligned."""
+    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=ncols)
+    c = ws.cell(row=row, column=1, value=text)
+    c.fill = fill
+    c.font = font
+    c.alignment = LEFT
+    return c
 
 def sect(ws, row, title, ncols):
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=ncols)
-    c = ws.cell(row=row, column=1, value=title)
-    c.fill = SECT_FILL
-    c.font = Font(bold=True, color="1E293B")
+    banner(ws, row, ncols, title, SECT_FILL, Font(bold=True, color="1E293B"))
 
 def warn_banner(ws, row, text, cols=4):
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=cols)
-    c = ws.cell(row=row, column=1, value="⚠ " + text)
-    c.fill = WARN_FILL
-    c.font = WARN_FONT
-    return c
+    return banner(ws, row, cols, "⚠ " + text, WARN_FILL, WARN_FONT)
 
 def kv(ws, row, label, value, is_carta=True, val_col=2):
     ws.cell(row=row, column=1, value=label).font = BOLD
@@ -419,18 +424,20 @@ def kv(ws, row, label, value, is_carta=True, val_col=2):
 
 def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False, has_checks=False):
     ws = wb.create_sheet("Legend")
-    hdr(ws, 1, [""], col_widths=[6, 30, 60])
+    set_widths(ws, [6, 30, 60])
 
     ws.cell(row=1, column=1, value=f"{firm_name} — Form ADV Part 1A Filing Reference").font = Font(bold=True, size=14)
     ws.cell(row=2, column=1, value=f"Reporting date: {reporting_date}").font = ITALIC
 
     ws.cell(row=4, column=1, value="Colour key").font = BOLD
     for row, fill, font, label, desc in [
-        (5, CARTA_FILL, CARTA_FONT,  "Carta-sourced",     "Value computed from Carta. Safe to enter directly in IARD."),
+        (5, None,        CARTA_FONT,  "Carta-sourced",     "Value computed from Carta, shown in blue text. Safe to enter directly in IARD."),
         (6, MANUAL_FILL, MANUAL_FONT, "Manual IARD entry", "Not available from Carta. Must be entered in the IARD web portal."),
     ]:
         c = ws.cell(row=row, column=2, value=label)
-        c.fill = fill; c.font = font
+        if fill:
+            c.fill = fill
+        c.font = font
         ws.cell(row=row, column=3, value=desc)
 
     ws.cell(row=8, column=1, value="Sheets").font = BOLD
@@ -528,7 +535,7 @@ def _nav_rows(lp_nav_by_currency):
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
                         own_funds_checked=False, own_funds_sheet=False, unconfirmed=False):
     ws = wb.create_sheet("Firm Overview")
-    hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
+    set_widths(ws, [42, 22, 22, 44, 22, 22, 22])
 
     fund_count = len(funds)
     mixed = len(rollups) > 1
@@ -710,7 +717,7 @@ def q14_for(data, fund):
 def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLED, data=None):
     """Firm Overview for an exempt reporting adviser: no Item 5 content, one Schedule D 7.B.(1) row per fund."""
     ws = wb.create_sheet("Firm Overview")
-    hdr(ws, 1, [""], col_widths=[42, 26, 26, 22, 26, 22])
+    set_widths(ws, [42, 26, 26, 22, 26, 22])
     row = 1
     sect(ws, row, ERA_BANNER, 6); row += 2
 
@@ -835,15 +842,13 @@ def domicile_cell(f):
 
 def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UNCALLED, data=None):
     ws = wb.create_sheet("Per-Fund Detail")
-    hdr(ws, 1, [""], col_widths=[42, 22, 22, 22, 22])
+    set_widths(ws, [42, 22, 22, 22, 50])
 
     row = 1
     for f in funds:
         cur = norm_currency(f.get("reporting_currency"))
         # Fund banner
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
-        c = ws.cell(row=row, column=1, value=f"▸ {f.get('fund_name', '—')}")
-        c.fill = FUND_FILL; c.font = Font(bold=True, color="FFFFFF", size=12); row += 1
+        banner(ws, row, 5, f"▸ {f.get('fund_name', '—')}", FUND_FILL, Font(bold=True, color="FFFFFF", size=12)); row += 1
 
         # Identification
         sect(ws, row, "Identification (Schedule D §7.B.(1))", 5); row += 1
@@ -952,16 +957,6 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             if gk: carta_money(ws, row, 4, f.get(gk), cur)
             row += 1
 
-        # Performance multiples (Form PF reference)
-        sect(ws, row, "Performance Multiples (Form PF Reference)", 5); row += 1
-        for label, key in [
-            ("DPI",     "total_dpi"),
-            ("TVPI",    "total_tvpi"),
-            ("LP TVPI", "lp_tvpi"),
-        ]:
-            ws.cell(row=row, column=1, value=label).font = BOLD
-            carta_multiple(ws, row, 2, f.get(key)); row += 1
-
         # Per-fund manual fields
         sect(ws, row, "Manual Fields — Enter in IARD", 5); row += 1
         for label in [
@@ -1046,7 +1041,7 @@ def has_own_funds_sheet(data):
 def build_own_funds(wb, block):
     """What the firm's own funds took out of the firm figures, and why. Amounts stay in their own currency."""
     ws = wb.create_sheet(OWN_FUNDS_SHEET)
-    hdr(ws, 1, [""], col_widths=[38, 16, 26, 22, 22, 22, 70])
+    set_widths(ws, [38, 16, 26, 22, 22, 22, 70])
     row = 1
     sect(ws, row, "Your own funds, counted once", 7); row += 1
     pairs = block.get("circular") or []
@@ -1189,7 +1184,7 @@ DATA_CHECKS_SHEET = "Data Checks"
 
 def build_asset_composition(wb, rollups, checks=None):
     ws = wb.create_sheet("Asset Composition")
-    hdr(ws, 1, [""], col_widths=[50, 22, 20])
+    set_widths(ws, [50, 22, 20])
 
     mixed = len(rollups) > 1
     sect(ws, 1, "Schedule D §5.K.(1) — SMA Asset Category Breakdown (Firm Rollup)", 3)
@@ -1339,6 +1334,131 @@ def build_manual_fields(wb, era=False):
         row += 1
 
 
+# ── Layout shared by every sheet ─────────────────────────────────────────────
+
+LINE_HEIGHT = 15
+# A note that overflows to the right stays readable up to about this many characters; a longer one is merged
+# across the empty cells beside it and wrapped.
+NOTE_MAX_WIDTH = 140
+
+
+def _col_width(ws, col):
+    return ws.column_dimensions[get_column_letter(col)].width or 10
+
+
+def _chars_per_line(width, bold):
+    """How many characters fit on one line of a cell `width` characters wide (bold letters are wider)."""
+    return max(int(width / (1.15 if bold else 1.05)), 1)
+
+
+def _wrapped_lines(text, width, bold):
+    """How many lines `text` takes in a cell `width` characters wide."""
+    per_line = _chars_per_line(width, bold)
+    return sum(len(textwrap.wrap(part, per_line)) or 1 for part in str(text).split("\n"))
+
+
+def _store_formulas_as_text(ws):
+    """The workbook holds figures and labels, never formulas. openpyxl turns any string starting with "=" into a
+    formula, and a label such as "= Regulatory AUM" then shows #NAME? in Excel; a fund name typed as "=..." would
+    run. Such a cell is stored as the text it holds."""
+    for row in ws.iter_rows():
+        for c in row:
+            if c.data_type == "f":
+                c.data_type = "s"
+
+
+def _table_grid(ws):
+    """Give every table row the one thin border across the table's full width: from the first column to the last
+    column of the table's header (or of the row itself when it has none). A row with two or more values that
+    follows a header or another table row is a table row too."""
+    width, in_table = 0, False
+    for r in range(1, ws.max_row + 1):
+        cells = [ws.cell(row=r, column=k) for k in range(1, ws.max_column + 1)]
+        header = [c for c in cells if c.fill == HDR_FILL]
+        bordered = [c for c in cells if c.border == THIN]
+        valued = [c for c in cells if c.value not in (None, "") and not isinstance(c, MergedCell)]
+        if header:
+            width, in_table = max(c.column for c in header), True
+        elif bordered or (in_table and len(valued) >= 2):
+            in_table = True
+        else:
+            width, in_table = 0, False
+            continue
+        span = max([width] + [c.column for c in bordered + valued])
+        for c in cells[:span]:
+            if not isinstance(c, MergedCell):
+                c.border = THIN
+
+
+def _align_columns(ws):
+    """Numbers sit to the right, and the header of a column of numbers sits over them, to the right too."""
+    for row in ws.iter_rows():
+        for c in row:
+            if isinstance(c.value, (int, float)) and not isinstance(c.value, bool) and c.alignment.horizontal is None:
+                c.alignment = Alignment(horizontal="right", vertical=c.alignment.vertical, wrap_text=c.alignment.wrap_text)
+    for r in range(1, ws.max_row):
+        for c in ws[r]:
+            if c.fill != HDR_FILL or isinstance(c, MergedCell):
+                continue
+            below = ws.cell(row=r + 1, column=c.column)
+            if below.alignment.horizontal == "right" and below.value not in (None, ""):
+                c.alignment = Alignment(horizontal="right", vertical="center", wrap_text=True)
+
+
+def _wrap_long_text(ws):
+    """Wrap text that does not fit, and size the row to show every line. A cell in a table wraps inside its
+    column; a note under a table is merged across the empty cells beside it first."""
+    ncols = ws.max_column
+    merged = {(m.min_row, m.min_col): m for m in ws.merged_cells.ranges}
+    heights = {}
+    for r in range(1, ws.max_row + 1):
+        table_row = any(ws.cell(row=r, column=k).border == THIN for k in range(1, ncols + 1))
+        for k in range(1, ncols + 1):
+            c = ws.cell(row=r, column=k)
+            if isinstance(c, MergedCell) or not isinstance(c.value, str):
+                continue
+            bold = bool(c.font and c.font.bold)
+            span = merged.get((r, k))
+            if span:
+                width = sum(_col_width(ws, j) for j in range(span.min_col, span.max_col + 1))
+            elif table_row:
+                width = _col_width(ws, k)
+            else:
+                end = k
+                width = _col_width(ws, k)
+                while (end < ncols and ws.cell(row=r, column=end + 1).value in (None, "")
+                       and not isinstance(ws.cell(row=r, column=end + 1), MergedCell)
+                       and width + _col_width(ws, end + 1) <= NOTE_MAX_WIDTH):
+                    end += 1
+                    width += _col_width(ws, end)
+                if len(c.value) <= _chars_per_line(width, bold):
+                    continue
+                if end > k:
+                    ws.merge_cells(start_row=r, start_column=k, end_row=r, end_column=end)
+            lines = _wrapped_lines(c.value, width, bold)
+            if lines == 1 and not span and not (table_row and c.alignment.wrap_text):
+                continue
+            c.alignment = Alignment(horizontal=c.alignment.horizontal, vertical="top", wrap_text=True)
+            heights[r] = max(heights.get(r, 1), lines)
+    for r, lines in heights.items():
+        if lines > 1:
+            ws.row_dimensions[r].height = LINE_HEIGHT * lines + 2
+            for k in range(1, ncols + 1):
+                c = ws.cell(row=r, column=k)
+                if not isinstance(c, MergedCell):
+                    c.alignment = Alignment(horizontal=c.alignment.horizontal, vertical="top",
+                                            wrap_text=c.alignment.wrap_text)
+
+
+def polish_sheet(ws):
+    """The look every sheet shares, applied once the sheet's cells are written."""
+    _store_formulas_as_text(ws)
+    _table_grid(ws)
+    _align_columns(ws)
+    _wrap_long_text(ws)
+    ws.sheet_view.zoomScale = SHEET_ZOOM.get(ws.title, DEFAULT_ZOOM)
+
+
 # ── Entry point ──────────────────────────────────────────────────────────────
 
 def _lowercase_keys(obj):
@@ -1406,7 +1526,7 @@ def main():
         build_prior_filing(wb, comparison)
 
     for ws in wb.worksheets:
-        ws.sheet_view.zoomScale = SHEET_ZOOM.get(ws.title, DEFAULT_ZOOM)
+        polish_sheet(ws)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

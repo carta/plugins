@@ -29,9 +29,10 @@ SOURCE_USER = "user"
 SOURCE_NONE = "none"
 # A fund's domicile the user accepted as suggested is a SOURCE_HINT, and every place that shows it says this.
 SUGGESTION_LABEL = "Suggestion, not confirmed"
-SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
-                 SOURCE_NONE: "Not in Carta"}
+# The dash is also what the "Carta's answer" column shows when Carta has no value, so the Source column matches it.
 DASH = "—"
+SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
+                 SOURCE_NONE: DASH}
 
 # Item 8's note says a fund of funds invests 10 percent or more of its total assets in pooled vehicles.
 FUND_OF_FUNDS_SHARE = 10.0

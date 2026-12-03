@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.83.17</carta-plugin>
+<carta-plugin>carta-investors:7.83.18</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -374,7 +374,7 @@ Then close with the Escalation Contract reminder and Response Closing.
 | Query 2, 3, 4 or 6 returns no rows (the reply `Query returned no results.`) while at least one fund has data | No investors, or no LP has NAV, at that date. This is a result, not an error | Carry on. `build_form_adv_data.py build` writes the empty block (`{}` for Query 2 and 3, `[]` for Query 4 and 6), so the files show `—` and say there is no LP NAV, not that the block is missing. |
 | `set_context` fails | MCP not connected or user lacks access | "I wasn't able to find your firm. Make sure the Carta MCP server is connected." |
 | Permission denied (403) | User lacks Fund Administration access for this data | "I couldn't read your Form ADV data with this account. Ask your Carta admin to confirm you have Fund Administration access, or reconnect Carta in Settings → Connectors." |
-| All NAV fields null for a fund | Monthly NAV calculation hasn't run for that period | "NAV not calculated for [fund] as of [date] — performance and Net AUM will be blank. Ask your fund admin to run the NAV before filing." |
+| All NAV fields null for a fund | Monthly NAV calculation hasn't run for that period | "NAV not calculated for [fund] as of [date] — NAV and Net AUM will be blank. Ask your fund admin to run the NAV before filing." |
 | `reporting_currency` is null for a fund | Fund admin hasn't set the currency in Carta | "Reporting currency is not set for [fund name]; its amounts are shown without a currency until your fund admin sets it." |
 | `sec_adviser_lookup.py` exits non-zero (SEC blocked or unreachable, a timeout) | The SEC's public adviser site cannot be reached from this machine | Nothing about the failure beyond one plain line ("I couldn't reach the SEC's adviser records"). Ask the combined question in Step 3. Run `search` again at most once, only after exit 1, never after exit 2 or 3 (a block), and never guess the adviser type from the firm name. Not a stop: no `skill_failed` checkpoint. |
 | Fund count mismatch | Excluded entity type (e.g., GP entity), or a fund formed after the reporting date | "I found [N] Fund/SPV entities formed on or before {reporting_date}. If you expected [M], a fund formed later is named in the left-out line, or it may be a different entity type — check with your Carta admin." |
