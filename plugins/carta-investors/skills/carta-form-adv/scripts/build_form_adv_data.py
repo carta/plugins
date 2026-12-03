@@ -21,13 +21,12 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD] [--gross-method-confirmed]
                            [--feeders CHOICE] [--own-fund-lps CHOICE]
                            [--crd CRD] [--prior-filing-source sec_latest|user|none] [--prior-filing-date YYYY-MM-DD]
-                           [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE] [--form-d-read FILE]
+                           [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE] [--prior-read FILE] [--form-d-read FILE]
 
 Where each fund is organized comes from records first, in the order of `schedule_d_answers.DOMICILE_PRECEDENCE` (the
 user's answer, Carta's incorporation address from the optional Query 9, the Form ADV's Schedule D Q2, the Form D filing, Carta's
 domicile country when it is outside the US, then the name, currency and structure hint); `fund_domicile.py` reads them.
-The Form ADV comes from `--prior-filing-read` (`--prior-read` for `domicile-names` and `funds`) and the Form D filing from
-`--form-d-read`. A fund whose records agree is settled and never asked about.
+The Form ADV comes from `--prior-read` (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`); `domicile-names`, `funds`, `intake` and `build` take it) or, in `build`, `--prior-filing-read`, and the Form D filing from `--form-d-read`. A fund whose records agree is settled and never asked about.
 `domicile-names` writes the funds no record has settled (the ones that look offshore first) to DIR/form_d_names.txt, the
 file `form_d_lookup.py search --funds` reads, and prints its path and count as JSON.
 `funds` prints what the domicile question shows: what the records settled (`settled_count`, `settled_outside_us`,
@@ -64,7 +63,8 @@ assets (and so out of Section 2.B), no LP record is removed, and nothing is aske
 `--prior-filing-read` names the result of `prior_filing.py read` (last year's Form ADV, from the SEC or a client PDF). It
 is stored as `prior_filing.read`, fills the source, CRD, date and type the flags leave out (`sec` is `sec_latest`,
 `client` is `user`), and `prior_filing.comparison` sets last year's Schedule D 7.B.(1) values beside Carta's with a
-status per item. A read whose status is not `ok` is refused.
+status per item. A read whose status is not `ok` is refused. `build --prior-read` names a read of an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`): only its Schedule D Q2 answers are used, for fund domicile.
+A fund the read flagged `suspect` (its values repeat another fund's) gives no Q2 record.
 
 `--gross-method` takes how the firm files each fund's Schedule D §7.B.(1) Q11 gross asset value:
 `gross_plus_uncalled` (gross assets plus uncalled commitments, the default) or `gross_only`. It is
@@ -807,6 +807,13 @@ def prior_filing(args: argparse.Namespace, existing_path: str) -> Optional[Dict[
     return block
 
 
+def _domicile_read(args: argparse.Namespace, prior: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The Form ADV read whose Q2 answers settle fund domicile in the build: `--prior-read` when it holds funds
+    (`prior_read.domicile_funds`: an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`)), else the `--prior-filing-read` kept in `prior`."""
+    read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
+    return read if prior_read.domicile_funds(read) else (prior or {}).get("read")
+
+
 def _own_fund_inputs(args: argparse.Namespace, era: bool = False) -> Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]:
     """Queries 7 and 8 as rows, or None when neither is saved. For an ERA, Query 7 alone (no LP records)."""
     if era:
@@ -1038,7 +1045,7 @@ def build(args: argparse.Namespace) -> int:
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)
     form_d = _read_json(args.form_d_read, "--form-d-read") if args.form_d_read else None
-    plan = _domicile_inputs(args, funds, (prior or {}).get("read"), form_d)
+    plan = _domicile_inputs(args, funds, _domicile_read(args, prior), form_d)
     apply_domicile(funds, args.outside_us, plan, era=era)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
@@ -1179,7 +1186,7 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1, 2 and 7")
         if name in ("funds", "domicile-names", "intake"):
-            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read; a Form ADV that was read (status ok) settles the funds it lists")
+            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read; a Form ADV that was read (an ok read, or a filing dated after the reporting date) settles the funds it lists")
         if name in ("funds", "intake"):
             p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search")
         if name == "intake":
@@ -1212,6 +1219,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-date", help="date of last year's Form ADV filing, YYYY-MM-DD")
             p.add_argument("--prior-filing-type", choices=PRIOR_FILING_TYPES, help="cover type of that filing")
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
+            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read (an ok read, or a filing dated after the reporting date): its Q2 answers settle fund domicile; nothing else is taken from it")
             p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search, which settles the funds no other record did")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)

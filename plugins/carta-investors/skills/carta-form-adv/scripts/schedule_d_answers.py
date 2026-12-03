@@ -45,7 +45,7 @@ SUGGESTION_LABEL = "Suggestion, not confirmed"
 # The dash is also what the "Carta's answer" column shows when Carta has no value, so the Source column matches it.
 DASH = "—"
 SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
-                 SOURCE_NONE: DASH, SOURCE_ADV: "From last year's Form ADV", SOURCE_FORMD: "From the SEC Form D filing",
+                 SOURCE_NONE: DASH, SOURCE_ADV: "From the Form ADV filing", SOURCE_FORMD: "From the SEC Form D filing",
                  SOURCE_WAREHOUSE_INCORPORATION: "From Carta's incorporation address",
                  SOURCE_WAREHOUSE_DOMICILE: "From Carta's fund terms"}
 

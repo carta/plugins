@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.92.12</carta-plugin>
+<carta-plugin>carta-investors:7.92.13</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -559,6 +559,24 @@ is and handle the reply.
   page is open once `refresh_page` runs, and a deleted one has no page. A
   finished allocation run gets the same offer (**Page navigation → After an
   allocation**).
+  - **Except a new version of the valuation the user already has open**,
+    which also overrides **Skip it when the valuation's page is already
+    open**. A valuation page shows one version, addressed by the one the
+    view was opened on, so `get_open_page` names this valuation while
+    the page shows the version from before the create, and every later
+    write goes to the new one. Opening it again is what moves them to
+    it, so ask rather than leaving them reading a version this turn has
+    stopped writing to. Every flow that creates a sibling candidate on an
+    open valuation ends that turn with this offer, where the candidate is
+    created: `references/dive-in/pwerm.md` Step 2 and
+    `references/dive-in/add-candidate.md` Step 5. The new candidate shares
+    the company and the label with the page already open, so name it
+    instead of asking the question above:
+
+    > Would you like me to take you to **{candidate name}** on the **{company} {valuation label}** valuation page?
+
+    That question **is** this offer: once it has been asked, don't ask
+    again for the same candidate when the writes that follow land.
 
 **Numbers in that saved-values summary are the full value — `130,107,041.24`,
 never `130.1M`** — because rounding hides the extra zero or misplaced

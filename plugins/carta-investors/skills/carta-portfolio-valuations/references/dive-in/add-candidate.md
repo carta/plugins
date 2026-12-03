@@ -105,6 +105,9 @@ include `companyValue` if Step 3 captured one.
 context — downstream references (set-approaches, gpc-analysis,
 allocation, finalize) need them. Do not mention these IDs to the user.
 
+Refresh the dashboard MCP App (`references/dashboard-view.md` **Refresh
+it after a change**).
+
 ## Step 5: Success Messaging
 
 Confirm the creation in plain language. Reference both the new candidate
@@ -113,8 +116,13 @@ name and the parent valuation so the user knows where it landed:
 > "Your **{candidate name}** is created on the **{project name}**
 > valuation."
 
-The create already refreshed the dashboard MCP App (SKILL.md **Refresh the
-page after a change**), so don't move the view.
+Step 4's refresh updated the dashboard MCP App, but a valuation page
+shows one version, so the user is still reading the sibling it was
+copied from. **When the view already has this valuation's page open, end
+the turn here by offering to open the new candidate** —
+the new-version exception in SKILL.md **Writes → End the turn by
+offering to open the updated valuation**, which holds its wording. Step
+6 returns control, so the offer closes the turn.
 
 ## Step 6: Continue with the new candidate
 

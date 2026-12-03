@@ -5,7 +5,8 @@
 """Where each fund is organized (its state or country): what each source says and the one answer the filing uses.
 
 No network and no file access: `build_form_adv_data.py` hands this module what the other scripts read (the Form ADV
-`prior_filing.py` read, the EDGAR Form D read `form_d_lookup.py search` wrote, the optional Query 9 rows).
+`prior_filing.py` read, the EDGAR Form D read `form_d_lookup.py search` wrote, the optional Query 9 rows). A Form ADV read
+settles a fund's domicile whichever filing it is (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`): `prior_filing.domicile_funds`), and each record names the filing's type and date.
 
 A fund's evidence is a list of records `{source, value, in_us, from}`:
 `source` is a tag of `schedule_d_answers.DOMICILE_PRECEDENCE`, `value` is a US state, a US territory or a country name,
@@ -27,7 +28,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import sec_adviser_lookup as sec
-from prior_filing import DEFAULT_TYPE_LABEL, TYPE_LABELS, match_prior_funds
+from prior_filing import DEFAULT_TYPE_LABEL, TYPE_LABELS, domicile_funds, match_prior_funds
 from schedule_d_answers import (DOMICILE_PRECEDENCE, SOURCE_ADV, SOURCE_FORMD, SOURCE_HINT, SOURCE_LABELS,
                                 SOURCE_WAREHOUSE_DOMICILE, SOURCE_WAREHOUSE_INCORPORATION)
 
@@ -313,8 +314,12 @@ def _record(source: str, place: Optional[Dict[str, Any]], origin: str) -> Option
 
 
 def adv_filing_origin(read: Dict[str, Any]) -> str:
+    """Which filing a record came from, by its type and date: `Form ADV Other-Than-Annual Amendment filed 2026-07-16`.
+    A filing whose type the cover did not give is `Form ADV filed <date>`, and one with no date `Form ADV (filing)`."""
     kind = TYPE_LABELS.get(read.get("filing_type"), DEFAULT_TYPE_LABEL)
-    return "Form ADV filed %s" % read["filing_date"] if read.get("filing_date") else "Form ADV (%s)" % kind
+    if read.get("filing_date"):
+        return "Form ADV%s filed %s" % ("" if kind == DEFAULT_TYPE_LABEL else " " + kind, read["filing_date"])
+    return "Form ADV (%s)" % kind
 
 
 LOOKALIKE_NOTE = "a different name from this fund's"
@@ -337,10 +342,10 @@ def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
     is not "Alder Fund I Feeder" or "Alder Fund I Ltd"; an unclear match is left unmatched: `match_prior_funds`).
     `lookalikes` is a look-alike record (`_lookalike`) for the filing's fund whose name matches only once the legal form
     and series letter are ignored, for a fund `own` did not match. Both are None for a fund absent from the filing, and
-    for a filing that is not an `ok` read."""
-    if not isinstance(read, dict) or read.get("status") != "ok":
+    for a filing `domicile_funds` gives no funds of."""
+    prior = domicile_funds(read)
+    if not prior:
         return [None] * len(funds), [None] * len(funds)
-    prior = read.get("funds") or []
     origin = adv_filing_origin(read)
     own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[Optional[Dict[str, Any]]]
     loose_matches = match_prior_funds(funds, prior, same_name=lambda a, b: a == b)
@@ -501,7 +506,7 @@ def decide(records: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def says(record: Dict[str, Any]) -> str:
-    """One record in a sentence part: `Form ADV filed 2025-03-26 says Cayman Islands`; the hint's text stands alone."""
+    """One record in a sentence part: `Form ADV Annual Amendment filed 2025-03-26 says Cayman Islands`; the hint's text stands alone."""
     if record["source"] == SOURCE_HINT:
         return record["from"]
     return "%s says %s" % (record["from"], record["value"])
@@ -535,7 +540,7 @@ def source_counts(decisions: List[Dict[str, Any]]) -> Dict[str, int]:
 
 
 def source_counts_text(decisions: List[Dict[str, Any]]) -> str:
-    """`source_counts` as one line, `From last year's Form ADV: 9; From the SEC Form D filing: 2`; empty when no fund is
+    """`source_counts` as one line, `From the Form ADV filing: 9; From the SEC Form D filing: 2`; empty when no fund is
     settled. Both commands print this, and SKILL.md builds the user's sentence from it."""
     return "; ".join("%s: %d" % item for item in source_counts(decisions).items())
 

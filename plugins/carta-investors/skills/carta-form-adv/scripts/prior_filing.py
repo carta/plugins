@@ -99,8 +99,11 @@ def _words(text: str) -> str:
 
 # Question 1(a) opens each fund of 7.B.(1); other questions also say "name of the private fund", which must not split a fund.
 _FUND_START = re.compile(r"\b1\.\s+\(a\)\s+" + _words("Name of the private fund:") + r"\s*\n(.+)")
-_Q11 = re.compile(r"\b11\.\s+" + _words("Current gross asset value of the private fund:") + r"\s*\$?\s*([\d,]+(?:\.\d+)?)")
-_Q13 = re.compile(r"\b13\.\s+Approximate\s+number\s+of\s+the\s+private\s+fund.s\s+beneficial\s+owners:\s*([\d,]+)")
+# A value counts only as the whole next token after its label: when the answer is blank, the number that follows is the
+# next question's own ("12." or "14."), never this one's.
+_NUMBER = r"(\d[\d,]*(?:\.\d+)?)(?!\S)"
+_Q11 = re.compile(r"\b11\.\s+" + _words("Current gross asset value of the private fund:") + r"\s*\$?\s*" + _NUMBER)
+_Q13 = re.compile(r"\b13\.\s+Approximate\s+number\s+of\s+the\s+private\s+fund.s\s+beneficial\s+owners:\s*" + _NUMBER)
 _Q14 = re.compile(r"\b14\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+you\s+and\s+your\s+related\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
 _Q15A = re.compile(r"\b15\.\s+\(a\)\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+\(in\s+the\s+aggregate\)\s+by\s+funds\s+of\s+funds:\s*(\d+(?:\.\d+)?)\s*%")
 _Q16 = re.compile(r"\b16\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+non-United\s+States\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
@@ -202,10 +205,43 @@ def _strip_page_header(text: str) -> str:
     return text
 
 
+# Question 2 follows the fund's own ID (1.(b)); a master fund's ID, in Question 6, belongs to another fund.
+_Q2_LINE = re.compile(r"^\s*2\.\s", re.M)
+SUSPECT = "suspect"  # on a fund of the read: its values repeat another fund's, so none of them is used, its Q2 included
+SUSPECT_NOTE = "the filing repeats another fund's answers for this fund, so none of them is used"
+NOT_READ_NOTE = "could not be read from the filing"
+# What a repeated parse leaves behind: funds with the same non-zero Q11 and the same Q13 and Q16.
+_REPEAT_KEYS = ("q11", "q13", "q16")
+
+
+def _own_fund_id(block: str) -> Optional[str]:
+    """The fund's own 805-... ID: the one printed before Question 2, never one later in the block (a feeder's master)."""
+    head = block[:600]
+    q2 = _Q2_LINE.search(head)
+    found = FUND_ID.search(head[:q2.start()] if q2 else head)
+    return found.group(1) if found else None
+
+
+def mark_repeated_funds(funds: List[Dict[str, Any]]) -> List[str]:
+    """Flag (`SUSPECT`) every fund that shares its Q11, Q13 and Q16 with another fund of the read, Q11 being above zero:
+    two or more funds do not hold the same figures to the dollar, but a parse that repeats one fund's section does.
+    Returns the names of the funds flagged."""
+    groups = {}  # type: Dict[Tuple[Any, ...], List[Dict[str, Any]]]
+    for fund in funds:
+        if (fund.get("q11") or 0) > 0:
+            groups.setdefault(tuple(fund.get(k) for k in _REPEAT_KEYS), []).append(fund)
+    flagged = [f for group in groups.values() if len(group) > 1 for f in group]
+    for fund in flagged:
+        fund[SUSPECT] = True
+    return [f["name"] for f in flagged]
+
+
 def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
     """The private funds of Schedule D 7.B.(1) with their fund ID, Q2 (`parse_q2`) and Q11, Q13, Q14, Q15(a) and Q16.
 
-    A value the filing does not hold is None. A fund counts when the filing holds any of its Q11 to Q16 answers."""
+    A value the filing does not hold, or whose section does not parse, is None; it is never another fund's value. A fund
+    counts when the filing holds any of its Q11 to Q16 answers. Funds that repeat each other's values are flagged
+    (`mark_repeated_funds`)."""
     text = "\n".join(_strip_page_header(p) for p in page_texts)
     starts = list(_FUND_START.finditer(text))
     funds = []  # type: List[Dict[str, Any]]
@@ -215,14 +251,15 @@ def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
             continue
         end = starts[i + 1].start() if i + 1 < len(starts) else len(text)
         block = text[match.end():end]
-        ident = FUND_ID.search(block[:600])
-        fund_id = ident.group(1) if ident else None
-        # A fund's section can open again on a later page, so its answers are spread over several blocks.
-        row = next((f for f in funds if (fund_id and f["fund_id"] == fund_id) or (not fund_id and f["name"] == name)), None)
+        fund_id = _own_fund_id(block)
+        # A fund's section can open again on a later page, so its answers are spread over several blocks. Only the same
+        # name (and the same ID, when both blocks print one) is the same fund.
+        row = next((f for f in funds if f["name"] == name and (not fund_id or not f["fund_id"] or f["fund_id"] == fund_id)), None)
         if row is None:
             row = {"name": name, "fund_id": fund_id, "q2": None, "q11": None, "q13": None, "q14": None, "q15a": None,
                    "q16": None}
             funds.append(row)
+        row["fund_id"] = row["fund_id"] or fund_id
         if row["q2"] is None:
             row["q2"] = parse_q2(block)
         for key, pattern in (("q11", _Q11), ("q13", _Q13), ("q14", _Q14), ("q15a", _Q15A), ("q16", _Q16)):
@@ -230,7 +267,9 @@ def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
             if found and row[key] is None:
                 row[key] = _number(found.group(1))
     # A fund of Section 7.B.(2), which another adviser reports, has no answers of its own.
-    return [f for f in funds if any(f[k] is not None for k in ("q11", "q13", "q14", "q15a", "q16"))]
+    kept = [f for f in funds if any(f[k] is not None for k in ("q11", "q13", "q14", "q15a", "q16"))]
+    mark_repeated_funds(kept)
+    return kept
 
 
 def form_field_summary(reader: Any) -> Dict[str, Any]:
@@ -262,6 +301,16 @@ def last_year_usable(use: Optional[str], filed: Optional[str], reporting_date: O
     if use == "current_season":
         return False, "the filing was filed %s, after %s, so it is this season's filing, not last year's" % (filed, reporting_date)
     return False, "the filing's type or date could not be read from its cover"
+
+
+def repeat_notes(funds: List[Dict[str, Any]]) -> List[str]:
+    """The note for a read whose funds repeat each other's values (`mark_repeated_funds`), else none. One home of the words."""
+    names = [f["name"] for f in funds if f.get(SUSPECT)]
+    if not names:
+        return []
+    return ["%d funds (%s) carry the same Q11, Q13 and Q16 answers in the filing, which is how a misread filing looks; "
+            "their values are not used: last year's items show %s, and their state or country comes from another record "
+            "or is asked" % (len(names), "; ".join(names), STATUS_LABELS[NOT_COMPARABLE])]
 
 
 OTA_CAVEAT = "may not have refreshed Item 5 or Schedule D"  # the one wording: the intake's last-year line says it in chat, and the read's notes carry it to the guide and the Excel file
@@ -310,13 +359,33 @@ def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_d
         out["status"] = READ_NOT_LAST_YEAR
         out["notes"].append(reason)
         if use == "current_season":
-            out[SEASON_FUNDS] = parse_funds(pages)  # only for `infer_gross_method`; never compared as last year's
+            # Only for `infer_gross_method` and `domicile_funds`; never compared as last year's.
+            out[SEASON_FUNDS] = parse_funds(pages)
+            out["notes"] += repeat_notes(out[SEASON_FUNDS])
         return out
     if reason:
         out["notes"].append(reason)
     out["funds"] = parse_funds(pages)
+    out["notes"] += repeat_notes(out["funds"])
     out["status"] = READ_OK if out["funds"] else READ_NO_FUNDS
     return out
+
+
+def domicile_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The funds of a read whose Schedule D Q2 may settle a fund's domicile: the funds of an `ok` read (last year's
+    annual or an other-than-annual amendment), or the `season_funds` of a filing dated after the reporting date
+    (`filing_use` `current_season`). Where a fund is organized does not depend on which year's filing says it. Any other
+    read gives none, and so does a fund the read flagged `suspect`: its Q2 sits in the same misread block as the values
+    that were thrown out, so it gives no domicile record and no look-alike either."""
+    if not isinstance(read, dict):
+        return []
+    if read.get("status") == READ_OK:
+        funds = read.get("funds") or []
+    elif read.get("status") == READ_NOT_LAST_YEAR and read.get("filing_use") == "current_season":
+        funds = read.get(SEASON_FUNDS) or []
+    else:
+        return []
+    return [f for f in funds if not f.get(SUSPECT)]
 
 
 # -- fetching ------------------------------------------------------------------
@@ -449,6 +518,8 @@ def infer_gross_method(carta_funds: List[Dict[str, Any]], filed_funds: List[Dict
     for fund, (index, _) in zip(carta_funds, match_prior_funds(carta_funds, filed_funds)):
         if index is None or norm_currency(fund.get("reporting_currency")) != "USD":
             continue
+        if filed_funds[index].get(SUSPECT):
+            continue
         filed = to_number(filed_funds[index].get("q11"))
         figures = q11_figures(fund)
         gross, both = figures[GROSS_ONLY], figures[GROSS_PLUS_UNCALLED]
@@ -528,15 +599,19 @@ def _status(carta_value: float, prior_value: float) -> str:
 def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     currency = str(fund.get("reporting_currency") or "").strip().upper()
     rows = []  # type: List[Dict[str, Any]]
+    suspect = prior is not None and prior.get(SUSPECT) is True
     for item, label, key in ITEMS:
-        prior_value = None if prior is None else prior.get(key)
+        prior_value = None if prior is None or suspect else prior.get(key)
         carta_value = carta[key]
         # `currency` is the one Carta's amount is in; Form ADV asks Q11 in US dollars, so last year's is USD.
         row = {"item": item, "label": label, "carta": carta_value, "prior": prior_value,
                "currency": (currency or None) if key == "q11" else None, "prior_currency": "USD" if key == "q11" else None,
                "status": NOT_IN_LAST_YEAR, "note": ""}  # type: Dict[str, Any]
-        if prior is None or prior_value is None:
-            row["note"] = "this fund is not in last year's filing" if prior is None else "last year's filing holds no value for it"
+        if suspect:
+            row["status"] = NOT_COMPARABLE
+            row["note"] = SUSPECT_NOTE
+        elif prior is None or prior_value is None:
+            row["note"] = "this fund is not in last year's filing" if prior is None else NOT_READ_NOTE
         elif key == "q15a" and carta_value is None:
             row["status"] = CARRY_FORWARD
             row["note"] = "Carta has no figure for it; confirm last year's answer still holds"

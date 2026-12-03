@@ -62,8 +62,9 @@ ENTER_SUGGESTION_TEXT = "{label}. {placeholder} ({suggestion})."
 ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
 VERIFY_TEXT = "Check {label}: {shows} {display}."
 VERIFY_SUGGESTION_TEXT = "Check {label}: {display} ({suggestion})."
-# Who the value in a Verify row came from, said as the subject of "... shows <value>".
-SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "last year's Form ADV shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
+# Who the value in a Verify row came from, said as the subject of "... shows <value>". A Form ADV value names its filing's
+# type and date instead (the fund's `domicile_from`).
+SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "the Form ADV filing shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
                    answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",
                    answers.SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms show"}
 SHOWS_DEFAULT = "Carta shows"
@@ -161,6 +162,14 @@ def _fund_where(fund: Dict[str, Any]) -> str:
     return "%s, %s" % (WHERE[TAB_FUNDS], str(fund.get("fund_name") or "").strip() or "—")
 
 
+def _shows(fund: Dict[str, Any], source: str) -> str:
+    """The subject of "... shows <value>" for a Verify row's source; a Form ADV value names the filing it was read from."""
+    origin = str(fund.get("domicile_from") or "").strip()
+    if source == answers.SOURCE_ADV and origin:
+        return origin + " shows"
+    return SHOWS_BY_SOURCE.get(source, SHOWS_DEFAULT)
+
+
 def enter_row_text(r: Dict[str, Any]) -> str:
     """The Actions sentence for an answer box that starts empty: the one place the Enter wording is chosen.
 
@@ -187,7 +196,7 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
-                                   shows=SHOWS_BY_SOURCE.get(r["source"], SHOWS_DEFAULT))
+                                   shows=_shows(fund, r["source"]))
             out.append((r["id"], _row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
                                       _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer")))
     return out
