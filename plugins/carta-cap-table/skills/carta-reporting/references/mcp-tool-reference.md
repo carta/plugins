@@ -215,7 +215,10 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   class, plan, currency…) has no key, and Carta refuses `dynamic` (unknown_dynamic_column). A security
   #   custom field (`dynamic: "custom_property"`) is the exception: name it `{dynamic: "custom_property",
   #   source: <its source in the report JSON>}` wherever a key goes; Carta stores it by the field's id, so a
-  #   rename keeps it, and its values are today's at every as-of date. For cash
+  #   rename keeps it, and its values are today's at every as-of date. A share class column of the cap
+  #   table's Detailed or Intermediate Cap Table sheet (`dynamic: "share_class"`, `field` quantity or
+  #   as_converted) is named by the key `share_class:<source>.<field>`; a company without share class columns
+  #   turned on refuses it (share_class_columns_off). For cash
   #   raised per currency, a cap table with a report_currency has a keyed total instead, when some cash was
   #   raised in another currency.
   #   Merged sheets are saved as one sheet whose `from` matches every merged sheet by a common start or

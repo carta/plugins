@@ -95,6 +95,7 @@ import argparse
 import json
 import sys
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 # The plugin's shared lib/ sits above the skill; walk up so this runs standalone under `uv run`.

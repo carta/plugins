@@ -35,8 +35,11 @@ land on a value the report already holds, several raw values can share a label),
 never rewrites a filter value. When the config has `label_overrides`, it refuses only a filter a
 rename can affect: a `contains` whose text (ignoring letter case) is inside a rename's raw value
 or label, or any other operator whose value equals one of them. Every other filter is saved
-unchanged. A summary is refused when a group it shows is renamed, as the result's stats say. A
-column per share class, plan, currency or custom field is refused: a template names columns by key.
+unchanged. A summary is refused when a group it shows is renamed, as the result's stats say.
+A template names columns by key, and a column per item has none, so it is refused, except where
+Carta names it another way: a security custom field, saved by its source, and a share class
+column (quantity or as converted) of the Detailed or Intermediate Cap Table, saved as
+`share_class:<source>.<field>`. Columns, filters, sort and a summary may all name either.
 
 Stdout is JSON. On success: {"out": <file>, "sheets": [<sheet name>, ...], "dropped_params": [...]},
 where dropped_params are the report's scoping filters (people, plans, securities, share classes,
@@ -109,10 +112,15 @@ AGGREGATION_REFUSALS = {
 GROUP_LABEL_CURRENCY = "USD"
 MAX_SUMMARY_HEADER = 60  # also the limit of a summary value's id
 # Custom event columns exist only at some dates and have no key, so none can be saved; nor can any
-# other dynamic column (one per share class, equity plan, currency...). A security custom field
-# (custom_property) is saved by its name, as the report JSON names it, and Carta stores its id.
+# other dynamic column (one per equity plan, currency...). A security custom field (custom_property)
+# is saved by its name, as the report JSON names it, and Carta stores its id. A share class column of
+# the cap table's Detailed and Intermediate sheets is saved by the key Carta reads it by,
+# share_class:<source>.<field>: the source is the class's id.
 CUSTOM_FIELD_KINDS = frozenset({"custom_event"})
 CUSTOM_PROPERTY_KIND = "custom_property"
+SHARE_CLASS_KIND = "share_class"
+SHARE_CLASS_FIELDS = frozenset({"quantity", "as_converted"})
+SHARE_CLASS_SHEETS = frozenset({"Detailed Cap Table", "Intermediate Cap Table"})
 # Cash raised per currency: a report currency gives the cap table one keyed total instead.
 CURRENCY_KIND = "currency"
 # Of those, the ones the config can also set for a single sheet.
@@ -239,6 +247,14 @@ def _column_key(sheet_name, column, reasons):
         return column["key"]
     if kind == CUSTOM_PROPERTY_KIND and isinstance(column.get("source"), str) and not column.get("key"):
         return FieldRef(column["source"])
+    if (
+        kind == SHARE_CLASS_KIND
+        and sheet_name in SHARE_CLASS_SHEETS
+        and column.get("field") in SHARE_CLASS_FIELDS
+        and str(column.get("source", "")).isdigit()
+        and not column.get("key")
+    ):
+        return f"{SHARE_CLASS_KIND}:{column['source']}.{column['field']}"
     if kind in CUSTOM_FIELD_KINDS:
         reasons.append(
             f'"{header}" in "{sheet_name}" is a custom column that exists only at some dates, '
