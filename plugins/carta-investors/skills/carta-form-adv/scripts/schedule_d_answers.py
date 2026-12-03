@@ -73,16 +73,8 @@ BEFORE_YOU_FILE = ("Check every figure against your own records and the Form ADV
 LP_RECORDS_LABEL = "LP records"
 LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several funds counts once in each fund. "
                    "Carta does not match investors across funds.")
-# What a fund's Q13 count is, said beside it. It holds in every run; a fund's `q13_note` (own_funds.py) is the only text
-# that says LP records were taken out.
-Q13_NOTE = "LP records in this fund plus GP investors."
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
-SECTION_SUB = ("Verify rows hold a value from Carta to check before filing; Manual rows are yours to enter, and "
-               "the note says why Carta has no value.")
-# The guide's own wording for the same table: every answer is a box the user can change.
-GUIDE_SUB = ("Each answer is a box you can change. A box that starts with Carta's value needs a check before filing; "
-             "an empty box is yours to fill in.")
 # What the user's progress through the table says; {done} and {total} are counts of answers.
 PROGRESS_TEMPLATE = "{done} of {total} answers reviewed or entered"
 # The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).
@@ -155,11 +147,11 @@ NOTE_Q8_NOT_FUNDS = ("Carta's asset flags put {share} of gross assets in pooled 
                      "in issuers whose names read like funds{names}. The flagged holdings may be operating companies, so "
                      "the answer is not clear. Check the holdings before you answer yes or no.")
 # The Excel generator's GP_SHARE_NOTE is this text; the HTML template carries a copy that a test keeps in step.
-NOTE_Q14 = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's commitments plus "
+NOTE_Q14 = ("Carta shows the GP's commitments plus "
             "those of LP records that are your own funds, as a share of committed capital; other related persons are "
             "not identified, and 0% can mean the GP commitment is not recorded.")
 # An exempt reporting adviser's build runs no own-fund LP check (it has no Query 8), so no LP record is identified as one of its funds.
-NOTE_Q14_ERA = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's commitments only, "
+NOTE_Q14_ERA = ("Carta shows the GP's commitments only, "
                 "as a share of committed capital; LP records that are your own funds are not identified, and other related "
                 "persons are not identified either. 0% can mean the GP commitment is not recorded.")
 NOTE_Q14_NONE = "Carta has no committed capital for this fund's partners."
@@ -168,8 +160,7 @@ NOTE_Q14_NO_INVESTOR = ("Every investor record in this fund is one of your own f
 NOTE_Q14_OWN_FUNDS = "Includes %s from your own funds (%d LP record%s). The GP's commitments are %s of %s in all."
 NOTE_Q14_NO_COMMITMENT = ("The GP holds %s of NAV but has no commitment on record, so 0.0%% may be wrong. Check the "
                           "fund documents.")
-NOTE_Q15_A = ("Investors Carta types as a fund of funds, as a share of all partners' NAV. 0% means none is typed "
-              "that way; an investor that is a fund but typed otherwise is not counted.")
+NOTE_Q15_A = "An investor that is a fund but not typed as a fund of funds in Carta is not counted."
 NOTE_Q15_A_NONE = "Carta has no partner NAV for this fund at the reporting date."
 NOTE_Q15_B = "Carta does not record which investors are qualified clients."
 NOTE_Q23 = "Carta's fund data has no auditor field. Enter 23.(a) to (h) from the audit engagement letter."
@@ -558,7 +549,7 @@ def attach(data: Dict[str, Any]) -> None:
                                     is_era(data))
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
-    block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "guide_sub": GUIDE_SUB, "answer_labels": ANSWER_LABELS,
+    block = {"title": SECTION_TITLE, "answer_labels": ANSWER_LABELS,
              "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))

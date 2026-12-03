@@ -263,8 +263,9 @@ const DATA = {{DATA}};
 // registered adviser. The Excel generator's ERA_BANNER, GP_SHARE_NOTE (registered) and GP_SHARE_NOTE_ERA use the same wording.
 const IS_ERA = String(DATA.adviser_type || '').trim().toLowerCase() === 'era';
 const ERA_BANNER = 'Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)';
-const GP_SHARE_NOTE_REGISTERED = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
-const GP_SHARE_NOTE_ERA = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments only, as a share of committed capital; LP records that are your own funds are not identified, and other related persons are not identified either. 0% can mean the GP commitment is not recorded.';
+const Q16_NO_COUNTRY_NOTE = 'Q16 leaves out investors with no country on file.';
+const GP_SHARE_NOTE_REGISTERED = 'Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
+const GP_SHARE_NOTE_ERA = 'Carta shows the GP\'s commitments only, as a share of committed capital; LP records that are your own funds are not identified, and other related persons are not identified either. 0% can mean the GP commitment is not recorded.';
 const GP_SHARE_NOTE = IS_ERA ? GP_SHARE_NOTE_ERA : GP_SHARE_NOTE_REGISTERED;
 
 // Schedule D 7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
@@ -276,7 +277,6 @@ const GROSS_ONLY = 'gross_only';
 const GROSS_METHOD = String(DATA.gross_method || '').trim().toLowerCase() === GROSS_ONLY ? GROSS_ONLY : GROSS_PLUS_UNCALLED;
 const Q11_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + uncalled (unfunded) commitments', [GROSS_ONLY]: 'Gross assets only' };
 const Q11_TITLE = 'Q11 Gross asset value';
-const RAUM_UNCHANGED_NOTE = 'Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose.';
 const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
 function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
 const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
@@ -306,8 +306,6 @@ const Q11_YOU_CHOSE = 'You chose';
 const SAVE_SPEC = DATA.saved_answers_spec || null;
 const SAVE_LABELS = (SAVE_SPEC || {}).labels || {};
 const SAVED = DATA.saved_answers || null;
-// What saving does, said once: on the limits note of the fund cards and the clients table.
-const SAVE_KEEPS_SENTENCE = SAVE_LABELS.save_keeps || '';
 const EARLIER_LABEL = (SAVED && SAVED.last_year ? SAVE_LABELS.earlier_last_year : SAVE_LABELS.earlier) || YOU_ENTERED_LABEL;
 const Q11_COPY_LABEL = 'Copy Q11 answers';
 const Q11_BOX_HEADER = 'Q11 amount to enter';
@@ -580,13 +578,11 @@ const OWN_FUNDS_NOTHING_REMOVED = 'Own-fund check: nothing was removed from the 
 const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts and owners (Q13); its commitment counts toward Q14. Never added across currencies.';
 // {names} is the funds that hold each other; both files say it whatever else the check removed.
 const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out; check them against the fund documents: {names}.';
-const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once. See the section "Your own funds, counted once".';
 // Shown only when the own-fund check did not run.
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
 // The all-funds line names its currency in the label: "all CHF funds". A group with no currency set keeps "all funds".
 function allFundsRaumLabel(code) { return code ? ALL_FUNDS_RAUM_LABEL.replace('all funds', `all ${code} funds`) : ALL_FUNDS_RAUM_LABEL; }
-const ASSET_REMAINDER_NOTE = 'Categories come from the asset flags Carta holds for each position, and each position is counted in one category. "Not in a category" is total active FMV minus the six categories: zero when every position is in a category, and never shown below zero.';
 const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
 const SUGGESTION_LABEL = 'Suggestion, not confirmed';
 const DOMICILE_USER = 'user';
@@ -598,10 +594,9 @@ const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the 
 const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency and legal structure). Confirm each fund's domicile before filing.";
 // ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
 const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
-const CLIENTS_OUTSIDE_US_SUB = 'Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Item 5.C.(2) asks what percent of your clients are non-US persons: the clients outside the US out of all your clients, which is the client count Item 5.D shows. Both follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
-const CLIENTS_TABLE_HELP = "Change a fund's answers to see the totals, Item 5.D and the checklist follow. Your changes stay on this page while it is open." + (SAVE_KEEPS_SENTENCE ? " " + SAVE_KEEPS_SENTENCE + "; client types and other clients carry into the guide only." : "");
-const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data: the same count Item 5.F shows as accounts.';
-const CLIENT_RAUM_NOTE = "The regulatory AUM beside each client type is the regulatory AUM of the funds of that type, after what a fund holds through your other funds is left out, added within each currency and never across currencies. Carta does not know the regulatory AUM of the other clients you enter, so enter that in IARD yourself.";
+const CLIENTS_OUTSIDE_US_SUB = 'Items 5.C.(2) and 5.F.(3) follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
+const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data.';
+const CLIENT_RAUM_NOTE = "Regulatory AUM is added within each currency, never across currencies. Carta does not know the regulatory AUM of the other clients you enter, so enter that in IARD yourself.";
 const CLIENT_RAUM_HEADER = 'Regulatory AUM';
 const CLIENT_RAUM_INLINE = 'regulatory AUM';  // the same words inside a sentence of the IARD checklist
 const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
@@ -636,13 +631,11 @@ const CLIENTS_COPY_BOX_ID = 'clients-copy-box';
 const FIRM_EDITS_ID = '__firm__';
 const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
 const Q2_KEY = 'Q2';
-const LOOK_THROUGH_NOTE = "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. It can differ from the figure above; agree the method with your compliance team.";
+const LOOK_THROUGH_NOTE = "It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
 // are this wording, and a test keeps the two in step.
 const LP_RECORDS_LABEL = 'LP records';
 const LP_RECORDS_NOTE = 'One record per investor per fund: an investor in several funds counts once in each fund. Carta does not match investors across funds.';
-// What a fund's Q13 count is (schedule_d_answers.py's Q13_NOTE; a test keeps the two in step).
-const Q13_NOTE = 'LP records in this fund plus GP investors.';
 
 // Funds with no NAV for the reporting date, and how many of them have no data at all. data_checks.py's `no_nav_note`
 // builds the same sentence for the Excel file from the same pieces (`DATA.no_nav_texts`).
@@ -1012,7 +1005,6 @@ const EMPTY_BOX_NOTE = 'A box is empty: the totals it feeds show a dash until it
 const SPLIT_CHECK_NOTE = '(US + non-US + no country)';
 const NO_NAV_SPLIT_NOTE = 'This data file has no US and no-country split of the LP NAV; build the data again to get it.';
 const ENTITY_OVER_NOTE = 'The entity types add up to more than the LP records.';
-const EDIT_LIMITS_NOTE = 'You can change any value on a fund card: type amounts as 1,234,567 or $1.2m (brackets or a minus sign for a negative) and counts as whole numbers. Your changes stay on this page while it is open and flow into the Firm Overview and the IARD Checklist.' + (SAVE_KEEPS_SENTENCE ? ' ' + SAVE_KEEPS_SENTENCE + ', so copy what you need first.' : '');
 const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists and the asset composition are shown as built from Carta\'s data. The negative-value check follows your card edits; the other data checks stay as built.';
 const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; of your edits on this fund card, only the negative-value check reads them.';
 const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; of the values you edited on fund cards, only the negative-value check reads them.';
@@ -1728,7 +1720,7 @@ function renderEraFirmTab() {
     </div>
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — per private fund ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} Q13: ${esc(Q13_NOTE)} Q16 is the non-US share of LP NAV by each investor's country on file; investors with no country on file are left out of it.</div>
+      <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} ${esc(Q16_NO_COUNTRY_NOTE)}</div>
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
@@ -1751,7 +1743,7 @@ function renderEraFirmTab() {
 function ownFundsSection() {
   const block = DATA.own_funds && ownFundsWithEdits(DATA.own_funds);
   if (!block) {
-    return `<div class="section-sub">Own-fund check not run: feeders and LP records that are your own funds are counted as they are in Carta.</div>`;
+    return '';
   }
   const pairs = (block.circular || []).length
     ? ' ' + OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
@@ -1924,14 +1916,14 @@ function clientsTotalsHtml() {
           </tbody>
         </table>
       </div>
-      <div class="section-sub">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}</div>`;
+      ${DATA.own_funds ? '' : `<div class="section-sub">${DOUBLE_COUNT_NOTE}</div>`}`;
 }
 function clientTypeTableHtml() {
   const b = clientBreakdown(effectiveFunds(), otherClients());
   const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${raumCellHtml(r.raum)}</td></tr>`).join('')
     + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td><td class="num">—</td></tr>` : '');
   return `
-      <div class="section-sub">Based on fund entity types: Carta maps every fund to pooled investment vehicles; change a fund's client type in the table below. ${CLIENT_COUNT_NOTE} ${CLIENT_RAUM_NOTE}</div>
+      <div class="section-sub">${CLIENT_COUNT_NOTE} ${CLIENT_RAUM_NOTE}</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th><th class="num">${CLIENT_RAUM_HEADER}</th></tr></thead>
@@ -2056,20 +2048,20 @@ function renderFirmTab() {
       ${mixed ? `<div class="section-sub" style="font-weight:600">Funds reporting in ${currencyLabel(r.currency)}</div>` : ''}
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Component</th><th class="num">Amount</th><th>Notes</th></tr></thead>
+          <thead><tr><th>Component</th><th class="num">Amount</th></tr></thead>
           <tbody>
-            <tr><td>Fair Market Value (FMV)</td><td class="num">${fmtMoney(r.fair_market_value, r.currency)}</td><td class="src">Accounts 1100+1101</td></tr>
-            <tr><td>Cash &amp; cash equivalents</td><td class="num">${fmtMoney(r.cash, r.currency)}</td><td class="src">Accounts 1000–1099</td></tr>
-            <tr><td>Other assets</td><td class="num">${fmtMoney(r.other_assets, r.currency)}</td><td class="src">Accounts 1102–1899</td></tr>
-            <tr class="total-row"><td>Total Gross Assets</td><td class="num">${fmtMoney(r.total_gross_assets, r.currency)}</td><td></td></tr>
-            <tr><td>+ Unfunded commitments</td><td class="num">${fmtMoney(r.unfunded_commitments, r.currency)}</td><td class="src">Commitment − contributions</td></tr>
-            ${r.raum_excluded ? `<tr><td>${HELD_THROUGH_OTHER_FUNDS_LABEL}</td><td class="num">${fmtMoney(r.raum_excluded, r.currency)}</td><td class="src">${HELD_THROUGH_OTHER_FUNDS_NOTE}</td></tr>` : ''}
-            <tr class="total-row"><td>= Regulatory AUM</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td></td></tr>
-            <tr><td>− Borrowings (LOC outstanding)</td><td class="num">${fmtMoney(r.total_borrowings_outstanding, r.currency)}</td><td class="src">Accounts 2000–2099 (negated)</td></tr>
-            <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td><td class="src">Accounts 2100–2999 (negated). Not part of regulatory AUM</td></tr>
-            <tr class="total-row"><td>= Net assets per balance sheet</td><td class="num">${fmtMoney(r.net_assets, r.currency)}</td><td class="src">Gross assets − borrowings − other liabilities</td></tr>
-            <tr><td>Total NAV</td><td class="num">${fmtMoney(r.net_asset_value, r.currency)}</td><td class="src">From NAV calculations</td></tr>
-            <tr><td>Difference</td><td class="num">${fmtMoney(r.net_assets == null ? null : r.net_assets - r.net_asset_value, r.currency)}</td><td class="src">Net assets per balance sheet − Total NAV. Ask your fund admin if it is large</td></tr>
+            <tr><td>Fair Market Value (FMV)</td><td class="num">${fmtMoney(r.fair_market_value, r.currency)}</td></tr>
+            <tr><td>Cash &amp; cash equivalents</td><td class="num">${fmtMoney(r.cash, r.currency)}</td></tr>
+            <tr><td>Other assets</td><td class="num">${fmtMoney(r.other_assets, r.currency)}</td></tr>
+            <tr class="total-row"><td>Total Gross Assets</td><td class="num">${fmtMoney(r.total_gross_assets, r.currency)}</td></tr>
+            <tr><td>+ Unfunded commitments</td><td class="num">${fmtMoney(r.unfunded_commitments, r.currency)}</td></tr>
+            ${r.raum_excluded ? `<tr><td>${HELD_THROUGH_OTHER_FUNDS_LABEL}</td><td class="num">${fmtMoney(r.raum_excluded, r.currency)}</td></tr>` : ''}
+            <tr class="total-row"><td>= Regulatory AUM</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td></tr>
+            <tr><td>− Borrowings (LOC outstanding)</td><td class="num">${fmtMoney(r.total_borrowings_outstanding, r.currency)}</td></tr>
+            <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td></tr>
+            <tr class="total-row"><td>= Net assets per balance sheet</td><td class="num">${fmtMoney(r.net_assets, r.currency)}</td></tr>
+            <tr><td>Total NAV</td><td class="num">${fmtMoney(r.net_asset_value, r.currency)}</td></tr>
+            <tr><td>Difference (ask your fund admin if it is large)</td><td class="num">${fmtMoney(r.net_assets == null ? null : r.net_assets - r.net_asset_value, r.currency)}</td></tr>
           </tbody>
         </table>
       </div>`).join('');
@@ -2098,7 +2090,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Item 5.F — Regulatory AUM ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">Private fund advisers use the gross asset method (assets + unfunded commitments). Carta does not track discretion, so all of it is shown as discretionary; if part of it is not, split it before filing.</div>
+      <div class="section-sub">If part of it is not discretionary, split it before filing.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Item 5.F</th><th class="num">Amount</th><th class="num"># Accounts</th></tr></thead>
@@ -2113,7 +2105,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — ${Q11_TITLE} per fund ${q11SectionBadges()}</div>
-      <div class="section-sub">${RAUM_UNCHANGED_NOTE} Each amount is in its fund's own currency and is never added across funds.</div>
+      <div class="section-sub">Each amount is in its fund's own currency and is never added across funds.</div>
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
@@ -2133,7 +2125,6 @@ function renderFirmTab() {
     <div class="section">
       <div class="section-title">${CLIENTS_OUTSIDE_US_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="section-sub">${CLIENTS_OUTSIDE_US_SUB} ${CONFIRM_AGAINST_LAST_YEAR}</div>
-      <div class="section-sub">${CLIENTS_TABLE_HELP}</div>
       ${copyControl(CLIENTS_COPY_LABEL, 'onclick="clientsCopy()"', CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID, Math.max(8, funds.length + 10))}
       ${clientsTableHtml()}
       ${otherClientsHtml()}
@@ -2142,7 +2133,7 @@ function renderFirmTab() {
       <div class="section-sub">${esc(EXCEL_AS_BUILT_NOTE)}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing. Partners with no country on file are excluded from the US/Non-US calculation.</div>
+      <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Residency</th><th class="num">LP records</th><th class="num">% of LP records</th></tr></thead>
@@ -2165,7 +2156,7 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Balance Sheet Components ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">${mixed ? 'Subtotals per currency (no cross-currency total).' : 'Totals across all funds.'} Regulatory AUM = gross assets + unfunded commitments${rollups.some(r => r.raum_excluded) ? ', less what is held through your other funds' : ''}.</div>
+      ${mixed ? `<div class="section-sub">Subtotals per currency (no cross-currency total).</div>` : ''}
       ${balanceTables}
     </div>
   `;
@@ -2187,7 +2178,6 @@ function renderFundsTab() {
       <span class="legend-item">${badge('manual','Manual')} Enter directly in IARD</span>
       <span class="legend-item">${badge('flag','Verify')} Confirm before filing</span>
     </div>
-    <div class="section-sub" id="edit-limits-note">${esc(EDIT_LIMITS_NOTE)}</div>
     <div class="fund-list" id="fund-list"></div>`;
 
   const list = document.getElementById('fund-list');
@@ -2196,9 +2186,7 @@ function renderFundsTab() {
     // The asset composition is measured on the fund's positions in the currency it was built in.
     const cur = f.reporting_currency, m = v => fmtMoney(v, cur);
     const isPIT = f.investor_count_is_point_in_time;
-    const pitNote = isPIT
-      ? `Counts are as of ${fmtDate(DATA.reporting_date)} (point-in-time from NAV calculation).`
-      : `Counts are a current snapshot — NAV not calculated for ${fmtDate(DATA.reporting_date)}. Verify against subscription register.`;
+    const pitNote = `Counts are a current snapshot — NAV not calculated for ${fmtDate(DATA.reporting_date)}. Verify against subscription register.`;
     const head = cardHeaderHtml(f), edited = cardEditedCount(f);
     const q11Keys = [q11Answer(), q11Alternative()].map(m => Q11_CARD_KEY[m]);
 
@@ -2233,7 +2221,6 @@ function renderFundsTab() {
             ${cardRowsFor(f, 'assets')}
             ${cardRowsFor(f, 'q11', q11Keys)}
             ${q11Unknown(f) ? `<div class="section-sub">${esc(UNCALLED_UNKNOWN_NOTE)}</div>` : ''}
-            ${cardKeyShown('regulatory_aum') ? `<div class="section-sub">${esc(RAUM_UNCHANGED_NOTE)}</div>` : ''}
             ${cardRowsFor(f, 'navs')}
           </div>
 
@@ -2246,7 +2233,6 @@ function renderFundsTab() {
 
             <div class="fund-section-title" style="margin-top:16px">Beneficial Owners ${badge('carta','Carta fills')}</div>
             ${cardRowsFor(f, 'investor-counts')}
-            <div class="section-sub">${esc(Q13_NOTE)}</div>
             ${f.q13_note ? `<div class="section-sub">⚠ ${esc(f.q13_note)}</div>` : ''}
             ${cardRowsFor(f, 'investor-split')}
 
@@ -2274,12 +2260,11 @@ function renderFundsTab() {
             </tbody>
           </table>
         </div>
-        <p class="section-sub">${ASSET_REMAINDER_NOTE}</p>
         ${compositionCheck(f) ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
         <p class="section-sub kv-comp-note" id="${cardFieldId(f, 'comp-note')}"${cardEditsOn(f) ? '' : ' hidden'}>${esc(COMPOSITION_AS_BUILT_NOTE)}</p>
         `}
 
-        <div class="pit-note">${isPIT ? '✓ ' : '⚠ '}${pitNote}</div>
+        ${isPIT ? '' : `<div class="pit-note">⚠ ${pitNote}</div>`}
       </div>`;
     list.appendChild(card);
   });
@@ -2433,7 +2418,6 @@ function answersSection(f) {
   const body = rows.map((r, i) => answerRowHtml(f, r, i)).join('');
   return `
         <div class="fund-section-title" style="margin-top:16px">${esc(block.title)}</div>
-        <div class="section-sub">${esc(block.guide_sub || block.sub)}</div>
         <div class="section-sub" id="${answerDomId(f.fund_uuid, 'progress')}" role="status">${esc(answerProgress(f))}</div>
         ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
@@ -2527,7 +2511,7 @@ function renderEraIARDTab() {
   document.getElementById('tab-iard').innerHTML = `
     <div class="section">
       <div class="section-title">IARD Filing Checklist — exempt reporting adviser</div>
-      <div class="section-sub">${ERA_BANNER}. Complete these steps in order. Blue fields are pre-filled from Carta. Orange fields require direct entry in IARD.</div>
+      <div class="section-sub">${ERA_BANNER}.</div>
       ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A report.')}
@@ -2544,29 +2528,6 @@ function renderEraIARDTab() {
       </ol>
     </div>
 
-    <div class="section">
-      <div class="section-title">Data Coverage Guide</div>
-      <div class="section-sub">What Carta can pre-fill vs. what requires manual IARD entry.</div>
-      <div class="tbl-wrap">
-        <table class="coverage-table">
-          <thead><tr><th>Form ADV Item</th><th>Status</th><th>Carta Source</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>Sched D §7.B.(1) Q1 — Fund name</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.fund_name</td><td>Display names may differ from legal entity names</td></tr>
-            <tr><td>Sched D §7.B.(1) Q1 — IARD fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Not stored in Carta — retrieve from IARD</td></tr>
-            <tr><td>Sched D §7.B.(1) Q10 — Fund type</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.investment_strategy_code</td><td>Final SEC classification is a legal determination</td></tr>
-            <tr><td>Sched D §7.B.(1) Q11 — Gross asset value</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>${esc(Q11_LABELS[q11Answer()])}; requires ledger data for the reporting date</td></tr>
-            <tr><td>Sched D §7.B.(1) Q13 — Beneficial owners</td><td>${badge('carta','Carta fills')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS</td><td>Point-in-time if NAV calc exists; else snapshot</td></tr>
-            <tr><td>Sched D §7.B.(1) Q14 — Owned by the adviser</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS commitments</td><td>GP share of committed capital; related persons are not identified</td></tr>
-            <tr><td>Sched D §7.B.(1) Q16 — Non-US owners</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
-            <tr><td>Sched D §7.B.(1) Q8.(a), Q15.(a), Q26.(a) and (b)</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">${ANSWERS_SOURCES}</td><td>${ANSWERS_MANUAL_NOTE}</td></tr>
-            <tr><td>Sched D §7.B.(1) — remaining questions</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Q4, Q5, Q7, Q9, Q12, Q17–Q22 and Q24–Q28 not listed above: enter them from the fund documents; the Actions tab has a row per fund for the ones it tracks, such as the fund ID, fiscal year end, valuation and custodian</td></tr>
-            <tr><td>Items 1, 2.B, 2.C, 3, 6, 7, 10, 11</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>From IARD, internal and compliance records</td></tr>
-            <tr><td>Schedules A, B, C</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Cap table / ownership records</td></tr>
-            <tr><td>Sched D Section 2.B — private fund assets (203(m))</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Query 1 gross assets + unfunded commitments, per currency</td><td>Only for advisers reporting under 203(m); gross assets plus uncalled commitments</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
   `;
 }
 
@@ -2576,7 +2537,6 @@ function renderIARDTab() {
   document.getElementById('tab-iard').innerHTML = `
     <div class="section">
       <div class="section-title">10-Step IARD Filing Checklist</div>
-      <div class="section-sub">Complete these steps in order. Blue fields are pre-filled from Carta. Orange fields require direct entry in IARD.</div>
       ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
@@ -2592,35 +2552,6 @@ function renderIARDTab() {
       </ol>
     </div>
 
-    <div class="section">
-      <div class="section-title">Data Coverage Guide</div>
-      <div class="section-sub">What Carta can pre-fill vs. what requires manual IARD entry.</div>
-      <div class="tbl-wrap">
-        <table class="coverage-table">
-          <thead><tr><th>Form ADV Item</th><th>Status</th><th>Carta Source</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles until you change a fund's client type in the fund-by-fund table</td></tr>
-            <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
-            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()}) + regulatory AUM</td><td>The data access this filing uses cannot read fund domicile; confirm each fund</td></tr>
-            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()})</td><td>Non-US clients out of all clients (the count Item 5.D shows); ${EACH_FUND_IS_ONE_CLIENT}</td></tr>
-            <tr><td>${LOOK_THROUGH_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
-            <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>
-            <tr><td>Sched D §7.B.(1) — Formation date</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.vintage_date</td><td>GL vintage date — verify against formation docs</td></tr>
-            <tr><td>Sched D §7.B.(1) — Fund type</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.investment_strategy_code</td><td>Final SEC classification is a legal determination</td></tr>
-            <tr><td>Sched D §7.B.(1) — NAV &amp; AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">MONTHLY_NAV_CALCULATIONS + JOURNAL_ENTRIES</td><td>Requires NAV calculation for reporting date</td></tr>
-            <tr><td>Sched D §7.B.(1) — Investor counts</td><td>${badge('carta','Carta fills')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS</td><td>Point-in-time if NAV calc exists; else snapshot</td></tr>
-            <tr><td>Sched D §7.B.(1) — Owner types</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_entity_type</td><td>Based on entity type labels — review for accuracy</td></tr>
-            <tr><td>Sched D §7.B.(1) — Annual subs/dist</td><td>${badge('carta','Carta fills')}</td><td class="src">MONTHLY_NAV_CALCULATIONS annual activity</td><td>Calendar-year activity through reporting date</td></tr>
-            <tr><td>Sched D §5.K.(1) — Asset classes</td><td>${badge('carta','Carta fills')}</td><td class="src">AGGREGATE_INVESTMENTS asset flags</td><td>FMV by asset type (equity, PE, pooled, crypto, etc.)</td></tr>
-            <tr><td>Sched D §7.B.(1) Q2 (the state or country a record names, else in the US or outside it), Q8.(a), Q14, Q15.(a), Q26.(a) and (b)</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">${ANSWERS_SOURCES}</td><td>${ANSWERS_MANUAL_NOTE}</td></tr>
-            <tr><td>Legal names of funds</td><td>${badge('manual','Verify')}</td><td class="src">FUNDS.fund_name</td><td>Display names may differ from legal entity names</td></tr>
-            <tr><td>IARD fund IDs</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Not stored in Carta — retrieve from IARD</td></tr>
-            <tr><td>Fiscal year ends</td><td>${badge('manual','Verify')}</td><td class="src">—</td><td>Verify against fund LP agreements</td></tr>
-            <tr><td>Adviser registrations</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>CRD number, registration dates — from IARD</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
   `;
 }
 
@@ -2710,7 +2641,7 @@ function renderPriorTab() {
   document.getElementById('tab-prior').innerHTML = `
     <div class="section">
       <div class="section-title">Compared with last year's filing</div>
-      <div class="section-sub">Schedule D §7.B.(1) values from the ${esc(cmp.filing_label)}, from ${esc(cmp.source_label)}, beside Carta's figures. Review the items below first; the rest match.</div>
+      <div class="section-sub">Schedule D §7.B.(1) values from the ${esc(cmp.filing_label)}, from ${esc(cmp.source_label)}, beside Carta's figures.</div>
       ${notes ? infoBanner(notes, 12) : ''}
       ${yn ? infoBanner(yn, 12) : ''}
       <div class="section-title">To review (${review.length})</div>
@@ -2825,7 +2756,7 @@ function renderActionsTab() {
     const open = rows.filter(i => !actionDone(i)).length;
     return `
       <div class="fund-section-title" style="margin-top:16px">${esc(g.label)} (${open} of ${rows.length} open)</div>
-      <div class="section-sub">${esc(g.help)}</div>
+      ${g.help ? `<div class="section-sub">${esc(g.help)}</div>` : ''}
       <div class="tbl-wrap"><table class="coverage-table actions-table">
         <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Where</th><th>Status</th></tr></thead>
         <tbody>${rows.map(actionRowHtml).join('')}</tbody>
@@ -2834,9 +2765,7 @@ function renderActionsTab() {
   el.innerHTML = `
     <div class="section">
       <div class="section-title">${esc(ACTIONS_TITLE)}</div>
-      <div class="section-sub">${esc(ACTIONS.sub)}</div>
       <div class="section-sub" id="actions-progress" role="status">${esc(actionsProgressText())}</div>
-      <div class="section-sub">${esc(ACTIONS.limit_note)}</div>
       ${copyControl(ACTIONS.copy_label, 'onclick="actionsCopy()"', 'actions-copy-status', 'actions-copy-box', Math.max(2, Math.min(items.length, 12)))}
       ${items.length ? sections : `<div class="section-sub">${esc(ACTIONS.none_text)}</div>`}
     </div>`;

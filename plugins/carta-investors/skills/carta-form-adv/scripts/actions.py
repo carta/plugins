@@ -43,18 +43,9 @@ GROUP_LABELS = dict(GROUPS)
 GROUP_HELP = {
     GROUP_CHOOSE: "Carta's value changed since you saved your answer; Carta's new value is shown. Tick a row to use your earlier answer.",
     GROUP_CARRIED: "These answers come from last year's saved file; check each against this year's documents. A file you save keeps them only once you tick the row.",
-    GROUP_ENTER: "Carta has no value; type it from the document named.",
-    GROUP_VERIFY: "Carta gives a value; check it before filing.",
-    GROUP_CHECK: "Something in the figures to look at with your fund admin.",
-    GROUP_CONFIRM: "Own funds Carta found by name or amount, or could not settle.",
-    GROUP_FILING: "Funds left out of the filing, and what differs from last year.",
 }
 STATUS_OPEN, STATUS_DONE = "Open", "Done"
 TITLE = "Actions"
-SUB = "What to enter, check or confirm before filing, in the order they hold the filing back."
-# The guide's honest limit, and the Excel file's.
-LIMIT_NOTE = "Your ticks stay on this page while it is open; %s at the top keeps them for the next run." % saved_answers.SAVE_LABEL
-EXCEL_NOTE = "Set Status to Done as you go. The guide does not read this file."
 PROGRESS_TEMPLATE = "{done} of {total} actions done"
 COPY_LABEL = "Copy open actions"
 NONE_TEXT = "Nothing to do: no action is open."
@@ -408,9 +399,9 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
     items = (got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _checks(data) + _confirms(data) + _left_out(data)
              + _prior(data))
     counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
-    return {"title": TITLE, "sub": SUB, "status_open": STATUS_OPEN, "status_done": STATUS_DONE, "limit_note": LIMIT_NOTE, "excel_note": EXCEL_NOTE,
+    return {"title": TITLE, "status_open": STATUS_OPEN, "status_done": STATUS_DONE,
             "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
-            "groups": [{"key": g, "label": label, "help": GROUP_HELP[g], "count": counts[g]} for g, label in GROUPS],
+            "groups": [{"key": g, "label": label, "help": GROUP_HELP.get(g, ""), "count": counts[g]} for g, label in GROUPS],
             "where": WHERE, "total": len(items), "items": items,
             # The guide words a Q2 row again from this template when the user changes the fund's yes or no.
             "enter_text": ENTER_TEXT}

@@ -75,8 +75,6 @@ GUIDE_EXCEL_NOTE = ("Edits made in the guide are not copied into the Excel file,
                     "to rebuild with your saved answers (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel "
                     "file, so edits made there are not kept."
                     ).format(save=SAVE_LABEL)
-# What saving does, said on the fund cards' limits note and under the clients table.
-SAVE_KEEPS_TEXT = "{save} keeps them in a file for the next run; the Excel file keeps Carta's values until it is built from that file"
 COPY_LABEL = "Copy the answers file"
 SAVE_EXPLAIN = ("The file is saved on your own computer and holds the answers you typed or ticked in this guide, with the "
                 "fund names. Keep it somewhere private. Give it to the next run to start from your answers.")
@@ -437,8 +435,7 @@ def spec() -> Dict[str, Any]:
     """What the guide needs of this module: the file's format, key names and words."""
     return {"kind": FILE_KIND, "format_version": FORMAT_VERSION, "keys": KEYS, "file_name": FILE_NAME,
             "firm_edits_id": FIRM_EDITS_ID, "firm_keys": list(FIRM_KEYS), "q11_key": Q11_KEY,
-            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "save_keeps": SAVE_KEEPS_TEXT.format(save=SAVE_LABEL),
-                       "copy": COPY_LABEL, "explain": SAVE_EXPLAIN, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED}}
+            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "copy": COPY_LABEL, "explain": SAVE_EXPLAIN, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED}}
 
 
 def earlier_label(data: Dict[str, Any]) -> str:

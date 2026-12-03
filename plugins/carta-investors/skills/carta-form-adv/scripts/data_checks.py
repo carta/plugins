@@ -20,8 +20,7 @@ from prior_filing import NO_CURRENCY_LABEL, currency_sort_key, format_amount, no
 from sec_adviser_lookup import distinctive_name, firm_core_name, normalize_fund
 
 TITLE = "Data checks"
-SUB = ("Things to look at before filing. Each amount is in its fund's own currency; Carta does not convert "
-       "currencies, so nothing here is added across them.")
+SUB = "Each amount is in its fund's own currency; Carta does not convert currencies, so nothing here is added across them."
 
 # Asset composition: the six categories a position falls in, and the ledger value they are measured against.
 ASSET_CATEGORY_KEYS = ("fmv_exchange_traded_equity", "fmv_private_equity", "fmv_pooled_investment_vehicles",

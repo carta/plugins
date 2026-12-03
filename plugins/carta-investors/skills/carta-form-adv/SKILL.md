@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.92.11</carta-plugin>
+<carta-plugin>carta-investors:7.92.12</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -318,7 +318,7 @@ Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 > - **Interactive filing guide** — [Open <FirmName> — Form ADV <Year>](<url the publish returned>)
 > - **Excel filing reference** — saved to `<full path to the .xlsx>`
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta value. Black (Excel) = calculated from the blue values, so a change on the Investor List tab or a balance-sheet input flows through. Orange = manual IARD entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
 >
 > {the `guide_excel_note` line}
 >
@@ -331,7 +331,7 @@ Without it, the guide is a saved file:
 > - **Interactive filing guide** — `<full path to the .html>`; open it in a browser (File → Print → Save as PDF exports it)
 > - **Excel filing reference** — `<full path to the .xlsx>`
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta value. Black (Excel) = calculated from the blue values, so a change on the Investor List tab or a balance-sheet input flows through. Orange = manual IARD entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
 >
 > {the `guide_excel_note` line}
 >
@@ -345,7 +345,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
 
-**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them. Add one line that the guide's **Save my answers** button saves what the user types or ticks in a file on their own machine, to give the next run; when the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
+**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them. When the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
 
 **What I decided.** Right after the files, give the decision lines the intake printed, verbatim and in order, then one line: "Change any of it on the guide's Actions tab, or tell me and I'll rebuild." When a confirmation was asked, the user has already read these lines: say only the changes they made, then that line (after an adviser-type change, give the new run's lines unless the ERA offshore question showed them). The adviser line names the SEC filing used when all of the firm's fund names matched, so the user can see it and correct it; never present it as something the user already confirmed. If `other_advisers` is not empty, add one line: "The SEC also lists {each name (CRD crd), joined with "and"} under a similar name; none of your funds appear in their filings, so I used {legal_name} (CRD {crd}). If that is not your firm, tell me and I'll rebuild the guide."
 
