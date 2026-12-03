@@ -53,7 +53,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.126.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.126.10</carta-plugin>
 
 # Manage securities
 
@@ -236,8 +236,9 @@ Show securities in an app, not in a table in the chat:
   than one type.
 - **A change with no security named** ("I want to update an option grant"): render the table
   of that type as **A list** says, then ask in your last message, in one line, which security to
-  change and what to change on it: *"Acme Corp's option grants are open beside the chat. Which one do
-  you want to change, and what should change?"* The table is the list to pick from: make no
+  change and what to change on it: *"Acme Corp's option grants are open beside the chat (if you don't
+  see them, select their card in the chat). Which one do you want to change, and what should
+  change?"* The table is the list to pick from: make no
   bootstrap and no `AskUserQuestion` with securities to pick. When the user names a security
   ("update ES-9"), go to [§ Flow](#flow) step 1 with it. Only then does the Change page app open.
 
@@ -246,7 +247,8 @@ reads the rows itself, pages them, and opens a security's details from its label
 first. The one exception: the app takes only a numeric company id. With no id from the user or
 from an earlier read, first read with the `company` the user gave (or none):
 `cap_table__list__securities` with `type` and `size: 1` for a list, `cap_table__get__security`
-with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Acme Corp's option grants are open beside the chat."*
+with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Acme Corp's option grants are open beside the chat. If you
+don't see them, select their card in the chat."*
 Render no app for a read that only finds an id for a preview. Never call the bootstrap to show
 securities: send it only the securities the user wants to change.
 

@@ -684,7 +684,9 @@ saved no row: say its `message`, and do not send the set again.
 
 A turn that wrote made at least one successful `prepare_drafts`, `save_drafts`,
 `validate_drafts`, `draft_set_sources`, `resolve_duplicate_stakeholder` or `apply_plan` call. Where
-the issuance app shows, end its reply with "The draft set is open beside the chat." With no app
+the issuance app shows, end its reply with "The draft set is open beside the chat." Claude can keep
+the app on its card in the chat, so in a reply that rendered it that last line is "The draft set is
+open beside the chat. If you don't see it, select its card in the chat." With no app
 host, end a turn that leaves the set a draft with `When you are ready, say "issue them".`, as
 [issue-and-close.md § Say what is live](issue-and-close.md#say-what-is-live-after-every-write)
 says. At a terminal state, close as [issue-and-close.md § Closing](issue-and-close.md#closing)
