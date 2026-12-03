@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.87.0</carta-plugin>
+<carta-plugin>carta-investors:7.88.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -227,10 +227,10 @@ For `registered`, also:
 
 3. **Query 3** — firm-level LP aggregates (Item 5.D, and the Item 5.F.(3) investor look-through). This block is **required**: the generators read the firm-wide LP record count from `firm_aggregates` instead of summing per-fund counts. Either way it is a count of LP records, one per investor per fund: Carta does not match an investor across funds, so an investor in several funds counts once in each. Call it "LP records", never "investors".
 4. **Query 4** — LP NAV by fund reporting currency (the Item 5.F.(3) investor look-through). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
-6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
+6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The guide reads it from `lp_detail`; without it the guide has no investor lists. The Excel file's Investor List tab uses these rows only when Query 8 was not saved (no `lp_records`); with Query 6 alone the per-fund figures stay Carta's values and only LP NAV by currency and the firm's LP counts follow the list.
 
 7. **Query 7** — positions that may be an investment in another fund of the firm, with the warehouse's own link (`invested_fund_uuid`) when it is one, and every position whose issuer name looks like one of the firm's funds. Registered advisers and ERAs both run it.
-8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment. Registered advisers only.
+8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment. Registered advisers only. The build keeps them as `lp_records`, each marked `own_fund`, and the Excel file's Investor List tab lists them: the investor counts and LP NAV in the file are formulas over that tab.
 9. **Query 9** — the two optional fund country columns (`fund_incorporation_country`, `fund_domicile_country`). Registered advisers and ERAs both run it, once, after the own-funds step and before the domicile step. **One attempt, never a variation:** if it fails for any reason (above all an error saying the column does not exist), do not run it again, do not save a file, say nothing to the user and carry on. Save the result as `q9.json` only when it succeeds.
 
 **Count the firm's own funds once.** A position a fund holds in another of the firm's funds is counted in that fund, and an LP record named like another of the firm's funds is the firm's own fund, not an investor. Adding them up double counts Item 5.F.(2), 5.F.(3), 5.D, Q13 and Q16 (and, for an ERA, Section 2.B). Save Query 7 (and Query 8 for a registered adviser) like the others, then run (add `--adviser-type era` for an ERA):
@@ -315,7 +315,7 @@ Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 > - **Interactive filing guide** — [Open <FirmName> — Form ADV <Year>](<url the publish returned>)
 > - **Excel filing reference** — saved to `<full path to the .xlsx>`
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta value. Black (Excel) = calculated from the blue values, so a change on the Investor List tab or a balance-sheet input flows through. Orange = manual IARD entry.
 >
 > {the `client_responsibility` line}
 
@@ -326,7 +326,7 @@ Without it, the guide is a saved file:
 > - **Interactive filing guide** — `<full path to the .html>`; open it in a browser (File → Print → Save as PDF exports it)
 > - **Excel filing reference** — `<full path to the .xlsx>`
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta value. Black (Excel) = calculated from the blue values, so a change on the Investor List tab or a balance-sheet input flows through. Orange = manual IARD entry.
 >
 > {the `client_responsibility` line}
 

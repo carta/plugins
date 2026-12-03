@@ -45,6 +45,7 @@ record is removed.
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, TYPE_FIELDS
 from prior_filing import format_amount
 from sec_adviser_lookup import distinctive_name, normalize_fund
 
@@ -69,12 +70,6 @@ _FEEDER_WORD = re.compile(r"\b(feeder|blocker)\b", re.I)
 _MASTER_WORD = re.compile(r"\bmaster\b", re.I)
 _PARALLEL_WORD = re.compile(r"\bparallel\b", re.I)
 
-_LP_COUNT_BY_RESIDENCY = {
-    "us": "us_lp_investors", "non_us": "non_us_lp_investors", "no_country": "lp_investors_no_country_on_file"}
-_BUCKET_FIELD = {
-    "individual": "individual_investors", "trust_foundation": "trust_foundation_investors",
-    "corporate": "corporate_investors", "pension_plan": "pension_plan_investors",
-    "other_fund": "fund_investors", "uncategorized": "uncategorized_investors"}
 _NAV_BY_RESIDENCY = {"us": "us_lp_nav", "non_us": "non_us_lp_nav", "no_country": "no_country_lp_nav"}
 
 
@@ -482,6 +477,13 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
     return _block(data, rows, duplicates, found, answered, fund_answer, lp_answer, before)
 
 
+def tag_lp_records(lps: List[Dict[str, Any]], block: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Query 8's records, each with `own_fund` true when `apply` took it out of the counts (`block` is its return
+    value). The workbook's Investor List shows all of them, so the filer can see and flip that mark."""
+    removed = {(r.get("fund_uuid"), str(r.get("partner_id"))) for r in block.get("lp_records") or []}
+    return [{**row, "own_fund": (row.get("fund_uuid"), str(row.get("partner_id"))) in removed} for row in lps]
+
+
 def apply_era(data: Dict[str, Any], positions: List[Dict[str, Any]]) -> Dict[str, Any]:
     """The position check alone, for an exempt reporting adviser: only what the warehouse link shows is taken out of
     a fund's assets, and no LP record is removed (a feeder's owners still count for Q16). Name-only findings are
@@ -526,8 +528,8 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
                                    else SOURCE_HINT)
         for key in ("lp_investors", "total_active_investors"):
             _subtract(demo, key, 1)
-        _subtract(demo, _LP_COUNT_BY_RESIDENCY.get(r.get("residency"), ""), 1)
-        _subtract(demo, _BUCKET_FIELD.get(r.get("entity_bucket"), ""), 1)
+        _subtract(demo, RESIDENCY_COUNT_FIELDS.get(r.get("residency"), ""), 1)
+        _subtract(demo, TYPE_FIELDS.get(r.get("entity_bucket"), ""), 1)
         nav = _num(r.get("lp_nav"))
         _subtract(demo, "total_lp_nav", nav, 2)
         if r.get("residency") == "non_us":
@@ -573,7 +575,7 @@ def _firm_counts(data, dropped):
         seen.setdefault(row["partner_id"], row.get("firm_residency"))
     for residency in seen.values():
         _subtract(agg, "total_lp_investors", 1)
-        _subtract(agg, _LP_COUNT_BY_RESIDENCY.get(residency, ""), 1)
+        _subtract(agg, RESIDENCY_COUNT_FIELDS.get(residency, ""), 1)
     counted = _num(agg.get("total_lp_investors")) - _num(agg.get("lp_investors_no_country_on_file"))
     agg["pct_non_us_lp_investors"] = _percent(_num(agg.get("non_us_lp_investors")), counted)
 

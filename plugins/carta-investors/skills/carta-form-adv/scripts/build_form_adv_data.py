@@ -893,6 +893,7 @@ def build(args: argparse.Namespace) -> int:
             except own_funds.BadOverride as exc:
                 raise Unusable(str(exc))
             data["pooled_positions"] = _pooled_positions(extra[0])
+            data["lp_records"] = own_funds.tag_lp_records(extra[1], data["own_funds"])
     if era:
         extra = _own_fund_inputs(args, era=True)
         if extra is None:
