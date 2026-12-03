@@ -38,9 +38,9 @@ the pick.
 An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
 drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. An RSU row with
 `needs_board_approval` true stays a draft until a board admin approves it in a board consent: say
-so, and offer to draft an amended consent. When Issue or the preview says the company gives a Rule
-701 disclosure, the admin issues the set on the Drafts page, where the disclosure runs: say so,
-and issue nothing from the chat.
+so, and offer to draft an amended consent. An RSU set that gets a Rule 701 disclosure issues from
+the chat too; its next step is the issue result's `rule_701_disclosure`, as
+[companion-surface.md § What issued](companion-surface.md#what-issued) says.
 
 A signed RSU award agreement approves the grant as
 [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)

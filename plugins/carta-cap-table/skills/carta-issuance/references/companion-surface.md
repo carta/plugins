@@ -591,8 +591,9 @@ with no request to accept: say plainly that Carta can't. Only when asked.
 The read's `issue_result`: its `detail` word for word, then each `issued` row's `label` and
 `holder_name`. Its `board_approval` is the step for the `held` rows: `create_consent`, create
 the board consent; `view_consent`, view the board consent; `ask_board_admin`, only a board admin
-can create it. Where the issuance app shows, the app shows it; elsewhere link its `url`. With no
-`issue_result`, say the `status` only.
+can create it. Its `rule_701_disclosure` is the Rule 701 disclosure the issue created: nothing
+goes out to sign or accept until a company admin sends or skips it. Where the issuance app shows, the
+app shows each step; elsewhere link its `url`. With no `issue_result`, say the `status` only.
 
 **Each turn on this set**, before any write, read `cap_table:get:draft_set_companion`. Its
 `status`: `issued` or `partially_issued`, close; `pending_board_approval`, say the set is held
@@ -652,6 +653,9 @@ message; act on it:
 - **Show the updated cap table**: `cap_table_chart` with `corporation_id`.
 - **Draft emails**: one draft per new holder with the user's own email draft tool. Never send.
   No such tool: write them in the chat.
+
+While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
+only one line offering to show the updated cap table.
 
 On later turns, `cap_table:list:securities` with the type's `type` and the set's holders shows
 status, not acceptance. To remind holders, preview

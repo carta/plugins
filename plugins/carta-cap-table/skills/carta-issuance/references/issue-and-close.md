@@ -89,6 +89,8 @@ Then **What happens next**, a numbered list built from the `issue_summary` you k
 ([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue.
 With no `issue_summary` kept, write no list and name no gap, such as a signatory you could not
 read: say only who Carta notified, as the issue result says, then link the ledger.
+With `issue_result.rule_701_disclosure` ([What issued](companion-surface.md#what-issued)),
+items 1 and 2 happen only after the disclosure, and item 4 offers no signatory reminder.
 
 1. **Who signs:** each of `signatory_names`, by name. When the signed-in user
    (`get_current_user`) is one of them, they sign from their own Carta tasks. When another
