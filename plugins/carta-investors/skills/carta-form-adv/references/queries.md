@@ -41,6 +41,7 @@
 | Administered by Carta | FUNDS | is_administered_by_carta | Sched D §7.B.(1) Q26 (administrator); investments-only access sets it too |
 | % owned by funds of funds | Query 2 | `pct_fund_of_funds_nav`: NAV of LPs whose `partner_entity_type` is `fund_of_funds` over the NAV of all partners | Sched D §7.B.(1) Q15.(a) |
 | % owned by the adviser (GP share) | Query 2 | `pct_gp_commitment`: GP partners' committed capital over all partners' | Sched D §7.B.(1) Q14: GP commitments, plus (registered advisers) the commitments of LP records that are the firm's own funds, over all commitments before those records leave; other related persons are not identified |
+| Asset composition (six categories) | Query 1 `portfolio_pit.asset_category` | Each active position is in one category, the first that applies: pooled vehicle, digital asset, option or warrant, exchange-traded, private equity, other alternatives | Sched D §5.K.(1); compared with the ledger FMV (cost plus unrealized) by `data_checks.py`, which warns when positions are under 90% of it |
 | Fund Type | FUNDS | investment_strategy_code (a hint; null when the fund has no NAV and no journal entries) | Sched D §7.B.(1) Q10 fund type classification |
 
 ### Important: Date Field
@@ -225,12 +226,20 @@ portfolio_pit AS (
         -- non-existent column threw a DataWarehouseError (invalid identifier).
         (aih.remaining_value <> 0)  AS is_active_investment,
         aih.remaining_value,
-        aih.is_public_asset,
-        aih.is_ownership_interest_asset,
-        aih.is_investment_in_fund,
-        aih.is_crypto_asset,
-        aih.is_option_or_warrant_asset,
-        aih.is_alternative_or_other_asset
+        -- One category per position, the first that applies, so a position flagged twice (a pooled
+        -- vehicle that is also crypto, a listed token) is counted once and the categories add up to
+        -- the total. Precedence: pooled vehicle, digital asset, option or warrant, exchange-traded,
+        -- then ownership interests and unflagged venture positions (preferred stock, SAFEs, notes)
+        -- as private equity, and last the other alternatives. A NULL flag counts as FALSE.
+        CASE
+            WHEN COALESCE(aih.is_investment_in_fund, FALSE)         THEN 'pooled'
+            WHEN COALESCE(aih.is_crypto_asset, FALSE)               THEN 'digital'
+            WHEN COALESCE(aih.is_option_or_warrant_asset, FALSE)    THEN 'options'
+            WHEN COALESCE(aih.is_public_asset, FALSE)               THEN 'exchange'
+            WHEN COALESCE(aih.is_ownership_interest_asset, FALSE)   THEN 'private_equity'
+            WHEN COALESCE(aih.is_alternative_or_other_asset, FALSE) THEN 'other_alt'
+            ELSE 'private_equity'
+        END                         AS asset_category
     FROM FUND_ADMIN.AGGREGATE_INVESTMENTS_HISTORY aih
     INNER JOIN funds f ON aih.fund_uuid = f.fund_uuid
     WHERE aih.effective_date <= f.reporting_date
@@ -247,29 +256,18 @@ portfolio_summary AS (
     SELECT
         p.fund_uuid,
         COUNT(DISTINCT CASE WHEN p.is_active_investment THEN p.general_ledger_issuer_id END)  AS active_portfolio_companies,
-        -- Asset type composition for Schedule D §5.K.(1) SMA reporting
-        SUM(CASE WHEN p.is_active_investment AND p.is_public_asset
+        -- Asset type composition for Schedule D §5.K.(1) SMA reporting; each active position is in one category.
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'exchange'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_exchange_traded_equity,
-        -- Private equity: non-public ownership interests, plus active positions that carry no
-        -- category flag at all. Venture positions (preferred stock, SAFEs, notes) are not flagged
-        -- as ownership interests; the second arm counts them here. A NULL flag counts as FALSE in
-        -- every category filter, so each active position lands in exactly one place.
-        SUM(CASE WHEN p.is_active_investment
-            AND NOT COALESCE(p.is_public_asset, FALSE)
-            AND NOT COALESCE(p.is_investment_in_fund, FALSE)
-            AND (COALESCE(p.is_ownership_interest_asset, FALSE)
-                 OR NOT (COALESCE(p.is_crypto_asset, FALSE)
-                         OR COALESCE(p.is_option_or_warrant_asset, FALSE)
-                         OR COALESCE(p.is_alternative_or_other_asset, FALSE)))
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'private_equity'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_private_equity,
-        SUM(CASE WHEN p.is_active_investment AND p.is_investment_in_fund
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'pooled'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_pooled_investment_vehicles,
-        SUM(CASE WHEN p.is_active_investment AND p.is_crypto_asset
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'digital'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_digital_assets,
-        SUM(CASE WHEN p.is_active_investment AND p.is_option_or_warrant_asset
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'options'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_options_and_warrants,
-        SUM(CASE WHEN p.is_active_investment AND p.is_alternative_or_other_asset
-            AND NOT COALESCE(p.is_crypto_asset, FALSE)
+        SUM(CASE WHEN p.is_active_investment AND p.asset_category = 'other_alt'
             THEN p.remaining_value ELSE 0 END)                                                AS fmv_other_alternatives,
         SUM(CASE WHEN p.is_active_investment
             THEN p.remaining_value ELSE 0 END)                                                AS total_active_fmv

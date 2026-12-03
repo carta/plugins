@@ -64,7 +64,12 @@ Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever 
 
 The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
-`schedule_d_answers.py` holds the rules and the wording.
+`schedule_d_answers.py` holds the rules and the wording. Whenever Query 7 was saved (for a registered adviser, with Query 8), the data file also keeps Query 7's rows as
+`pooled_positions`, which Q8(a) reads to tell funds from operating companies.
+
+The data file also carries `checks`: the warnings both files show (a negative fund value, a NAV of about zero, asset composition
+against the ledger value, funds with no data and more) and the composition reconciliation. `data_checks.py` holds the rules and
+the wording.
 
 `clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `fund_numbers.txt`,
 `form_adv_data.json`, `prior_read.json`) and
@@ -90,6 +95,7 @@ import re
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import data_checks
 import own_funds
 import prior_filing as prior_read
 import schedule_d_answers
@@ -688,6 +694,13 @@ def _own_fund_inputs(args: argparse.Namespace, era: bool = False) -> Optional[Tu
     return loaded[7], loaded[8]
 
 
+def _pooled_positions(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Query 7's rows kept in the data file for the Q8(a) check: whose pooled position it is, the issuer, the
+    value, and whether the warehouse links it to another fund of the firm."""
+    return [{"fund_uuid": r.get("fund_uuid"), "issuer_name": r.get("issuer_name"),
+             "position_value": r.get("position_value"), "fund_link": bool(r.get("invested_fund_uuid"))} for r in rows]
+
+
 def list_own_funds(args: argparse.Namespace) -> int:
     era = args.adviser_type == "era"
     funds = _load_all(args, (1,))[1]
@@ -773,16 +786,19 @@ def build(args: argparse.Namespace) -> int:
                                                     own_fund_lps=args.own_fund_lps)
             except own_funds.BadOverride as exc:
                 raise Unusable(str(exc))
+            data["pooled_positions"] = _pooled_positions(extra[0])
     if era:
         extra = _own_fund_inputs(args, era=True)
         if extra is None:
             print("own-fund check not run: no q7 saved; assets held through other funds of yours are counted")
         else:
             data["own_funds"] = own_funds.apply_era(data, extra[0])
+            data["pooled_positions"] = _pooled_positions(extra[0])
     data["adviser_type"] = args.adviser_type
     data["gross_method"] = args.gross_method
     data["gross_method_confirmed"] = bool(args.gross_method_confirmed)
     schedule_d_answers.attach(data)
+    data_checks.attach(data)
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)

@@ -18,6 +18,7 @@ from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
+from data_checks import is_era
 from schedule_d_answers import MANUAL_FIELDS, NOTE_Q14, SUGGESTION_LABEL, UNCALLED_UNKNOWN_NOTE
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
@@ -83,8 +84,8 @@ DOUBLE_COUNT_NOTE = (
     "Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some "
     "assets twice. Remove any your filing leaves out.")
 OWN_FUNDS_CHECKED_NOTE = (
-    "The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once. "
-    "Anything it found is on the Own Funds sheet.")
+    "The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once.")
+OWN_FUNDS_SHEET_POINTER = " Anything it found is on the Own Funds sheet."
 OWN_FUNDS_NOTHING_REMOVED = "Own-fund check: nothing was removed from the firm figures."
 # The HTML guide carries the same sentence.
 OWN_FUNDS_EXPLAINED = (
@@ -96,6 +97,11 @@ OWN_FUNDS_MUTUAL_PAIRS = ("These funds hold each other, so neither is taken out;
                           "documents: {names}.")
 FUNDS_OUTSIDE_US_LABEL = "Funds organized outside the US"
 ALL_FUNDS_RAUM_LABEL = "Regulatory AUM, all funds"
+
+
+def all_funds_raum_label(code):
+    """The all-funds line names its currency: "all CHF funds". A group with no currency set keeps "all funds"."""
+    return ALL_FUNDS_RAUM_LABEL.replace("all funds", f"all {code} funds") if code else ALL_FUNDS_RAUM_LABEL
 EACH_FUND_IS_ONE_CLIENT = "each fund is one client"
 DOMICILE_FIELD_LABEL = "Organized outside the US? (Item 5.F.(3))"
 DOMICILE_SUGGESTED_MARK = f" ({SUGGESTION_LABEL})"
@@ -120,10 +126,6 @@ ERA_BANNER = ("Exempt reporting advisers do not complete Item 5; this guide cove
               "per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)")
 GP_SHARE_NOTE = NOTE_Q14  # the Q14 row of schedule_d_answers.py; the HTML template carries a copy
 
-
-def is_era(data):
-    """True when the data file says the firm is an exempt reporting adviser."""
-    return str((data or {}).get("adviser_type") or "").strip().lower() == "era"
 
 # Schedule D §7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
 # default, the SEC's reading of private fund value for RAUM) or gross assets only. The data file's `gross_method`
@@ -415,7 +417,7 @@ def kv(ws, row, label, value, is_carta=True, val_col=2):
 
 # ── Sheet builders ───────────────────────────────────────────────────────────
 
-def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False):
+def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False, has_checks=False):
     ws = wb.create_sheet("Legend")
     hdr(ws, 1, [""], col_widths=[6, 30, 60])
 
@@ -451,6 +453,8 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False):
             ("Asset Composition",     "Schedule D §5.K.(1) — FMV by asset class"),
             ("Manual Fields",         "All fields requiring manual IARD entry, organized by ADV item"),
         ]
+    if has_checks:
+        sheets.insert(1, (DATA_CHECKS_SHEET, "Warnings to look at before filing, and each fund's positions against its ledger value"))
     for i, (name, desc) in enumerate(sheets, 9):
         ws.cell(row=i, column=2, value=name).font = BOLD
         ws.cell(row=i, column=3, value=desc)
@@ -522,7 +526,7 @@ def _nav_rows(lp_nav_by_currency):
 
 
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
-                        own_funds_checked=False, unconfirmed=False):
+                        own_funds_checked=False, own_funds_sheet=False, unconfirmed=False):
     ws = wb.create_sheet("Firm Overview")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
 
@@ -567,7 +571,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
             ws.cell(row=row, column=1, value="Before leaving out your own funds").font = ITALIC
             carta_money(ws, row, 2, r["raum_before_exclusion"], cur)
             ws.cell(row=row, column=4, value=f"{currency_label(cur)} {r['raum_excluded']:,.0f} is held through other funds "
-                    f"of yours; see the {OWN_FUNDS_SHEET} sheet.").font = ITALIC
+                    f"of yours{f'; see the {OWN_FUNDS_SHEET} sheet' if own_funds_sheet else ''}.").font = ITALIC
             row += 1
         row += 1
 
@@ -603,11 +607,12 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         else:
             carta_count(ws, row, 2, None); carta_count(ws, row, 3, None)
         row += 1
-        ws.cell(row=row, column=1, value=ALL_FUNDS_RAUM_LABEL + suffix).font = BOLD
+        ws.cell(row=row, column=1, value=all_funds_raum_label(cur) + (suffix if not cur else "")).font = BOLD
         carta_money(ws, row, 2, r["regulatory_aum"], cur); carta_count(ws, row, 3, r["fund_count"])
         row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-    ws.cell(row=row, column=1, value=OWN_FUNDS_CHECKED_NOTE if own_funds_checked else DOUBLE_COUNT_NOTE).font = ITALIC
+    note = (OWN_FUNDS_CHECKED_NOTE + (OWN_FUNDS_SHEET_POINTER if own_funds_sheet else "")) if own_funds_checked else DOUBLE_COUNT_NOTE
+    ws.cell(row=row, column=1, value=note).font = ITALIC
     row += 2
 
     sect(ws, row, ITEM_5C2_TITLE, 4); row += 1
@@ -765,6 +770,8 @@ def write_answers(ws, row, data, fund):
         ws.cell(row=row, column=1, value=f"{r['q']} {r['label']}").font = BOLD
         if r["status_kind"] == "manual":
             manual(ws, row, 2, r["display"])
+        elif r.get("percent") is not None:
+            carta_pct(ws, row, 2, r["percent"])
         else:
             carta(ws, row, 2, r["display"])
         ws.cell(row=row, column=3, value=r["status"])
@@ -789,9 +796,10 @@ def write_private_fund_assets(ws, row, data, ncols):
         ws.cell(row=row, column=2, value=r["fund_count"])
         ws.cell(row=row, column=3, value=b["status"])
         ws.cell(row=row, column=4, value=b["source_label"])
-        if r.get("flag"):
-            row += 1
-            ws.cell(row=row, column=1, value="⚠ " + r["flag"]).font = ITALIC
+        for extra in (r.get("flag"), r.get("limit_line")):
+            if extra:
+                row += 1
+                ws.cell(row=row, column=1, value=("⚠ " if extra == r.get("flag") else "") + extra).font = ITALIC
         row += 1
     return row + 1
 
@@ -1029,6 +1037,12 @@ def build_investor_list(wb, lp_detail):
 OWN_FUNDS_SHEET = "Own Funds"
 
 
+def has_own_funds_sheet(data):
+    """True when the workbook gets an Own Funds sheet: a registered adviser whose own-fund check found something or has a finding to show."""
+    block = data.get("own_funds")
+    return not is_era(data) and isinstance(block, dict) and bool(block.get("detected") or block.get("circular") or block.get("findings"))
+
+
 def build_own_funds(wb, block):
     """What the firm's own funds took out of the firm figures, and why. Amounts stay in their own currency."""
     ws = wb.create_sheet(OWN_FUNDS_SHEET)
@@ -1166,7 +1180,14 @@ ASSET_CATEGORIES = [
 ]
 
 
-def build_asset_composition(wb, rollups):
+ASSET_REMAINDER_NOTE = (
+    'Categories come from the asset flags Carta holds for each position, and each position is counted in one category. '
+    '"Not in a category" is total active FMV minus the six categories: zero when every position is in a category, '
+    "and never shown below zero.")
+DATA_CHECKS_SHEET = "Data Checks"
+
+
+def build_asset_composition(wb, rollups, checks=None):
     ws = wb.create_sheet("Asset Composition")
     hdr(ws, 1, [""], col_widths=[50, 22, 20])
 
@@ -1191,8 +1212,8 @@ def build_asset_composition(wb, rollups):
             carta_money(ws, row, 2, val, cur)
             carta_pct(ws, row, 3, val / total_fmv * 100 if total_fmv else None); row += 1
 
-        # What the six categories leave out: zero unless a position is counted in two categories.
-        rest = total_fmv - sum(r.get(key) or 0 for _, key in ASSET_CATEGORIES)
+        # What the six categories leave out: zero unless a position has no category; never shown below zero.
+        rest = max(0, total_fmv - sum(r.get(key) or 0 for _, key in ASSET_CATEGORIES))
         ws.cell(row=row, column=1, value="Not in a category").font = BOLD
         carta_money(ws, row, 2, rest, cur)
         carta_pct(ws, row, 3, rest / total_fmv * 100 if total_fmv else None); row += 1
@@ -1201,9 +1222,14 @@ def build_asset_composition(wb, rollups):
         carta_money(ws, row, 2, total_fmv, cur)
         carta_pct(ws, row, 3, 100 if total_fmv else None)
         row += 1
-        ws.cell(row=row, column=1,
-            value='Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: zero when every position falls in exactly one, and negative when a position is counted in two.').font = ITALIC
-        row += 2
+        ws.cell(row=row, column=1, value=ASSET_REMAINDER_NOTE).font = ITALIC
+        row += 1
+        for check in (checks or {}).get("composition", {}).get("by_currency", []):
+            if check["currency"] == cur:
+                for text in (check["line"], check.get("held_line")):
+                    if text:
+                        ws.cell(row=row, column=1, value=text).font = ITALIC; row += 1
+        row += 1
 
 
 ERA_MANUAL_ROWS = [
@@ -1219,6 +1245,48 @@ ERA_MANUAL_ROWS = [
     ("Item 11",   "Disclosure information (regulatory / criminal history)",                                              "Compliance / legal"),
     ("Sched A/B/C", "Direct owners, executive officers and indirect owners of the adviser",                             "Cap table / ownership records"),
 ]
+
+
+def has_data_checks(checks):
+    """True when the data file's checks hold a warning or a reconciliation row, so the Data Checks sheet is worth building."""
+    checks = checks or {}
+    return bool(checks.get("warnings") or (checks.get("composition") or {}).get("funds"))
+
+
+def build_data_checks(wb, checks):
+    """Every warning in one list, then each fund's positions against its ledger value. Amounts stay in their own currency."""
+    ws = wb.create_sheet(DATA_CHECKS_SHEET)
+    hdr(ws, 1, [""], col_widths=[38, 16, 20, 20, 20, 24])
+    sect(ws, 1, checks["title"], 6)
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=6)
+    ws.cell(row=2, column=1, value=checks["sub"]).font = ITALIC
+    row = 4
+    warnings = checks.get("warnings") or []
+    if warnings:
+        hdr(ws, row, ["Fund", "Currency", "Check"]); row += 1
+        for w in warnings:
+            ws.cell(row=row, column=1, value=w.get("fund_name") or "All funds").font = BOLD
+            ws.cell(row=row, column=2, value=currency_label(norm_currency(w.get("currency"))) if w.get("fund_uuid") or w.get("currency") else "")
+            ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=6)
+            c = ws.cell(row=row, column=3, value=f"{w['headline']} {w['detail']}")
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+            ws.row_dimensions[row].height = 15 * (1 + len(c.value) // 70)
+            row += 1
+        row += 1
+    funds = (checks.get("composition") or {}).get("funds") or {}
+    if funds:
+        threshold = round((checks["composition"].get("threshold") or 0) * 100)
+        sect(ws, row, f"Asset composition against the ledger value (warned below {threshold}%)", 6); row += 1
+        hdr(ws, row, ["Fund", "Currency", "Positions FMV", "Ledger FMV (cost + unrealized)", "Gap", "Positions as % of ledger"]); row += 1
+        for r in sorted(funds.values(), key=lambda r: (currency_sort_key(r["currency"]), -r["gap"])):
+            ws.cell(row=row, column=1, value=r["fund_name"]).font = BOLD
+            ws.cell(row=row, column=2, value=currency_label(r["currency"]))
+            carta_money(ws, row, 3, r["positions_fmv"], r["currency"])
+            carta_money(ws, row, 4, r["ledger_fmv"], r["currency"])
+            carta_money(ws, row, 5, r["gap"], r["currency"])
+            carta_pct(ws, row, 6, r["share"])
+            row += 1
+    ws.freeze_panes = "A4"
 
 
 def build_manual_fields(wb, era=False):
@@ -1313,22 +1381,25 @@ def main():
     # An empty list is Query 6 with no rows: an Investor List tab with no investors.
     lp_detail = data.get("lp_detail")
     has_investor_list = isinstance(lp_detail, list) and not era
-    build_legend(wb, firm_name, reporting_date, has_investor_list, era)
+    checks = data.get("checks")
+    build_legend(wb, firm_name, reporting_date, has_investor_list, era, has_data_checks(checks))
     if era:
         build_era_firm_overview(wb, rollups, funds, demos, method, data)
     else:
         build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method,
                             own_funds_checked=isinstance(data.get("own_funds"), dict),
+                            own_funds_sheet=has_own_funds_sheet(data),
                             unconfirmed=method_not_confirmed(data))
+    if has_data_checks(checks):
+        build_data_checks(wb, checks)
     build_per_fund_detail(wb, funds, demos, era, method, data)
     build_investor_demographics(wb, funds, demos)
     if has_investor_list:
         build_investor_list(wb, lp_detail)
-    own_funds = data.get("own_funds")
-    if not era and isinstance(own_funds, dict) and (own_funds.get("detected") or own_funds.get("circular") or own_funds.get("findings")):
-        build_own_funds(wb, own_funds)
+    if has_own_funds_sheet(data):
+        build_own_funds(wb, data["own_funds"])
     if not era:
-        build_asset_composition(wb, rollups)
+        build_asset_composition(wb, rollups, checks)
     build_manual_fields(wb, era)
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):

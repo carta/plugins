@@ -138,6 +138,18 @@ def _words(name: str) -> List[str]:
     return cleaned.split()
 
 
+def _core_words(words: List[str]):
+    """`(words without legal suffixes, those without generic words such as Capital and Management)`."""
+    no_legal = [w for w in words if w.lower() not in _LEGAL] or words
+    return no_legal, [w for w in no_legal if w.lower() not in _GENERIC] or no_legal
+
+
+def firm_core_name(name: str) -> str:
+    """The distinctive part of a firm name, normalised like a fund name: "Sample Capital Management LLC" is "sample"."""
+    words = _words(name)
+    return normalize_fund(" ".join(_core_words(words)[1])) if words else ""
+
+
 def name_variants(name: str) -> List[str]:
     """Search strings for one firm name, most specific first, without repeats.
 
@@ -145,8 +157,7 @@ def name_variants(name: str) -> List[str]:
     words = _words(name)
     if not words:
         return []
-    no_legal = [w for w in words if w.lower() not in _LEGAL] or words
-    core = [w for w in no_legal if w.lower() not in _GENERIC] or no_legal
+    no_legal, core = _core_words(words)
     out = []  # type: List[str]
 
     def add(text: str) -> None:

@@ -341,19 +341,34 @@ function q11Figures(f) {
   const gross = numOrNull(f.total_gross_assets), uncalled = numOrNull(f.unfunded_commitments);
   return { [GROSS_ONLY]: gross, [GROSS_PLUS_UNCALLED]: gross != null && uncalled != null ? gross + uncalled : null };
 }
-// The fund values that must not be below zero: regulatory AUM (not shown for an ERA), gross assets, NAV.
-// Each entry is [label, amount] for a value that is negative; a missing value is not negative.
-const NEGATIVE_VALUE_NOTE = 'A fund value below zero is probably a data error. Check it with your fund admin before filing.';
-function negativeValues(f) {
-  const fields = [...(IS_ERA ? [] : [['Regulatory AUM', f.regulatory_aum]]),
-    ['Total gross assets', f.total_gross_assets], ['Net asset value (NAV)', f.net_asset_value]];
-  return fields.map(([label, v]) => [label, numOrNull(v)]).filter(([, n]) => n != null && n < 0);
+// The checks data_checks.py wrote into the data file (negative values, NAV about zero, asset composition against the
+// ledger, funds with no data and the like), shown as they are. An older data file has none and nothing is shown.
+function checkWarnings() {
+  return (DATA.checks && Array.isArray(DATA.checks.warnings)) ? DATA.checks.warnings : [];
 }
-function negativeValueBanner(f, m) {
-  const neg = negativeValues(f);
-  if (!neg.length) return '';
-  const list = neg.map(([label, n]) => `${label} ${m(n)}`).join(', ');
-  return warningBanner(`<strong>Negative value: ${list}.</strong> ${NEGATIVE_VALUE_NOTE}`, 12);
+function fundWarnings(f) {
+  return checkWarnings().filter(w => w.fund_uuid && w.fund_uuid === f.fund_uuid);
+}
+function fundWarningBanner(f) {
+  const ws = fundWarnings(f);
+  return ws.length ? warningBanner(ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`).join('<br>'), 12) : '';
+}
+// The one block listing every warning, on the Firm Overview tab.
+function dataChecksBlock() {
+  const ws = checkWarnings();
+  if (!ws.length) return '';
+  const items = ws.map(w => `<li style="margin-bottom:6px"><strong>${w.fund_name ? esc(w.fund_name) + ': ' : ''}${esc(w.headline)}</strong> ${esc(w.detail)}</li>`).join('');
+  return `
+    <div class="section">
+      <div class="section-title">${esc(DATA.checks.title)} ${badge('flag','Verify')}</div>
+      <div class="section-sub">${esc(DATA.checks.sub)}</div>
+      ${warningBanner(`<ul style="margin:0;padding-left:18px">${items}</ul>`, 0)}
+    </div>`;
+}
+// One fund's asset composition measured against its ledger value, or null.
+function compositionCheck(f) {
+  const funds = ((DATA.checks || {}).composition || {}).funds || {};
+  return funds[f.fund_uuid] || null;
 }
 
 function q11Unknown(f) {
@@ -389,6 +404,9 @@ const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): assets
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
 const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
+// The all-funds line names its currency in the label: "all CHF funds". A group with no currency set keeps "all funds".
+function allFundsRaumLabel(code) { return code ? ALL_FUNDS_RAUM_LABEL.replace('all funds', `all ${code} funds`) : ALL_FUNDS_RAUM_LABEL; }
+const ASSET_REMAINDER_NOTE = 'Categories come from the asset flags Carta holds for each position, and each position is counted in one category. "Not in a category" is total active FMV minus the six categories: zero when every position is in a category, and never shown below zero.';
 const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
 const SUGGESTION_LABEL = 'Suggestion, not confirmed';
@@ -785,6 +803,7 @@ function renderEraFirmTab() {
     ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
+    ${dataChecksBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
@@ -835,9 +854,6 @@ function ownFundsSection() {
       <td class="num">${f.raum_excluded ? fmtMoney(f.raum_excluded, f.currency) : '—'}</td>
       <td class="num">${f.raum_counted != null ? fmtMoney(f.raum_counted, f.currency) : '—'}</td>
       <td class="src">${esc(f.reason || '')}</td></tr>`).join('');
-  const lpRows = (block.lp_records || []).map(r => `<tr>
-      <td>${esc(r.fund_name)}</td><td>${esc(r.partner_name)}</td><td>${esc(r.matched_fund_name || 'one of your funds')}</td>
-      <td class="num">${fmtMoney(r.lp_nav, r.currency)}</td><td>${basis(r.source, r.basis_label)}</td></tr>`).join('');
   const lpTotals = (block.lp_excluded_by_currency || []).map(c =>
     `${fmtNum(c.records)} record${c.records === 1 ? '' : 's'} / ${fmtMoney(c.nav, c.currency)}${(block.lp_excluded_by_currency || []).length > 1 ? ' (' + esc(currencyLabel(c.currency)) + ')' : ''}`).join('; ');
   const unconfirmed = (block.unconfirmed_funds || []).length + (block.unconfirmed_lp_records || 0);
@@ -853,10 +869,7 @@ function ownFundsSection() {
       <div class="tbl-wrap"><table>
         <thead><tr><th>Fund</th><th>Role</th><th class="num">Its assets (regulatory AUM)</th><th class="num">Left out</th><th class="num">Counted</th><th>Why</th></tr></thead>
         <tbody>${fundRows}</tbody></table></div>
-      ${lpRows ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the counts and the look-through: ${lpTotals}.</div>
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>Fund</th><th>LP record</th><th>Matches</th><th class="num">LP NAV</th><th>Basis</th></tr></thead>
-        <tbody>${lpRows}</tbody></table></div>` : ''}
+      ${(block.lp_records || []).length ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the counts and the look-through: ${lpTotals}.</div>` : ''}
     </div>`;
 }
 
@@ -918,7 +931,7 @@ function renderFirmTab() {
   const dom = domicileSummary();
   const nonUsRows = rollups.map(r => `
             <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
-            <tr><td>${ALL_FUNDS_RAUM_LABEL}${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
+            <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
   const q11Rows = funds.map(f => {
@@ -963,6 +976,7 @@ function renderFirmTab() {
     ${noNavWarning}
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
+    ${dataChecksBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
@@ -1100,7 +1114,7 @@ function renderFundsTab() {
     card.innerHTML = `
       <div class="fund-header" onclick="this.closest('.fund-card').classList.toggle('open')">
         <div>
-          <div class="fund-name">${esc(f.fund_name)}${negativeValues(f).length ? ` ${badge('flag','Negative value')}` : ''}</div>
+          <div class="fund-name">${esc(f.fund_name)}${fundWarnings(f).some(w => w.code === 'negative_value') ? ` ${badge('flag','Negative value')}` : ''}</div>
           <div class="fund-meta">${esc(f.fund_type_classification)}  ·  ${esc(f.investment_strategy_code)}  ·  Formed ${fmtDate(f.formation_date)}</div>
         </div>
         <div style="display:flex;align-items:center">
@@ -1109,7 +1123,7 @@ function renderFundsTab() {
         </div>
       </div>
       <div class="fund-body">
-        <div style="margin-top:12px">${negativeValueBanner(f, m)}</div>
+        <div style="margin-top:12px">${fundWarningBanner(f)}</div>
         <div class="fund-grid">
 
           <div>
@@ -1192,7 +1206,8 @@ function renderFundsTab() {
             </tbody>
           </table>
         </div>
-        <p class="section-sub">Categories come from the asset flags Carta holds for each position. "Not in a category" is total active FMV minus the six categories: zero when every position falls in exactly one, and negative when a position is counted in two.</p>
+        <p class="section-sub">${ASSET_REMAINDER_NOTE}</p>
+        ${compositionCheck(f) ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
         `}
 
         <div class="pit-note">${isPIT ? '✓ ' : '⚠ '}${pitNote}</div>
@@ -1229,7 +1244,7 @@ function answersSection(f) {
 function privateFundAssetsBlock() {
   const b = (DATA.schedule_d_answers || {}).private_fund_assets;
   if (!b || !b.rows || !b.rows.length) return '';
-  const lines = b.rows.map(r => `<tr><td>${esc(r.display)}${r.flag ? `<div class="section-sub">⚠ ${esc(r.flag)}</div>` : ''}</td><td class="num">${fmtNum(r.fund_count)} funds</td></tr>`).join('');
+  const lines = b.rows.map(r => `<tr><td>${esc(r.display)}${r.flag ? `<div class="section-sub">⚠ ${esc(r.flag)}</div>` : ''}${r.limit_line ? `<div class="section-sub">${esc(r.limit_line)}</div>` : ''}</td><td class="num">${fmtNum(r.fund_count)} funds</td></tr>`).join('');
   return `
     <div class="section">
       <div class="section-title">${esc(b.title)} ${badge(b.status_kind, esc(b.status))} <span class="src">${esc(b.source_label)}</span></div>
@@ -1242,14 +1257,15 @@ function kv(label, value) {
   return `<div class="fund-kv"><span class="k">${label}</span><span class="v">${esc(value)}</span></div>`;
 }
 
-// What the six categories leave out of the total: zero unless a position is counted in two
-// categories (then negative). The Excel generator's ASSET_CATEGORIES lists the same keys. Null
-// when the fund has no total, so a fund with no data shows a dash and not a made-up zero.
+// What the six categories leave out of the total. Query 1 counts each position once, so it is zero unless a position
+// has no category; it is never shown below zero (data_checks.py warns when the categories add up to more than the
+// total). The Excel generator's ASSET_CATEGORIES lists the same keys. Null when the fund has no total, so a fund with
+// no data shows a dash and not a made-up zero.
 const ASSET_CATEGORY_KEYS = ['fmv_exchange_traded_equity', 'fmv_private_equity', 'fmv_pooled_investment_vehicles',
   'fmv_digital_assets', 'fmv_options_and_warrants', 'fmv_other_alternatives'];
 function uncategorizedFmv(f) {
   if (f.total_active_fmv == null) return null;
-  return f.total_active_fmv - ASSET_CATEGORY_KEYS.reduce((sum, k) => sum + (f[k] || 0), 0);
+  return Math.max(0, f.total_active_fmv - ASSET_CATEGORY_KEYS.reduce((sum, k) => sum + (f[k] || 0), 0));
 }
 
 function assetRow(label, fmv, total, currency) {
@@ -1388,7 +1404,8 @@ function nonUsChecklistText() {
 // currencies cannot be combined without converting the amounts behind them.
 function navChecklistText() {
   const navRows = getLpNavRows();
-  if (!navRows.length || !navIsPerCurrency(navRows)) {
+  if (!navRows.length) return '';  // no look-through figures, so nothing on the Firm Overview tab to point at
+  if (!navIsPerCurrency(navRows)) {
     return 'The investor look-through (Q16-style estimate) on the Firm Overview tab can differ from it; your compliance team decides which method to file.';
   }
   const parts = navRows.map(n => `<strong>${fmtPct(n.pct_non_us)}</strong>${currencySuffix(n.currency, true)}`);

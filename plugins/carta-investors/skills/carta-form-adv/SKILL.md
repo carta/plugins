@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.83.16</carta-plugin>
+<carta-plugin>carta-investors:7.83.17</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -299,6 +299,8 @@ Without it, the guide is a saved file:
 > Blue = Carta-filled. Orange = manual IARD entry. The Manual Fields sheet (Excel) and IARD Checklist tab (guide) list every field needing manual entry.
 
 Always give each path in full, as the script printed it — never a bare file name and never a path inside a temp folder.
+
+When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
 
 **Matched to.** For a firm matched to its SEC filing, say in one line which adviser and filing you used (legal name, CRD, the adviser type, and the latest filing's type and date), so the user can see it and correct it. When all of the firm's fund names matched and you did not ask, say so, counting your Carta fund names and never the SEC's vehicles: "I matched your firm to **{legal_name}** (CRD {crd}), {a registered investment adviser | an exempt reporting adviser (ERA)}, because all {carta_fund_count} of your Carta fund names are in its Form ADV (latest filing: {an Annual Amendment | an Other-Than-Annual Amendment} filed {latest_filing_date}). If that is not your firm, tell me and I'll rebuild the guide." Never present it as something the user already confirmed.
 

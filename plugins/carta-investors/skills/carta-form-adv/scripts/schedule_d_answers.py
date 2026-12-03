@@ -16,8 +16,9 @@ For an ERA the block also holds Section 2.B private fund assets, one total per f
 """
 from typing import Any, Dict, List, Optional
 
+from data_checks import is_era, looks_like_fund, money, share_pct
 from own_funds import ROLE_HELD, ROLE_HOLDS, merge_source
-from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, NO_CURRENCY_LABEL, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
+from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q11_figures, q14_figure, to_number)
 
 VERIFY = "Verify"
@@ -35,6 +36,8 @@ DASH = "—"
 # Item 8's note says a fund of funds invests 10 percent or more of its total assets in pooled vehicles.
 FUND_OF_FUNDS_SHARE = 10.0
 FUND_OF_FUNDS_CODE = "FUND_OF_FUNDS"
+# Other issuers named in the Q8(a) note when the pooled holdings do not read like funds.
+Q8_NAMES_SHOWN = 3
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 SECTION_SUB = ("Verify rows hold a value from Carta to check before filing; Manual rows are yours to enter, and "
@@ -49,6 +52,15 @@ NOTE_Q6_LINK = ("Carta's link between this fund and other funds of yours shows t
 NOTE_Q8_B = "Carta does not say whether the funds this fund invests in are managed by you or a related person."
 NOTE_Q8_B_LINK = "Carta shows this fund holding other funds of yours: %s. Check them against the fund documents."
 NOTE_Q8_NONE = "Carta has no gross assets above zero to measure pooled holdings against."
+Q8_UNCLEAR = "Verify"
+NOTE_Q8_FEEDER = ("Carta finds that all of this fund's assets are held through another fund of yours. Check the form's feeder treatment before you "
+                  "answer 8.(a).")
+NOTE_Q8_NO_ISSUERS = ("Carta's asset flags put {share} of gross assets in pooled investment vehicles, but the issuers were "
+                      "not checked, and a position can be flagged as a fund when the issuer is an operating company. "
+                      "Check the holdings before you answer yes.")
+NOTE_Q8_NOT_FUNDS = ("Carta's asset flags put {share} of gross assets in pooled investment vehicles, but only {fund_share} is "
+                     "in issuers whose names read like funds{names}. The flagged holdings may be operating companies, so "
+                     "the answer is not clear. Check the holdings before you answer yes or no.")
 # The Excel generator's GP_SHARE_NOTE is this text; the HTML template carries a copy that a test keeps in step.
 NOTE_Q14 = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's commitments plus "
             "those of LP records that are your own funds, as a share of committed capital; other related persons are "
@@ -79,6 +91,11 @@ SECTION_2B_NOTE = ("Complete it only if you report as a private fund adviser und
                    "uses for private fund assets. Agree it with your compliance team.")
 SECTION_2B_FEEDERS = ("Carta does not mark feeders or funds that hold other funds of the same firm, so the "
                       "figure may count some assets twice. Remove any your filing leaves out.")
+# Rule 203(m)-1: a private fund adviser with private fund assets under this limit, managed from the US, is exempt.
+LIMIT_203M = 150000000
+LIMIT_203M_CURRENCY = "USD"
+LIMIT_203M_SCOPE = ("The limit counts only assets you manage from a place of business in the US, which Carta cannot "
+                    "tell. A 203(l) venture capital adviser leaves Section 2.B blank.")
 SECTION_2B_FEEDERS_CHECKED = ("Assets a fund holds through another fund of yours, where Carta links the position to that "
                               "fund, are taken out so they are counted once. A fund Carta cannot link is not; remove "
                               "any your filing leaves out.")
@@ -124,9 +141,12 @@ def _pct(value: float) -> str:
     return "%.1f%%" % value
 
 
-def _row(q: str, label: str, display: str, status: str, source: str, note: str) -> Dict[str, Any]:
+def _row(q: str, label: str, display: str, status: str, source: str, note: str,
+         percent: Optional[float] = None) -> Dict[str, Any]:
+    """`percent` is the figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file
+    stores it as a number with a percent format, the guide shows `display`."""
     return {"q": q, "label": label, "display": display, "status": status,
-            "status_kind": "manual" if status == MANUAL else "flag",
+            "status_kind": "manual" if status == MANUAL else "flag", "percent": percent,
             "source": source, "source_label": SOURCE_LABELS[source], "note": note}
 
 
@@ -144,24 +164,57 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
     return _row("Q2", label, answer, VERIFY, source, NOTE_Q2_DOMICILE)
 
 
-def _q8_a(fund: Dict[str, Any]) -> Dict[str, Any]:
+def _issuer_check(positions: List[Dict[str, Any]], gross: float):
+    """`(share of gross assets in positions that are funds, the largest other issuers)` for a fund's pooled positions.
+    A position is a fund when the warehouse links it to another fund of the firm or its issuer's name reads like one."""
+    fund_value = 0.0
+    others = []  # type: List[Any]
+    for p in positions:
+        value = to_number(p.get("position_value")) or 0.0
+        if p.get("fund_link") or looks_like_fund(p.get("issuer_name")):
+            fund_value += value
+        elif p.get("issuer_name"):
+            others.append((value, str(p["issuer_name"])))
+    others.sort(key=lambda t: -t[0])
+    return share_pct(fund_value, gross), [name for _, name in others[:Q8_NAMES_SHOWN]]
+
+
+def _holds_only_other_funds(fund: Dict[str, Any], gross: Optional[float]) -> bool:
+    """True when the own-fund check took out all of the fund's gross assets as held through another fund of the firm."""
+    held = to_number(fund.get("raum_excluded")) or 0.0
+    return str(fund.get("role") or "").strip().lower() in ("holds", "both") and gross is not None and gross > 0 and held >= gross
+
+
+def _q8_a(fund: Dict[str, Any], positions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """`positions` are the fund's pooled positions from Query 7, or None when that query was not saved."""
     label = "Fund of funds? (8.(a))"
     code = str(fund.get("investment_strategy_code") or "").strip().upper()
     gross = to_number(fund.get("total_gross_assets"))
     # Query 1 leaves the pooled amount NULL only for a fund with no investment rows, which holds no pooled vehicles.
     pooled = to_number(fund.get("fmv_pooled_investment_vehicles")) or 0.0
-    share = pooled / gross * 100 if gross is not None and gross > 0 else None
+    share = share_pct(pooled, gross) if gross is not None and gross > 0 else None
     share_text = ("; pooled investment vehicles are %s of gross assets by Carta's asset flags" % _pct(share)
                   if share is not None else "")
+    if _holds_only_other_funds(fund, gross):
+        return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA, NOTE_Q8_FEEDER)
     if code == FUND_OF_FUNDS_CODE:
         return _row("Q8", label, "Yes", VERIFY, SOURCE_DATA,
                     "Carta's strategy code for this fund is fund of funds%s." % share_text)
     if share is None:
         return _manual("Q8", label, NOTE_Q8_NONE)
-    answer = "Yes" if share >= FUND_OF_FUNDS_SHARE else "No"
-    return _row("Q8", label, answer, VERIFY, SOURCE_DATA,
-                "Pooled investment vehicles are %s of gross assets by Carta's asset flags; the form answers yes "
-                "at %d percent or more of total assets." % (_pct(share), int(FUND_OF_FUNDS_SHARE)))
+    flagged = ("Pooled investment vehicles are %s of gross assets by Carta's asset flags; the form answers yes "
+               "at %d percent or more of total assets." % (_pct(share), int(FUND_OF_FUNDS_SHARE)))
+    if share < FUND_OF_FUNDS_SHARE:
+        return _row("Q8", label, "No", VERIFY, SOURCE_DATA, flagged)
+    if positions is None:
+        return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA, NOTE_Q8_NO_ISSUERS.format(share=_pct(share)))
+    fund_share, others = _issuer_check(positions, gross)
+    if fund_share >= FUND_OF_FUNDS_SHARE:
+        return _row("Q8", label, "Yes", VERIFY, SOURCE_DATA,
+                    flagged + " Issuers whose names read like funds are %s of gross assets." % _pct(fund_share))
+    names = "; the largest other issuers are " + ", ".join(others) if others else ""
+    return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA,
+                NOTE_Q8_NOT_FUNDS.format(share=_pct(share), fund_share=_pct(fund_share), names=names))
 
 
 def _q26(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -221,8 +274,9 @@ def _q6_q8b(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [q6, q8]
 
 
-def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The 7.B.(1) questions for one fund, in question order."""
+def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
+              positions: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """The 7.B.(1) questions for one fund, in question order. `positions` are the fund's pooled positions (Query 7)."""
     demo = demo or {}
     q14 = q14_answer(fund, demo)
     q6, q8b = _q6_q8b(fund)
@@ -230,14 +284,30 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any]) -> List[Dict[str, Any]
     rows = [_q2(fund),
             _manual("Q3", LABEL_Q3, NOTE_Q3),
             q6,
-            _q8_a(fund),
+            _q8_a(fund, positions),
             q8b,
-            _row("Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"]),
-            (_row("Q15", "% owned by funds of funds (15.(a))", _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A)
+            _row("Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"], percent=q14["value"]),
+            (_row("Q15", "% owned by funds of funds (15.(a))", _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)
              if fof is not None else _manual("Q15", "% owned by funds of funds (15.(a))", NOTE_Q15_A_NONE)),
             _manual("Q15", LABEL_Q15_B, NOTE_Q15_B),
             _manual("Q23", LABEL_Q23, NOTE_Q23)]
     return rows + _q26(fund)
+
+
+def limit_line(currency: Optional[str], total: float, mixed: bool) -> str:
+    """One total against the 203(m) limit. The limit is in USD and Carta converts nothing. A USD total is compared only
+    when it is the firm's only currency: another currency's total adds to it once converted, so a USD total under the
+    limit proves nothing for a firm with funds in other currencies. "At or above" holds either way, because the other
+    currencies only add."""
+    limit = "%s %s" % (LIMIT_203M_CURRENCY, format(LIMIT_203M, ","))
+    if currency == LIMIT_203M_CURRENCY and total >= LIMIT_203M:
+        return "%s is at or above the %s limit for the 203(m) exemption. %s" % (money(currency, total), limit, LIMIT_203M_SCOPE)
+    if currency == LIMIT_203M_CURRENCY and not mixed:
+        return "%s is below the %s limit for the 203(m) exemption. %s" % (money(currency, total), limit, LIMIT_203M_SCOPE)
+    action = ("Add the other currencies' totals, converted, to %s" % money(currency, total) if currency == LIMIT_203M_CURRENCY
+              else "Convert %s" % money(currency, total))
+    return "The 203(m) exemption limit is %s and Carta does not convert currencies. %s yourself before you compare it. %s" % (
+        limit, action, LIMIT_203M_SCOPE)
 
 
 def private_fund_assets(funds: List[Dict[str, Any]], own_funds_checked: bool = False) -> Dict[str, Any]:
@@ -264,33 +334,44 @@ def private_fund_assets(funds: List[Dict[str, Any]], own_funds_checked: bool = F
     rows = []
     for c in sorted(totals, key=currency_sort_key):
         total, count, unknown, taken_out, held = totals[c]
-        amount = format(round(total), ",")
         flags = []
         if unknown:
             flags.append("%d of %d funds at gross assets only. %s" % (unknown, count, UNCALLED_UNKNOWN_NOTE))
         if taken_out:
             flags.append(SECTION_2B_TAKEN_OUT % (taken_out, count, format_amount(c, held)))
         rows.append({"currency": c, "fund_count": count, "uncalled_unknown": unknown, "funds_taken_out": taken_out,
-                     "flag": " ".join(flags),
-                     "display": "%s %s" % (c, amount) if c else "%s (%s)" % (amount, NO_CURRENCY_LABEL.lower())})
+                     "flag": " ".join(flags), "limit_line": limit_line(c, total, len(totals) > 1),
+                     "display": money(c, total)})
     return {"title": SECTION_2B_TITLE, "note": SECTION_2B_NOTE,
             "feeders_note": SECTION_2B_FEEDERS_CHECKED if own_funds_checked else SECTION_2B_FEEDERS,
             "convert_note": SECTION_2B_CONVERT if len(rows) > 1 else "", "status": VERIFY, "status_kind": "flag",
             "source": SOURCE_DATA, "source_label": SOURCE_LABELS[SOURCE_DATA], "rows": rows}
 
 
+def _pooled_positions(data: Dict[str, Any]) -> Optional[Dict[str, List[Dict[str, Any]]]]:
+    """Query 7's pooled positions per fund, or None when the data file has none (the query was not saved)."""
+    rows = data.get("pooled_positions")
+    if not isinstance(rows, list):
+        return None
+    by_fund = {}  # type: Dict[str, List[Dict[str, Any]]]
+    for row in rows:
+        by_fund.setdefault(row.get("fund_uuid"), []).append(row)
+    return by_fund
+
+
 def attach(data: Dict[str, Any]) -> None:
     """Write `schedule_d_answers` into the data file: rows per fund, and Section 2.B for an ERA."""
     funds = data.get("funds") or []
     demos = data.get("investor_demographics") or {}
+    positions = _pooled_positions(data)
     by_fund = {}  # type: Dict[str, List[Dict[str, Any]]]
     for fund in funds:
         uuid = fund.get("fund_uuid")
         if uuid:
-            by_fund[uuid] = fund_rows(fund, demos.get(uuid) or {})
+            by_fund[uuid] = fund_rows(fund, demos.get(uuid) or {}, None if positions is None else positions.get(uuid, []))
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
-    if str(data.get("adviser_type") or "").strip().lower() == "era":
+    if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block
