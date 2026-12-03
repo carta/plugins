@@ -157,6 +157,28 @@
     .fund-kv:last-child { border-bottom: none; }
     .fund-kv .k { color: var(--text-subtle); flex-shrink: 0; max-width: 55%; }
     .fund-kv .v { font-variant-numeric: tabular-nums; text-align: right; }
+    /* An editable card value: the label and a box on one line, what it says about the value (edited, check, reset) under the box. */
+    .fund-field { align-items: flex-start; }
+    .fund-field .k { flex: 1 1 40%; min-width: 0; max-width: 55%; padding-top: 5px; }
+    .fund-field .v { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
+    .kv-input { width: 100%; max-width: 190px; min-width: 100px; font: inherit; font-size: 13px; padding: 4px 8px; text-align: right; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); border-radius: 0; font-variant-numeric: tabular-nums; }
+    .kv-input.kv-text { text-align: left; }
+    .kv-input::placeholder { color: var(--text-subtle); opacity: 1; }
+    .kv-input:hover { border-color: var(--text-default); }
+    .kv-input:focus-visible, .kv-reset:focus-visible, .kv-reset-all:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .kv-input[aria-invalid="true"] { border-color: var(--negative-strong); }
+    .kv-note { display: block; max-width: 100%; text-align: right; font-size: 12px; color: var(--text-subtle); }
+    .kv-note:empty { display: none; }
+    .kv-note > * { margin-top: 3px; }
+    .kv-note .badge { margin-left: 0; }
+    .kv-note .badge + .kv-reset { margin-left: 8px; }
+    .kv-tag { display: block; color: var(--text-subtle); }
+    .kv-check { display: block; color: var(--text-default); font-weight: 600; }
+    .kv-problem { display: block; color: var(--negative-strong); font-weight: 600; }
+    .kv-reset, .kv-reset-all { background: none; border: none; padding: 0; font: inherit; font-size: 12px; color: var(--info-strong); text-decoration: underline; cursor: pointer; }
+    .fund-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12px; }
+    .fund-edit-bar[hidden], .fund-edited[hidden], .kv-comp-note[hidden] { display: none; }
+    .fund-edited { font-size: 12px; font-weight: 600; color: var(--info-strong); margin-right: 8px; }
     .pit-note { font-size: 11px; color: var(--warn-strong); background: var(--warn-subtle); padding: 6px 10px; margin-top: 10px; border-left: 3px solid var(--warn-strong); }
 
     /* ── IARD checklist ──────────────────────────────────────────────── */
@@ -248,6 +270,9 @@ const Q11_COPY_BOX_ID = 'q11-copy-box';
 // The words for an answer box (reviewed, you entered, the progress line) come from schedule_d_answers.py through the
 // data file; an older file without them shows no status words.
 const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
+// What a box says once the user changed it; an older data file without the words says "Edited" everywhere.
+const EDITED_LABEL = 'Edited';
+const YOU_ENTERED_LABEL = ANSWER_LABELS.entered || EDITED_LABEL;
 const Q11_YOU_CHOSE = 'You chose';
 const Q11_COPY_LABEL = 'Copy Q11 answers';
 const Q11_BOX_HEADER = 'Q11 amount to enter';
@@ -290,7 +315,7 @@ function q11ColumnHeader(method, label) {
   return `<th class="num ${q11ColumnClass(method)}">${esc(label)}${tag ? `<span class="q11-tag">(${esc(tag)})</span>` : ''}</th>`;
 }
 function q11Cell(f, method) {
-  return `<td class="num ${q11ColumnClass(method)}">${fmtMoney(q11Figures(f)[method], f.reporting_currency)}</td>`;
+  return `<td class="num ${q11ColumnClass(method)}">${fmtMoney(q11Figures(f)[method], cardCurrency(f))}</td>`;
 }
 // The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
 function q11SectionBadges() {
@@ -307,7 +332,7 @@ function q11ExcelNote() {
 // figure with its currency code. A fund with no figure starts with an empty box.
 function q11DefaultText(f) {
   const amount = q11Figures(f)[q11Answer()];
-  const code = normCurrency(f.reporting_currency);
+  const code = cardCurrency(f);
   return amount == null ? '' : `${fmtMoney(amount, null)}${code ? ' ' + code : ''}`;
 }
 function q11AnswerText(f) { return String(effectiveValue(f, Q11_KEY, q11DefaultText(f))); }
@@ -407,7 +432,7 @@ function editedCount(fundId, keys) {
 }
 // What a box says beside itself once the user changed it; empty while it holds the build's value.
 function editedTag(fundId, key) {
-  return isEdited(fundId, key) ? (ANSWER_LABELS.entered || '') : '';
+  return isEdited(fundId, key) ? YOU_ENTERED_LABEL : '';
 }
 // Redraw every tab, keeping the fund cards and investor drill-downs that were open and the keyboard focus (the element
 // with `focusId`).
@@ -436,9 +461,9 @@ function numOrNull(v) {
 }
 // One fund's two Q11 candidates in its own currency. Gross + uncalled is null (a dash) when either part is unknown;
 // a real 0 is a figure.
+const Q11_CARD_KEY = { [GROSS_ONLY]: 'q11_gross_only', [GROSS_PLUS_UNCALLED]: 'q11_gross_plus_uncalled' };
 function q11Figures(f) {
-  const gross = numOrNull(f.total_gross_assets), uncalled = numOrNull(f.unfunded_commitments);
-  return { [GROSS_ONLY]: gross, [GROSS_PLUS_UNCALLED]: gross != null && uncalled != null ? gross + uncalled : null };
+  return { [GROSS_ONLY]: cardValue(f, Q11_CARD_KEY[GROSS_ONLY]), [GROSS_PLUS_UNCALLED]: cardValue(f, Q11_CARD_KEY[GROSS_PLUS_UNCALLED]) };
 }
 // The checks data_checks.py wrote into the data file (negative values, NAV about zero, asset composition against the
 // ledger, funds with no data and the like), shown as they are. An older data file has none and nothing is shown.
@@ -448,9 +473,13 @@ function checkWarnings() {
 function fundWarnings(f) {
   return checkWarnings().filter(w => w.fund_uuid && w.fund_uuid === f.fund_uuid);
 }
+// A warning is worked out from the figures as built (the wording and rules live in data_checks.py), so a fund the user
+// edited says so beside its warnings rather than showing a figure that no longer follows the card.
 function fundWarningBanner(f) {
   const ws = fundWarnings(f);
-  return ws.length ? warningBanner(ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`).join('<br>'), 12) : '';
+  if (!ws.length) return '';
+  const asBuilt = cardEditsOn(f) ? `<br><em>${esc(CHECKS_AS_BUILT_NOTE)}</em>` : '';
+  return warningBanner(ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`).join('<br>') + asBuilt, 12);
 }
 // The one block listing every warning, on the Firm Overview tab.
 function dataChecksBlock() {
@@ -460,7 +489,7 @@ function dataChecksBlock() {
   return `
     <div class="section">
       <div class="section-title">${esc(DATA.checks.title)} ${badge('flag','Verify')}</div>
-      <div class="section-sub">${esc(DATA.checks.sub)}</div>
+      <div class="section-sub">${esc(DATA.checks.sub)}${anyCardEdits() ? ' ' + esc(CHECKS_AS_BUILT_FIRM_NOTE) : ''}</div>
       ${warningBanner(`<ul style="margin:0;padding-left:18px">${items}</ul>`, 0)}
     </div>`;
 }
@@ -515,7 +544,6 @@ const ASSET_REMAINDER_NOTE = 'Categories come from the asset flags Carta holds f
 const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
 const SUGGESTION_LABEL = 'Suggestion, not confirmed';
-const DOMICILE_SUGGESTED_MARK = ` (${SUGGESTION_LABEL})`;
 const DOMICILE_USER = 'user';
 // The sources that are a record or the user's answer; any other source (the hint) is a suggestion. A test keeps this
 // list in step with schedule_d_answers.DOMICILE_CONFIRMED_SOURCES.
@@ -630,6 +658,480 @@ function badge(type, text) {
   return `<span class="badge badge-${type}">${text}</span>`;
 }
 
+// ── Fund card: every value is a box the user can change ──────────────────
+// Three parts: the pure rules (what a derived value adds up to, how typed text is read), the table of card fields, and
+// what the card and the firm figures do with the user's edits. Edits live in the one store above under the field's
+// own name (`fair_market_value`, `cash` and so on); a field the user did not touch shows Carta's value.
+const MONEY = 'money', COUNT = 'count', TEXT = 'text', DATE = 'date', CODE = 'code', YESNO = 'yesno';
+
+// Sum of the values that are known; null when none is.
+function sumKnown(values) {
+  const known = values.filter(v => v != null);
+  return known.length ? known.reduce((a, b) => a + b, 0) : null;
+}
+function grossAssets(fmv, cash, other) { return sumKnown([fmv, cash, other]); }
+// Query 1's rule (references/queries.md, `regulatory_aum`): gross assets plus unfunded commitments, unfunded counting
+// as 0 when unknown; with no gross assets there is no figure.
+function regulatoryAum(gross, unfunded) { return gross == null ? null : gross + (unfunded == null ? 0 : unfunded); }
+// Q11 gross + uncalled: a dash when either part is unknown, a real 0 is a figure.
+function q11GrossPlusUncalled(gross, unfunded) { return gross != null && unfunded != null ? gross + unfunded : null; }
+function navFromParts(lp, gp) { return sumKnown([lp, gp]); }
+function totalInvestors(lp, gp) { return sumKnown([lp, gp]); }
+// What the five named entity types leave of the LP records: the "uncategorized" row.
+function uncategorizedRemainder(lp, namedTypes) { return lp == null ? null : lp - (sumKnown(namedTypes) || 0); }
+// Query 3: non-US share of the LP investors that have a country on file.
+function pctNonUsInvestors(nonUs, us) {
+  if (nonUs == null && us == null) return null;
+  const known = (nonUs || 0) + (us || 0);
+  return known > 0 ? (nonUs || 0) / known * 100 : null;
+}
+function pctOfKnown(amount, known) { return amount != null && known != null && known > 0 ? amount / known * 100 : null; }
+
+const MONEY_HELP = 'Enter an amount such as 1,234,567 or $1.2m. Use a minus sign or brackets for a negative.';
+const COUNT_HELP = 'Enter a whole number such as 12.';
+const DATE_HELP = 'Enter a date such as 2021-06-30.';
+const CODE_HELP = 'Enter a 3-letter currency code such as USD.';
+const YESNO_HELP = 'Enter Yes or No.';
+const MONEY_SCALE = { k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 };
+const readOk = value => ({ ok: true, value });
+const readBad = message => ({ ok: false, message });
+// "1,234,567", "$1.2m", "(1,234)", "-5k", "EUR 2m". Empty means no value.
+function parseMoney(text) {
+  let s = String(text == null ? '' : text).trim();
+  if (s === '') return readOk(null);
+  let negative = false;
+  const bracketed = /^\((.*)\)$/.exec(s);
+  if (bracketed) { negative = true; s = bracketed[1]; }
+  s = s.replace(/[−–]/g, '-').replace(/[\s,$€£¥]/g, '');
+  const m = /^(-?)(?:[A-Z]{3})?(-?)(\d+(?:\.\d+)?|\.\d+)(k|K|mm|MM|m|M|bn|BN|b|B)?(?:[A-Z]{3})?$/.exec(s);
+  if (!m) return readBad(MONEY_HELP);
+  const signs = (m[1] ? 1 : 0) + (m[2] ? 1 : 0) + (negative ? 1 : 0);
+  if (signs > 1) return readBad(MONEY_HELP);
+  const scale = m[4] ? MONEY_SCALE[m[4].toLowerCase()] : 1;
+  const value = Math.round(Number(m[3]) * scale * 100) / 100;
+  return readOk(signs && value !== 0 ? -value : value);
+}
+function parseCount(text) {
+  const s = String(text == null ? '' : text).replace(/[\s,]/g, '');
+  if (s === '') return readOk(null);
+  return /^\d+$/.test(s) ? readOk(Number(s)) : readBad(COUNT_HELP);
+}
+function parseDate(text) {
+  const s = String(text == null ? '' : text).trim();
+  if (s === '') return readOk(null);
+  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s), iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const [y, mo, d] = us ? [us[3], us[1], us[2]] : iso ? [iso[1], iso[2], iso[3]] : [];
+  if (!y) return readBad(DATE_HELP);
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(mo) - 1 || date.getUTCDate() !== Number(d)) return readBad(DATE_HELP);
+  return readOk(`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+}
+function parseCode(text) {
+  const s = String(text == null ? '' : text).trim();
+  if (s === '') return readOk(null);
+  return /^[A-Za-z]{3}$/.test(s) ? readOk(s.toUpperCase()) : readBad(CODE_HELP);
+}
+function parseYesNo(text) {
+  const s = String(text == null ? '' : text).trim().toLowerCase();
+  if (s === '') return readOk(null);
+  if (['yes', 'y', 'true'].indexOf(s) !== -1) return readOk(true);
+  if (['no', 'n', 'false'].indexOf(s) !== -1) return readOk(false);
+  return readBad(YESNO_HELP);
+}
+function parseText(text) { const s = String(text == null ? '' : text).trim(); return readOk(s === '' ? null : s); }
+const CARD_PARSERS = { [MONEY]: parseMoney, [COUNT]: parseCount, [DATE]: parseDate, [CODE]: parseCode, [YESNO]: parseYesNo, [TEXT]: parseText };
+
+// One entry per card value. `read(f, d)` is Carta's value from the fund row `f` and its investor row `d`; `write` puts
+// the user's value into the copies the firm figures read. A derived value has `inputs` (the fields it adds up from) and
+// `derive(get, f)`, where `get(key)` is an input's value now; `readOnly` marks a percentage, shown and never typed.
+const fundField = (key, label, kind, extra) => Object.assign({ key, label, kind, read: f => f[key], write: (ef, ed, v) => { ef[key] = v; } }, extra);
+const demoField = (key, label, kind, extra) => Object.assign({ key, label, kind, read: (f, d) => d[key], write: (ef, ed, v) => { ed[key] = v; } }, extra);
+const NAMED_ENTITY_KEYS = ['individual_investors', 'trust_foundation_investors', 'corporate_investors', 'pension_plan_investors', 'fund_investors'];
+// LP NAV with a country on file is not on the card; it is recovered from the built share (non-US NAV over it).
+function knownCountryLpNav(f, d) {
+  const nonUs = numOrNull(d.non_us_lp_nav), pct = numOrNull(d.pct_non_us_lp_nav);
+  if (nonUs != null && pct != null && pct > 0) return nonUs / pct * 100;
+  return numOrNull(d.total_lp_nav);
+}
+// `group` is the run of rows a card section shows together, in the order of this table.
+const inGroup = (group, specs) => specs.map(s => Object.assign(s, { group }));
+const CARD_SPECS = [
+  ...inGroup('identification', [
+    fundField('fund_type_classification', 'Fund type (SEC classification)', TEXT),
+    fundField('investment_strategy_code', 'Strategy code (Carta)', TEXT),
+    fundField('legal_structure', 'Legal structure', TEXT),
+    fundField('formation_date', 'Formation date', DATE),
+    fundField('fund_family_name', 'Fund family', TEXT),
+    fundField('reporting_currency', 'Reporting currency', CODE),
+    // Yes or No (outside the US). A fund's state or country has one editable home, the Schedule D Q2 box; the card shows
+    // the place a record gave as text under this box. What the user types is their answer: its source becomes theirs.
+    fundField('organized_outside_us', DOMICILE_FIELD_LABEL, YESNO, {
+      // Typing the answer a suggestion holds confirms it; typing the answer a record holds changes nothing.
+      isCartaValue: (f, value) => value === cardBase(f, 'organized_outside_us') && DOMICILE_CONFIRMED_SOURCES.includes(f.domicile_source),
+      write: (ef, ed, v) => {
+        ef.organized_outside_us = v;
+        if (v != null) Object.assign(ef, { domicile_source: DOMICILE_USER, domicile_label: ANSWER_LABELS.domicile_user });
+      } }),
+  ]),
+
+  ...inGroup('assets', [
+    fundField('fair_market_value', 'FMV (investments)', MONEY),
+    fundField('cash', 'Cash', MONEY),
+    fundField('other_assets', 'Other assets', MONEY),
+    fundField('total_gross_assets', 'Total gross assets', MONEY, {
+      inputs: ['fair_market_value', 'cash', 'other_assets'], derive: g => grossAssets(g('fair_market_value'), g('cash'), g('other_assets')) }),
+    fundField('total_borrowings_outstanding', 'Borrowings outstanding', MONEY),
+    fundField('unfunded_commitments', 'Unfunded commitments', MONEY),
+    fundField('regulatory_aum', 'Regulatory AUM', MONEY, {
+      inputs: ['total_gross_assets', 'unfunded_commitments'], derive: g => regulatoryAum(g('total_gross_assets'), g('unfunded_commitments')) }),
+  ]),
+
+  ...inGroup('q11', [
+    // The two Q11 candidates; the label says which one is the answer now and which the alternative.
+    { key: Q11_CARD_KEY[GROSS_ONLY], label: () => q11Header(GROSS_ONLY, GROSS_ONLY !== q11Answer()), kind: MONEY,
+      read: f => numOrNull(f.total_gross_assets), write: null,
+      inputs: ['total_gross_assets'], derive: g => g('total_gross_assets') },
+    { key: Q11_CARD_KEY[GROSS_PLUS_UNCALLED], label: () => q11Header(GROSS_PLUS_UNCALLED, GROSS_PLUS_UNCALLED !== q11Answer()), kind: MONEY,
+      read: f => q11GrossPlusUncalled(numOrNull(f.total_gross_assets), numOrNull(f.unfunded_commitments)), write: null,
+      inputs: ['total_gross_assets', 'unfunded_commitments'], derive: g => q11GrossPlusUncalled(g('total_gross_assets'), g('unfunded_commitments')) },
+  ]),
+
+  ...inGroup('navs', [
+    fundField('net_asset_value', 'Net asset value (NAV)', MONEY, {
+      inputs: ['lp_nav', 'gp_nav'], derive: g => navFromParts(g('lp_nav'), g('gp_nav')) }),
+    fundField('lp_nav', 'LP NAV', MONEY),
+    fundField('gp_nav', 'GP NAV', MONEY),
+  ]),
+
+  ...inGroup('annual', [
+    fundField('annual_lp_subscriptions', 'LP subscriptions', MONEY, { section: 'annual' }),
+    fundField('annual_gp_subscriptions', 'GP subscriptions', MONEY, { section: 'annual' }),
+    fundField('annual_lp_distributions', 'LP distributions', MONEY, { section: 'annual' }),
+    fundField('annual_gp_distributions', 'GP distributions', MONEY, { section: 'annual' }),
+  ]),
+
+  ...inGroup('itd', [
+    fundField('lp_contributions_since_inception', 'LP contributions', MONEY, { section: 'inception to date' }),
+    fundField('lp_distributions_since_inception', 'LP distributions', MONEY, { section: 'inception to date' }),
+    fundField('total_committed_capital', 'Total committed', MONEY),
+  ]),
+
+  ...inGroup('investor-counts', [
+    { key: 'lp_investors', label: LP_RECORDS_LABEL, kind: COUNT, read: (f, d) => d.lp_investors || f.beneficial_owners_lp,
+      write: (ef, ed, v) => { ef.beneficial_owners_lp = v; ed.lp_investors = v; } },
+    { key: 'gp_investors', label: 'GP investors', kind: COUNT, read: (f, d) => d.gp_investors || f.beneficial_owners_gp,
+      write: (ef, ed, v) => { ef.beneficial_owners_gp = v; ed.gp_investors = v; } },
+    { key: 'total_investors', label: 'Total beneficial owners (Q13)', kind: COUNT,
+      read: (f, d) => f.total_beneficial_owners != null ? f.total_beneficial_owners : d.total_active_investors,
+      write: (ef, ed, v) => { ef.total_beneficial_owners = v; ed.total_active_investors = v; },
+      inputs: ['lp_investors', 'gp_investors'], derive: g => totalInvestors(g('lp_investors'), g('gp_investors')) },
+  ]),
+
+  ...inGroup('investor-split', [
+    demoField('us_lp_investors', 'US LP investors', COUNT),
+    demoField('non_us_lp_investors', 'Non-US LP investors', COUNT),
+    demoField('lp_investors_no_country_on_file', 'No country on file', COUNT),
+    demoField('pct_non_us_lp_investors', '% non-US investors', COUNT, {
+      readOnly: true, inputs: ['us_lp_investors', 'non_us_lp_investors'], derive: g => pctNonUsInvestors(g('non_us_lp_investors'), g('us_lp_investors')) }),
+    demoField('non_us_lp_nav', 'Non-US LP NAV', MONEY),
+    demoField('pct_non_us_lp_nav', () => IS_ERA ? 'Q16 % non-US LP NAV' : '% non-US LP NAV', COUNT, {
+      readOnly: true, inputs: ['non_us_lp_nav'], derive: (g, f, d) => pctOfKnown(g('non_us_lp_nav'), knownCountryLpNav(f, d)) }),
+  ]),
+
+  ...inGroup('entity-types', [
+    demoField('individual_investors', 'Individual / natural person', COUNT),
+    demoField('trust_foundation_investors', 'Trust / foundation / endowment', COUNT),
+    demoField('corporate_investors', 'Corporation / LLC', COUNT),
+    demoField('pension_plan_investors', 'Pension / retirement plan', COUNT),
+    demoField('fund_investors', 'Other fund (fund-of-funds, unit trusts and managed schemes)', COUNT),
+    demoField('uncategorized_investors', 'Uncategorized (no type or an unlisted type)', COUNT, {
+      inputs: ['lp_investors'].concat(NAMED_ENTITY_KEYS),
+      derive: g => uncategorizedRemainder(g('lp_investors'), NAMED_ENTITY_KEYS.map(k => g(k))) }),
+  ]),
+];
+const CARD_BY_KEY = Object.create(null);
+CARD_SPECS.forEach(s => { CARD_BY_KEY[s.key] = s; });
+// The keys a user can type into: everything except the percentages.
+const CARD_KEYS = CARD_SPECS.filter(s => !s.readOnly).map(s => s.key);
+// What the card does not show for an exempt reporting adviser, which files no Item 5.
+const ERA_HIDDEN_KEYS = ['regulatory_aum', 'organized_outside_us'];
+function cardKeyShown(key) { return !(IS_ERA && ERA_HIDDEN_KEYS.indexOf(key) !== -1); }
+function cardKeysShown() { return CARD_KEYS.filter(cardKeyShown); }
+// The rows of one group of the card this adviser sees, in the table's order; `order` names keys to put first, in that order.
+function cardRowsFor(f, group, order) {
+  const keys = CARD_SPECS.filter(s => s.group === group && cardKeyShown(s.key)).map(s => s.key);
+  if (order) keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return keys.map(k => fieldRow(f, k)).join('');
+}
+function specLabel(spec) { return typeof spec.label === 'function' ? spec.label() : spec.label; }
+
+const RECALCULATED_LABEL = 'Recalculated from your edits';
+const RESET_FIELD_LABEL = "Reset to Carta's value";
+const RESET_ALL_LABEL = 'Reset all values on this fund';
+const CHECK_LABEL = 'Inputs add up to';
+const ENTITY_OVER_NOTE = 'The entity types add up to more than the LP records.';
+const EDIT_LIMITS_NOTE = 'You can change any value on a fund card: type amounts as 1,234,567 or $1.2m (brackets or a minus sign for a negative) and counts as whole numbers. Your changes stay on this page while it is open and flow into the Firm Overview and the IARD Checklist; closing or reloading the page clears them, and the Excel file keeps Carta\'s values, so copy what you need first.';
+const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists, the asset composition and the data checks are shown as built from Carta\'s data.';
+const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; your edits on this fund card are not included.';
+const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; the values you edited on fund cards are not included.';
+const COMPOSITION_AS_BUILT_NOTE = 'The asset composition comes from the fund\'s positions, so your edits above do not change it.';
+
+// ── What a field shows now: the user's value, else what the other fields add up to, else Carta's ──
+function demoOf(f) { return (DATA.investor_demographics || {})[f.fund_uuid] || {}; }
+function normalizeCard(kind, v) {
+  if (kind === MONEY || kind === COUNT) return numOrNull(v);
+  if (kind === YESNO) return typeof v === 'boolean' ? v : null;
+  if (kind === CODE) return normCurrency(v);
+  if (kind === DATE) return v ? String(v).slice(0, 10) : null;
+  return v == null || String(v).trim() === '' ? null : String(v);
+}
+function rawFund(f) { return f.__raw || f; }
+function cardBase(f, key) {
+  f = rawFund(f);
+  const s = CARD_BY_KEY[key];
+  return normalizeCard(s.kind, s.read(f, demoOf(f)));
+}
+// True when the user changed this field or any field it adds up from.
+function cardIsChanged(f, key) {
+  f = rawFund(f);
+  if (isEdited(f.fund_uuid, key)) return true;
+  const s = CARD_BY_KEY[key];
+  return !!s.derive && s.inputs.some(k => cardIsChanged(f, k));
+}
+function cardDerived(f, key) {
+  f = rawFund(f);
+  const s = CARD_BY_KEY[key];
+  return s.derive(k => cardValue(f, k), f, demoOf(f));
+}
+function cardValue(f, key) {
+  f = rawFund(f);
+  if (isEdited(f.fund_uuid, key)) return overrideMap(f.fund_uuid, false)[key];
+  const s = CARD_BY_KEY[key];
+  if (s.derive && s.inputs.some(k => cardIsChanged(f, k))) return cardDerived(f, key);
+  return cardBase(f, key);
+}
+function cardEditsOn(f) {
+  const m = overrideMap(rawFund(f).fund_uuid, false);
+  return !!m && CARD_KEYS.some(k => Object.prototype.hasOwnProperty.call(m, k));
+}
+// The fund row and investor row with the user's values in them, for everything that adds funds up. A fund the user did
+// not touch is returned as it is.
+function effectiveCard(f) {
+  const raw = rawFund(f), d = demoOf(raw);
+  if (!cardEditsOn(raw)) return { f: raw, d };
+  const ef = Object.assign({}, raw, { __raw: raw }), ed = Object.assign({}, d);
+  CARD_SPECS.forEach(s => { if (s.write && cardIsChanged(raw, s.key)) s.write(ef, ed, cardValue(raw, s.key)); });
+  return { f: ef, d: ed };
+}
+function effectiveFund(f) { return effectiveCard(f).f; }
+function effectiveDemo(f) { return effectiveCard(f).d; }
+function effectiveFunds() { return (DATA.funds || []).map(effectiveFund); }
+function anyCardEdits() { return (DATA.funds || []).some(cardEditsOn); }
+// How much the user's edits changed `key` across all funds (counts), and per currency (amounts: a fund whose currency
+// the user changed moves from its old currency's total to the new one). Built firm totals move by these amounts.
+function firmDelta(key) {
+  return (DATA.funds || []).reduce((sum, f) => sum + ((cardValue(f, key) || 0) - (cardBase(f, key) || 0)), 0);
+}
+function currencyDelta(key) {
+  const out = new Map();
+  const add = (code, n) => out.set(code, (out.get(code) || 0) + n);
+  (DATA.funds || []).filter(cardEditsOn).forEach(f => {
+    add(normCurrency(f.reporting_currency), -(cardBase(f, key) || 0));
+    add(normCurrency(cardValue(f, 'reporting_currency')), cardValue(f, key) || 0);
+  });
+  return out;
+}
+
+// ── Typing, resetting and what the card says about each value ──────────────
+const cardProblems = Object.create(null);
+function cardFieldId(f, key) { return fundDomId('fc', f.fund_uuid, key); }
+function sameCardValue(kind, a, b) {
+  if (a == null || b == null) return a == null && b == null;
+  return kind === MONEY ? Math.abs(a - b) < 0.005 : a === b;
+}
+// The text a box shows for a value; an empty box (placeholder: a dash) means no value.
+function cardText(spec, value, currency) {
+  if (value == null) return '';
+  if (spec.kind === MONEY) return fmtMoney(value, currency);
+  if (spec.kind === COUNT) return fmtNum(value);
+  if (spec.kind === DATE) return fmtDate(value);
+  if (spec.kind === YESNO) return value ? 'Yes' : 'No';
+  return String(value);
+}
+function cardCurrency(f) { return cardValue(f, 'reporting_currency'); }
+// What a box holds: the text the user typed while it could not be read (shown beside the reason), else the value.
+function cardBoxText(f, key) {
+  const problem = cardProblems[fundKey(f.fund_uuid, key)];
+  return problem ? problem.text : cardText(CARD_BY_KEY[key], cardValue(f, key), cardCurrency(f));
+}
+// Read what the user typed. Text that cannot be read is not stored: the box keeps showing it with the reason, and the
+// value stays what it was. Text is not an edit only when it equals what the field would show with no value of the
+// user's own for this key: what its inputs add up to when one of them changed, else Carta's value. A total the user
+// types that differs from Carta's, even when it equals what its inputs add up to, is theirs and stays.
+function cardEnter(f, key, text) {
+  const s = CARD_BY_KEY[key], id = f.fund_uuid, problem = fundKey(id, key);
+  const r = CARD_PARSERS[s.kind](text);
+  if (!r.ok) { cardProblems[problem] = { message: r.message, text: String(text) }; return r; }
+  delete cardProblems[problem];
+  const inputsChanged = !!s.derive && s.inputs.some(k => cardIsChanged(f, k));
+  const shown = inputsChanged ? cardDerived(f, key) : cardBase(f, key);
+  const isCarta = s.isCartaValue ? s.isCartaValue(f, r.value) : sameCardValue(s.kind, r.value, shown);
+  if (isCarta) clearOverride(id, key); else setOverride(id, key, r.value);
+  return r;
+}
+// The line under a derived value the user typed over, when it no longer matches its inputs.
+function cardCheckLine(f, key) {
+  const s = CARD_BY_KEY[key];
+  if (!s.derive || !isEdited(f.fund_uuid, key)) return '';
+  const expected = cardDerived(f, key);
+  if (expected == null || sameCardValue(s.kind, cardValue(f, key), expected)) return '';
+  return `${CHECK_LABEL} ${cardText(s, expected, cardCurrency(f))}`;
+}
+// Where the domicile answer on the card comes from: the words the build wrote for its source (the user's own once they
+// typed one), then the state or country a record gave, as text (Schedule D Q2 holds it as the box to edit). An answer
+// with no source words is a suggestion unless it came from a record or the user.
+function domicileTag(f) {
+  const e = effectiveFund(f);
+  if (typeof e.organized_outside_us !== 'boolean') return '';
+  const label = e.domicile_label || (DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source) ? '' : SUGGESTION_LABEL);
+  const place = e.domicile_source !== DOMICILE_USER && DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source) ? String(e.domicile_value || '').trim() : '';
+  return place ? `${label}: ${place}` : label;
+}
+function cardNote(f, key) {
+  const s = CARD_BY_KEY[key], id = cardFieldId(f, key), parts = [];
+  const problem = cardProblems[fundKey(f.fund_uuid, key)];
+  if (problem) parts.push(`<span class="kv-problem" id="${id}-problem">${esc(problem.message)}</span>`);
+  if (isEdited(f.fund_uuid, key)) parts.push(badge('user', esc(s.derive ? YOU_ENTERED_LABEL : EDITED_LABEL)));
+  else if (s.derive && cardIsChanged(f, key)) parts.push(`<span class="kv-tag">${esc(RECALCULATED_LABEL)}</span>`);
+  const tag = key === 'organized_outside_us' ? domicileTag(f) : '';
+  if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
+  const check = cardCheckLine(f, key);
+  if (check) parts.push(`<span class="kv-check">${esc(check)}</span>`);
+  if (key === 'uncategorized_investors' && (cardValue(f, key) || 0) < 0) parts.push(`<span class="kv-check">${esc(ENTITY_OVER_NOTE)}</span>`);
+  if (isEdited(f.fund_uuid, key)) {
+    parts.push(`<button type="button" class="kv-reset" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(`Reset ${specLabel(s)} to Carta's value for ${fundLabel(f)}`)}" onclick="cardResetField(this)">${esc(RESET_FIELD_LABEL)}</button>`);
+  }
+  return parts.join('');
+}
+// One row of the card: the label, the box, and what is said about the value under it. A percentage is a plain readout.
+function fieldRow(f, key) {
+  const s = CARD_BY_KEY[key], id = cardFieldId(f, key), label = specLabel(s), name = fundLabel(f);
+  if (s.readOnly) return `<div class="fund-kv"><span class="k">${label}</span><span class="v" id="${id}">${esc(fmtPct(cardValue(f, key)))}</span></div>`;
+  const ariaLabel = `${label}${s.section ? ' (' + s.section + ')' : ''} for ${name}`;
+  const numeric = s.kind === MONEY || s.kind === COUNT;
+  const placeholder = s.kind === CODE ? NO_CURRENCY_LABEL : '—';
+  const problem = cardProblems[fundKey(f.fund_uuid, key)];
+  return `<div class="fund-kv fund-field"><label class="k" for="${id}">${label}</label><span class="v">` +
+    `<input type="text" class="kv-input${numeric ? '' : ' kv-text'}" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" value="${escRaw(cardBoxText(f, key))}" placeholder="${escRaw(placeholder)}" aria-label="${escRaw(ariaLabel)}" aria-describedby="${id}-note"${numeric ? ' inputmode="decimal"' : ''}${problem ? ' aria-invalid="true"' : ''} oninput="cardInput(this)" onchange="cardCommit(this)">` +
+    `<span class="kv-note" id="${id}-note">${cardNote(f, key)}</span></span></div>`;
+}
+function cardEditedText(n) { return `${n} value${n === 1 ? '' : 's'} edited`; }
+function cardEditedCount(f) { return editedCount(f.fund_uuid, cardKeysShown()); }
+function fundById(fundId) { return (DATA.funds || []).find(x => String(x.fund_uuid) === String(fundId)); }
+function fundOf(el) { return fundById(el.dataset.fund); }
+// The words that sit in the card header and around it: they follow the user's values, so they are set again after
+// every change without touching the boxes.
+function cardHeaderHtml(f) {
+  const ef = effectiveFund(f), m = v => fmtMoney(v, normCurrency(ef.reporting_currency));
+  return {
+    meta: `${esc(ef.fund_type_classification)}  ·  ${esc(ef.investment_strategy_code)}  ·  Formed ${fmtDate(ef.formation_date)}`,
+    chip: cardKeyShown('regulatory_aum') ? `Reg AUM: ${m(ef.regulatory_aum)}` : `Q11 ${Q11_LABELS[q11Answer()].toLowerCase()}: ${m(q11Figures(f)[q11Answer()])}`,
+  };
+}
+// Set the boxes, notes and header words of one fund's card from the store, leaving the box named `skipKey` alone (the
+// one being typed in).
+function cardRefresh(f, skipKey) {
+  const set = (id, fn) => { const el = document.getElementById(id); if (el) fn(el); };
+  CARD_SPECS.map(s => s.key).filter(cardKeyShown).forEach(key => {
+    const s = CARD_BY_KEY[key], id = cardFieldId(f, key);
+    if (s.readOnly) { set(id, el => { el.textContent = fmtPct(cardValue(f, key)); }); return; }
+    if (key !== skipKey) set(id, el => { el.value = cardBoxText(f, key); });
+    set(id, el => { if (el.setAttribute) el.setAttribute('aria-invalid', cardProblems[fundKey(f.fund_uuid, key)] ? 'true' : 'false'); });
+    set(id + '-note', el => { el.innerHTML = cardNote(f, key); });
+  });
+  const n = cardEditedCount(f), head = cardHeaderHtml(f);
+  set(cardFieldId(f, 'meta'), el => { el.innerHTML = head.meta; });
+  set(cardFieldId(f, 'chip'), el => { el.textContent = head.chip; });
+  set(cardFieldId(f, 'count'), el => { el.textContent = n ? cardEditedText(n) : ''; el.hidden = !n; });
+  set(cardFieldId(f, 'bar-count'), el => { el.textContent = n ? cardEditedText(n) : ''; });
+  set(cardFieldId(f, 'bar'), el => { el.hidden = !n; });
+  set(cardFieldId(f, 'warnings'), el => { el.innerHTML = fundWarningBanner(f); });
+  set(cardFieldId(f, 'comp-note'), el => { el.hidden = !cardEditsOn(f); });
+}
+// A change reaches every place that reads the fund: the card, then the firm figures, the checklist and the actions.
+function cardAfterChange(f, skipKey) {
+  cardRefresh(f, skipKey);
+  renderMetrics();
+  renderFirmTab();
+  renderIARDTab();
+  renderActionsTab();
+}
+function cardInput(input) {
+  const f = fundOf(input);
+  if (!f || !CARD_BY_KEY[input.dataset.key]) return;
+  cardEnter(f, input.dataset.key, input.value);
+  cardAfterChange(f, input.dataset.key);
+}
+// Leaving the box: show the value the way the card writes it, so "$1.2m" becomes "$1,200,000".
+function cardCommit(input) {
+  const f = fundOf(input);
+  if (f) cardRefresh(f, null);
+}
+function cardResetField(button) {
+  const f = fundOf(button);
+  if (!f) return;
+  clearOverride(f.fund_uuid, button.dataset.key);
+  delete cardProblems[fundKey(f.fund_uuid, button.dataset.key)];
+  cardAfterChange(f, null);
+  const box = document.getElementById(cardFieldId(f, button.dataset.key));
+  if (box && box.focus) box.focus();
+}
+function cardResetAll(button) {
+  const f = fundOf(button);
+  if (!f) return;
+  CARD_KEYS.forEach(k => { clearOverride(f.fund_uuid, k); delete cardProblems[fundKey(f.fund_uuid, k)]; });
+  cardAfterChange(f, null);
+  const first = document.getElementById(cardFieldId(f, cardKeysShown()[0]));
+  if (first && first.focus) first.focus();
+}
+// The copy button for a fund also hands over the card values the user changed, each marked.
+function cardEditedLines(f) {
+  return cardKeysShown().filter(k => isEdited(f.fund_uuid, k)).map(k => {
+    const s = CARD_BY_KEY[k], text = cardText(s, cardValue(f, k), cardCurrency(f));
+    return `${specLabel(s)}${s.section ? ' (' + s.section + ')' : ''}: ${text === '' ? '—' : text} (${EDITED_LABEL.toLowerCase()})`;
+  });
+}
+// Said on the firm tabs once any card value was changed.
+function editsBanner() { return anyCardEdits() ? infoBanner(esc(EDITS_IN_FIRM_NOTE), 12) : ''; }
+
+// An LP NAV row of Query 4 (built across funds, one per currency) moved by what the user changed in the non-US LP NAV
+// of that currency's funds; the US amount stays as built.
+function adjustedLpNavRow(row, deltas) {
+  const delta = deltas.get(row.currency) || 0;
+  if (!delta || row.non_us == null) return row;
+  const nonUs = row.non_us + delta;
+  const pctNonUs = row.us != null ? pctOfKnown(nonUs, nonUs + row.us) : row.pct_non_us;
+  return Object.assign({}, row, { non_us: nonUs, pct_non_us: pctNonUs, pct_us: pctNonUs != null ? 100 - pctNonUs : row.pct_us });
+}
+// The own-fund block's Item 5.F.(2) rows and fund rows, with each fund's regulatory AUM as the user has it; what is
+// left out is still the build's.
+function ownFundsWithEdits(block) {
+  if (!anyCardEdits()) return block;
+  const byUuid = new Map(effectiveFunds().map(f => [f.fund_uuid, f]));
+  const round2 = n => Math.round(n * 100) / 100;
+  const delta = currencyDelta('regulatory_aum');
+  const funds = (block.funds || []).map(r => {
+    const f = byUuid.get(r.fund_uuid);
+    if (!f || !f.__raw) return r;
+    return Object.assign({}, r, { regulatory_aum: f.regulatory_aum, raum_counted: f.regulatory_aum != null ? round2(f.regulatory_aum - (r.raum_excluded || 0)) : null });
+  });
+  const raum = (block.raum_by_currency || []).map(c => {
+    const before = round2((c.before || 0) + (delta.get(c.currency) || 0));
+    return Object.assign({}, c, { before, after: round2(before - (c.excluded || 0)) });
+  });
+  return Object.assign({}, block, { funds, raum_by_currency: raum });
+}
+
 // ── Tab switching ─────────────────────────────────────────────────────────
 const tabButtons = Object.create(null);   // pane id -> its button
 function showTab(paneId) {
@@ -666,7 +1168,7 @@ const ROLLUP_KEYS = [
 ];
 function computeFirmRollups() {
   const groups = new Map();
-  (DATA.funds || []).forEach(f => {
+  effectiveFunds().forEach(f => {
     const code = normCurrency(f.reporting_currency);
     if (!groups.has(code)) groups.set(code, emptyRollup(code));
     const r = groups.get(code);
@@ -698,7 +1200,7 @@ function computeFirmRollups() {
 // organized_outside_us flag (a data file built without the domicile answer): the figures then show a dash.
 // `unconfirmed` counts funds whose answer is Carta's suggestion, not the user's.
 function domicileSummary() {
-  const funds = DATA.funds || [];
+  const funds = effectiveFunds();
   const flagged = funds.filter(f => typeof f.organized_outside_us === 'boolean');
   const complete = funds.length > 0 && flagged.length === funds.length;
   const nonUs = flagged.filter(f => f.organized_outside_us).length;
@@ -720,18 +1222,10 @@ function domicileBasisWarning(dom) {
   return '';
 }
 
-// A fund's domicile for the per-fund card: Yes or No, then the state or country a record gave. The user's own answer
-// stands alone, a record is named by its source, and a suggestion is marked as one.
-function domicileText(f) {
-  if (typeof f.organized_outside_us !== 'boolean') return '—';
-  const answer = (f.organized_outside_us ? 'Yes' : 'No') + (f.domicile_value ? ', ' + f.domicile_value : '');
-  if (f.domicile_source === DOMICILE_USER) return answer;
-  if (DOMICILE_CONFIRMED_SOURCES.includes(f.domicile_source)) return `${answer} (${f.domicile_label})`;
-  return answer + DOMICILE_SUGGESTED_MARK;
-}
 
 // LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies.
 function getLpNavRows() {
+  const navDeltas = currencyDelta('non_us_lp_nav');
   const rows = (Array.isArray(DATA.lp_nav_by_currency) ? DATA.lp_nav_by_currency : []).map(r => {
     // Query 4 defines the US and non-US amounts and the share, all over LPs with a country on
     // file. A NULL share (no LP with a country) stays null and shows "—".
@@ -745,7 +1239,7 @@ function getLpNavRows() {
       pct_us: pctNonUs != null ? 100 - Number(pctNonUs) : null,
       pct_non_us: pctNonUs ?? null,
     };
-  });
+  }).map(row => adjustedLpNavRow(row, navDeltas));
   return rows.sort(byCurrency);
 }
 
@@ -772,14 +1266,19 @@ function renderHeader() {
 // double-counts any LP committed to multiple funds — surface a warning then.
 function getFirmLpAggregates() {
   const fa = DATA.firm_aggregates;
+  // What the user changed on the fund cards moves the built counts by the same amount.
+  const moved = k => firmDelta(k);
+  const countEdited = ['us_lp_investors', 'non_us_lp_investors'].some(k => (DATA.funds || []).some(f => isEdited(f.fund_uuid, k)));
   if (fa && typeof fa === 'object' && !Array.isArray(fa)) {
+    const totalBuilt = fa.total_lp_investors ?? (Object.keys(fa).length ? null : 0);
+    const us = (fa.us_lp_investors ?? 0) + moved('us_lp_investors'), nonUs = (fa.non_us_lp_investors ?? 0) + moved('non_us_lp_investors');
     return {
       source: 'firm_aggregates',
-      total_lp:    fa.total_lp_investors ?? (Object.keys(fa).length ? null : 0),
-      us_lp:       fa.us_lp_investors ?? 0,
-      non_us_lp:   fa.non_us_lp_investors ?? 0,
-      no_country:  fa.lp_investors_no_country_on_file ?? 0,
-      pct_non_us_count: fa.pct_non_us_lp_investors ?? null,
+      total_lp:    totalBuilt == null ? null : totalBuilt + moved('lp_investors'),
+      us_lp:       us,
+      non_us_lp:   nonUs,
+      no_country:  (fa.lp_investors_no_country_on_file ?? 0) + moved('lp_investors_no_country_on_file'),
+      pct_non_us_count: countEdited ? pctNonUsInvestors(nonUs, us) : (fa.pct_non_us_lp_investors ?? null),
     };
   }
   // Legacy fallback — sum per-fund counts (double-counts multi-fund LPs).
@@ -791,7 +1290,8 @@ function getFirmLpAggregates() {
     nonUsLPs   += d.non_us_lp_investors || 0;
     noCtry     += d.lp_investors_no_country_on_file || 0;
   });
-  const totalLPs = funds.reduce((s, f) => s + (f.beneficial_owners_lp || 0), 0);
+  usLPs += moved('us_lp_investors'); nonUsLPs += moved('non_us_lp_investors'); noCtry += moved('lp_investors_no_country_on_file');
+  const totalLPs = funds.reduce((s, f) => s + (f.beneficial_owners_lp || 0), 0) + moved('lp_investors');
   const known    = usLPs + nonUsLPs;
   return {
     source: 'per_fund_sum',
@@ -911,15 +1411,14 @@ function q14For(f) {
 }
 function renderEraFirmTab() {
   const rollups = computeFirmRollups();
-  const demos = DATA.investor_demographics || {};
-  const noNav = noNavNote(DATA.funds || []);
+  const noNav = noNavNote(effectiveFunds());
   const rows = (DATA.funds || []).map((f, i) => {
-    const d = demos[f.fund_uuid] || {};
+    const d = effectiveDemo(f), total = effectiveFund(f).total_beneficial_owners;
     return `<tr><td>${esc(f.fund_name)}</td>
             ${q11Cell(f, GROSS_METHOD)}
             ${q11Cell(f, Q11_OTHER_METHOD)}
             ${q11BoxCell(f, i)}
-            <td class="num">${fmtNum(f.total_beneficial_owners)}</td>
+            <td class="num">${fmtNum(total)}</td>
             <td class="num">${esc(q14For(f).display || '—')}</td>
             <td class="num">${fmtPct(d.pct_non_us_lp_nav)}</td></tr>`;
   }).join('');
@@ -928,6 +1427,7 @@ function renderEraFirmTab() {
   document.getElementById('tab-firm').innerHTML = `
     ${beforeYouFileBox()}
     ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
+    ${editsBanner()}
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
@@ -958,7 +1458,7 @@ function renderEraFirmTab() {
 // the firm's funds is the firm's own fund. The build takes both out of the firm figures (own_funds block); this
 // section shows what and why.
 function ownFundsSection() {
-  const block = DATA.own_funds;
+  const block = DATA.own_funds && ownFundsWithEdits(DATA.own_funds);
   if (!block) {
     return `<div class="section-sub">Own-fund check not run: feeders and LP records that are your own funds are counted as they are in Carta.</div>`;
   }
@@ -1063,7 +1563,7 @@ function renderFirmTab() {
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
   const q11Rows = funds.map((f, i) => {
     return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
-            <td class="src">${esc(currencyLabel(normCurrency(f.reporting_currency)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
+            <td class="src">${esc(currencyLabel(cardCurrency(f)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
   }).join('');
 
   // Balance sheet components: one table per currency.
@@ -1096,11 +1596,12 @@ function renderFirmTab() {
          to populate <code>firm_aggregates</code> from Query 3 for accurate LP record counts.`, 18)
     : '';
 
-  const noNav = noNavNote(funds);
+  const noNav = noNavNote(effectiveFunds());
   const noNavWarning = noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : '';
 
   document.getElementById('tab-firm').innerHTML = `
     ${beforeYouFileBox()}
+    ${editsBanner()}
     ${noNavWarning}
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
@@ -1210,7 +1711,6 @@ function renderFirmTab() {
 // ── Tab 2: Per-Fund Detail ────────────────────────────────────────────────
 function renderFundsTab() {
   const funds = DATA.funds || [];
-  const demos = DATA.investor_demographics || {};
 
   const el = document.getElementById('tab-funds');
   if (!funds.length) {
@@ -1224,18 +1724,20 @@ function renderFundsTab() {
       <span class="legend-item">${badge('manual','Manual')} Enter directly in IARD</span>
       <span class="legend-item">${badge('flag','Verify')} Confirm before filing</span>
     </div>
+    <div class="section-sub" id="edit-limits-note">${esc(EDIT_LIMITS_NOTE)}</div>
     <div class="fund-list" id="fund-list"></div>`;
 
   const list = document.getElementById('fund-list');
 
   funds.forEach(f => {
-    const d = demos[f.fund_uuid] || {};
-    const cur = f.reporting_currency;
-    const m = v => fmtMoney(v, cur);
+    // The asset composition is measured on the fund's positions in the currency it was built in.
+    const cur = f.reporting_currency, m = v => fmtMoney(v, cur);
     const isPIT = f.investor_count_is_point_in_time;
     const pitNote = isPIT
       ? `Counts are as of ${fmtDate(DATA.reporting_date)} (point-in-time from NAV calculation).`
       : `Counts are a current snapshot — NAV not calculated for ${fmtDate(DATA.reporting_date)}. Verify against subscription register.`;
+    const head = cardHeaderHtml(f), edited = cardEditedCount(f);
+    const q11Keys = [q11Answer(), q11Alternative()].map(m => Q11_CARD_KEY[m]);
 
     const card = document.createElement('div');
     card.className = 'fund-card';
@@ -1244,76 +1746,49 @@ function renderFundsTab() {
       <div class="fund-header" onclick="this.closest('.fund-card').classList.toggle('open')">
         <div>
           <div class="fund-name">${esc(f.fund_name)}${fundWarnings(f).some(w => w.code === 'negative_value') ? ` ${badge('flag','Negative value')}` : ''}</div>
-          <div class="fund-meta">${esc(f.fund_type_classification)}  ·  ${esc(f.investment_strategy_code)}  ·  Formed ${fmtDate(f.formation_date)}</div>
+          <div class="fund-meta" id="${cardFieldId(f, 'meta')}">${head.meta}</div>
         </div>
         <div style="display:flex;align-items:center">
-          <span class="fund-aum-chip">${IS_ERA ? `Q11 ${Q11_LABELS[q11Answer()].toLowerCase()}: ${m(q11Figures(f)[q11Answer()])}` : `Reg AUM: ${m(f.regulatory_aum)}`}</span>
+          <span class="fund-edited" id="${cardFieldId(f, 'count')}"${edited ? '' : ' hidden'}>${edited ? esc(cardEditedText(edited)) : ''}</span>
+          <span class="fund-aum-chip" id="${cardFieldId(f, 'chip')}">${esc(head.chip)}</span>
           <span class="fund-toggle">&#8964;</span>
         </div>
       </div>
       <div class="fund-body">
-        <div style="margin-top:12px">${fundWarningBanner(f)}</div>
+        <div class="fund-edit-bar" id="${cardFieldId(f, 'bar')}"${edited ? '' : ' hidden'}>
+          <span id="${cardFieldId(f, 'bar-count')}">${edited ? esc(cardEditedText(edited)) : ''}</span>
+          <button type="button" class="kv-reset-all" data-fund="${escRaw(f.fund_uuid)}" onclick="cardResetAll(this)">${esc(RESET_ALL_LABEL)}</button>
+        </div>
+        <div style="margin-top:12px" id="${cardFieldId(f, 'warnings')}">${fundWarningBanner(f)}</div>
         <div class="fund-grid">
 
           <div>
             <div class="fund-section-title">Identification ${badge('carta','Carta fills')} ${badge('flag','Verify')}</div>
-            ${kv('Fund type (SEC classification)', f.fund_type_classification)}
-            ${kv('Strategy code (Carta)', f.investment_strategy_code)}
-            ${kv('Legal structure', f.legal_structure)}
-            ${kv('Formation date', fmtDate(f.formation_date))}
-            ${kv('Fund family', f.fund_family_name || '—')}
-            ${kv('Reporting currency', currencyLabel(normCurrency(cur)))}
-            ${IS_ERA ? '' : kv(DOMICILE_FIELD_LABEL, domicileText(f))}
+            ${cardRowsFor(f, 'identification')}
 
             <div class="fund-section-title" style="margin-top:16px">Balance Sheet ${badge('carta','Carta fills')}</div>
-            ${kv('FMV (investments)', m(f.fair_market_value))}
-            ${kv('Cash', m(f.cash))}
-            ${kv('Other assets', m(f.other_assets))}
-            ${kv('Total gross assets', m(f.total_gross_assets))}
-            ${kv('Borrowings outstanding', m(f.total_borrowings_outstanding))}
-            ${kv('Unfunded commitments', m(f.unfunded_commitments))}
-            ${IS_ERA ? '' : kv('Regulatory AUM', m(f.regulatory_aum))}
-            ${kv(q11Header(q11Answer()), m(q11Figures(f)[q11Answer()]))}
-            ${kv(q11Header(q11Alternative(), true), m(q11Figures(f)[q11Alternative()]))}
+            ${cardRowsFor(f, 'assets')}
+            ${cardRowsFor(f, 'q11', q11Keys)}
             ${q11Unknown(f) ? `<div class="section-sub">${esc(UNCALLED_UNKNOWN_NOTE)}</div>` : ''}
-            ${IS_ERA ? '' : `<div class="section-sub">${esc(RAUM_UNCHANGED_NOTE)}</div>`}
-            ${kv('Net asset value (NAV)', m(f.net_asset_value))}
-            ${kv('LP NAV', m(f.lp_nav))}
-            ${kv('GP NAV', m(f.gp_nav))}
+            ${cardKeyShown('regulatory_aum') ? `<div class="section-sub">${esc(RAUM_UNCHANGED_NOTE)}</div>` : ''}
+            ${cardRowsFor(f, 'navs')}
           </div>
 
           <div>
             <div class="fund-section-title">Capital Activity — Annual ${badge('carta','Carta fills')}</div>
-            ${kv('LP subscriptions', m(f.annual_lp_subscriptions))}
-            ${kv('GP subscriptions', m(f.annual_gp_subscriptions))}
-            ${kv('LP distributions', m(f.annual_lp_distributions))}
-            ${kv('GP distributions', m(f.annual_gp_distributions))}
+            ${cardRowsFor(f, 'annual')}
 
             <div class="fund-section-title" style="margin-top:16px">Capital Activity — ITD ${badge('carta','Carta fills')}</div>
-            ${kv('LP contributions', m(f.lp_contributions_since_inception))}
-            ${kv('LP distributions', m(f.lp_distributions_since_inception))}
-            ${kv('Total committed', m(f.total_committed_capital))}
+            ${cardRowsFor(f, 'itd')}
 
             <div class="fund-section-title" style="margin-top:16px">Beneficial Owners ${badge('carta','Carta fills')}</div>
-            ${kv(LP_RECORDS_LABEL, fmtNum(d.lp_investors || f.beneficial_owners_lp))}
-            ${kv('GP investors', fmtNum(d.gp_investors || f.beneficial_owners_gp))}
-            ${kv('Total beneficial owners (Q13)', fmtNum(f.total_beneficial_owners != null ? f.total_beneficial_owners : d.total_active_investors))}
+            ${cardRowsFor(f, 'investor-counts')}
             <div class="section-sub">${esc(Q13_NOTE)}</div>
             ${f.q13_note ? `<div class="section-sub">⚠ ${esc(f.q13_note)}</div>` : ''}
-            ${kv('US LP investors', fmtNum(d.us_lp_investors))}
-            ${kv('Non-US LP investors', fmtNum(d.non_us_lp_investors))}
-            ${kv('No country on file', fmtNum(d.lp_investors_no_country_on_file))}
-            ${kv('% non-US investors', fmtPct(d.pct_non_us_lp_investors))}
-            ${kv('Non-US LP NAV', m(d.non_us_lp_nav))}
-            ${kv(IS_ERA ? 'Q16 % non-US LP NAV' : '% non-US LP NAV', fmtPct(d.pct_non_us_lp_nav))}
+            ${cardRowsFor(f, 'investor-split')}
 
             <div class="fund-section-title" style="margin-top:16px">Investor Entity Types ${badge('carta','Carta fills')}</div>
-            ${kv('Individual / natural person', fmtNum(d.individual_investors))}
-            ${kv('Trust / foundation / endowment', fmtNum(d.trust_foundation_investors))}
-            ${kv('Corporation / LLC', fmtNum(d.corporate_investors))}
-            ${kv('Pension / retirement plan', fmtNum(d.pension_plan_investors))}
-            ${kv('Other fund (fund-of-funds, unit trusts and managed schemes)', fmtNum(d.fund_investors))}
-            ${kv('Uncategorized (no type or an unlisted type)', fmtNum(d.uncategorized_investors))}
+            ${cardRowsFor(f, 'entity-types')}
           </div>
         </div>
 
@@ -1338,6 +1813,7 @@ function renderFundsTab() {
         </div>
         <p class="section-sub">${ASSET_REMAINDER_NOTE}</p>
         ${compositionCheck(f) ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
+        <p class="section-sub kv-comp-note" id="${cardFieldId(f, 'comp-note')}"${cardEditsOn(f) ? '' : ' hidden'}>${esc(COMPOSITION_AS_BUILT_NOTE)}</p>
         `}
 
         <div class="pit-note">${isPIT ? '✓ ' : '⚠ '}${pitNote}</div>
@@ -1354,7 +1830,10 @@ const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, 
 // A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
 // the row's id; the reviewed tick is the only state kept apart from it.
 const answersReviewed = Object.create(null);
-function answerRows(fundId) { return ((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []; }
+// A data file built before the answer boxes has rows without an id or a prefill: such a row gets no box.
+function answerRows(fundId) {
+  return (((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []).filter(r => r && r.id != null && r.prefill !== undefined);
+}
 function answerCartaValue(row) { return String(row.prefill); }
 function answerValue(fund, row) { return String(effectiveValue(fund, row.id, answerCartaValue(row))); }
 // 'manual' (nothing in the box), 'carta' (Carta's value, not yet ticked), 'reviewed' or 'entered'.
@@ -1362,7 +1841,7 @@ function answerKind(fund, row) {
   const value = answerValue(fund, row).trim();
   if (value === '') return 'manual';
   if (value !== answerCartaValue(row).trim()) return 'entered';
-  return answersReviewed[fund.fund_uuid + '|' + row.id] ? 'reviewed' : 'carta';
+  return answersReviewed[fundKey(fund.fund_uuid, row.id)] ? 'reviewed' : 'carta';
 }
 function answerStatusLabel(kind) { return ANSWER_LABELS[kind]; }
 // The Source cell: the user's own words replace where Carta's value came from.
@@ -1371,12 +1850,12 @@ function answerSourceLabel(fund, row) {
 }
 // Typing sets the box's value; typing Carta's value back clears the edit. Any edit also takes back the tick.
 function answerSet(fund, row, text) {
-  delete answersReviewed[fund.fund_uuid + '|' + row.id];
+  delete answersReviewed[fundKey(fund.fund_uuid, row.id)];
   if (text.trim() === answerCartaValue(row).trim()) clearOverride(fund.fund_uuid, row.id);
   else setOverride(fund.fund_uuid, row.id, text);
 }
 function answerReview(fund, row, ticked) {
-  const key = fund.fund_uuid + '|' + row.id;
+  const key = fundKey(fund.fund_uuid, row.id);
   if (ticked && answerKind(fund, row) === 'carta') answersReviewed[key] = true; else delete answersReviewed[key];
 }
 function answerProgress(fund) {
@@ -1390,11 +1869,16 @@ function answerCopyText(fund) {
     const value = answerValue(fund, r).trim();
     return `${r.id}: ${value === '' ? '—' : value}`;
   });
-  return [fundLabel(fund), ...lines].join('\n');
+  const edited = cardEditedLines(fund);
+  return [fundLabel(fund), ...lines,
+    ...(edited.length ? ['', 'Values changed on this fund card:', ...edited] : [])].join('\n');
 }
-// The id of an element of one fund's answers (a row's parts are "<row>", "<row>-status", "<row>-src", "<row>-check", ...;
+// The id of an element of one fund's answers or fund card (`fundDomId`; an answer row's parts are "<row>", "<row>-status", "<row>-src", "<row>-check", ...;
 // the fund's own are "progress", "copy-status" and "copy-box"). The markup and the in-place refresh both build ids here.
-function answerDomId(fundId, part) { return 'ans-' + String(fundId).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + part; }
+// Key of a per-fund, per-field value in a map kept beside the edit store.
+function fundKey(fundId, key) { return fundId + '|' + key; }
+function fundDomId(prefix, fundId, part) { return prefix + '-' + String(fundId).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + part; }
+function answerDomId(fundId, part) { return fundDomId('ans', fundId, part); }
 function answerRowDomId(fundId, i, part) { return answerDomId(fundId, part ? i + '-' + part : i); }
 // The tick shows only on a row whose box holds Carta's value.
 function answerReviewHidden(kind) { return kind === 'manual' || kind === 'entered'; }
@@ -1417,7 +1901,7 @@ function answerRowHtml(f, r, i) {
 }
 // Which fund and row a box in the page belongs to.
 function answerTarget(el) {
-  const f = (DATA.funds || []).find(x => String(x.fund_uuid) === el.dataset.fund);
+  const f = fundOf(el);
   return f ? { f, r: answerRows(f.fund_uuid)[Number(el.dataset.row)] } : null;
 }
 // Update what a change affects around the box (status, source, the tick, the progress line) without redrawing
@@ -1447,7 +1931,7 @@ function answerTick(box) {
   answerRefresh(t.f, t.r, Number(box.dataset.row));
 }
 function answerCopy(fundId) {
-  const f = (DATA.funds || []).find(x => String(x.fund_uuid) === String(fundId));
+  const f = fundById(fundId);
   if (!f) return;
   copyWithFallback(answerCopyText(f), answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'));
 }
@@ -1510,6 +1994,7 @@ function renderEraIARDTab() {
     <div class="section">
       <div class="section-title">IARD Filing Checklist — exempt reporting adviser</div>
       <div class="section-sub">${ERA_BANNER}. Complete these steps in order. Blue fields are pre-filled from Carta. Orange fields require direct entry in IARD.</div>
+      ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A report.')}
         ${step(2,  `Items 1, 2.B, 2.C, 3, 6, 7, 10 and 11 — enter these directly in IARD: identifying information, your basis for reporting as an exempt reporting adviser, state notice filings, form of organization and fiscal year end, other business activities, affiliations (7.A) and private fund reporting (7.B), control persons, and disclosure information. ${badge('manual','Manual')}`)}
@@ -1558,6 +2043,7 @@ function renderIARDTab() {
     <div class="section">
       <div class="section-title">10-Step IARD Filing Checklist</div>
       <div class="section-sub">Complete these steps in order. Blue fields are pre-filled from Carta. Orange fields require direct entry in IARD.</div>
+      ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
         ${step(2,  `Item 5.D — Client Type: select "Pooled Investment Vehicles" for 100% of clients. ${badge('carta','Carta fills')}`)}

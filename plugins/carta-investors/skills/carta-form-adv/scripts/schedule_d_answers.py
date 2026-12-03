@@ -91,7 +91,8 @@ LOOKS_RIGHT_LABEL = "Looks right"
 COPY_ANSWERS_LABEL = "Copy my answers"
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
 ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
-                 "looks_right": LOOKS_RIGHT_LABEL, "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE}
+                 "looks_right": LOOKS_RIGHT_LABEL, "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE,
+                 "domicile_user": SOURCE_LABELS[SOURCE_USER]}
 
 # What an empty Manual box says, and the one line under a box that tells the user something to check or do.
 def enter_from(document: str) -> str:
@@ -154,9 +155,8 @@ NOTE_Q15_A_NONE = "Carta has no partner NAV for this fund at the reporting date.
 NOTE_Q15_B = "Carta does not record which investors are qualified clients."
 NOTE_Q23 = "Carta's fund data has no auditor field. Enter 23.(a) to (h) from the audit engagement letter."
 NOTE_Q26_YES = ("Carta marks this fund as administered by Carta, and investments-only access sets the same mark. "
-                "Enter the legal name from your administration agreement.")
-NOTE_Q26_NO = ("Carta does not mark this fund as administered by Carta. Answer from your administration "
-               "agreement.")
+                + HINT_Q26_B)
+NOTE_Q26_NO = ("Carta does not mark this fund as administered by Carta. Answer from %s." % ADMINISTRATION_AGREEMENT)
 NOTE_Q26_REST = HINT_Q26_REST[:-1] + ": from " + ADMINISTRATION_AGREEMENT + "."
 
 # Section 2.B (ERAs that report under 203(m), Item 2.B.(2) or (3)).

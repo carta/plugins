@@ -167,13 +167,6 @@ def q11_column_header(method, alternative=False, unconfirmed=False):
     return _q11_suffixed(Q11_COLUMN_LABELS[method], alternative, unconfirmed)
 
 
-def q11_column_header(method, alternative=False, unconfirmed=False):
-    """A column header of the Q11 per-fund table, whose title already says Q11 gross asset value."""
-    if alternative:
-        return f"{Q11_COLUMN_LABELS[method]} (alternative)"
-    return Q11_COLUMN_LABELS[method] + (f" ({METHOD_NOT_CONFIRMED})" if unconfirmed else "")
-
-
 def q11_note(fund):
     """The caveat for a fund whose gross + uncalled figure is unknown but whose gross assets are known."""
     figures = q11_figures(fund)
