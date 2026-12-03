@@ -227,10 +227,11 @@ Once each:
    that records sources: `kind` `email` or `drive` (none for Slack), `label` where it came from
    (*"Ana Silva's email"*, *"Google Drive"*) and `file_count`, the messages and files read.
    A document source is `{file: <key>, page, quote}`, with `alternatives` `[{file, page, quote,
-   value}]` when documents disagree; any other source is `{kind, label, note}`. Leave out empty
-   keys. Ask a gap with no Drafts column in the chat, with no source. Rows pasted in the chat take
-   `added_by_you` sources, each row's `source` with that row's line as its `note`. A big set is
-   never a reason to skip a source: 100 rows is two calls. Kinds:
+   value}]` when documents disagree; any other source is `{kind, label, note}`, or
+   `{kind, basis, note}` for a value Carta filled. Leave out empty keys. Ask a gap with no Drafts
+   column in the chat, with no source. Rows pasted in the chat take `added_by_you` sources, each
+   row's `source` with that row's line as its `note`. A big set is never a reason to skip a
+   source: 100 rows is two calls. Kinds:
    - `document`: `quote` is the file's exact words that give the value, copied as they are on
      the page, never a summary: the page finds and marks them in the file. Every document and
      alternative has one (a call without is refused): in a letter, the sentence with the value;
@@ -239,9 +240,10 @@ Once each:
      `issueDateRelationship`, never `stakeholder_id`;
    - `default_used`: the set is built from documents, none gives the value, and Carta filled it.
      For this kind, and for a `company_setup` value Carta filled, send `basis` in place of
-     `label` when one fits: `today`, `409a` or `valuation` (with `basis_date`), `most_used`,
-     `plan`, `company_default`, `note_block` or `warrant_block` (with `basis_name`). It sets the
-     label the page shows. Any other value keeps a `label`;
+     `label` when one fits: `today`, `409a` (with `basis_date`), `valuation` (with `basis_date`
+     and `basis_name`, its type), `most_used`, `plan`, `company_default`, `note_block` (with
+     `basis_name`) or `warrant_block` (with `basis_name`). It sets the label the page shows. Any
+     other value keeps a `label`;
    - `added_by_you`: the user said it in this chat, with a `note` holding their words that
      gave the value, up to 200 characters and no other chat text;
    - `needs_input`: still missing, with a `note` saying why.
