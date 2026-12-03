@@ -158,6 +158,10 @@ NOTE_Q8_NOT_FUNDS = ("Carta's asset flags put {share} of gross assets in pooled 
 NOTE_Q14 = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's commitments plus "
             "those of LP records that are your own funds, as a share of committed capital; other related persons are "
             "not identified, and 0% can mean the GP commitment is not recorded.")
+# An exempt reporting adviser's build runs no own-fund LP check (it has no Query 8), so no LP record is identified as one of its funds.
+NOTE_Q14_ERA = ("Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP's commitments only, "
+                "as a share of committed capital; LP records that are your own funds are not identified, and other related "
+                "persons are not identified either. 0% can mean the GP commitment is not recorded.")
 NOTE_Q14_NONE = "Carta has no committed capital for this fund's partners."
 NOTE_Q14_NO_INVESTOR = ("Every investor record in this fund is one of your own funds (%d left out, %s of commitments), so "
                         "no share is given. Enter Q14 from the fund documents.")
@@ -392,14 +396,15 @@ def _q26(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
             _manual("Q26", "Q26.(b)-(f)", "26.(b) to (f)", NOTE_Q26_NO, placeholder)]
 
 
-def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any]) -> Dict[str, Any]:
+def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any], era: bool = False) -> Dict[str, Any]:
     """Q14 as both files show it: `display`, the `note` to print beside it, `hint` (what the guide prints under the box:
     the note of a figure, or what is specific to a fund with no figure), `extra_note` (what is specific to the fund,
     empty for a plain figure), `status`, `source` and `value`. `prior_filing.q14_figure` holds the arithmetic."""
     q = q14_figure(fund, demo)
     code = norm_currency(fund.get("reporting_currency"))
+    base_note = NOTE_Q14_ERA if era else NOTE_Q14
     answer = {"value": q["value"], "display": DASH, "status": VERIFY, "source": SOURCE_DATA, "extra_note": "",
-              "note": NOTE_Q14}  # type: Dict[str, Any]
+              "note": base_note}  # type: Dict[str, Any]
     if q["state"] == Q14_NO_INVESTOR:
         answer.update(status=MANUAL, source=SOURCE_NONE, value=None,
                       extra_note=NOTE_Q14_NO_INVESTOR % (q["own_fund_records"], format_amount(code, q["own_fund_committed"])))
@@ -416,7 +421,7 @@ def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any]) -> Dict[str, Any]:
                 format_amount(code, q["gp_committed"] or 0.0), format_amount(code, q["total_committed"] or 0.0))
             if q["own_fund_source"] == SOURCE_HINT:
                 answer["source"] = SOURCE_HINT
-    answer["note"] = " ".join(t for t in (NOTE_Q14, answer["extra_note"]) if t) if answer["status"] == VERIFY \
+    answer["note"] = " ".join(t for t in (base_note, answer["extra_note"]) if t) if answer["status"] == VERIFY \
         else answer["extra_note"]
     # A fund with no figure keeps only the sentence that says what to do: "no committed capital" is the empty box.
     answer["hint"] = answer["note"] if answer["status"] == VERIFY or q["state"] == Q14_NO_INVESTOR else ""
@@ -444,10 +449,10 @@ def _q6_q8b(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
-              positions: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+              positions: Optional[List[Dict[str, Any]]] = None, era: bool = False) -> List[Dict[str, Any]]:
     """The 7.B.(1) questions for one fund, in question order. `positions` are the fund's pooled positions (Query 7)."""
     demo = demo or {}
-    q14 = q14_answer(fund, demo)
+    q14 = q14_answer(fund, demo, era)
     q6, q8b = _q6_q8b(fund)
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
     label_q15_a = "% owned by funds of funds (15.(a))"
@@ -549,9 +554,10 @@ def attach(data: Dict[str, Any]) -> None:
     for fund in funds:
         uuid = fund.get("fund_uuid")
         if uuid:
-            by_fund[uuid] = fund_rows(fund, demos.get(uuid) or {}, None if positions is None else positions.get(uuid, []))
+            by_fund[uuid] = fund_rows(fund, demos.get(uuid) or {}, None if positions is None else positions.get(uuid, []),
+                                    is_era(data))
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
-    q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}) for f in funds if f.get("fund_uuid")}
+    q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "guide_sub": GUIDE_SUB, "answer_labels": ANSWER_LABELS,
              "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):

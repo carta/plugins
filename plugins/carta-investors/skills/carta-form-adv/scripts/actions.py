@@ -65,7 +65,7 @@ ENTER_TEXT = "{label}. {placeholder}."
 ENTER_SUGGESTION_TEXT = "{label}. {placeholder} ({suggestion})."
 ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
 VERIFY_TEXT = "Check {label}: {shows} {display}."
-VERIFY_SUGGESTION_TEXT = "Check {label}: the suggestion is {display}, not confirmed."
+VERIFY_SUGGESTION_TEXT = "Check {label}: {display} ({suggestion})."
 # Who the value in a Verify row came from, said as the subject of "... shows <value>".
 SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "last year's Form ADV shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
                    answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",

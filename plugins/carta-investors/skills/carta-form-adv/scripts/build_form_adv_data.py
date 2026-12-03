@@ -49,10 +49,10 @@ for the funds they settle.
 the warehouse link without a question, what rests on a name or amount match alone, what the build takes out per currency, and
 `ask: yes|no`. The build always removes them (see `own_funds.py`): the value of a fund's positions in other funds of
 the firm from its regulatory AUM (its cash and unfunded commitments stay), and an LP record that is one of the firm's
-own funds from the counts, owners and look-through (its commitment still counts toward Q14).
+own funds from the investor counts and owners (its commitment still counts toward Q14, and its NAV stays in Q16 as `own_funds.Q16_RULE` says).
 `--feeders` and `--own-fund-lps` are the user's answers: `suggested`, `data-only` (keep what the warehouse link shows,
 drop the findings that rest on a name or amount match), `none`, or for `--feeders` the fund numbers `funds` printed, which add those funds
-as funds that hold other funds of the firm. An answer drops or confirms only the findings that rest on a name or amount match,
+as funds that hold other funds of the firm. An answer drops only the findings that rest on a name or amount match (it never confirms one),
 except `none`, which takes nothing out. Without an answer those findings are applied and marked unconfirmed.
 For an ERA, `own-funds` and `build` read Query 7 alone: only what the warehouse link shows is taken out of a fund's
 assets (and so out of Section 2.B), no LP record is removed, and nothing is asked.
@@ -447,13 +447,23 @@ def _files_for(args: argparse.Namespace, n: int) -> List[str]:
     return list(explicit) if explicit else _page_files(args.dir, n)
 
 
+# Fund ids in the saved rows. Both generators lowercase every key of the data file, so an id kept in upper case
+# would stop matching the id-keyed maps (investor_demographics, q14_by_fund); the build writes them in lower case.
+FUND_ID_KEYS = ("fund_uuid", "invested_fund_uuid")
+
+
+def _lowercase_fund_ids(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [{k: (v.strip().lower() if k in FUND_ID_KEYS and isinstance(v, str) else v) for k, v in row.items()}
+            if isinstance(row, dict) else row for row in rows]
+
+
 def _load_all(args: argparse.Namespace, wanted) -> Dict[int, List[Dict[str, Any]]]:
     loaded = {}  # type: Dict[int, List[Dict[str, Any]]]
     problems = []  # type: List[str]
     incomplete = []  # type: List[str]
     for n in wanted:
         try:
-            loaded[n] = load_query(n, _files_for(args, n))
+            loaded[n] = _lowercase_fund_ids(load_query(n, _files_for(args, n)))
         except Incomplete as exc:
             incomplete.append(str(exc))
         except Unusable as exc:

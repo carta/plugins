@@ -31,9 +31,9 @@ What is taken out, at the grain the evidence has:
   and the counts. A fund whose holdings are (almost) all such positions is labelled the same way;
 * a fund the user names as holding other funds, with no link or name found, loses its investments (not its
   cash or unfunded commitments);
-* an LP record that is one of the firm's own funds leaves the investor counts, owners and look-through,
-  record by record, with its NAV. The rest of the fund's investors stay. The name is compared exactly first; a
-  name that matches no fund is compared again with a trailing dash-class or unit label ("- Class A", "Units")
+* an LP record that is one of the firm's own funds leaves the investor counts and owners, record by record. Its
+  NAV stays in Q16 as `Q16_RULE` says. The rest of the fund's investors stay. The name is compared exactly first;
+  a name that matches no fund is compared again with a trailing class, series or unit label (see `_CLASS_SUFFIX`)
   dropped. When the warehouse links the position but no LP record carries the fund's name, the one record whose
   NAV equals the position (within 1%) is taken as a hint;
 * a name that could be either of two funds is never silently dropped: it is listed in `findings`, and so is a
@@ -47,7 +47,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, TYPE_FIELDS
 from prior_filing import format_amount, to_number
-from sec_adviser_lookup import distinctive_name, normalize_fund
+from sec_adviser_lookup import LEGAL_FORMS, NON_US_LEGAL_FORMS, distinctive_name, normalize_fund
 
 # The share of a position the NAV of the matching LP record may differ by.
 AMOUNT_TOLERANCE = 0.01
@@ -64,13 +64,28 @@ ROLE_HELD = "Is held by another fund of yours"
 ROLE_LABELS = {"stand-alone": "Stand-alone", "holds": ROLE_HOLDS, "held": ROLE_HELD,
                "both": "%s; %s" % (ROLE_HOLDS, ROLE_HELD[0].lower() + ROLE_HELD[1:]), "parallel": "Parallel",
                "unknown": "Unknown"}
-# `suggested`: take the findings as they are (confirms the ones that rest on a name or amount match);
+# `suggested`: take the findings as they are (a match by name or amount stays a suggestion, not confirmed);
 # `data-only`: keep what the warehouse link shows and drop the findings that rest on a name or amount match; `none`: take nothing out.
 OVERRIDE_WORDS = ("suggested", "data-only", "none")
 
 _FEEDER_WORD = re.compile(r"\b(feeder|blocker)\b", re.I)
 _MASTER_WORD = re.compile(r"\bmaster\b", re.I)
 _PARALLEL_WORD = re.compile(r"\bparallel\b", re.I)
+
+# The one rule for an own-fund LP record's NAV in Q16 (the non-US share of LP NAV), read by the guide, the Excel file and
+# the chat summary: every text that says where an own-fund NAV counts in Q16 prints `Q16_RULE` (the data file's
+# `own_funds.q16_rule`). The record leaves the investor counts and Q13; its commitment stays in Q14. The holding fund
+# is the place its NAV is domiciled (its `organized_outside_us`, as settled before the build, `domicile_source` included):
+# a fund organized outside the US puts the NAV in the non-US share, one in the US puts it in the US share, and a fund with
+# no domicile answer (or a record that fits two funds) leaves the NAV out of both. The denominator is the NAV with a
+# country on file plus the NAV placed this way.
+# Printed under the rule when some record's NAV is placed by a domicile that is only a guess.
+Q16_SUGGESTED_NOTE = ("{n} of these count in Q16 under a domicile that is only a suggestion; confirm the holding fund's "
+                      "domicile, then rebuild.")
+Q16_RULE = ("An own-fund LP record leaves the investor counts and Q13, but its NAV stays in Q16 as the place the "
+            "holding fund is domiciled: non-US when that fund is organized outside the US, US when it is organized in the "
+            "US. A suggested domicile places it as a suggestion. When the holding fund has no domicile answer, or the "
+            "record fits two funds, its NAV is left out of Q16. Its commitment still counts toward Q14.")
 
 _NAV_BY_RESIDENCY = {"us": "us_lp_nav", "non_us": "non_us_lp_nav", "no_country": "no_country_lp_nav"}
 
@@ -88,14 +103,20 @@ def _code(value: Any) -> Optional[str]:
     return text or None
 
 
-# A class or unit label a fund's LP record or position adds to the fund's name: "<Fund>, L.P. - Class B-3", "<Fund> Units".
+# The one list of the class, series and unit labels a fund's LP record or position adds to the fund's name:
+# "<Fund> - Class A", "<Fund>, Class A", "<Fund> Class A", "<Fund> (Class A)" and the same with Series, each with an
+# optional Interests, Shares or Units after it, and "<Fund> Units", "<Fund> Interests", "<Fund> Shares". The text before the label is compared as the fund's name, so two different funds
+# never read as one: a name that fits two funds stays a finding.
+_HOLDING_WORD = r"(?:units?|interests?|shares?)"
+_CLASS_LABEL = r"(?:class|series)\s+[\w.]+(?:-[\w.]+)*"
 _CLASS_SUFFIX = re.compile(
-    r"\s*[-\u2013\u2014]\s*(?:(?:class|series)\s+[\w.]+(?:-[\w.]+)*(?:\s+units?)?|units?)$", re.I)
-_UNIT_SUFFIX = re.compile(r"\s+(?:class\s+[\w.-]+\s+)?units?$", re.I)
+    r"(?:\s*[-\u2013\u2014,]\s*|\s+)(?:%s(?:\s+%s)?|%s)$|\s*\(\s*%s(?:\s+%s)?\s*\)$"
+    % (_CLASS_LABEL, _HOLDING_WORD, _HOLDING_WORD, _CLASS_LABEL, _HOLDING_WORD), re.I)
+_UNIT_SUFFIX = re.compile(r"\s+(?:class\s+[\w.-]+\s+)?%s$" % _HOLDING_WORD, re.I)
 
 
 def strip_class_suffix(name: Any) -> str:
-    """The name without a trailing dash-class or unit label, so "<Fund> - Class A" compares as "<Fund>"."""
+    """The name without a trailing class, series or unit label (see `_CLASS_SUFFIX`), so "<Fund> - Class A" compares as "<Fund>"."""
     text = str(name or "").strip()
     for pattern in (_CLASS_SUFFIX, _UNIT_SUFFIX):
         text = pattern.sub("", text).strip()
@@ -108,19 +129,33 @@ class _OwnFunds:
     def __init__(self, funds: List[Dict[str, Any]]):
         self._names = [(f.get("fund_uuid"), normalize_fund(str(f.get("fund_name") or ""))) for f in funds]
 
+    @staticmethod
+    def _has_non_us_form(key: str) -> bool:
+        return any(t in NON_US_LEGAL_FORMS for t in key.split())
+
+    def _lookalikes(self, text: str, key: str, exact: List[str]) -> List[str]:
+        """Funds that differ from the name only by a legal form that exists outside the US (SCSp, SCS, SARL, SICAV),
+        when the text being matched carries no legal form at all: "X Fund" fits "X Fund LP" and "X Fund SCSp" alike,
+        while "X Fund LP" names the LP fund. They are never matched (the loose key keeps those forms apart); they are
+        added to the candidates so the name is reported as one that fits two funds."""
+        if any(t in LEGAL_FORMS for t in normalize_fund(text, strict=True).split()):
+            return []
+        return [u for u, k in self._names if u not in exact and self._has_non_us_form(k)
+                and " ".join(t for t in k.split() if t not in NON_US_LEGAL_FORMS) == key]
+
     def candidates(self, name: Any) -> List[str]:
         """The fund_uuids whose normalised name equals the name. The name as spelled is tried first; only when it
         matches no fund is it tried again with a trailing class or unit label dropped, so a fund that is itself named
         "<Fund> - Series 7" is found by its exact name. A name too short or made only of generic words ("Fund I")
         matches nothing. Loose variants (Blocker, Feeder, Parallel) match only when they normalise to the same
-        name, never by substring."""
+        name, never by substring. A fund that differs only by a non-US legal form is a second candidate."""
         for text in (str(name or ""), strip_class_suffix(name)):
             key = normalize_fund(text)
             if not distinctive_name(key):
                 continue
             found = [u for u, k in self._names if k == key]
             if found:
-                return found
+                return found + self._lookalikes(text, key, found)
         return []
 
 
@@ -215,6 +250,12 @@ def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
         target = found[0] if len(found) == 1 else None
         corroborated = (target is not None and links.get(target, {}).get(row.get("fund_uuid"), {})
                         .get("source") == SOURCE_DATA)
+        if target is not None and not corroborated:
+            here, there = (_code(by_uuid[u].get("reporting_currency")) for u in (row.get("fund_uuid"), target))
+            if here != there:
+                a = {"kind": "lp_record_currency", "fund_uuid": row.get("fund_uuid"), "name": row.get("partner_name"),
+                     "candidates": [target], "currencies": (here, there)}
+                findings.append(dict(a, text=_currency_text(by_uuid, a)))
         own_lps.append({**row, "matched_fund_uuid": target,
                         "matched_fund_name": by_uuid[target].get("fund_name") if target else None,
                         "match": "name", "source": SOURCE_DATA if corroborated else SOURCE_HINT})
@@ -259,6 +300,8 @@ def _removable(fund: Dict[str, Any], linked: float) -> float:
 FINDING_ACTIONS = {
     "position": "A position this fund holds fits two of your funds: settle which fund it is from the fund documents.",
     "lp_record": "An LP record in this fund fits two of your funds: settle which fund it is from the fund documents.",
+    "lp_record_currency": ("An LP record in this fund is named like one of your funds that reports in another currency, and no "
+                           "Carta link shows it: check from the fund documents that it is that fund."),
     "linked_position": ("Carta links this fund's position to another of your funds, but no investor record there was "
                         "identified: find the record in the fund documents."),
 }
@@ -272,6 +315,14 @@ def _ambiguous_text(by_uuid: Dict[str, Dict[str, Any]], finding: Dict[str, Any])
                 "nothing was removed for it." % (where, finding["name"], names))
     return ("In %s the LP record %r fits both %s. Could not tell which of these two funds it is; it was left out as "
             "one of your own funds either way." % (where, finding["name"], names))
+
+
+def _currency_text(by_uuid: Dict[str, Dict[str, Any]], finding: Dict[str, Any]) -> str:
+    here, there = finding["currencies"]
+    return ("In %s (%s) the LP record %r is named like %s (%s) and no Carta link shows it is that fund, so it rests on "
+            "the name alone. It was left out as one of your own funds; check it against the fund documents."
+            % (_fund_name(by_uuid, finding["fund_uuid"]), here or "no currency", finding["name"],
+               _fund_name(by_uuid, finding["candidates"][0]), there or "no currency"))
 
 
 def _identify_record(by_uuid, src, dst, value, records):
@@ -315,7 +366,7 @@ def needs_confirmation(found: Dict[str, Any]) -> bool:
 
 def _resolve_funds(funds, found, feeders, positions, lps):
     """Per fund_uuid: `{basis, excluded, source, held, linked_share}` that is actually applied.
-    An answer drops or confirms only the findings that rest on a name or amount match, except `none`, which takes nothing out. What the
+    An answer drops only the findings that rest on a name or amount match (the fund numbers a user gives are their own answer and confirm those funds), except `none`, which takes nothing out. What the
     warehouse link shows is applied at its own grain, and a fund number only adds a fund that holds other funds:
     what it holds in the firm's funds when a position is found, else its investments."""
     by_uuid = {f["fund_uuid"]: f for f in funds}
@@ -422,7 +473,7 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
         if fund_answer not in (None, "suggested") and not ap and uuid in found["funds"]:
             role, source = "stand-alone", SOURCE_USER
         excluded = round(ap["excluded"], 2) if ap else 0.0
-        confirmed = source in (None, SOURCE_DATA) or source == SOURCE_USER or (source == SOURCE_HINT and answered)
+        confirmed = source in (None, SOURCE_DATA, SOURCE_USER)
         interesting = bool(ap or uuid in masters or role != "stand-alone" or words or source == SOURCE_USER)
         if not interesting:
             continue
@@ -454,15 +505,20 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
         elif source == SOURCE_USER:
             row["reason"] = "You said this fund does not hold other funds of yours, so nothing is removed."
         rows.append(row)
-    duplicates = _apply_lp_records(data, found, lps, lp_answer, answered)
+    duplicates = _apply_lp_records(data, found, lps, lp_answer)
     return _block(data, rows, duplicates, found, answered, fund_answer, lp_answer, before)
 
 
 def tag_lp_records(lps: List[Dict[str, Any]], block: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Query 8's records, each with `own_fund` true when `apply` took it out of the counts (`block` is its return
     value). The workbook's Investor List shows all of them, so the filer can see and flip that mark."""
-    removed = {(r.get("fund_uuid"), str(r.get("partner_id"))) for r in block.get("lp_records") or []}
-    return [{**row, "own_fund": (row.get("fund_uuid"), str(row.get("partner_id"))) in removed} for row in lps]
+    removed = {(r.get("fund_uuid"), str(r.get("partner_id"))): r for r in block.get("lp_records") or []}
+    out = []
+    for row in lps:
+        own = removed.get((row.get("fund_uuid"), str(row.get("partner_id")))) or {}
+        out.append({**row, "own_fund": bool(own), "q16_residency": own.get("q16_residency"),
+                    "q16_source": own.get("q16_source"), "q16_suggested": own.get("q16_suggested")})
+    return out
 
 
 def apply_era(data: Dict[str, Any], positions: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -472,9 +528,17 @@ def apply_era(data: Dict[str, Any], positions: List[Dict[str, Any]]) -> Dict[str
     return apply(data, positions, [], feeders="data-only", own_fund_lps="none", include_hints=False)
 
 
-def _apply_lp_records(data, found, lps, lp_answer, answered=False):
+def q16_residency(fund: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Where an own-fund LP record's NAV counts in Q16 (`Q16_RULE`): `non_us` or `us` by the holding fund's own domicile,
+    `None` when that fund is not known or not set."""
+    outside = (fund or {}).get("organized_outside_us")
+    return "non_us" if outside is True else ("us" if outside is False else None)
+
+
+def _apply_lp_records(data, found, lps, lp_answer):
     """Take the firm's own funds out of Query 2, 3, 4, 6 and the per-fund owner counts; return what left.
-    Each fund's Q14 inputs are kept: what its own-fund records committed and the commitments before they left."""
+    Each fund's Q14 inputs are kept: what its own-fund records committed and the commitments before they left.
+    The NAV of each record stays in Q16 under the holding fund's domicile (`Q16_RULE`)."""
     if lp_answer == "none" or not found["lp_records"]:
         return []
     records = found["lp_records"]
@@ -490,6 +554,14 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
         if row.get("fund_uuid") in excluded_funds and row.get("residency") in ("us", "non_us"):
             known[row["fund_uuid"]] = known.get(row["fund_uuid"], 0.0) + _num(row.get("lp_nav"))
     removed = {}  # type: Dict[str, int]
+    placed_by_partner = {}  # type: Dict[Any, Optional[str]]
+    for r in records:
+        holder = funds_by_uuid.get(r.get("matched_fund_uuid"))
+        r["q16_residency"] = q16_residency(holder)
+        r["q16_source"] = (holder or {}).get("domicile_source") if r["q16_residency"] else None
+        r["q16_suggested"] = r["q16_source"] == SOURCE_HINT
+        key = str(r.get("partner_id"))
+        placed_by_partner[key] = r["q16_residency"] if placed_by_partner.get(key, r["q16_residency"]) == r["q16_residency"] else None
     for r in records:
         fund, demo = funds_by_uuid[r["fund_uuid"]], data["investor_demographics"].get(r["fund_uuid"])
         for key in ("beneficial_owners_lp", "total_beneficial_owners"):
@@ -497,6 +569,8 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
         removed[r["fund_uuid"]] = removed.get(r["fund_uuid"], 0) + 1
         if r.get("residency") in ("us", "non_us"):
             known[r["fund_uuid"]] -= _num(r.get("lp_nav"))
+        if r["q16_residency"]:
+            known[r["fund_uuid"]] = known.get(r["fund_uuid"], 0.0) + _num(r.get("lp_nav"))
         if demo is None:
             continue
         # Q14 counts these records as the adviser's related persons, over the commitments before they left.
@@ -504,7 +578,7 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
         committed = _num(r.get("lp_committed"))
         demo["own_fund_committed"] = round(_num(demo.get("own_fund_committed")) + committed, 2)
         demo["own_fund_records"] = int(_num(demo.get("own_fund_records"))) + 1
-        confirmed = r["source"] == SOURCE_DATA or answered
+        confirmed = r["source"] == SOURCE_DATA
         demo["own_fund_source"] = (SOURCE_DATA if confirmed and demo.get("own_fund_source") in (None, SOURCE_DATA)
                                    else SOURCE_HINT)
         for key in ("lp_investors", "total_active_investors"):
@@ -512,8 +586,12 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
         _subtract(demo, RESIDENCY_COUNT_FIELDS.get(r.get("residency"), ""), 1)
         _subtract(demo, TYPE_FIELDS.get(r.get("entity_bucket"), ""), 1)
         nav = _num(r.get("lp_nav"))
-        _subtract(demo, "total_lp_nav", nav, 2)
         _subtract(demo, _NAV_BY_RESIDENCY.get(r.get("residency"), ""), nav, 2)
+        if r["q16_residency"]:
+            # The NAV moves to the holding fund's place and stays in the fund's total LP NAV.
+            _subtract(demo, _NAV_BY_RESIDENCY[r["q16_residency"]], -nav, 2)
+        else:
+            _subtract(demo, "total_lp_nav", nav, 2)
         for key in ("total_lp_committed", "total_committed_all_partners"):
             _subtract(demo, key, committed, 2)
     for uuid in excluded_funds:
@@ -533,7 +611,7 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
     if "lp_detail" in data:
         data["lp_detail"] = kept
     _firm_counts(data, dropped)
-    _currency_nav(data, dropped)
+    _currency_nav(data, dropped, placed_by_partner)
     return records
 
 
@@ -560,7 +638,7 @@ def _firm_counts(data, dropped):
     agg["pct_non_us_lp_investors"] = _percent(_num(agg.get("non_us_lp_investors")), counted)
 
 
-def _currency_nav(data, dropped):
+def _currency_nav(data, dropped, placed_by_partner):
     by_currency = {_code(r.get("reporting_currency")): r for r in data.get("lp_nav_by_currency") or []}
     touched = set()  # type: Set[Optional[str]]
     for row in dropped:
@@ -569,8 +647,12 @@ def _currency_nav(data, dropped):
         if target is None:
             continue
         nav = _num(row.get("lp_nav"))
-        _subtract(target, "total_lp_nav", nav, 2)
+        placed = placed_by_partner.get(str(row.get("partner_id")))
         _subtract(target, _NAV_BY_RESIDENCY.get(row.get("residency"), ""), nav, 2)
+        if placed:
+            _subtract(target, _NAV_BY_RESIDENCY[placed], -nav, 2)
+        else:
+            _subtract(target, "total_lp_nav", nav, 2)
         touched.add(code)
     for code in touched:
         target = by_currency[code]
@@ -600,12 +682,15 @@ def _block(data, rows, records, found, answered, fund_answer, lp_answer, before)
                 (f.get("fund_name") for f in data["funds"] if f["fund_uuid"] == r["fund_uuid"]), None),
             "partner_id": r.get("partner_id"), "partner_name": r.get("partner_name"), "match": r.get("match", "name"),
             "matched_fund_name": r.get("matched_fund_name"), "currency": currency_of.get(r["fund_uuid"]),
-            "lp_nav": r.get("lp_nav"), "source": source, "confirmed": source == SOURCE_DATA or answered,
-            "basis_label": _basis_label(source, source == SOURCE_DATA or answered, r.get("match", "name"))})
+            "lp_nav": r.get("lp_nav"), "source": source, "confirmed": source == SOURCE_DATA,
+            "q16_residency": r.get("q16_residency"), "q16_source": r.get("q16_source"),
+            "q16_suggested": bool(r.get("q16_suggested")),
+            "basis_label": _basis_label(source, source == SOURCE_DATA, r.get("match", "name"))})
         entry = per_currency.setdefault(currency_of.get(r["fund_uuid"]), {"currency": currency_of.get(r["fund_uuid"]),
                                                                           "records": 0, "nav": 0.0})
         entry["records"] += 1
         entry["nav"] = round(entry["nav"] + _num(r.get("lp_nav")), 2)
+    suggested = sum(1 for r in lp_rows if r["q16_suggested"])
     detected = any(r["raum_excluded"] for r in rows) or bool(records)
     unconfirmed_funds = [r["fund_name"] for r in rows if r["raum_excluded"] and not r["role_confirmed"]]
     return {
@@ -621,6 +706,9 @@ def _block(data, rows, records, found, answered, fund_answer, lp_answer, before)
         "unavailable": ["a feeder or master field (Carta holds none)",
                         "the fund-of-funds parent link (DBT_SNAPSHOTS, outside this role)"],
         "answered": answered,
+        "q16_rule": Q16_RULE,
+        "q16_suggested_records": suggested,
+        "q16_suggested_note": Q16_SUGGESTED_NOTE.format(n=suggested) if suggested else "",
         "feeders_answer": fund_answer if isinstance(fund_answer, str) or fund_answer is None else "numbers",
         "own_fund_lps_answer": lp_answer,
         "needs_confirmation": needs_confirmation(found),
@@ -662,8 +750,9 @@ def _effect_lines(funds: List[Dict[str, Any]], found: Dict[str, Any],
                          "cash and unfunded commitments stay in)" % format_amount(c, raum[c]))
         if records.get(c):
             n, nav = records[c]
-            parts.append("%d LP record%s (%s of NAV) leave%s the investor counts, owners and look-through"
-                         % (n, "" if n == 1 else "s", format_amount(c, nav), "s" if n == 1 else ""))
+            parts.append("%d LP record%s (%s of NAV) leave%s the investor counts and owners; %s NAV stays in Q16 (the rule is printed below)"
+                         % (n, "" if n == 1 else "s", format_amount(c, nav), "s" if n == 1 else "",
+                               "its" if n == 1 else "their"))
         out.append("%s: %s" % (c or "No currency set", "; ".join(parts)))
     return out
 
@@ -714,6 +803,9 @@ def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: L
     if not era:
         out.append(NAME_ONLY_EFFECT_HEADING)
         out += _name_only_effect(funds, positions, found) or ["nothing"]
+    # After the last line that points to it.
+    if found["lp_records"]:
+        out.append(Q16_RULE)
     out.append("ask: %s" % ("yes" if not era and needs_confirmation(found) else "no"))
     return out
 
@@ -736,6 +828,9 @@ def intake_lines(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], l
             if name_only:
                 out.append(NAME_ONLY_EFFECT_HEADING)
                 out += name_only
+        # After the last line that points to it.
+        if found["lp_records"]:
+            out.append(Q16_RULE)
     if found["findings"]:
         out.append("Could not settle (check these against the fund documents):")
         out += [f["text"] for f in found["findings"]]

@@ -185,11 +185,11 @@ def name_variants(name: str) -> List[str]:
 _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9",
           "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15"}
 # Legal forms that end a fund's name. Domicile matching (`normalize_fund(strict=True)`) keeps and compares them.
-_LEGAL_FORMS = frozenset({"lp", "llc", "ltd", "llp", "inc", "scsp", "scs", "sarl", "sicav"})
+LEGAL_FORMS = frozenset({"lp", "llc", "ltd", "llp", "inc", "scsp", "scs", "sarl", "sicav"})
 # The forms a US fund carries: a name with none still matches a name with one of these, never one with another form.
 _US_LEGAL_FORMS = frozenset({"lp", "llc", "llp", "inc"})
 # Forms that exist only outside the US; every one must be a marker in `OFFSHORE_NAME_MARKERS`.
-NON_US_LEGAL_FORMS = _LEGAL_FORMS - _US_LEGAL_FORMS
+NON_US_LEGAL_FORMS = LEGAL_FORMS - _US_LEGAL_FORMS
 # What the loose name drops. A non-US form (SCSp, SCS, SARL, SICAV) is not dropped: it keeps a parallel fund of another
 # form from reading as the same fund, which prior-filing, own-fund and Form PF matching rely on.
 _FUND_LEGAL = frozenset({"lp", "llc", "ltd", "llp", "inc", "l", "p", "the", "a"})
@@ -220,7 +220,7 @@ def normalize_fund(name: str, strict: bool = False) -> str:
 
 def _split_legal(strict_name: str) -> Tuple[str, frozenset]:
     tokens = strict_name.split()
-    return " ".join(t for t in tokens if t not in _LEGAL_FORMS), frozenset(t for t in tokens if t in _LEGAL_FORMS)
+    return " ".join(t for t in tokens if t not in LEGAL_FORMS), frozenset(t for t in tokens if t in LEGAL_FORMS)
 
 
 def same_fund_strict(a: str, b: str) -> bool:

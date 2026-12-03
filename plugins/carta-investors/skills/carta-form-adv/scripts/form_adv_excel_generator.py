@@ -31,7 +31,7 @@ from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
-                                FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, Q13_NOTE, SUGGESTION_LABEL,
+                                FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, Q13_NOTE, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
 from prior_filing import (
@@ -115,7 +115,7 @@ OWN_FUNDS_EXPLAINED = (
     "Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of "
     "the firm's regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund "
     "still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor "
-    "counts, owners (Q13) and the Q16 look-through; its commitment counts toward Q14. Never added across currencies.")
+    "counts and owners (Q13); its commitment counts toward Q14. Never added across currencies.")
 OWN_FUNDS_MUTUAL_PAIRS = ("These funds hold each other, so neither is taken out; check them against the fund "
                           "documents: {names}.")
 FUNDS_OUTSIDE_US_LABEL = "Funds organized outside the US"
@@ -148,6 +148,7 @@ NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
 ERA_BANNER = ("Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) "
               "per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)")
 GP_SHARE_NOTE = NOTE_Q14  # the Q14 row of schedule_d_answers.py; the HTML template carries a copy
+GP_SHARE_NOTE_ERA = NOTE_Q14_ERA  # the same row for an exempt reporting adviser
 
 
 # Schedule D §7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
@@ -979,7 +980,7 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
     if unknown:
         ws.cell(row=row, column=1, value="⚠ " + UNCALLED_UNKNOWN_NOTE + f" ({unknown} of {len(funds)} funds)").font = ITALIC
         row += 1
-    ws.cell(row=row, column=1, value="⚠ " + GP_SHARE_NOTE).font = ITALIC
+    ws.cell(row=row, column=1, value="⚠ " + GP_SHARE_NOTE_ERA).font = ITALIC
     row += 1
     for f in funds:
         extra = q14_for(data, f).get("extra_note")
@@ -1151,15 +1152,32 @@ def count_formula(ranges, key, *extra):
     return f"=COUNTIFS({_list_criteria(ranges, key, False, extra)})"
 
 
+def _own_fund_q16_term(ranges, residency_criterion_, fund_key=None, currency=None):
+    """The NAV of own-fund records placed in this residency group by the Q16 column (own_funds.Q16_RULE), as `+SUMIFS(...)`."""
+    parts = [f'{ranges.col("own")},{quote(OWN_FUND_YES)}', f'{ranges.col("q16")},{residency_criterion_}']
+    if fund_key is not None:
+        parts.insert(0, f'{ranges.col("fund")},"="&{fund_key}')
+    if currency is not None:
+        parts.insert(0, f'{ranges.col("currency")},"="&{currency}')
+    return f'+SUMIFS({ranges.col("nav")},{",".join(parts)})'
+
+
 def nav_formula(ranges, key, *extra, own_funds=False):
-    """The LP NAV of the same records; `own_funds` adds the own-fund records back (a fund's LP NAV counts every LP)."""
-    return f'=SUMIFS({ranges.col("nav")},{_list_criteria(ranges, key, own_funds, extra)})'
+    """The LP NAV of the same records; `own_funds` adds the own-fund records back (a fund's LP NAV counts every LP). A
+    residency group also adds the own-fund records the Q16 column places in it."""
+    out = f'=SUMIFS({ranges.col("nav")},{_list_criteria(ranges, key, own_funds, extra)})'
+    for column, criterion in extra:
+        if column == "residency" and not own_funds:
+            out += _own_fund_q16_term(ranges, criterion, fund_key=key)
+    return out
 
 
 def currency_nav_formula(ranges, currency, residency):
     """The LP NAV of the records in `currency` (a quoted code: the firm's funds in that currency), not own funds."""
+    label = quote(RESIDENCY_LABELS[residency])
     return (f'=SUMIFS({ranges.col("nav")},{ranges.col("currency")},"="&{currency},'
-            f'{ranges.col("own")},{quote("<>" + OWN_FUND_YES)},{ranges.col("residency")},{quote(RESIDENCY_LABELS[residency])})')
+            f'{ranges.col("own")},{quote("<>" + OWN_FUND_YES)},{ranges.col("residency")},{label})'
+            + _own_fund_q16_term(ranges, label, currency=currency))
 
 
 def q11_formula(method, gross, unfunded):
@@ -1442,7 +1460,9 @@ def investor_records(data, funds):
     for row in rows:
         r = row["r"]
         row.update(investor=r.get("partner_name"), country=r.get("partner_country"), partner=r.get("partner_id"),
-                   nav=to_number(r.get("lp_nav")), residency=residency_key(r.get("partner_country")))
+                   nav=to_number(r.get("lp_nav")), residency=residency_key(r.get("partner_country")),
+                   q16=r.get("q16_residency") if row["own"] else None,
+                   q16_suggested=r.get("q16_suggested") if row["own"] else None)
     rows.sort(key=lambda row: (
         currency_sort_key(row["currency"]), row["fund"].casefold(), RESIDENCY_ORDER.get(row["residency"], len(RESIDENCY_ORDER)),
         -(row["nav"] or 0), (row["investor"] or "").casefold()))
@@ -1483,6 +1503,8 @@ def build_investor_list(wb, rows, ranges):
         carta(ws, r, column["own"], OWN_FUND_YES if row["own"] else OWN_FUND_NO)
         carta(ws, r, column["partner"], fmt_val(row["partner"])).alignment = LEFT
         calc(ws, r, column["counts_once"], counts_once_formula(r, ranges), COUNT_FORMAT)
+        carta(ws, r, column["q16"], RESIDENCY_LABELS.get(row["q16"]) or "—")
+        carta(ws, r, column["q16_basis"], SUGGESTION_LABEL if row["q16"] and row.get("q16_suggested") else "")
     # A user adds an investor by copying a row down: the type and own-fund cells are typed, the two black formula columns fill in.
     own_column = list_column("own")
     validation = DataValidation(type="list", formula1=f'"{OWN_FUND_YES},{OWN_FUND_NO}"', allow_blank=False)
@@ -1558,7 +1580,11 @@ def build_own_funds(wb, block):
     records = block.get("lp_records") or []
     if records:
         row += 1
-        sect(ws, row, "LP records that are your own funds (left out of counts and look-through)", 7); row += 1
+        sect(ws, row, "LP records that are your own funds (left out of the investor counts)", 7); row += 1
+        if block.get("q16_rule"):
+            ws.cell(row=row, column=1, value=block["q16_rule"]).font = ITALIC; row += 1
+        if block.get("q16_suggested_note"):
+            ws.cell(row=row, column=1, value=f"⚠ {block['q16_suggested_note']} The Investor List marks each ({SUGGESTION_LABEL}).").font = ITALIC; row += 1
         for c in block.get("lp_excluded_by_currency") or []:
             cur = norm_currency(c.get("currency"))
             ws.cell(row=row, column=1, value=f"Left out ({currency_label(cur)})").font = BOLD

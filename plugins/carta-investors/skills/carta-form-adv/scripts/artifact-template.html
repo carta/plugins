@@ -260,10 +260,12 @@ const DATA = {{DATA}};
 
 // An exempt reporting adviser (ERA) does not complete Item 5, so an ERA guide carries no regulatory AUM,
 // 5.D, 5.F, 5.F.(3) or asset composition. `adviser_type` is "era" for one; absent or anything else is a
-// registered adviser. The Excel generator's ERA_BANNER and GP_SHARE_NOTE use the same wording.
+// registered adviser. The Excel generator's ERA_BANNER, GP_SHARE_NOTE (registered) and GP_SHARE_NOTE_ERA use the same wording.
 const IS_ERA = String(DATA.adviser_type || '').trim().toLowerCase() === 'era';
 const ERA_BANNER = 'Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)';
-const GP_SHARE_NOTE = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
+const GP_SHARE_NOTE_REGISTERED = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
+const GP_SHARE_NOTE_ERA = 'Q14 asks for the share owned by the adviser and its related persons. Carta shows the GP\'s commitments only, as a share of committed capital; LP records that are your own funds are not identified, and other related persons are not identified either. 0% can mean the GP commitment is not recorded.';
+const GP_SHARE_NOTE = IS_ERA ? GP_SHARE_NOTE_ERA : GP_SHARE_NOTE_REGISTERED;
 
 // Schedule D 7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
 // default, the SEC's reading of private fund value for RAUM) or gross assets only. The method values and wording
@@ -575,7 +577,7 @@ const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
 const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Positions held through another of your funds, counted there';
 const OWN_FUNDS_NOTHING_REMOVED = 'Own-fund check: nothing was removed from the firm figures.';
 // The Excel generator carries the same sentence (OWN_FUNDS_EXPLAINED).
-const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts, owners (Q13) and the Q16 look-through; its commitment counts toward Q14. Never added across currencies.';
+const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts and owners (Q13); its commitment counts toward Q14. Never added across currencies.';
 // {names} is the funds that hold each other; both files say it whatever else the check removed.
 const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out; check them against the fund documents: {names}.';
 const OWN_FUNDS_CHECKED_NOTE = 'The own-fund check ran (Queries 7 and 8): assets held through your other funds are counted once. See the section "Your own funds, counted once".';
@@ -1780,7 +1782,9 @@ function ownFundsSection() {
       <div class="tbl-wrap"><table>
         <thead><tr><th>Fund</th><th>Role</th><th class="num">Its assets (regulatory AUM)</th><th class="num">Left out</th><th class="num">Counted</th><th>Why</th></tr></thead>
         <tbody>${fundRows}</tbody></table></div>
-      ${(block.lp_records || []).length ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the counts and the look-through: ${lpTotals}.</div>` : ''}
+      ${(block.lp_records || []).length ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the investor counts: ${lpTotals}.</div>
+        ${block.q16_rule ? `<div class="section-sub">${esc(block.q16_rule)}</div>` : ''}
+        ${block.q16_suggested_note ? warningBanner(esc(block.q16_suggested_note), 12) : ''}` : ''}
     </div>`;
 }
 

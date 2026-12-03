@@ -48,6 +48,7 @@ LIST_COLUMNS = [
     ("country", "Country on file", 22), ("residency", "Residency", 20), ("type", "Investor type", 20),
     ("commitment", "LP commitment", 20), ("nav", "LP NAV", 20), ("own", "Own fund? (Yes/No)", 18),
     ("partner", "Carta investor ID", 18), ("counts_once", "Counts once for the firm", 18),
+    ("q16", "Own fund: counts in Q16 as", 22), ("q16_basis", "Own fund: Q16 place is", 22),
 ]
 US_NAMES_COLUMN = len(LIST_COLUMNS) + 2
 
@@ -124,6 +125,10 @@ class Tally:
             nav = r["nav"] or 0
             self.fund_all_nav[r["fund"]] += nav
             if r["own"]:
+                # An own fund's NAV counts in Q16 under the holding fund's domicile (own_funds.Q16_RULE).
+                if r.get("q16"):
+                    self.fund_nav[r["fund"]][r["q16"]] += nav
+                    self.currency_nav[r["currency"]][r["q16"]] += nav
                 continue
             self.fund_count[r["fund"]][r["residency"]] += 1
             self.fund_nav[r["fund"]][r["residency"]] += nav

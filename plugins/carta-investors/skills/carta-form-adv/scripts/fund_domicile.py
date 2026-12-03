@@ -330,39 +330,40 @@ def _lookalike(record: Optional[Dict[str, Any]], other_name: Any) -> Optional[Di
                 **{"from": "%s for \"%s\", %s" % (record["from"], str(other_name or "").strip(), LOOKALIKE_NOTE)})
 
 
-def adv_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
-    """Per Carta fund, in order: what the Form ADV read says, matched by private fund ID (805-...) and else by a name
-    that is the same after `sec.normalize_fund(strict=True)` (the same legal form and series letter, never a part of a
-    name, so "Alder Fund I" is not "Alder Fund I Feeder" or "Alder Fund I Ltd"; an unclear match is left unmatched:
-    `match_prior_funds`). A fund absent from the filing, or a filing that is not an `ok` read, gives None."""
+def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
+    """One pass over the Form ADV read: per Carta fund, in order, `(own, lookalikes)`. `own` is what the filing says
+    about the fund, matched by private fund ID (805-...) and else by a name that is the same after
+    `sec.normalize_fund(strict=True)` (the same legal form and series letter, never a part of a name, so "Alder Fund I"
+    is not "Alder Fund I Feeder" or "Alder Fund I Ltd"; an unclear match is left unmatched: `match_prior_funds`).
+    `lookalikes` is a look-alike record (`_lookalike`) for the filing's fund whose name matches only once the legal form
+    and series letter are ignored, for a fund `own` did not match. Both are None for a fund absent from the filing, and
+    for a filing that is not an `ok` read."""
     if not isinstance(read, dict) or read.get("status") != "ok":
-        return [None] * len(funds)
+        return [None] * len(funds), [None] * len(funds)
     prior = read.get("funds") or []
     origin = adv_filing_origin(read)
-    out = []  # type: List[Optional[Dict[str, Any]]]
-    for index, _ in match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True):
-        q2 = (prior[index].get("q2") or {}) if index is not None else {}
-        out.append(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin))
-    return out
-
-
-def adv_lookalikes(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
-    """Per Carta fund, in order: a look-alike record for the Form ADV fund whose name matches only once the legal form
-    and series letter are ignored (`_lookalike`), else None. A fund `adv_evidence` matched has none."""
-    if not isinstance(read, dict) or read.get("status") != "ok":
-        return [None] * len(funds)
-    prior = read.get("funds") or []
-    origin = adv_filing_origin(read)
-    strict = match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True)
-    out = []  # type: List[Optional[Dict[str, Any]]]
-    for (index, _), (loose, _) in zip(strict, match_prior_funds(funds, prior, same_name=lambda a, b: a == b)):
-        if index is not None or loose is None:
-            out.append(None)
+    own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[Optional[Dict[str, Any]]]
+    loose_matches = match_prior_funds(funds, prior, same_name=lambda a, b: a == b)
+    for (index, _), (loose, _) in zip(match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True),
+                                      loose_matches):
+        if index is not None:
+            q2 = prior[index].get("q2") or {}
+            own.append(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin))
+            looks.append(None)
+            continue
+        own.append(None)
+        if loose is None:
+            looks.append(None)
             continue
         q2 = prior[loose].get("q2") or {}
-        out.append(_lookalike(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin),
-                              prior[loose].get("name")))
-    return out
+        looks.append(_lookalike(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin),
+                                prior[loose].get("name")))
+    return own, looks
+
+
+def adv_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """Per Carta fund, in order: what the Form ADV read says about it (`_adv_pass`)."""
+    return _adv_pass(funds, read)[0]
 
 
 def _formd_entities(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Tuple[str, List[Dict[str, Any]]]]:
@@ -395,30 +396,30 @@ def _same_entity_name(entity: Dict[str, Any], strict_name: str) -> bool:
     return sec.same_fund_strict(sec.normalize_fund(str(entity.get("name") or ""), strict=True), strict_name)
 
 
-def formd_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
-    """Per Carta fund, in order: what the fund's own Form D says. Only an entity whose name is the fund's name with the
-    same words, series letter and legal form counts (`sec.same_fund_strict`; never a part of a name), and only when
-    that name is `sec.distinctive_name`. The newest filing of each entity is used, and a name that belongs to entities
-    with different answers gives None."""
-    out = []  # type: List[Optional[Dict[str, Any]]]
+def _formd_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
+    """One pass over the Form D read: per Carta fund, in order, `(own, lookalikes)`. `own` is what the fund's own Form D
+    says: only an entity whose name is the fund's name with the same words, series letter and legal form counts
+    (`sec.same_fund_strict`; never a part of a name), and only when that name is `sec.distinctive_name`. The newest
+    filing of each entity is used, and a name that belongs to entities with different answers gives None. `lookalikes`
+    holds a look-alike record (`_lookalike`) for each EDGAR entity whose name matches only once the legal form and
+    series letter are ignored; a fund with an entity of its own name has none."""
+    own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[List[Dict[str, Any]]]
     for strict_name, entities in _formd_entities(funds, read):
-        found = [(r, e) for e in entities if _same_entity_name(e, strict_name) for r in [_formd_record(e)] if r is not None]
+        same = [e for e in entities if _same_entity_name(e, strict_name)]
+        found = [(r, e) for e in same for r in [_formd_record(e)] if r is not None]
         answers = {(r["value"], r["in_us"]) for r, _ in found}
-        out.append(found[0][0] if len(answers) == 1 else None)
-    return out
+        own.append(found[0][0] if len(answers) == 1 else None)
+        if same:
+            looks.append([])
+        else:
+            made = [_lookalike(_formd_record(e), e.get("name")) for e in entities]
+            looks.append([r for r in made if r is not None])
+    return own, looks
 
 
-def formd_lookalikes(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
-    """Per Carta fund, in order: a look-alike record (`_lookalike`) for each EDGAR entity whose name matches only once
-    the legal form and series letter are ignored. A fund with an entity of its own name has none."""
-    out = []  # type: List[List[Dict[str, Any]]]
-    for strict_name, entities in _formd_entities(funds, read):
-        if any(_same_entity_name(e, strict_name) for e in entities):
-            out.append([])
-            continue
-        looks = [_lookalike(_formd_record(e), e.get("name")) for e in entities]
-        out.append([r for r in looks if r is not None])
-    return out
+def formd_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """Per Carta fund, in order: what the fund's own Form D says (`_formd_pass`)."""
+    return _formd_pass(funds, read)[0]
 
 
 def warehouse_evidence(funds: List[Dict[str, Any]], rows: Optional[List[Dict[str, Any]]]) -> List[List[Dict[str, Any]]]:
@@ -455,10 +456,8 @@ def collect(funds: List[Dict[str, Any]], reasons: List[List[str]], prior_read: O
     structure); each names a place, so the hint is a record only when it flags the fund. A look-alike record (a filing
     entity that differs only in legal form or series letter) is kept only when no record for the fund's own name
     exists: beside a real record it is another entity's answer and would only add noise."""
-    adv = adv_evidence(funds, prior_read)
-    formd = formd_evidence(funds, form_d_read)
-    adv_looks = adv_lookalikes(funds, prior_read)
-    formd_looks = formd_lookalikes(funds, form_d_read)
+    adv, adv_looks = _adv_pass(funds, prior_read)
+    formd, formd_looks = _formd_pass(funds, form_d_read)
     warehouse = warehouse_evidence(funds, warehouse_rows)
     out = []  # type: List[List[Dict[str, Any]]]
     for i in range(len(funds)):
