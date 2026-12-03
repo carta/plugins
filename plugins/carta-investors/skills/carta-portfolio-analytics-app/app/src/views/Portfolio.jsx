@@ -117,7 +117,7 @@ function Quadrant({ data, dashboard }) {
   const { points, missX, missY } = useMemo(() => {
     const out = []; let mx = 0, my = 0;
     for (const c of companies) {
-      const x = qoqChange(c, activeXKey);                  // QoQ growth of X metric (calendar ~3mo)
+      const x = qoqChange(c, activeXKey);                  // QoQ growth of X metric (calendar, CHANGE_LOOKBACK.qoq)
       const yLatest = activeYMode === "growth" ? null : latest(c, activeYKey);
       const yv = activeYMode === "growth" ? qoqChange(c, activeYKey) : (yLatest || {}).v;
       const sz = sizeIsNone ? undefined : (latest(c, activeSizeKey) || {}).v;

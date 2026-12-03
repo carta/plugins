@@ -17,7 +17,7 @@ import Chart, { fmtVal, fmtFull, shortDate, TrendSparkline, TREND_SPARK_W, InkKp
 import {
   companyOf, metricOf, metricOptions, latest, pointsFor, metricsFor,
   metricKeyByLabel, runwayLatest, forecastMetricsFor,
-  metricCadence, cadenceLabel, seriesPoints, latestPoint, quarterChange,
+  metricCadence, cadenceLabel, seriesPoints, latestPoint, periodChange, CHANGE_BASIS,
   isQualitative, isCharted, numericMetrics, MONTHS_TO_SUFFIX, ltmValue,
 } from "../model/kpi.js";
 import { signalsForCompany } from "../model/signals.js";
@@ -593,18 +593,33 @@ function kpiRowLabel(company, m, k) {
   return { key: k, label: <>{m.label}{badge}</>, hint: `Reported ${cadenceLabel(metricCadence(company, k)).toLowerCase()}` };
 }
 
-/** Latest filed figure, change vs the prior filing, rank on the latest value. */
+const KPI_CHANGES = ["mom", "qoq", "yoy"].map((id) => ({
+  id, label: CHANGE_BASIS[id].label,
+  tip: `Change from ${CHANGE_BASIS[id].from}. N/A when there is no figure that far back.`,
+}));
+
+/** The MoM / QoQ / YoY cells of one KPI row: the latest figure against the
+ *  one a month, quarter and year earlier, or N/A where there is no such figure.
+ *  A flag or a date has no meaningful percentage change. */
+function kpiChanges(company, m, k) {
+  return KPI_CHANGES.map((c) => {
+    const g = isQualitative(m) ? null : periodChange(company, k, c.id);
+    return { ...c, value: g == null
+      ? <span style={{ color: MICRO }}>N/A</span>
+      : <span style={{ color: g >= 0 ? POS : NEG }}>{fmtPct(g)}</span> };
+  });
+}
+
+/** Latest filed figure, its MoM / QoQ / YoY change, rank on the latest value. */
 function latestKpiRow(data, company, k) {
   const m = metricOf(data, k);
-  const row = kpiRowLabel(company, m, k);
+  const row = { ...kpiRowLabel(company, m, k), changes: kpiChanges(company, m, k) };
   const l = latestPoint(company, k, m, false);
   if (!l) return { ...row, value: "—" };
-  const g = (quarterChange(company, k, m, 1, false) || {}).g ?? null;
   const r = rankOf(data, company, k);
   const vsMedian = r?.median ? ` · ${fmtPct((r.value - r.median) / Math.abs(r.median))} vs median` : "";
   return { ...row,
     value: fmtVal(l.v, m.unit, undefined, l.cur),
-    delta: g == null ? null : { dir: g >= 0 ? "up" : "down", pct: Math.abs(g * 100) },
     rank: rankCell(r, r && `Portfolio median ${fmtVal(r.median, m.unit)}${vsMedian}`),
     asOf: asOfLabel(company, k, l.d) };
 }
@@ -612,7 +627,7 @@ function latestKpiRow(data, company, k) {
 /** Latest figure, change since the first filing after the fund invested, rank on that change. */
 function sinceKpiRow(data, company, k) {
   const m = metricOf(data, k);
-  const row = kpiRowLabel(company, m, k);
+  const row = { ...kpiRowLabel(company, m, k), changes: kpiChanges(company, m, k) };
   const s = sinceInvestment(data, company, k);
   if (!s) return { ...row, value: "—", sub: <span style={{ color: MICRO }}>not enough history since {company.returns.firstDate}</span> };
   const r = rankSinceInvestment(data, company, k);
@@ -660,7 +675,7 @@ function KpiSnapshot({ data, company, dashboard, basis, setBasis }) {
         {overridden ? " •" : ""}</>}
       right={<span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
         <span data-tip={canSince
-          ? "What change and rank measure: the latest filing against the one before it, or against the first figure reported after the fund invested."
+          ? "Latest ranks the portfolio on the latest figure. Since invested adds the change from the first figure reported after the fund invested, and ranks on that change."
           : "Since-invested needs an investment date, which comes from Fund Admin holdings."}>
           <Segmented small options={BASIS_OPTIONS} value={since ? "since" : "latest"} onChange={setBasis} disabled={!canSince} />
         </span>

@@ -226,19 +226,29 @@ export const CHANGE_LOOKBACK = {
   yoy: { months: 12, tol: 2 },
 };
 
+/** How each % change basis is named on screen, and the prior figure it is
+ *  measured against, worded to finish "Change from …". */
+export const CHANGE_BASIS = {
+  mom: { label: "MoM", from: "the month before" },
+  qoq: { label: "QoQ", from: "about three months earlier" },
+  yoy: { label: "YoY", from: "about a year earlier" },
+};
+
 /** A stored % change basis, or "qoq" when it is missing or unknown. */
 export const changeBasisOf = (b) => (Object.hasOwn(CHANGE_LOOKBACK, b) ? b : "qoq");
 
-/** QoQ = ~3 months back (±1). Number or null. */
-export function qoqChange(company, key) {
-  const r = changeOverMonths(company, key, CHANGE_LOOKBACK.qoq.months, CHANGE_LOOKBACK.qoq.tol);
+/** Latest vs the point one CHANGE_LOOKBACK `basis` earlier ("mom" | "qoq" |
+ *  "yoy"). Fraction or null. */
+export function periodChange(company, key, basis) {
+  const { months, tol } = CHANGE_LOOKBACK[basis];
+  const r = changeOverMonths(company, key, months, tol);
   return r ? r.g : null;
 }
-/** YoY = ~12 months back (±2). Number or null. */
-export function yoyChange(company, key) {
-  const r = changeOverMonths(company, key, CHANGE_LOOKBACK.yoy.months, CHANGE_LOOKBACK.yoy.tol);
-  return r ? r.g : null;
-}
+
+/** periodChange on CHANGE_LOOKBACK.qoq. Number or null. */
+export const qoqChange = (company, key) => periodChange(company, key, "qoq");
+/** periodChange on CHANGE_LOOKBACK.yoy. Number or null. */
+export const yoyChange = (company, key) => periodChange(company, key, "yoy");
 
 /** Reporting cadence of one company+metric, from the median month-gap between
  *  reported periods: "monthly" | "quarterly" | "semiannual" | "annual" |
@@ -492,15 +502,10 @@ export function ltmValue(company, key, metric, asOf = null) {
 /** Change over `steps` quarters on the quarterly grid (1 = QoQ, 4 = YoY).
  *  Operating on rolled-up quarters is what makes this a true quarter-over-quarter
  *  comparison for a monthly reporter (Q4 total vs Q3 total, not Dec vs Sep).
- *  Falls back to the calendar-based raw comparison when quarterly=false.
  *  Returns { g, cur, prev } or null. */
-export function quarterChange(company, key, metric, steps, quarterly = true) {
+export function quarterChange(company, key, metric, steps) {
   // "Fundraising Required is up 100% QoQ" is noise, not insight.
   if (isQualitative(metric)) return null;
-  if (!quarterly) {
-    const r = changeOverMonths(company, key, steps * 3, steps === 1 ? 1 : 2);
-    return r ? { g: r.g, cur: r.cur, prev: r.prev } : null;
-  }
   const qp = quarterlyPoints(company, key, metric);
   if (qp.length < 2) return null;
   const cur = qp[qp.length - 1];

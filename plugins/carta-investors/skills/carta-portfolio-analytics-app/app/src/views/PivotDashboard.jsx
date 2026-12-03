@@ -9,7 +9,7 @@ import { H2, Dropdown, FilterIcon, Segmented, Toggle, SearchInput, TextInput, Bt
   ddTriggerStyle, ChevronDownIcon, CollapsibleCheckGroups, CollapseAllIcon, ExpandAllIcon, DeltaText, useDismissable, useStickyClone, usePortalAnchor, filterByLabel, SEARCH_MIN, Z, POPOVER_SHADOW,
   GF_WARM_SURFACE, GF_NAV_ACTIVE_BG, GF_TAG_BORDER, GF_TAG_BG, GF_BUBBLE_BG } from "../ui/components.jsx";
 import { fmtVal, fmtFull, shortDate, TrendSparkline, TREND_SPARK_W } from "../ui/charts.jsx";
-import { metricsFor, metricOptions, metricOf, pointNearMonthsBack, CHANGE_LOOKBACK, changeBasisOf,
+import { metricsFor, metricOptions, metricOf, pointNearMonthsBack, CHANGE_LOOKBACK, CHANGE_BASIS, changeBasisOf,
   seriesPoints, forecastSeriesPoints, forecastPeriods, forecastMetricsFor,
   isQualitative, kindRank, quarterlyMonthlyGap } from "../model/kpi.js";
 import EditableValue, { CELL_INDICATORS } from "../ui/EditableValue.jsx";
@@ -41,7 +41,10 @@ const NEG = "var(--ink-color-global-feedback-negative-strong)";
 const PIVOT_VIEW_HINT = "A view saves your KPI selection and order, fund, companies, tags, favorites, signals, Configure options and conditional formatting.";
 const NO_FORMATS = {};
 // The Basis picker under "Show % change"; MoM is offered only on the monthly grid.
-const BASIS_OPTS = [{ id: "qoq", label: "QoQ" }, { id: "mom", label: "MoM" }, { id: "yoy", label: "YoY" }];
+const BASIS_OPTS = ["qoq", "mom", "yoy"].map((id) => ({ id, label: CHANGE_BASIS[id].label }));
+// "MoM compares each figure to the month before, QoQ to …" for the bases on offer.
+const basisTip = (ids) => ids.map((id, i) =>
+  `${CHANGE_BASIS[id].label}${i ? "" : " compares each figure"} to ${CHANGE_BASIS[id].from}`).join(", ") + ".";
 // Same conditional formatting, ignoring key order — formats are edited one metric at a time.
 const formatsEq = (a, b) => {
   const ka = Object.keys(a), kb = Object.keys(b);
@@ -969,8 +972,8 @@ export default function PivotDashboard({ data, dashboard }) {
           </span>
           {growthMode && (
             <span data-tip={qOnly
-                ? "QoQ compares each figure to 3 months earlier, YoY to 12 months earlier. Turn off Quarter-ends only to compare month over month."
-                : "MoM compares each figure to the month before, QoQ to 3 months earlier, YoY to 12 months earlier. A company with no figure for that month shows N/A."}
+                ? `${basisTip(["qoq", "yoy"])} Turn off Quarter-ends only to compare month over month.`
+                : `${basisTip(["mom", "qoq", "yoy"])} A company with no figure that far back shows N/A.`}
               style={{ ...sans, fontSize: FS.small, color: MICRO, display: "inline-flex", alignItems: "center", gap: 7, cursor: "help" }}>
               Basis <Segmented small options={qOnly ? BASIS_OPTS.filter((o) => o.id !== "mom") : BASIS_OPTS} value={shownBasis} onChange={setGrowthBasis} />
             </span>

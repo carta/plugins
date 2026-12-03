@@ -1,7 +1,7 @@
 // doc.columns: ordered specs { id, kind: "metric"|"position"|"builtin"|"fund"|"tag"|"favorite"|"signal", key, spark?, delta? }.
 // doc.filters (model/overviewFilters.js) reads this same catalog — anything addable as a column is filterable.
 
-import { metricOf, metricKeyByLabel, latest, changeOverMonths, numericMetrics, metricsByStatement } from "./kpi.js";
+import { metricOf, metricKeyByLabel, latest, changeOverMonths, CHANGE_LOOKBACK, numericMetrics, metricsByStatement } from "./kpi.js";
 import { positionMetricOf, availablePositionMetrics, positionMetricOptions, POSITION_METRICS } from "./position.js";
 import { buildOverviewRow } from "./overviewRow.js";
 import { allTags, tagsFor } from "./tags.js";
@@ -211,10 +211,11 @@ export function columnFilterValue(spec, data, company, h, ctx = {}) {
     : columnSortValue(spec, data, company, h, ctx);
 }
 
-// The two reported periods the delta compares: ~3 months back for QoQ, ~12 for
-// YoY. Returns {g, cur, prev} so the sparkline can plot the very same pair.
+// The two reported periods the delta compares, one CHANGE_LOOKBACK of QoQ or
+// YoY apart. Returns {g, cur, prev} so the sparkline can plot the very same pair.
 function changeFor(company, key, mode) {
-  return mode === "yoy" ? changeOverMonths(company, key, 12, 2) : changeOverMonths(company, key, 3, 1);
+  const { months, tol } = CHANGE_LOOKBACK[mode === "yoy" ? "yoy" : "qoq"];
+  return changeOverMonths(company, key, months, tol);
 }
 
 function deltaOf(company, key, mode) {

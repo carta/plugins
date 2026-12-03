@@ -1429,7 +1429,9 @@ export function DeltaText({ delta }) {
  *  `rows` takes the same shape as `StatBar`'s `stats`, plus two optional
  *  fields: `delta` (rendered via `DeltaText` right of the value) and `asOf`
  *  (its own trailing column — added only when at least one row sets it, so
- *  a table with no dates doesn't carry a permanently empty column). */
+ *  a table with no dates doesn't carry a permanently empty column). `changes`
+ *  — `[{ id, label, tip, value }]` — adds one headed column per entry between
+ *  the value and the rank. */
 export function KVTable({ rows, title, style }) {
   const showAsOf = rows.some((r) => r.asOf != null);
   // A rank column appears only when some row carries a rank (the KPI snapshot).
@@ -1437,6 +1439,9 @@ export function KVTable({ rows, title, style }) {
   // Only reserve a fixed value-width when this table actually has deltas —
   // otherwise every row's own value stays free to size to its own content.
   const showDelta = rows.some((r) => r.delta);
+  // Change columns (the KPI snapshot's MoM / QoQ / YoY) take their headers from
+  // the first row that carries them; every such row lists the same ids in order.
+  const changeCols = rows.find((r) => r.changes)?.changes || [];
   return (
     <div className="kv-table-wrap" style={style}>
       {title && <Eyebrow color={MICRO} style={{ margin: "12px 16px 0" }}>{title}</Eyebrow>}
@@ -1444,9 +1449,22 @@ export function KVTable({ rows, title, style }) {
         <colgroup>
           <col style={{ width: 280 }} />
           <col />
+          {changeCols.map((c) => <col key={c.id} style={{ width: 76 }} />)}
           {showRank && <col />}
           {showAsOf && <col />}
         </colgroup>
+        {changeCols.length > 0 && (
+          <thead>
+            <tr className="no-row-hover">
+              <th /><th />
+              {changeCols.map((c) => (
+                <th key={c.id} className="kv-change-head"><span data-tip={c.tip} style={{ cursor: "help" }}>{c.label}</span></th>
+              ))}
+              {showRank && <th />}
+              {showAsOf && <th />}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {/* no-row-hover: a key-value table isn't a data grid — hovering a row here
               doesn't affect anything, so the highlight only adds noise. This is the
@@ -1468,6 +1486,7 @@ export function KVTable({ rows, title, style }) {
                   {r.delta && <DeltaText delta={r.delta} />}
                 </span>
               </td>
+              {changeCols.map((c, j) => <td key={c.id} className="kv-change">{r.changes?.[j]?.value ?? "—"}</td>)}
               {showRank && <td className="kv-rank">{r.rank ?? "—"}</td>}
               {showAsOf && <td className="kv-asof">{r.asOf != null ? `as of ${r.asOf}` : "—"}</td>}
             </tr>

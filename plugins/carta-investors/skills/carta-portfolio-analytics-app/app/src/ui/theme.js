@@ -446,6 +446,8 @@ export const GLOBAL_CSS = `
   table.ledger.kv td.kv-label { background: var(--ink-color-global-surface-brown-default); }
   table.ledger.kv td.kv-value { font-variant-numeric: tabular-nums; }
   table.ledger.kv td.kv-asof { color: var(--ink-color-global-text-subtle); font-size: 13px; text-align: right; white-space: nowrap; }
+  table.ledger.kv td.kv-change { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  table.ledger.kv th.kv-change-head { padding: 6px 16px 0; text-align: right; font-size: 12px; font-weight: 500; color: var(--ink-color-global-text-subtle); }
   table.ledger.kv td.kv-rank { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   table.ledger.kv .kv-sub { font-size: 12px; font-weight: 400; color: var(--ink-color-global-text-subtle); margin-top: 2px; }
   /* Row-hover on a key-value table is disabled via the .no-row-hover class on
