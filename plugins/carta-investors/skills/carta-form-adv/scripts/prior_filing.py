@@ -68,6 +68,11 @@ DEFAULT_TYPE_LABEL = TYPE_LABELS["other"]
 # Schedule D 7.B.(1) Q11 is filed two ways; `gross_method` in the data file says which.
 GROSS_PLUS_UNCALLED = "gross_plus_uncalled"
 GROSS_ONLY = "gross_only"
+# Both files add this to the Q11 header when the user did not confirm the method (`gross_method_confirmed` is not
+# true in the data file) and some fund's two methods differ.
+METHOD_NOT_CONFIRMED = "method not confirmed"
+# A filing for this season's reporting date is no comparison for last year's values, but its Q11 shows the method.
+SEASON_FUNDS = "season_funds"
 
 MATCH_ID = "fund_id"
 MATCH_NAME = "name"
@@ -230,6 +235,8 @@ def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_d
     if not usable:
         out["status"] = READ_NOT_LAST_YEAR
         out["notes"].append(reason)
+        if use == "current_season":
+            out[SEASON_FUNDS] = parse_funds(pages)  # only for `infer_gross_method`; never compared as last year's
         return out
     if reason:
         out["notes"].append(reason)
@@ -345,6 +352,39 @@ def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
     uncalled = to_number(fund.get("unfunded_commitments"))
     both = gross is not None and uncalled is not None
     return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
+
+
+def has_unfunded_commitments(funds: Optional[List[Dict[str, Any]]]) -> bool:
+    """Some fund has unfunded commitments above zero, so the two Q11 methods differ. The one home of this rule:
+    whether the method question is asked and whether a header says "method not confirmed" both follow it (the
+    guide template's `METHOD_UNCONFIRMED` is its JavaScript copy)."""
+    return any((to_number(f.get("unfunded_commitments")) or 0) > 0 for f in funds or [])
+
+
+def method_not_confirmed(data: Optional[Dict[str, Any]]) -> bool:
+    """True when the Q11 method was not confirmed and it matters (`has_unfunded_commitments`)."""
+    data = data or {}
+    return data.get("gross_method_confirmed") is not True and has_unfunded_commitments(data.get("funds"))
+
+
+def infer_gross_method(carta_funds: List[Dict[str, Any]], filed_funds: List[Dict[str, Any]]) -> Optional[str]:
+    """The Q11 method a filing for this reporting date used, read from its funds' Q11 against Carta's two figures
+    for the matched US dollar funds, equal to the whole dollar. None unless every fund that tells the methods apart
+    points the same way."""
+    shown = set()
+    for fund, (index, _) in zip(carta_funds, match_prior_funds(carta_funds, filed_funds)):
+        if index is None or norm_currency(fund.get("reporting_currency")) != "USD":
+            continue
+        filed = to_number(filed_funds[index].get("q11"))
+        figures = q11_figures(fund)
+        gross, both = figures[GROSS_ONLY], figures[GROSS_PLUS_UNCALLED]
+        if filed is None or gross is None or both is None:
+            continue
+        # Equal as filed (whole dollars), the rule `compare` calls "same"; a fund where both or neither agree says nothing.
+        is_gross, is_both = _status(gross, filed) == SAME, _status(both, filed) == SAME
+        if is_gross != is_both:
+            shown.add(GROSS_ONLY if is_gross else GROSS_PLUS_UNCALLED)
+    return shown.pop() if len(shown) == 1 else None
 
 
 Q14_OK = "ok"

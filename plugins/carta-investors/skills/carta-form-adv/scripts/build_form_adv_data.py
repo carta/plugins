@@ -10,19 +10,26 @@ pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
-    build_form_adv_data.py funds --dir DIR
+    build_form_adv_data.py funds --dir DIR [--adviser-type registered|era]
+    build_form_adv_data.py gross-method --dir DIR [--prior-read FILE] [--prior-filing-source sec_latest|user|none] [--crd CRD]
     build_form_adv_data.py names --dir DIR
     build_form_adv_data.py own-funds --dir DIR [--adviser-type registered|era]
-    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD]
+    build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD] [--gross-method-confirmed]
                            [--feeders CHOICE] [--own-fund-lps CHOICE]
                            [--crd CRD] [--prior-filing-source sec_latest|user|none] [--prior-filing-date YYYY-MM-DD]
                            [--prior-filing-type annual|other_than_annual|other] [--prior-filing-read FILE]
 
-`funds` lists the funds in Query 1 with a number each and a suggestion for which are organized
-outside the US (Carta holds fund domicile, but the data role Query 1 runs as cannot read it, so the user confirms it).
-`--outside-us` takes the user's answer: `suggested`, `none`, `all`, or the fund numbers `funds` printed
-(`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund; without it every fund
-carries the suggestion and `domicile_source` is `hint`, which both files label as unconfirmed.
+`funds` prints what the domicile question shows (Carta holds fund domicile, but the data role Query 1 runs as cannot
+read it, so the user confirms it): the funds that look organized outside the US, numbered in Query 1 order, each with
+why, a count of the other funds, and a `question:` line (`exceptions`, `count_only`, `list_all` or, for an exempt
+reporting adviser with nothing to ask, `none`). It reads Queries 7 and 8 and Query 2 when they are saved. It also
+writes every fund, numbered the way `--outside-us` reads, to DIR/fund_numbers.txt (`<number>. <name> | id <fund_uuid>`)
+and prints that path as `fund_numbers_file:`: a fund the user names that the question did not show is mapped to its
+number from that file only, so the user is never shown a line for every fund.
+`--outside-us` takes the user's answer: `suggested` (use the split `funds` showed), `none`, `all`, or the fund numbers
+`funds` printed (`1,4,7`). It sets `organized_outside_us` and `domicile_source` on every fund. `suggested`, and no answer,
+store the suggestion as `hint`, which both files label "Suggestion, not confirmed"; only `none`, `all` and numbers are
+`user` ("You confirmed"). For an `era` run the answer fills Q2 only for the funds asked about (see `apply_domicile_era`).
 
 `own-funds` reads Queries 7 and 8 and prints the firm's own funds that would be counted twice: what is applied from
 the warehouse link without a question, what rests on a name or amount match alone, what the build takes out per currency, and
@@ -49,13 +56,18 @@ status per item. A read whose status is not `ok` is refused.
 `gross_plus_uncalled` (gross assets plus uncalled commitments, the default) or `gross_only`. It is
 written to the data file as `gross_method`; both files headline that value and show the other beside it.
 Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever is chosen.
+`--gross-method-confirmed` says the user chose it (written as `gross_method_confirmed`); without it, both files add
+"method not confirmed" to the Q11 header whenever some fund has unfunded commitments, so the two methods differ.
+`gross-method` prints JSON saying whether to ask the user which method they use and what to recommend (see
+`gross_method_plan`); it reads the result of `prior_filing.py read` even when that read is not last year's, and
+`--crd` (or a prior filing source) says the firm has filed before, so a filing that could not be read still gets the question.
 
 The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
 `schedule_d_answers.py` holds the rules and the wording.
 
-`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `form_adv_data.json`,
-`prior_read.json`) and
+`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `fund_numbers.txt`,
+`form_adv_data.json`, `prior_read.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
 
 Files in DIR: `qN.json` for a one-page result, then `qN.part2.json`, `qN.part3.json`, ... for
@@ -63,7 +75,8 @@ each further page. `--qN FILE [FILE ...]` names the page files directly (for exa
 the harness saved a large result to).
 
 A saved file counts only if it carries the MCP's `total_rows` summary; error text, an empty
-file or JSON in a shape this script does not know is refused, never read as zero rows.
+file or JSON in a shape this script does not know is refused, never read as zero rows. The one exception is the
+MCP's own `Query returned no results.`, which is a valid result of zero rows.
 
 Exit codes: 0 done, 2 unusable input, 3 a result is incomplete (the message names the query
 and the `offset` of the first row not yet saved). Nothing is written unless every query is complete.
@@ -75,7 +88,7 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import own_funds
 import prior_filing as prior_read
@@ -96,6 +109,7 @@ GROSS_METHODS = (prior_read.GROSS_PLUS_UNCALLED, prior_read.GROSS_ONLY)
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
 FUND_NAMES_FILE = "fund_names.txt"
+FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
 PRIOR_READ_FILE = "prior_read.json"  # where SKILL.md has `prior_filing.py read` write its result
 PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
 PRIOR_FILING_TYPES = ("annual", "other_than_annual", "other")
@@ -104,10 +118,31 @@ _CRD = re.compile(r"^\d{1,9}$")
 # The skill's Error Handling keys on "run clear" in this instruction.
 _RESTART = "run clear, then run every query again from Query 1"
 # The `--outside-us` words, and how a fund's domicile entered the data file.
+# `suggested` accepts the split `funds` showed; the user's own answer (`none`, `all`, fund numbers) is a confirmation.
 _OUTSIDE_US_WORDS = ("suggested", "none", "all")
-# Legal structures that exist only outside the US (Carta's legal_structure also takes lp, llc and the like).
-_NON_US_STRUCTURES = frozenset({"corporation", "ltd", "sarl", "sa", "scsp", "scs", "sca"})
-# The domicile sources are the ones schedule_d_answers.py labels "You confirmed" and "Suggestion".
+# Where the flags come from. A fund-country column from the warehouse, once Query 1 can select it, replaces these
+# hints in `domicile_reasons` and nowhere else, with the source `data`.
+# Words in a fund's name that say it is probably organized outside the US. Matched as whole words after
+# `_name_words` folds case, accents and full stops, so "S.a r.l." reads "sa rl" and "S.a.r.l." and "SARL" read "sarl".
+# Each entry is (what the folded name holds, how the reason words it).
+OFFSHORE_NAME_MARKERS = (("cayman", "Cayman"), ("offshore", "Offshore"), ("ltd", "Ltd"), ("bvi", "BVI"),
+                         ("british virgin", "British Virgin"), ("scsp", "SCSp"), ("sicav", "SICAV"),
+                         ("sarl", "S.a r.l."), ("sa rl", "S.a r.l."))
+# A name with one of these words is a US company and is never flagged by any hint.
+US_NAME_SUFFIXES = ("inc", "incorporated", "corp", "corporation")
+# Words that make an exempt reporting adviser's fund worth asking about, where no ledger link shows a feeder.
+ERA_FEEDER_NAME_WORDS = ("feeder", "blocker", "master")
+# Legal structures that exist only outside the US (Carta's legal_structure also takes lp, llc, corporation and the like;
+# a US corporation uses the same value, so it is not listed).
+_NON_US_STRUCTURES = frozenset({"ltd", "sarl", "sa", "scsp", "scs", "sca"})
+REASON_FEEDER_LINK = "a feeder of another of your funds"
+REASON_FEEDER_NAME = "its name says " + " or ".join(ERA_FEEDER_NAME_WORDS)
+# Most of a fund's LP NAV from investors outside the US is shown beside the fund. Investor country is not fund
+# country, so it never flags a fund by itself.
+MAJORITY_NON_US_LP_NAV = 50.0
+# Up to this many funds with nothing flagged are listed in full; above it only the count is shown.
+LIST_ALL_FUNDS_UP_TO = 8
+# The domicile sources are the ones schedule_d_answers.py labels "You confirmed" and "Suggestion, not confirmed".
 DOMICILE_USER = schedule_d_answers.SOURCE_USER
 DOMICILE_HINT = schedule_d_answers.SOURCE_HINT
 
@@ -120,6 +155,8 @@ _TOTAL_ROWS = re.compile(r"total_rows\"?\s*[:=]\s*\"?(\d[\d,]*)", re.I)
 _TRUNCATED = re.compile(r"truncat\w*(?:\"?\s*[:=]\s*\"?(\w+))?", re.I)
 _SEPARATOR = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 _NUMBER = re.compile(r"^-?(0|[1-9]\d*)(\.\d+)?$")
+# What the MCP says for a query that returns no rows. It carries no summary, and it is a valid zero-row result.
+EMPTY_RESULT_TEXT = "query returned no results."
 
 
 class Unusable(Exception):
@@ -246,6 +283,8 @@ def parse_result(text: str) -> Page:
     Unusable, never a result with no rows.
     """
     text = text.lstrip("\ufeff")
+    if text.strip().lower() == EMPTY_RESULT_TEXT:
+        return Page([], 0, 0, None, False)
     summary = {}  # type: Dict[str, Any]
     other = []  # type: List[str]
     rows = []  # type: List[Dict[str, Any]]
@@ -396,21 +435,71 @@ def _load_all(args: argparse.Namespace, wanted) -> Dict[int, List[Dict[str, Any]
     return loaded
 
 
-def domicile_hint(fund: Dict[str, Any]) -> bool:
-    """A guess at whether the fund is organized outside the US: it reports in a currency other
-    than USD, or its legal structure is one of `_NON_US_STRUCTURES`. Only a starting point for the
-    user to confirm; an offshore fund that reports in USD with a US-style structure is missed. This
-    reads the currency to guess a domicile, it never labels an amount."""
+def _name_words(name: Any) -> str:
+    """The name as ` word word ` in lower case, accents and full stops folded, so a marker matches whole words."""
+    text = str(name or "").lower().replace("\u00e0", "a").replace(".", "")
+    return " %s " % re.sub(r"[^a-z0-9]+", " ", text).strip()
+
+
+def feeder_like_name(fund: Dict[str, Any]) -> bool:
+    """The fund's name says feeder, blocker or master (the only signal an exempt reporting adviser's run has)."""
+    words = _name_words(fund.get("fund_name"))
+    return any(" %s " % w in words for w in ERA_FEEDER_NAME_WORDS)
+
+
+def domicile_reasons(fund: Dict[str, Any], extra: Optional[str] = None) -> List[str]:
+    """Why the fund is probably organized outside the US, in plain words; empty when nothing says so.
+
+    The one place a guess about domicile is made. A name with a US company suffix (Inc, Corp) is never flagged.
+    Otherwise the reasons are: a marker in the name, a reporting currency other than USD, a legal structure that
+    exists only outside the US, and `extra` (the caller's own reason, such as a feeder found in the ledger). It
+    reads the currency to guess a domicile, it never labels an amount. Only a starting point for the user."""
+    words = _name_words(fund.get("fund_name"))
+    if any(" %s " % w in words for w in US_NAME_SUFFIXES):
+        return []
+    reasons = ["its name says %s" % shown for marker, shown in OFFSHORE_NAME_MARKERS if " %s " % marker in words][:1]
     code = str(fund.get("reporting_currency") or "").strip().upper()
+    if code and code != "USD":
+        reasons.append("it reports in %s" % code)
     structure = str(fund.get("legal_structure") or "").strip().lower()
-    return (bool(code) and code != "USD") or structure in _NON_US_STRUCTURES
+    if structure in _NON_US_STRUCTURES:
+        reasons.append("its legal structure is %s" % structure)
+    if extra:
+        reasons.append(extra)
+    return reasons
 
 
-def _outside_us_choice(spec: str, funds: List[Dict[str, Any]]) -> List[bool]:
+def domicile_hint(fund: Dict[str, Any], extra: Optional[str] = None) -> bool:
+    return bool(domicile_reasons(fund, extra))
+
+
+# A fund whose positions in the firm's other funds are at least this share of what it holds looks like a feeder.
+FEEDER_SHARE = 0.95
+
+
+def detected_feeders(funds: List[Dict[str, Any]], own_fund_rows: Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]) -> Set[str]:
+    """fund_uuids that own-fund detection (Queries 7 and 8) calls feeders: nearly all their holdings are other funds of the firm."""
+    if own_fund_rows is None:
+        return set()
+    # Only the warehouse link (`invested_fund_uuid`): a name match is not a ledger finding, and the build's own-fund
+    # step drops name-only findings the same way when the user keeps them in.
+    found = own_funds.detect(funds, own_fund_rows[0], own_fund_rows[1], include_hints=False)
+    return {uuid for uuid, d in found["funds"].items()
+            if d["linked_share"] is not None and d["linked_share"] >= FEEDER_SHARE}
+
+
+def _extras(funds: List[Dict[str, Any]], feeders: Set[str], era: bool) -> List[Optional[str]]:
+    """Per fund, the reason beyond name, currency and structure: a feeder in the ledger, or for an ERA a feeder-like name."""
+    if era:
+        return [REASON_FEEDER_NAME if feeder_like_name(f) else None for f in funds]
+    return [REASON_FEEDER_LINK if f.get("fund_uuid") in feeders else None for f in funds]
+
+
+def _outside_us_choice(spec: str, funds: List[Dict[str, Any]], extras: List[Optional[str]]) -> List[bool]:
     """Per fund, in Query 1 order: is it organized outside the US, as the user answered."""
     word = spec.strip().lower()
     if word == "suggested":
-        return [domicile_hint(f) for f in funds]
+        return [domicile_hint(f, x) for f, x in zip(funds, extras)]
     if word == "none":
         return [False] * len(funds)
     if word == "all":
@@ -426,24 +515,97 @@ def _outside_us_choice(spec: str, funds: List[Dict[str, Any]]) -> List[bool]:
     return [i in chosen for i in range(1, len(funds) + 1)]
 
 
-def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str]) -> None:
-    """Set `organized_outside_us` and `domicile_source` on every fund row."""
-    if outside_us is None:
-        flags, source = [domicile_hint(f) for f in funds], DOMICILE_HINT
-    else:
-        flags, source = _outside_us_choice(outside_us, funds), DOMICILE_USER
+def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], feeders: Optional[Set[str]] = None) -> None:
+    """Set `organized_outside_us` and `domicile_source` on every fund row of a registered adviser.
+
+    Accepting the suggestion (`suggested`, or no answer) stores it as a hint: it is never "You confirmed".
+    Only the user's own answer (`none`, `all`, fund numbers) is a confirmation."""
+    extras = _extras(funds, feeders or set(), era=False)
+    word = None if outside_us is None else outside_us.strip().lower()
+    flags = _outside_us_choice(outside_us if outside_us is not None else "suggested", funds, extras)
+    source = DOMICILE_HINT if word in (None, "suggested") else DOMICILE_USER
     for fund, flag in zip(funds, flags):
         fund["organized_outside_us"] = flag
         fund["domicile_source"] = source
 
 
+def apply_domicile_era(funds: List[Dict[str, Any]], outside_us: Optional[str]) -> None:
+    """An exempt reporting adviser files no Item 5.F.(3); the answer only fills Q2 for the funds it was asked about.
+
+    Those are the funds `domicile_reasons` flags (name, reporting currency or legal structure) or whose name says
+    feeder, blocker or master, plus any fund the user numbers. `all` and `none` answer for the funds asked about; fund numbers say which are outside the US and
+    the other funds asked about are in the US. Every answer is the user's own. Other funds are left unset, so
+    their Q2 stays manual. No answer sets nothing."""
+    if outside_us is None:
+        return
+    word = outside_us.strip().lower()
+    if word == "suggested":
+        raise Unusable("--outside-us suggested is for a registered adviser; an exempt reporting adviser answers "
+                       "all, none or the fund numbers")
+    extras = _extras(funds, set(), era=True)
+    asked = {i for i, (f, x) in enumerate(zip(funds, extras)) if domicile_hint(f, x)}
+    if word in ("all", "none"):
+        outside = set(asked) if word == "all" else set()
+    else:
+        outside = {i for i, flag in enumerate(_outside_us_choice(outside_us, funds, extras)) if flag}
+        asked |= outside
+    for i in asked:
+        funds[i]["organized_outside_us"] = i in outside
+        funds[i]["domicile_source"] = DOMICILE_USER
+
+
+def _non_us_nav_pct(demographics: Dict[str, Dict[str, Any]], uuid: Any) -> Optional[float]:
+    value = (demographics.get(uuid) or {}).get("pct_non_us_lp_nav")
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
 def list_funds(args: argparse.Namespace) -> int:
+    """What the domicile question shows: the funds likely organized outside the US (numbered as `--outside-us` reads
+    them) and a count of the rest. Reads Query 1, and Queries 2, 7 and 8 when they are saved."""
+    era = args.adviser_type == "era"
     funds = _load_all(args, (1,))[1]
-    print("Funds in Query 1 order, with a suggestion for each (a guess from currency and legal structure):")
-    for i, f in enumerate(funds, 1):
-        print("%d. %s | %s | suggested: %s" % (
-            i, f.get("fund_name") or "(no name)", f.get("reporting_currency") or "no currency set",
-            "outside the US" if domicile_hint(f) else "US"))
+    demographics = {}  # type: Dict[str, Dict[str, Any]]
+    if _files_for(args, 2):
+        demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
+    feeders = set()  # type: Set[str]
+    if not era:
+        feeders = detected_feeders(funds, _own_fund_inputs(args))
+    extras = _extras(funds, feeders, era)
+    # "<number>. <name>", written once; each output adds its own suffix.
+    labels = ["%d. %s" % (i, f.get("fund_name") or "(no name)") for i, f in enumerate(funds, 1)]
+    flagged = []  # type: List[str]
+    for i, (f, x) in enumerate(zip(funds, extras), 1):
+        reasons = domicile_reasons(f, x)
+        pct = _non_us_nav_pct(demographics, f.get("fund_uuid"))
+        majority = pct is not None and pct > MAJORITY_NON_US_LP_NAV
+        if not reasons:
+            continue
+        note = "; ".join(reasons)
+        if majority:
+            note += "; most LP NAV is from investors outside the US (%.0f%%), which alone does not make a fund offshore" % pct
+        flagged.append("%s | %s | %s" % (labels[i - 1], f.get("reporting_currency") or "no currency set", note))
+    path = os.path.abspath(os.path.join(args.dir, FUND_NUMBERS_FILE))
+    with open(path, "w", encoding="utf-8") as fh:
+        for i, f in enumerate(funds, 1):
+            fh.write("%s | id %s\n" % (labels[i - 1], f.get("fund_uuid") or "none"))
+    print("fund_count: %d" % len(funds))
+    print("fund_numbers_file: %s" % path)
+    print("flagged_count: %d" % len(flagged))
+    if flagged:
+        print("Likely organized outside the US (number, name, currency, why):")
+        print("\n".join(flagged))
+        print("other_funds_assumed_us: %d" % (len(funds) - len(flagged)))
+        print("question: exceptions")
+    elif era:
+        print("question: none")
+    elif len(funds) > LIST_ALL_FUNDS_UP_TO:
+        print("other_funds_assumed_us: %d" % len(funds))
+        print("question: count_only")
+    else:
+        print("Funds (number, name, currency); none looks organized outside the US:")
+        for i, f in enumerate(funds, 1):
+            print("%s | %s" % (labels[i - 1], f.get("reporting_currency") or "no currency set"))
+        print("question: list_all")
     return 0
 
 
@@ -539,12 +701,51 @@ def list_own_funds(args: argparse.Namespace) -> int:
     return 0
 
 
+def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]], has_prior_filing: bool) -> Dict[str, Any]:
+    """Whether to ask the Q11 method question, and what to recommend.
+
+    No question when no fund has unfunded commitments above zero (both methods give the same figure: gross assets
+    only, said in the chat), and none when the firm has no Form ADV before this one (`has_prior_filing` is false:
+    no CRD, no read and no source from the SEC or the user), even if that filing could not be read. Otherwise ask, and
+    recommend the method a filing for this reporting date shows (`infer_gross_method`), else the default."""
+    if not prior_read.has_unfunded_commitments(funds):
+        return {"ask": False, "method": prior_read.GROSS_ONLY, "reason": "no_unfunded_commitments"}
+    inferred = None
+    if isinstance(read, dict) and read.get(prior_read.SEASON_FUNDS):
+        inferred = prior_read.infer_gross_method(funds, read[prior_read.SEASON_FUNDS])
+    if inferred:
+        type_label = prior_read.TYPE_LABELS.get(read.get("filing_type"), prior_read.DEFAULT_TYPE_LABEL)
+        return {"ask": True, "recommended": inferred,
+                "recommended_from": "%s filed %s, from %s" % (type_label, read.get("filing_date"),
+                                                              prior_read.SOURCE_LABELS.get(read.get("source"), prior_read.DEFAULT_SOURCE_LABEL))}
+    if not has_prior_filing and not isinstance(read, dict):
+        return {"ask": False, "method": DEFAULT_GROSS_METHOD, "reason": "no_prior_filing"}
+    return {"ask": True, "recommended": DEFAULT_GROSS_METHOD, "recommended_from": None}
+
+
+def list_gross_method(args: argparse.Namespace) -> int:
+    funds = _load_all(args, (1,))[1]
+    read = None
+    if args.prior_read:
+        try:
+            with open(os.path.expanduser(args.prior_read), encoding="utf-8") as fh:
+                read = json.load(fh)
+        except (OSError, ValueError) as exc:
+            raise Unusable("--prior-read: cannot read %s: %s" % (args.prior_read, exc))
+    has_prior = bool(args.crd) or args.prior_filing_source in ("sec_latest", "user")
+    print(json.dumps(gross_method_plan(funds, read, has_prior)))
+    return 0
+
+
 def build(args: argparse.Namespace) -> int:
     era = args.adviser_type == "era"
     loaded = _load_all(args, ERA_QUERIES if era else QUERIES)
     funds = loaded[1]
-    if not era:  # an ERA files no Item 5.F.(3), the only user of domicile
-        apply_domicile(funds, args.outside_us)
+    extra = None if era else _own_fund_inputs(args)
+    if era:  # an ERA files no Item 5.F.(3); the answer only fills Q2 for the funds it was asked about
+        apply_domicile_era(funds, args.outside_us)
+    else:
+        apply_domicile(funds, args.outside_us, detected_feeders(funds, extra))
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")
@@ -563,7 +764,6 @@ def build(args: argparse.Namespace) -> int:
         data["firm_aggregates"] = loaded[3][0] if loaded[3] else {}
         data["lp_nav_by_currency"] = loaded[4]
         data["lp_detail"] = loaded[6]
-        extra = _own_fund_inputs(args)
         if extra is None:
             print("own-fund check not run: no q7 or q8 saved; assets held through other funds of yours and own-fund LP records are counted")
         else:
@@ -580,6 +780,7 @@ def build(args: argparse.Namespace) -> int:
             data["own_funds"] = own_funds.apply_era(data, extra[0])
     data["adviser_type"] = args.adviser_type
     data["gross_method"] = args.gross_method
+    data["gross_method_confirmed"] = bool(args.gross_method_confirmed)
     schedule_d_answers.attach(data)
     out = args.out or os.path.join(args.dir, DEFAULT_NAME_FILE)
     out = os.path.abspath(os.path.expanduser(out))
@@ -607,7 +808,8 @@ def build(args: argparse.Namespace) -> int:
     return 0
 
 
-_OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s|%s|%s)$" % (re.escape(DEFAULT_NAME_FILE), re.escape(FUND_NAMES_FILE), re.escape(PRIOR_READ_FILE)))
+_OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % "|".join(
+    re.escape(n) for n in (DEFAULT_NAME_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE)))
 
 
 def clear(args: argparse.Namespace) -> int:
@@ -630,7 +832,7 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
+    for name, fn in (("clear", clear), ("check", check), ("funds", list_funds), ("gross-method", list_gross_method), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
@@ -638,11 +840,16 @@ def _parser() -> argparse.ArgumentParser:
             continue
         for n in QUERIES + OWN_FUND_QUERIES:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
-        if name in ("funds", "names"):
+        if name == "names":
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",
                        help="era: an exempt reporting adviser, whose run needs only Queries 1, 2 and 7")
-        if name == "own-funds":
+        if name in ("funds", "own-funds"):
+            continue
+        if name == "gross-method":
+            p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read, whatever its status")
+            p.add_argument("--prior-filing-source", choices=PRIOR_FILING_SOURCES, help="where the prior filing came from, when there is one")
+            p.add_argument("--crd", help="the adviser's CRD number when the SEC confirmed the firm: a firm with a CRD has filed before")
             continue
         if name == "check":
             p.add_argument("--query", type=int, action="append", choices=QUERIES + OWN_FUND_QUERIES)
@@ -658,6 +865,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
+            p.add_argument("--gross-method-confirmed", action="store_true",
+                           help="the user chose the Q11 method; without it both files say the method is not confirmed")
             p.add_argument("--feeders", help="the user's answer: %s, or the numbers of funds that hold other funds of yours such as 1,4"
                            % ", ".join(own_funds.OVERRIDE_WORDS))
             p.add_argument("--own-fund-lps", help="the user's answer about LP records that are the firm's own funds: %s"

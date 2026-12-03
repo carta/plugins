@@ -46,6 +46,8 @@ _CRD = re.compile(r"^\d{1,9}$")
 MIN_INTERVAL = 0.6  # seconds between two requests
 MAX_REQUESTS = 60  # per run, counting every request
 MAX_CANDIDATES = 10
+# How many other advisers `search` names when it confirms one.
+MAX_OTHER_ADVISERS = 3
 JSON_TIMEOUT = 30
 PDF_TIMEOUT = 90
 MAX_PDF_BYTES = 80 * 1024 * 1024
@@ -495,6 +497,11 @@ def search(client: SecClient, name: str, carta_names: List[str], reporting_date:
         elif not candidates:
             notes.append("no_candidates")
     result["unconfirmed_candidates"] = unverified
+    if result["confirmed"]:
+        # Another active adviser the SEC lists under a similar name, whose filing was read and holds none of the
+        # firm's funds: the user hears once that it exists and which adviser was used.
+        result["other_advisers"] = [{"crd": u["crd"], "name": u["name"]} for u in unverified
+                                    if u.get("matched_fund_names") == 0][:MAX_OTHER_ADVISERS]
     result["notes"] = notes
     result["requests_made"] = client.count
     return result

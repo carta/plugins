@@ -26,7 +26,9 @@ SOURCE_DATA = "data"
 SOURCE_HINT = "hint"
 SOURCE_USER = "user"
 SOURCE_NONE = "none"
-SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: "Suggestion", SOURCE_USER: "You confirmed",
+# A fund's domicile the user accepted as suggested is a SOURCE_HINT, and every place that shows it says this.
+SUGGESTION_LABEL = "Suggestion, not confirmed"
+SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
                  SOURCE_NONE: "Not in Carta"}
 DASH = "—"
 

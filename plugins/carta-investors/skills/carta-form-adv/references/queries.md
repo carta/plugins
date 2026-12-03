@@ -283,6 +283,8 @@ fund_detail AS (
         -- The generators match each fund to its Query 2 row by this id.
         f.fund_uuid,
         f.fund_name,
+        -- The firm's name: `build_form_adv_data.py names` reads it from here, so the SEC lookup has it.
+        f.firm_name,
         -- Per-fund reporting currency. Every amount in this row is denominated in it.
         -- NULL means the fund admin hasn't set a currency in Carta — surface as-is so
         -- the LLM can prompt the user to set it rather than silently labeling it USD.
@@ -879,7 +881,7 @@ ORDER BY reporting_currency, residency, lp_nav DESC, partner_name, partner_id
 
 ### Query 7 — Positions in Pooled Vehicles (Funds the Firm Holds Through Its Own Funds)
 
-Returns **one row per active position that may be an investment in another fund of the firm**, for the funds in the filing. Registered advisers and exempt reporting advisers (ERAs) both run it; an ERA runs it after Query 2 and skips Query 8. `build_form_adv_data.py` reads it (with Query 8 for a registered adviser) to find the assets Items 5.F, 5.D, Schedule D §7.B.(1) and, for an ERA, Section 2.B would count twice. It is saved as `q7.json` like any other result.
+Returns **one row per active position that may be an investment in another fund of the firm**, for the funds in the filing. Registered advisers and exempt reporting advisers (ERAs) both run it; an ERA runs it after Query 2 and skips Query 8. `build_form_adv_data.py` reads it (with Query 8 for a registered adviser) to find the assets Items 5.F, 5.D, Schedule D §7.B.(1) and, for an ERA, Section 2.B would count twice. It is saved as `q7.json` like any other result. The reply header may say `sorted: false`: the tool does not apply the `ORDER BY` below, and the build reads no row order, so ignore it. A firm with no pooled positions gets `Query returned no results.`, which is a valid empty result.
 
 A position comes back when any of these holds, so a position the warehouse did not flag as a fund investment is still checked by name:
 

@@ -188,8 +188,14 @@ const RAUM_UNCHANGED_NOTE = 'Item 5.F.(2) regulatory AUM is gross assets + uncal
 const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
 const Q11_OTHER_METHOD = GROSS_METHOD === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY;
 const Q11_CHECKLIST_NOTE = `Q11 gross asset value is shown as ${Q11_LABELS[GROSS_METHOD].toLowerCase()}, with ${Q11_LABELS[Q11_OTHER_METHOD].toLowerCase()} beside it; use the method your firm used last year.`;
+// Shown beside the chosen method when the user did not confirm it and some fund's two methods differ: the rule
+// `has_unfunded_commitments` and `method_not_confirmed` in prior_filing.py hold, which this mirrors.
+const METHOD_NOT_CONFIRMED = 'method not confirmed';
+const METHOD_UNCONFIRMED = DATA.gross_method_confirmed !== true
+  && (DATA.funds || []).some(f => (Number(f.unfunded_commitments) || 0) > 0);
 function q11Header(method, alternative) {
-  return Q11_TITLE + ': ' + Q11_LABELS[method] + (alternative ? ' (alternative)' : '');
+  if (alternative) return Q11_TITLE + ': ' + Q11_LABELS[method] + ' (alternative)';
+  return Q11_TITLE + ': ' + Q11_LABELS[method] + (METHOD_UNCONFIRMED ? ' (' + METHOD_NOT_CONFIRMED + ')' : '');
 }
 function numOrNull(v) {
   if (v == null || v === '' || typeof v === 'boolean') return null;
@@ -252,11 +258,12 @@ const FUNDS_OUTSIDE_US_LABEL = 'Funds organized outside the US';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
 const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const DOMICILE_FIELD_LABEL = 'Organized outside the US? (Item 5.F.(3))';
-const DOMICILE_SUGGESTED_MARK = ' (suggested, confirm)';
+const SUGGESTION_LABEL = 'Suggestion, not confirmed';
+const DOMICILE_SUGGESTED_MARK = ` (${SUGGESTION_LABEL})`;
 const DOMICILE_USER = 'user';
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
 // {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
-const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is only Carta's suggestion (from reporting currency and legal structure), not your confirmation. Confirm each fund's domicile before filing.";
+const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.";
 const LOOK_THROUGH_NOTE = "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. The Excel generator's LP_RECORDS_LABEL uses the same wording.
 const LP_RECORDS_LABEL = 'LP records (an investor in several funds may count once per fund)';
@@ -873,7 +880,7 @@ function renderFirmTab() {
     </div>
 
     <div class="section">
-      <div class="section-title">${NON_US_RAUM_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
+      <div class="section-title">${NON_US_RAUM_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}${dom.unconfirmed ? ' ' + badge('flag', esc(SUGGESTION_LABEL)) : ''}</div>
       <div class="section-sub">Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. ${CONFIRM_AGAINST_LAST_YEAR}</div>
       ${domicileBasisWarning(dom)}
       <div class="tbl-wrap">
@@ -1197,8 +1204,8 @@ function renderIARDTab() {
           <tbody>
             <tr><td>Item 5.D — Client type</td><td>${badge('carta','Carta fills')}</td><td class="src">FUNDS entity_type_name</td><td>100% pooled investment vehicles</td></tr>
             <tr><td>Item 5.F — Reg AUM</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>Gross assets + unfunded commitments</td></tr>
-            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed + regulatory AUM</td><td>The data access this filing uses cannot read fund domicile; confirm each fund</td></tr>
-            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile you confirmed</td><td>Non-US funds out of all funds</td></tr>
+            <tr><td>${NON_US_RAUM_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()}) + regulatory AUM</td><td>The data access this filing uses cannot read fund domicile; confirm each fund</td></tr>
+            <tr><td>${ITEM_5C2_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Fund domicile (you confirmed, or ${SUGGESTION_LABEL.toLowerCase()})</td><td>Non-US funds out of all funds</td></tr>
             <tr><td>${LOOK_THROUGH_TITLE}</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) — Fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>IARD fund ID must be entered manually</td></tr>
             <tr><td>Sched D §7.B.(1) — Formation date</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.vintage_date</td><td>GL vintage date — verify against formation docs</td></tr>
@@ -1238,7 +1245,7 @@ function nonUsChecklistText() {
       `${navChecklistText()}${mixed ? ` ${MIXED_CURRENCY_ACTION}` : ''}`;
   }
   const amounts = rollups.map(r => `<strong>${fmtMoney(r.non_us_aum, r.currency)}</strong>${currencySuffix(r.currency, mixed)}`).join(' and ');
-  const unconfirmed = dom.unconfirmed ? ` ${dom.unconfirmed} of ${dom.total} funds use Carta's suggestion for domicile: confirm each one first.` : '';
+  const unconfirmed = dom.unconfirmed ? ` ${dom.unconfirmed} of ${dom.total} funds are a suggestion for domicile, not confirmed: confirm each one first.` : '';
   const convert = mixed ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : '';
   return `enter the regulatory AUM of the funds organized outside the US: ${amounts}. ${CONFIRM_AGAINST_LAST_YEAR}${unconfirmed}${convert} ` +
     `Item 5.C.(2): <strong>${fmtNum(dom.nonUs)} of ${fmtNum(dom.total)} funds</strong> (${fmtPct(dom.pct)}) are organized outside the US. ` +

@@ -18,10 +18,10 @@ from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
-from schedule_d_answers import MANUAL_FIELDS, NOTE_Q14, UNCALLED_UNKNOWN_NOTE
+from schedule_d_answers import MANUAL_FIELDS, NOTE_Q14, SUGGESTION_LABEL, UNCALLED_UNKNOWN_NOTE
 from prior_filing import (
-    GROSS_ONLY, GROSS_PLUS_UNCALLED, NO_CURRENCY_LABEL, currency_sort_key, gross_method, norm_currency, q11_figures,
-    to_number,
+    GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
+    method_not_confirmed, norm_currency, q11_figures, to_number,
 )
 
 # ── Colour palette ───────────────────────────────────────────────────────────
@@ -98,14 +98,14 @@ FUNDS_OUTSIDE_US_LABEL = "Funds organized outside the US"
 ALL_FUNDS_RAUM_LABEL = "Regulatory AUM, all funds"
 EACH_FUND_IS_ONE_CLIENT = "each fund is one client"
 DOMICILE_FIELD_LABEL = "Organized outside the US? (Item 5.F.(3))"
-DOMICILE_SUGGESTED_MARK = " (suggested, confirm)"
+DOMICILE_SUGGESTED_MARK = f" ({SUGGESTION_LABEL})"
 DOMICILE_MISSING_WARNING = (
     "Fund domicile is not in the data file, so the figure is not shown. Run the filing again and "
     "confirm which funds are organized outside the US.")
 # {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
 DOMICILE_UNCONFIRMED_WARNING = (
-    "The domicile of {unconfirmed} of {total} funds is only Carta's suggestion (from reporting currency and legal "
-    "structure), not your confirmation. Confirm each fund's domicile before filing.")
+    "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting "
+    "currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.")
 LOOK_THROUGH_NOTE = (
     "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. "
     "It can differ from the figure above; agree the method with your compliance team.")
@@ -141,8 +141,11 @@ def q11_columns(method):
     return method, other
 
 
-def q11_header(method, alternative=False):
-    return f"{Q11_TITLE}: {Q11_LABELS[method]}" + (" (alternative)" if alternative else "")
+def q11_header(method, alternative=False, unconfirmed=False):
+    """The Q11 column or row label; the chosen method says so when the user did not confirm it."""
+    if alternative:
+        return f"{Q11_TITLE}: {Q11_LABELS[method]} (alternative)"
+    return f"{Q11_TITLE}: {Q11_LABELS[method]}" + (f" ({METHOD_NOT_CONFIRMED})" if unconfirmed else "")
 
 
 def q11_note(fund):
@@ -506,7 +509,7 @@ def _nav_rows(lp_nav_by_currency):
 
 
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
-                        own_funds_checked=False):
+                        own_funds_checked=False, unconfirmed=False):
     ws = wb.create_sheet("Firm Overview")
     hdr(ws, 1, [""], col_widths=[42, 22, 22, 38, 22, 22, 22])
 
@@ -555,7 +558,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
             row += 1
         row += 1
 
-    row = build_q11_table(ws, row, funds, method)
+    row = build_q11_table(ws, row, funds, method, unconfirmed)
 
     # Item 5.D
     sect(ws, row, "Item 5.D — Client Types", 4); row += 1
@@ -582,6 +585,8 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         ws.cell(row=row, column=1, value=NON_US_RAUM_LABEL + suffix).font = BOLD
         if dom["complete"]:
             carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
+            if dom["unconfirmed"]:
+                ws.cell(row=row, column=4, value=SUGGESTION_LABEL).font = ITALIC
         else:
             carta_count(ws, row, 2, None); carta_count(ws, row, 3, None)
         row += 1
@@ -701,7 +706,7 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
 
     headline, other = q11_columns(method)
     sect(ws, row, "Schedule D §7.B.(1) — per private fund", 6); row += 1
-    hdr(ws, row, ["Fund", q11_header(headline), q11_header(other, True), "Q13 Beneficial owners",
+    hdr(ws, row, ["Fund", q11_header(headline, unconfirmed=method_not_confirmed(data)), q11_header(other, True), "Q13 Beneficial owners",
                   "Q14 % owned by the adviser and related persons", "Q16 % non-US (LP NAV)"]); row += 1
     for f in funds:
         d = demos.get(f.get("fund_uuid"), {}) if f.get("fund_uuid") else {}
@@ -778,7 +783,7 @@ def write_private_fund_assets(ws, row, data, ncols):
     return row + 1
 
 
-def build_q11_table(wb_sheet, row, funds, method):
+def build_q11_table(wb_sheet, row, funds, method, unconfirmed=False):
     """Registered adviser: the Q11 gross asset value of each fund, headline method first, the other beside it.
     Each amount is in its own fund's currency and nothing is added across funds."""
     ws = wb_sheet
@@ -786,7 +791,7 @@ def build_q11_table(wb_sheet, row, funds, method):
     sect(ws, row, "Schedule D §7.B.(1) — " + Q11_TITLE + " per fund", 4); row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
     ws.cell(row=row, column=1, value=RAUM_UNCHANGED_NOTE).font = ITALIC; row += 1
-    hdr(ws, row, ["Fund", q11_header(headline), q11_header(other, True), "Notes"]); row += 1
+    hdr(ws, row, ["Fund", q11_header(headline, unconfirmed=unconfirmed), q11_header(other, True), "Notes"]); row += 1
     for f in funds:
         cur = norm_currency(f.get("reporting_currency"))
         figures = q11_figures(f)
@@ -863,7 +868,7 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
         ]:
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, f.get(key), cur); row += 1
-        for label, value in ((q11_header(headline), figures[headline]),
+        for label, value in ((q11_header(headline, unconfirmed=method_not_confirmed(data)), figures[headline]),
                              (q11_header(other, True), figures[other])):
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_money(ws, row, 2, value, cur); row += 1
@@ -1300,7 +1305,8 @@ def main():
         build_era_firm_overview(wb, rollups, funds, demos, method, data)
     else:
         build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method,
-                            own_funds_checked=isinstance(data.get("own_funds"), dict))
+                            own_funds_checked=isinstance(data.get("own_funds"), dict),
+                            unconfirmed=method_not_confirmed(data))
     build_per_fund_detail(wb, funds, demos, era, method, data)
     build_investor_demographics(wb, funds, demos)
     if has_investor_list:
