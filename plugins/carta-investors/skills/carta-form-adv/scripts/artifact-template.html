@@ -2359,7 +2359,7 @@ function answerRowHtml(f, r, i) {
           <label class="ans-review" id="${id('review')}"${answerReviewHidden(kind) ? ' hidden' : ''}><input type="checkbox" id="${id('check')}" data-fund="${escRaw(fid)}" data-row="${i}"${kind === 'reviewed' ? ' checked' : ''} onchange="answerTick(this)">${esc(ANSWER_LABELS.looks_right)}</label>`;
   return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label></td>
         <td id="${id('box')}">${answerBoxHtml(f, r, i)}</td>
-        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
+        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td><td>${esc(r.required)}</td></tr>`;
 }
 // Which fund and row a box in the page belongs to.
 function answerTarget(el) {
@@ -2422,7 +2422,7 @@ function answersSection(f) {
         ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
           <table class="coverage-table answers-table">
-            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th></tr></thead>
+            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th><th>Required</th></tr></thead>
             <tbody>${body}</tbody>
           </table>
         </div>`;
@@ -2689,7 +2689,13 @@ function actionDone(item) {
   if (c) return isEdited(c.fund_uuid, c.key);
   return !!actionsTicked[item.id] || actionAnswered(item);
 }
-function actionsOpenCount() { return actionItems().filter(i => !actionDone(i)).length; }
+function actionsOpen() { return actionItems().filter(i => !actionDone(i)); }
+function actionsOpenCount() { return actionsOpen().length; }
+// How many of the actions still open the filer must fill: `is_required` is the build's count flag, the template its wording.
+function actionsRequiredText() {
+  const open = actionsOpen();
+  return ((ACTIONS || {}).required_template || '').replace('{required}', open.filter(i => i.is_required).length).replace('{total}', open.length);
+}
 function actionsProgressText() {
   const total = actionItems().length;
   return ((ACTIONS || {}).progress || '').replace('{done}', total - actionsOpenCount()).replace('{total}', total);
@@ -2697,7 +2703,7 @@ function actionsProgressText() {
 // One line per open action: its group, the fund and the Form ADV item. The text of a row can carry a figure or a name
 // from the data, so it is not copied.
 function actionsCopyText() {
-  return actionItems().filter(i => !actionDone(i)).map(i => `${i.group_label}: ${i.fund}, ${i.item}`).join('\n');
+  return actionsOpen().map(i => `${i.group_label}: ${i.fund}, ${i.item}`).join('\n');
 }
 function actionsCopy() { copyWithFallback(actionsCopyText(), 'actions-copy-status', 'actions-copy-box'); }
 function actionTick(box) {
@@ -2743,7 +2749,7 @@ function actionRowHtml(item, n) {
   const go = esc(item.where) + (item.target ? `<div style="margin-top:6px"><button type="button" class="action-go" data-id="${escRaw(item.id)}" onclick="actionGo(this.dataset.id)" aria-label="Show ${escRaw(label)} in ${escRaw(item.where)}">Show</button></div>` : '');
   return `<tr class="${done ? 'action-done' : ''}">
         <td><input type="checkbox" class="action-box" data-id="${escRaw(item.id)}"${done ? ' checked' : ''}${derived ? ' disabled' : ''} onchange="actionTick(this)" aria-label="Done: ${escRaw(label)}"></td>
-        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(actionText(item))}</td><td>${go}</td>
+        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(actionText(item))}</td><td>${esc(item.requirement)}</td><td>${go}</td>
         <td>${badge(done ? 'user' : 'manual', esc(done ? ACTIONS.status_done : ACTIONS.status_open))}</td></tr>`;
 }
 function renderActionsTab() {
@@ -2758,7 +2764,7 @@ function renderActionsTab() {
       <div class="fund-section-title" style="margin-top:16px">${esc(g.label)} (${open} of ${rows.length} open)</div>
       ${g.help ? `<div class="section-sub">${esc(g.help)}</div>` : ''}
       <div class="tbl-wrap"><table class="coverage-table actions-table">
-        <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Where</th><th>Status</th></tr></thead>
+        <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Required</th><th>Where</th><th>Status</th></tr></thead>
         <tbody>${rows.map(actionRowHtml).join('')}</tbody>
       </table></div>`;
   }).join('');
@@ -2766,6 +2772,7 @@ function renderActionsTab() {
     <div class="section">
       <div class="section-title">${esc(ACTIONS_TITLE)}</div>
       <div class="section-sub" id="actions-progress" role="status">${esc(actionsProgressText())}</div>
+      <div class="section-sub" id="actions-required">${esc(actionsRequiredText())}</div>
       ${copyControl(ACTIONS.copy_label, 'onclick="actionsCopy()"', 'actions-copy-status', 'actions-copy-box', Math.max(2, Math.min(items.length, 12)))}
       ${items.length ? sections : `<div class="section-sub">${esc(ACTIONS.none_text)}</div>`}
     </div>`;

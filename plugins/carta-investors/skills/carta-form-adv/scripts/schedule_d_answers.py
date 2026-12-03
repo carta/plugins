@@ -20,6 +20,7 @@ For an ERA the block also holds Section 2.B private fund assets, one total per f
 from typing import Any, Dict, List, Optional
 
 from data_checks import is_era, looks_like_fund, money, share_pct
+import required_fields
 from own_funds import ROLE_HELD, ROLE_HOLDS, merge_source
 from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q11_figures, q14_figure, to_number)
@@ -265,13 +266,13 @@ def _row(q: str, id: str, label: str, display: str, status: str, source: str, no
     answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
     what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
     figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
-    with a percent format, the guide shows `display`."""
+    with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py`."""
     if hint is None:
         hint = note
     if prefill is None:
         prefill = "" if status == MANUAL else display
     return {"q": q, "id": id, "label": label, "display": display, "prefill": prefill, "status": status,
-            "status_kind": "manual" if status == MANUAL else "flag", "percent": percent,
+            "status_kind": "manual" if status == MANUAL else "flag", "percent": percent, "required": required_fields.of(id),
             "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": hint,
             "placeholder": placeholder}
 

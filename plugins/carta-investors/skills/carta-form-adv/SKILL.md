@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.92.13</carta-plugin>
+<carta-plugin>carta-investors:7.92.14</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -66,8 +66,8 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, one fund-by-fund table in which the filer can flip a fund's domicile or client type and the totals follow, the firm's own funds counted once, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
-- **Excel filing reference** (same data, with an Actions sheet: what to enter in IARD, verify or confirm, with a Status to set to Done; an entry that is the same for several funds is one row naming them). Always a saved file, because an artifact cannot be an Excel workbook.
+- **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, each marked Required, Required if a condition holds, or Optional, then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, one fund-by-fund table in which the filer can flip a fund's domicile or client type and the totals follow, the firm's own funds counted once, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Excel filing reference** (same data, with an Actions sheet: what to enter in IARD, verify or confirm, whether each is required, with a Status to set to Done; an entry that is the same for several funds is one row naming them). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
 

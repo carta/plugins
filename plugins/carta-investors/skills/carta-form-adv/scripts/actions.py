@@ -23,6 +23,9 @@ A row that reads the same for two or more funds is one firm-level row naming the
 with its fund count; a fund with no data at all has no per-fund rows but one by-hand row, and the Check row for funds with no data
 asks once whether they belong in the filing.
 
+Every row says whether the filer must fill it (`requirement`, from `required_fields.py`, the one table; `is_required` is its count flag), and
+the tab opens with a line counting the open rows that are required.
+
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
 `answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use. A row names a fund and a Form ADV item, never an investor.
 """
@@ -32,6 +35,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from data_checks import funds_without_data, is_era
 import own_funds
 import prior_filing
+import required_fields
 import saved_answers
 import schedule_d_answers as answers
 
@@ -116,7 +120,7 @@ FIRM_ENTRIES_ERA = [
     ("Item 2.B",  "Basis for reporting as an exempt reporting adviser (venture capital or private fund adviser)",        "Internal legal"),
     ("Item 2.C",  "State securities authority notice filings",                                                            "Internal legal"),
     ("Item 3",    "Form of organization, fiscal year end, state or country of organization",                            "Formation documents"),
-    ("Sched D 2.B", "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
+    (required_fields.SECTION_2B_ITEM, "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
     ("Item 6",    "Other business activities",                                                                           "Internal"),
     ("Item 7.A",  "Affiliated advisers and broker-dealers",                                                              "Internal legal"),
     ("Item 7.B",  "Private funds the adviser or a related person advises (Schedule D 7.B.(1) per fund)",               "Fund list from Carta"),
@@ -151,11 +155,12 @@ def _target(tab: str, fund_uuid: Optional[str] = None) -> Dict[str, Any]:
 
 def _row(id: str, group: str, fund: Optional[Dict[str, Any]], item: str, text: str, where: str,
          target: Optional[Dict[str, Any]], answer_id: Optional[str] = None,
-         closes_with: Optional[str] = None) -> Dict[str, Any]:
+         closes_with: Optional[str] = None, *, requirement: str) -> Dict[str, Any]:
     name = str((fund or {}).get("fund_name") or "").strip() if fund else ""
     return {"id": id, "group": group, "group_label": GROUP_LABELS[group], "fund_uuid": (fund or {}).get("fund_uuid"),
             "fund": name or (WHOLE_FIRM if fund is None else "—"), "item": item, "text": text, "where": where,
-            "target": target, "answer_id": answer_id, "closes_with": closes_with, "status": STATUS_OPEN}
+            "target": target, "answer_id": answer_id, "closes_with": closes_with, "status": STATUS_OPEN,
+            "requirement": requirement, "is_required": required_fields.counts_as_required(requirement)}
 
 
 def _fund_where(fund: Dict[str, Any]) -> str:
@@ -192,13 +197,15 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple
         if not r["prefill"]:
             text = enter_row_text(r)
             out.append((r["id"], _row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
-                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer")))
+                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer",
+                                      requirement=r["required"])))
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
                                    shows=_shows(fund, r["source"]))
             out.append((r["id"], _row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
-                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer")))
+                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer",
+                                      requirement=r["required"])))
     return out
 
 
@@ -229,7 +236,8 @@ def _shared_rows(keyed: List[Tuple[str, Dict[str, Any]]], rows_for: int, others:
         covered = ",".join(sorted(str(r["fund_uuid"]) for r in rows))
         digest = hashlib.sha1(("%s\n%s" % (text, covered)).encode("utf-8")).hexdigest()[:8]
         row = _row("%s|all|%s|%s" % (group, key, digest), group, None, first["item"], "%s %s" % (text, applies),
-                   WHERE[TAB_FUNDS], _target(TAB_FUNDS), first["answer_id"], first["closes_with"])
+                   WHERE[TAB_FUNDS], _target(TAB_FUNDS), first["answer_id"], first["closes_with"],
+                   requirement=first["requirement"])
         row["fund"] = SHARED_FUND_LABEL.format(count=count)
         row["replaces"] = [r["id"] for r in rows]
         if first["closes_with"] == "answer":
@@ -244,7 +252,8 @@ def _fund_type_row(data: Dict[str, Any], with_data: List[Dict[str, Any]]) -> Opt
     if len(with_data) < 2 or len(data.get("funds") or []) <= Q10_TYPE_MIN_FUNDS or len(types) != 1 or "" in types:
         return None
     return _row("verify|firm|q10_type", GROUP_VERIFY, None, Q10_TYPE_ITEM,
-                Q10_TYPE_TEXT.format(count=len(with_data), fund_type=types.pop()), WHERE[TAB_FUNDS], _target(TAB_FUNDS))
+                Q10_TYPE_TEXT.format(count=len(with_data), fund_type=types.pop()), WHERE[TAB_FUNDS], _target(TAB_FUNDS),
+                requirement=required_fields.of("q10_type"))
 
 
 def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
@@ -261,24 +270,27 @@ def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         for n, (field, source) in enumerate(answers.PER_FUND_ENTRIES):
             keyed_enter.append(("field%d" % n, _row("enter|%s|field%d" % (uuid, n), GROUP_ENTER, fund, "Schedule D 7.B.(1)",
                                                     ENTER_FIELD_TEXT.format(field=field, source=source), _fund_where(fund),
-                                                    _target(TAB_FUNDS, uuid))))
+                                                    _target(TAB_FUNDS, uuid), requirement=required_fields.of("field"))))
     for fund in funds:
         if fund.get("fund_uuid") in no_data:
             by_hand.append(_row("enter|%s|by_hand" % fund["fund_uuid"], GROUP_ENTER, fund, NO_DATA_BY_HAND_ITEM,
-                                NO_DATA_BY_HAND_TEXT, _fund_where(fund), _target(TAB_FUNDS, fund["fund_uuid"])))
+                                NO_DATA_BY_HAND_TEXT, _fund_where(fund), _target(TAB_FUNDS, fund["fund_uuid"]),
+                                requirement=required_fields.of("by_hand")))
     enter = _shared_rows(keyed_enter, len(with_data), len(no_data)) + by_hand
     verify = _shared_rows(keyed_verify, len(with_data), len(no_data))
     for n, (item, field, source) in enumerate(FIRM_ENTRIES_ERA if is_era(data) else FIRM_ENTRIES_REGISTERED):
         enter.append(_row("enter|firm|%d" % n, GROUP_ENTER, None, item,
-                          ENTER_FIELD_TEXT.format(field=field, source=source), WHERE[TAB_IARD], _target(TAB_IARD)))
+                          ENTER_FIELD_TEXT.format(field=field, source=source), WHERE[TAB_IARD], _target(TAB_IARD),
+                          requirement=required_fields.of("firm_entry|" + item, "firm_entry")))
     if prior_filing.method_not_confirmed(data):
         verify.insert(0, _row("verify|firm|q11_method", GROUP_VERIFY, None, Q11_METHOD_ITEM, Q11_METHOD_TEXT,
-                              WHERE[TAB_FIRM], _target(TAB_FIRM), None, "q11_method"))
+                              WHERE[TAB_FIRM], _target(TAB_FIRM), None, "q11_method",
+                              requirement=required_fields.of("q11_method")))
     guessed = answers.unconfirmed_domicile_funds(funds)
     if guessed and not is_era(data):  # an ERA files no Item 5.F.(3) or 5.C.(2)
         verify.append(_row("verify|firm|domicile", GROUP_VERIFY, None, DOMICILE_FIRM_ITEM,
                            DOMICILE_FIRM_TEXT.format(count=len(guessed), total=len(funds)), WHERE[TAB_FIRM],
-                           _target(TAB_FIRM)))
+                           _target(TAB_FIRM), requirement=required_fields.of("domicile")))
     q10 = _fund_type_row(data, with_data)
     if q10:
         verify.append(q10)
@@ -299,7 +311,8 @@ def _checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         out.append(_row("check|%s|%s|%d" % (w.get("fund_uuid") or "firm", w.get("code"), n), GROUP_CHECK,
                         fund, "Data check", str(text or ""),
                         _fund_where(fund) if fund else WHERE[TAB_FIRM], _target(TAB_FUNDS if fund else TAB_FIRM,
-                                                                                  w.get("fund_uuid") if fund else None)))
+                                                                                  w.get("fund_uuid") if fund else None),
+                        requirement=required_fields.of("check|%s" % w.get("code"), "check")))
     return out
 
 
@@ -317,7 +330,8 @@ def _confirms(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         out.append(_row("confirm|%s|role" % r.get("fund_uuid"), GROUP_CONFIRM, funds.get(r.get("fund_uuid")),
                         "Section 2.B" if era else "Item 5.F.(2)",
                         CONFIRM_ROLE_TEXT.format(role=str(r.get("role_label") or "").lower(),
-                                                 basis=r.get("basis_label") or ""), WHERE_OWN_FUNDS, target))
+                                                 basis=r.get("basis_label") or ""), WHERE_OWN_FUNDS, target,
+                        requirement=required_fields.of("confirm")))
     counts = {}  # type: Dict[Any, int]
     for r in block.get("lp_records") or []:
         if not r.get("confirmed", True):
@@ -326,13 +340,13 @@ def _confirms(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     for (uuid, basis), n in sorted(counts.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][1]))):
         out.append(_row("confirm|%s|lp|%s" % (uuid, basis), GROUP_CONFIRM, funds.get(uuid), "Item 5.D, Q13, Q16",
                         CONFIRM_RECORDS_TEXT.format(count=n, s="" if n == 1 else "s", basis=(basis or "").lower()),
-                        WHERE_OWN_FUNDS, target))
+                        WHERE_OWN_FUNDS, target, requirement=required_fields.of("confirm")))
     for n, f in enumerate(block.get("finding_items") or []):
         text = own_funds.FINDING_ACTIONS.get(f.get("kind"))
         if text:
             out.append(_row("confirm|%s|finding%d" % (f.get("fund_uuid"), n), GROUP_CONFIRM,
                             funds.get(f.get("fund_uuid")), "Section 2.B" if era else "Item 5.F.(2), Q13", text,
-                            WHERE_OWN_FUNDS, target))
+                            WHERE_OWN_FUNDS, target, requirement=required_fields.of("confirm")))
     return out
 
 
@@ -349,7 +363,7 @@ def _left_out(data: Dict[str, Any]) -> List[Dict[str, Any]]:
             text = LEFT_OUT_OTHER.format(reason=reason)
         out.append(_row("filing|%s|left_out|%d" % (r.get("fund_uuid"), n), GROUP_FILING,
                         {"fund_uuid": r.get("fund_uuid"), "fund_name": r.get("fund_name")}, LEFT_OUT_ITEM, text,
-                        "Not in the files: left out of the filing", None))
+                        "Not in the files: left out of the filing", None, requirement=required_fields.of("left_out")))
     return out
 
 
@@ -370,10 +384,11 @@ def _prior(data: Dict[str, Any]) -> List[Dict[str, Any]]:
                         PRIOR_ITEM, PRIOR_REVIEW_TEXT.format(
                             count=len(differs), s="" if len(differs) == 1 else "s",
                             items=", ".join(str(it.get("item")) for it in differs)),
-                        WHERE[TAB_PRIOR], _target(TAB_PRIOR)))
+                        WHERE[TAB_PRIOR], _target(TAB_PRIOR), requirement=required_fields.of("prior")))
     for n, f in enumerate(comparison.get("not_in_carta") or []):
         out.append(_row("filing|prior_missing|%d" % n, GROUP_FILING, {"fund_uuid": None, "fund_name": f.get("name")},
-                        PRIOR_ITEM, PRIOR_MISSING_TEXT, WHERE[TAB_PRIOR], _target(TAB_PRIOR)))
+                        PRIOR_ITEM, PRIOR_MISSING_TEXT, WHERE[TAB_PRIOR], _target(TAB_PRIOR),
+                        requirement=required_fields.of("prior_missing")))
     return out
 
 
@@ -389,7 +404,8 @@ def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         fund = funds.get(c["fund_uuid"])
         text = CHOOSE_TEXT.format(label=c["label"], conflict=saved_answers.CONFLICT_TEXT.format(earlier=c["text"], now=c["carta_text"]))
         out[GROUP_CHOOSE].append(_row("choose|%s|%s" % (c["fund_uuid"], c["key"]), GROUP_CHOOSE, fund, c["label"], text,
-                                      _fund_where(fund), _target(TAB_FUNDS, c["fund_uuid"]), c["key"], "saved_choice"))
+                                      _fund_where(fund), _target(TAB_FUNDS, c["fund_uuid"]), c["key"], "saved_choice",
+                                      requirement=required_fields.of("choose")))
     for uuid in block.get("carried") or []:
         n = sum(1 for a in block.get("applied") or [] if a["fund_uuid"] == uuid)
         n += 1 if uuid == saved_answers.FIRM_EDITS_ID and block.get("q11_method") else 0
@@ -398,7 +414,8 @@ def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
             "carried|%s" % uuid, GROUP_CARRIED, fund, CARRIED_ITEM,
             CARRIED_TEXT.format(count=n, s="" if n == 1 else "s", marker=saved_answers.EARLIER_LAST_YEAR_LABEL),
             _fund_where(fund) if fund else WHERE[TAB_FIRM],
-            _target(TAB_FUNDS, uuid) if fund else _target(TAB_FIRM), None, "saved_carried"))
+            _target(TAB_FUNDS, uuid) if fund else _target(TAB_FIRM), None, "saved_carried",
+            requirement=required_fields.of("carried")))
     return out
 
 
@@ -412,6 +429,8 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
             "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
             "groups": [{"key": g, "label": label, "help": GROUP_HELP.get(g, ""), "count": counts[g]} for g, label in GROUPS],
             "where": WHERE, "total": len(items), "items": items,
+            # The guide fills the count line from the rows still open as the user ticks; the Excel file prints it as built.
+            "required_template": required_fields.SUMMARY_TEMPLATE,
             # The guide words a Q2 row again from this template when the user changes the fund's yes or no.
             "enter_text": ENTER_TEXT}
 

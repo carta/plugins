@@ -25,6 +25,7 @@ from form_adv_excel_live import (
     list_column, list_index, quote, residency_key, sheet_ref,
 )
 import actions
+import required_fields
 import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
@@ -960,13 +961,14 @@ def write_answers(ws, row, data, fund):
     if (fund.get("fund_uuid"), "organized_outside_us") in saved_answers.marks(data):
         # The user's saved yes or no differs from the record's, so Q2 starts empty, as in the guide.
         rows = [saved_answers.flipped_q2(fund) if r["id"] == saved_answers.Q2_ROW else r for r in rows]
-    sect(ws, row, block.get("title", ""), 5); row += 1
-    hdr(ws, row, ["Question", "Carta's answer", "Status", "Source", "Notes"]); row += 1
+    sect(ws, row, block.get("title", ""), 6); row += 1
+    hdr(ws, row, ["Question", "Carta's answer", "Status", "Source", "Notes", "Required"]); row += 1
     uuid = fund.get("fund_uuid")
     saved = saved_answers.overrides_of(data, uuid)
     reviewed = saved_answers.reviewed_rows(data)
     for r in rows:
         ws.cell(row=row, column=1, value=f"{r['q']} {r['label']}").font = BOLD
+        ws.cell(row=row, column=6, value=r["required"]).alignment = Alignment(wrap_text=True, vertical="top")
         if r["id"] in saved:
             # The user's saved answer stands in the answer cell; Carta's value is in the notes.
             carta(ws, row, 2, saved[r["id"]]).fill = SAVED_FILL
@@ -1644,8 +1646,8 @@ def build_asset_composition(wb, rollups, checks=None):
 
 
 ACTIONS_SHEET = "Actions"
-ACTIONS_HEADERS = ["Group", "Fund", "Form ADV item", "What to do", "Where to find it", "Status", "Your answer or notes"]
-ACTIONS_WIDTHS = [16, 30, 26, 70, 40, 10, 40]
+ACTIONS_HEADERS = ["Group", "Fund", "Form ADV item", "What to do", "Where to find it", "Required", "Status", "Your answer or notes"]
+ACTIONS_WIDTHS = [16, 30, 26, 70, 40, 22, 10, 40]
 ACTIONS_STATUS_OPTIONS = '"%s,%s"' % (actions.STATUS_OPEN, actions.STATUS_DONE)
 ACTIONS_HEADER_ROW = 5
 ACTIONS_STATUS_COL = ACTIONS_HEADERS.index("Status") + 1
@@ -1700,6 +1702,9 @@ def build_actions(wb, block, done_ids=()):
     ws = wb.create_sheet(ACTIONS_SHEET)
     ncols = len(ACTIONS_HEADERS)
     sect(ws, 1, block.get("title", ""), ncols)
+    # The count line sits on the row above the header, so it is the last thing read before the table.
+    ws.merge_cells(start_row=ACTIONS_HEADER_ROW - 1, start_column=1, end_row=ACTIONS_HEADER_ROW - 1, end_column=ncols)
+    ws.cell(row=ACTIONS_HEADER_ROW - 1, column=1, value=required_fields.summary_line(items, done_ids)).font = BOLD
     first, last = ACTIONS_HEADER_ROW + 1, ACTIONS_HEADER_ROW + max(len(items), 1)
     hdr(ws, ACTIONS_HEADER_ROW, ACTIONS_HEADERS, col_widths=ACTIONS_WIDTHS)
     if not items:
@@ -1710,7 +1715,7 @@ def build_actions(wb, block, done_ids=()):
     ws.add_data_validation(validation)
     for n, item in enumerate(items):
         row = first + n
-        for col, key in enumerate(("group_label", "fund", "item", "text", "where"), 1):
+        for col, key in enumerate(("group_label", "fund", "item", "text", "where", "requirement"), 1):
             c = ws.cell(row=row, column=col, value=item.get(key))
             c.alignment = Alignment(wrap_text=True, vertical="top")
         if item.get("group") == actions.GROUP_ENTER:
