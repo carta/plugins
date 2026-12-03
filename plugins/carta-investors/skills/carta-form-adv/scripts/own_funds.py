@@ -513,8 +513,7 @@ def _apply_lp_records(data, found, lps, lp_answer, answered=False):
         _subtract(demo, TYPE_FIELDS.get(r.get("entity_bucket"), ""), 1)
         nav = _num(r.get("lp_nav"))
         _subtract(demo, "total_lp_nav", nav, 2)
-        if r.get("residency") == "non_us":
-            _subtract(demo, "non_us_lp_nav", nav, 2)
+        _subtract(demo, _NAV_BY_RESIDENCY.get(r.get("residency"), ""), nav, 2)
         for key in ("total_lp_committed", "total_committed_all_partners"):
             _subtract(demo, key, committed, 2)
     for uuid in excluded_funds:

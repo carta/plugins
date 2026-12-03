@@ -515,10 +515,12 @@ function fundWarnings(f) {
 // A warning is worked out from the figures as built (the wording and rules live in data_checks.py), so a fund the user
 // edited says so beside its warnings rather than showing a figure that no longer follows the card.
 function fundWarningBanner(f) {
-  const ws = fundWarnings(f);
-  if (!ws.length) return '';
-  const asBuilt = cardEditsOn(f) ? `<br><em>${esc(CHECKS_AS_BUILT_NOTE)}</em>` : '';
-  return warningBanner(ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`).join('<br>') + asBuilt, 12);
+  const ws = fundWarnings(f), typed = editNegativeWarning(f);
+  if (!ws.length && !typed) return '';
+  const lines = ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`);
+  if (ws.length && cardEditsOn(f)) lines.push(`<em>${esc(CHECKS_AS_BUILT_NOTE)}</em>`);
+  if (typed) lines.push(`<strong>${esc(typed.headline)}</strong> ${esc(typed.detail)}`);
+  return warningBanner(lines.join('<br>'), 12);
 }
 // The one block listing every warning, on the Firm Overview tab.
 function dataChecksBlock() {
@@ -608,7 +610,7 @@ const NOT_ANSWERED_OPTION = '—';
 const ASSUMES_FUNDS_CHECK = 'This assumes these clients are all funds; count other clients you advise.';
 const OTHER_CLIENTS_LABEL = 'Other clients you advise (not funds)';
 const OTHER_CLIENTS_NON_US_LABEL = 'Of which non-US persons';
-const OTHER_CLIENTS_OVER_NOTE = 'The non-US persons cannot be more than the other clients; the share counts at most all of them.';
+const otherClientsOverNote = (typed, other) => `The non-US persons (${fmtNum(typed)}) cannot be more than the other clients; only ${fmtNum(other)} is counted.`;
 const OTHER_CLIENTS_ROW_LABEL = 'Other clients you entered (add their types in IARD)';
 const NON_US_CLIENTS_LABEL = 'Clients who are non-US persons';
 // The Excel generator carries the same words (EACH_FUND_IS_ONE_CLIENT).
@@ -762,6 +764,9 @@ function pctOfKnown(amount, known) { return amount != null && known != null && k
 
 const MONEY_HELP = 'Enter an amount such as 1,234,567 or $1.2m. Use a minus sign or brackets for a negative.';
 const COUNT_HELP = 'Enter a whole number such as 12.';
+// The largest amount a box takes: beyond it the page's arithmetic shows rounding noise instead of the figure typed.
+const MAX_AMOUNT = 1e15;
+const tooLarge = noun => `Enter ${noun} of at most ${MAX_AMOUNT.toLocaleString('en-US')}; a larger one cannot be added up exactly.`;
 const DATE_HELP = 'Enter a date such as 2021-06-30.';
 const CODE_HELP = 'Enter a 3-letter currency code such as USD.';
 const YESNO_HELP = 'Enter Yes or No.';
@@ -782,12 +787,13 @@ function parseMoney(text) {
   if (signs > 1) return readBad(MONEY_HELP);
   const scale = m[4] ? MONEY_SCALE[m[4].toLowerCase()] : 1;
   const value = Math.round(Number(m[3]) * scale * 100) / 100;
-  return readOk(signs && value !== 0 ? -value : value);
+  return value > MAX_AMOUNT ? readBad(tooLarge('an amount')) : readOk(signs && value !== 0 ? -value : value);
 }
 function parseCount(text) {
   const s = String(text == null ? '' : text).replace(/[\s,]/g, '');
   if (s === '') return readOk(null);
-  return /^\d+$/.test(s) ? readOk(Number(s)) : readBad(COUNT_HELP);
+  if (!/^\d+$/.test(s)) return readBad(COUNT_HELP);
+  return Number(s) > MAX_AMOUNT ? readBad(tooLarge('a number')) : readOk(Number(s));
 }
 function parseDate(text) {
   const s = String(text == null ? '' : text).trim();
@@ -827,11 +833,45 @@ const CARD_PARSERS = { [MONEY]: parseMoney, [COUNT]: parseCount, [DATE]: parseDa
 const fundField = (key, label, kind, extra) => Object.assign({ key, label, kind, read: f => f[key], write: (ef, ed, v) => { ef[key] = v; } }, extra);
 const demoField = (key, label, kind, extra) => Object.assign({ key, label, kind, read: (f, d) => d[key], write: (ef, ed, v) => { ed[key] = v; } }, extra);
 const NAMED_ENTITY_KEYS = ['individual_investors', 'trust_foundation_investors', 'corporate_investors', 'pension_plan_investors', 'fund_investors'];
-// LP NAV with a country on file is not on the card; it is recovered from the built share (non-US NAV over it).
-function knownCountryLpNav(f, d) {
-  const nonUs = numOrNull(d.non_us_lp_nav), pct = numOrNull(d.pct_non_us_lp_nav);
-  if (nonUs != null && pct != null && pct > 0) return nonUs / pct * 100;
-  return numOrNull(d.total_lp_nav);
+const round2 = n => Math.round(n * 100) / 100;
+// A fund's LP NAV split as built is three amounts of its data (US, non-US, no country; they add up to its LP NAV), never
+// rebuilt from the rounded share. A data file built without them has no split to show.
+const noCountryLpNav = f => numOrNull(demoOf(rawFund(f)).no_country_lp_nav);
+function hasNavSplit(f) { return numOrNull(demoOf(rawFund(f)).us_lp_nav) != null; }
+// The non-US share of the NAV with a country on file, from the two parts as the user has them; never above 100%.
+function lpNavNonUsShare(nonUs, us) {
+  if (nonUs == null || us == null) return null;
+  const pct = pctOfKnown(nonUs, nonUs + us);
+  return pct == null ? null : Math.min(100, Math.max(0, pct));
+}
+// A box the user emptied is an unknown amount, not a zero: the figures it feeds show a dash (the build's own blanks keep
+// Query 1's rule above). `RAUM_INPUT_KEYS` are the boxes behind regulatory AUM and, for an exempt reporting adviser,
+// behind Section 2.B (gross assets plus uncalled commitments); `incompleteByCurrency` is the one place that decides which
+// funds have an empty one.
+const GROSS_INPUT_KEYS = ['fair_market_value', 'cash', 'other_assets'];
+const RAUM_INPUT_KEYS = GROSS_INPUT_KEYS.concat('unfunded_commitments');
+function clearedInputs(f, keys) {
+  const m = overrideMap(rawFund(f).fund_uuid, false);
+  return m ? keys.filter(k => Object.prototype.hasOwnProperty.call(m, k) && m[k] == null) : [];
+}
+// The funds with a box the user emptied, per currency as the cards have it: `gross` (a gross-assets input), `raum` (any
+// regulatory AUM input) and `non_us` (those organized outside the US). Every firm figure that adds up such a fund reads
+// this one list and shows a dash.
+function incompleteByCurrency() {
+  const out = new Map();
+  (DATA.funds || []).forEach(f => {
+    const raum = clearedInputs(f, RAUM_INPUT_KEYS);
+    if (!raum.length) return;
+    const code = normCurrency(cardValue(f, 'reporting_currency'));
+    if (!out.has(code)) out.set(code, { gross: [], raum: [], non_us: [], keys: new Set(), ids: new Set() });
+    const e = out.get(code), name = fundLabel(f);
+    raum.forEach(k => e.keys.add(k));
+    e.ids.add(f.fund_uuid);
+    e.raum.push(name);
+    if (clearedInputs(f, GROSS_INPUT_KEYS).length) e.gross.push(name);
+    if (cardValue(f, 'organized_outside_us') === true) e.non_us.push(name);
+  });
+  return out;
 }
 // `group` is the run of rows a card section shows together, in the order of this table.
 const inGroup = (group, specs) => specs.map(s => Object.assign(s, { group }));
@@ -861,11 +901,13 @@ const CARD_SPECS = [
     fundField('cash', 'Cash', MONEY),
     fundField('other_assets', 'Other assets', MONEY),
     fundField('total_gross_assets', 'Total gross assets', MONEY, {
-      inputs: ['fair_market_value', 'cash', 'other_assets'], derive: g => grossAssets(g('fair_market_value'), g('cash'), g('other_assets')) }),
+      inputs: ['fair_market_value', 'cash', 'other_assets'],
+      derive: (g, f) => clearedInputs(f, GROSS_INPUT_KEYS).length ? null : grossAssets(g('fair_market_value'), g('cash'), g('other_assets')) }),
     fundField('total_borrowings_outstanding', 'Borrowings outstanding', MONEY),
     fundField('unfunded_commitments', 'Unfunded commitments', MONEY),
     fundField('regulatory_aum', 'Regulatory AUM', MONEY, {
-      inputs: ['total_gross_assets', 'unfunded_commitments'], derive: g => regulatoryAum(g('total_gross_assets'), g('unfunded_commitments')) }),
+      inputs: ['total_gross_assets', 'unfunded_commitments'],
+      derive: (g, f) => clearedInputs(f, RAUM_INPUT_KEYS).length ? null : regulatoryAum(g('total_gross_assets'), g('unfunded_commitments')) }),
   ]),
 
   ...inGroup('q11', [
@@ -915,9 +957,10 @@ const CARD_SPECS = [
     demoField('lp_investors_no_country_on_file', 'No country on file', COUNT),
     demoField('pct_non_us_lp_investors', '% non-US investors', COUNT, {
       readOnly: true, inputs: ['us_lp_investors', 'non_us_lp_investors'], derive: g => pctNonUsInvestors(g('non_us_lp_investors'), g('us_lp_investors')) }),
+    demoField('us_lp_nav', 'US LP NAV', MONEY),
     demoField('non_us_lp_nav', 'Non-US LP NAV', MONEY),
     demoField('pct_non_us_lp_nav', () => IS_ERA ? 'Q16 % non-US LP NAV' : '% non-US LP NAV', COUNT, {
-      readOnly: true, inputs: ['non_us_lp_nav'], derive: (g, f, d) => pctOfKnown(g('non_us_lp_nav'), knownCountryLpNav(f, d)) }),
+      readOnly: true, inputs: ['us_lp_nav', 'non_us_lp_nav'], derive: g => lpNavNonUsShare(g('non_us_lp_nav'), g('us_lp_nav')) }),
   ]),
 
   ...inGroup('entity-types', [
@@ -951,11 +994,14 @@ const RECALCULATED_LABEL = 'Recalculated from your edits';
 const RESET_FIELD_LABEL = "Reset to Carta's value";
 const RESET_ALL_LABEL = 'Reset all values on this fund';
 const CHECK_LABEL = 'Inputs add up to';
+const EMPTY_BOX_NOTE = 'A box is empty: the totals it feeds show a dash until it is filled in or reset.';
+const SPLIT_CHECK_NOTE = '(US + non-US + no country)';
+const NO_NAV_SPLIT_NOTE = 'This data file has no US and no-country split of the LP NAV; build the data again to get it.';
 const ENTITY_OVER_NOTE = 'The entity types add up to more than the LP records.';
 const EDIT_LIMITS_NOTE = 'You can change any value on a fund card: type amounts as 1,234,567 or $1.2m (brackets or a minus sign for a negative) and counts as whole numbers. Your changes stay on this page while it is open and flow into the Firm Overview and the IARD Checklist.' + (SAVE_KEEPS_SENTENCE ? ' ' + SAVE_KEEPS_SENTENCE + ', so copy what you need first.' : '');
-const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists, the asset composition and the data checks are shown as built from Carta\'s data.';
-const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; your edits on this fund card are not included.';
-const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; the values you edited on fund cards are not included.';
+const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists and the asset composition are shown as built from Carta\'s data. The negative-value check follows your card edits; the other data checks stay as built.';
+const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; of your edits on this fund card, only the negative-value check reads them.';
+const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; of the values you edited on fund cards, only the negative-value check reads them.';
 const COMPOSITION_AS_BUILT_NOTE = 'The asset composition comes from the fund\'s positions, so your edits above do not change it.';
 
 // ── What a field shows now: the user's value, else what the other fields add up to, else Carta's ──
@@ -1083,6 +1129,19 @@ function cardCheckLine(f, key) {
   if (expected == null || sameCardValue(s.kind, cardValue(f, key), expected)) return '';
   return `${CHECK_LABEL} ${cardText(s, expected, cardCurrency(f))}`;
 }
+// The US, non-US and no-country parts of the LP records or the LP NAV, against the total they split. Said once the user
+// changed one of them or the total, when they no longer add up.
+const SPLIT_CHECKS = {
+  lp_investors: { keys: ['us_lp_investors', 'non_us_lp_investors', 'lp_investors_no_country_on_file'], extra: () => [] },
+  lp_nav: { keys: ['us_lp_nav', 'non_us_lp_nav'], extra: f => [noCountryLpNav(f)] },
+};
+function splitCheckLine(f, key) {
+  const c = SPLIT_CHECKS[key];
+  if (!c || !c.keys.concat(key).some(k => isEdited(f.fund_uuid, k))) return '';
+  const sum = sumKnown(c.keys.map(k => cardValue(f, k)).concat(c.extra(f))), shown = cardValue(f, key), s = CARD_BY_KEY[key];
+  if (sum == null || shown == null || sameCardValue(s.kind, sum, shown)) return '';
+  return `${CHECK_LABEL} ${cardText(s, sum, cardCurrency(f))} ${SPLIT_CHECK_NOTE}`;
+}
 // Where the domicile answer on the card comes from: the words the build wrote for its source (the user's own once they
 // typed one), then the state or country a record gave, as text (Schedule D Q2 holds it as the box to edit). An answer
 // with no source words is a suggestion unless it came from a record or the user.
@@ -1102,7 +1161,12 @@ function cardNote(f, key) {
   const tag = key === 'organized_outside_us' ? domicileTag(f) : '';
   if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
   if (savedConflictText(f.fund_uuid, key) && !isEdited(f.fund_uuid, key)) parts.push(`<span class="kv-tag">${esc(savedConflictText(f.fund_uuid, key))}</span>`);
-  const check = cardCheckLine(f, key);
+  if (key === 'regulatory_aum' || key === 'total_gross_assets') {
+    const empty = clearedInputs(f, key === 'regulatory_aum' || IS_ERA ? RAUM_INPUT_KEYS : GROSS_INPUT_KEYS).map(k => specLabel(CARD_BY_KEY[k]));
+    if (empty.length) parts.push(`<span class="kv-check">${esc(EMPTY_BOX_NOTE)} (${esc(empty.join(', '))})</span>`);
+  }
+  if (key === 'us_lp_nav' && !hasNavSplit(f) && demoOf(rawFund(f)).total_lp_nav != null) parts.push(`<span class="kv-tag">${esc(NO_NAV_SPLIT_NOTE)}</span>`);
+  const check = cardCheckLine(f, key) || splitCheckLine(f, key);
   if (check) parts.push(`<span class="kv-check">${esc(check)}</span>`);
   if (key === 'uncategorized_investors' && (cardValue(f, key) || 0) < 0) parts.push(`<span class="kv-check">${esc(ENTITY_OVER_NOTE)}</span>`);
   if (isEdited(f.fund_uuid, key)) {
@@ -1199,30 +1263,65 @@ function cardEditedLines(f) {
   });
 }
 // Said on the firm tabs once any card value was changed.
-function editsBanner() { return anyCardEdits() ? infoBanner(esc(EDITS_IN_FIRM_NOTE), 12) : ''; }
-
-// An LP NAV row of Query 4 (built across funds, one per currency) moved by what the user changed in the non-US LP NAV
-// of that currency's funds; the US amount stays as built.
-function adjustedLpNavRow(row, deltas) {
-  const delta = deltas.get(row.currency) || 0;
-  if (!delta || row.non_us == null) return row;
-  const nonUs = row.non_us + delta;
-  const pctNonUs = row.us != null ? pctOfKnown(nonUs, nonUs + row.us) : row.pct_non_us;
-  return Object.assign({}, row, { non_us: nonUs, pct_non_us: pctNonUs, pct_us: pctNonUs != null ? 100 - pctNonUs : row.pct_us });
+function editsBanner() { return anyCardEdits() ? infoBanner(esc(EDITS_IN_FIRM_NOTE), 12) + editWarningsBanner() : ''; }
+// What the user's own values need checked: a fund with an empty box that feeds a firm figure, and amounts below zero.
+function editWarningsBanner() {
+  const lines = [];
+  const names = [].concat(...[...incompleteByCurrency().values()].map(e => e.raum));
+  if (names.length) lines.push(`<strong>${esc(EMPTY_BOX_NOTE)}</strong> ${esc([...new Set(names)].join(', '))}.`);
+  (DATA.funds || []).forEach(f => { const w = editNegativeWarning(f); if (w) lines.push(`<strong>${fundLabel(f) === '—' ? '' : esc(fundLabel(f)) + ': '}${esc(w.headline)}</strong> ${esc(w.detail)}`); });
+  return lines.length ? warningBanner(lines.join('<br>'), 12) : '';
 }
+// The build's negative-value check (data_checks.py) on the values the user typed or changed on a card.
+function editNegativeWarning(f) {
+  const rule = (DATA.checks || {}).negative_rule;
+  if (!rule) return null;
+  const found = rule.fields.filter(x => (!IS_ERA || x.era) && CARD_BY_KEY[x.key] && cardIsChanged(f, x.key) && (cardValue(f, x.key) || 0) < 0)
+    .map(x => `${x.label} ${buildMoney(normCurrency(cardCurrency(f)), cardValue(f, x.key))}`);
+  return found.length ? { headline: rule.headline.replace('{values}', found.join(', ')), detail: rule.note } : null;
+}
+
+// What the user's edits moved of the LP NAV split, per currency: a fund's split leaves the currency it was built in
+// and arrives in the one on its card, whole (US, non-US and no country together).
+function lpNavMoves() {
+  const out = new Map();
+  const add = (code, parts, sign) => {
+    const m = out.get(code) || { us: 0, non_us: 0, no_country: 0 };
+    Object.keys(m).forEach(k => { m[k] += sign * (parts[k] || 0); });
+    out.set(code, m);
+  };
+  (DATA.funds || []).filter(cardEditsOn).forEach(f => {
+    add(normCurrency(f.reporting_currency), { us: cardBase(f, 'us_lp_nav'), non_us: cardBase(f, 'non_us_lp_nav'), no_country: noCountryLpNav(f) }, -1);
+    add(normCurrency(cardValue(f, 'reporting_currency')), { us: cardValue(f, 'us_lp_nav'), non_us: cardValue(f, 'non_us_lp_nav'), no_country: noCountryLpNav(f) }, 1);
+  });
+  return out;
+}
+// A built LP NAV row of one currency with its moves added; the shares follow the moved parts.
+function movedLpNavRow(row, m) {
+  const add = (a, b) => (a == null && !b ? a : round2((a || 0) + b));
+  const us = add(row.us, m.us), nonUs = add(row.non_us, m.non_us);
+  const pctNonUs = us != null && nonUs != null ? lpNavNonUsShare(nonUs, us) : row.pct_non_us;
+  return Object.assign({}, row, {
+    us, non_us: nonUs, no_country: add(row.no_country, m.no_country), total: add(row.total, m.us + m.non_us + m.no_country),
+    pct_non_us: pctNonUs, pct_us: pctNonUs != null ? 100 - pctNonUs : null,
+  });
+}
+const lpNavRowIsEmpty = row => [row.us, row.non_us, row.no_country, row.total].every(v => Math.abs(v || 0) < 0.005);
+
 // The own-fund block's Item 5.F.(2) rows and fund rows, with each fund's regulatory AUM as the user has it; what is
 // left out is still the build's.
 function ownFundsWithEdits(block) {
   if (!anyCardEdits()) return block;
   const byUuid = new Map(effectiveFunds().map(f => [f.fund_uuid, f]));
-  const round2 = n => Math.round(n * 100) / 100;
   const delta = currencyDelta('regulatory_aum');
   const funds = (block.funds || []).map(r => {
     const f = byUuid.get(r.fund_uuid);
     if (!f || !f.__raw) return r;
     return Object.assign({}, r, { regulatory_aum: f.regulatory_aum, raum_counted: f.regulatory_aum != null ? round2(f.regulatory_aum - (r.raum_excluded || 0)) : null });
   });
+  const incomplete = incompleteByCurrency();
   const raum = (block.raum_by_currency || []).map(c => {
+    if (incomplete.has(c.currency)) return Object.assign({}, c, { before: null, after: null });
     const before = round2((c.before || 0) + (delta.get(c.currency) || 0));
     return Object.assign({}, c, { before, after: round2(before - (c.excluded || 0)) });
   });
@@ -1295,6 +1394,18 @@ function computeFirmRollups() {
   });
   if (!groups.size) groups.set(null, emptyRollup(null));
   groups.forEach(r => { r.net_assets = r.total_gross_assets - r.total_borrowings_outstanding - r.other_liabilities; });
+  // A fund with an empty box has no figure to add: the totals it feeds show a dash, never a sum that leaves it out.
+  const incomplete = incompleteByCurrency();
+  groups.forEach((r, code) => {
+    const e = incomplete.get(code);
+    if (!e) return;
+    e.keys.forEach(k => { if (GROSS_INPUT_KEYS.includes(k)) r[k] = null; });
+    if (e.gross.length) { r.total_gross_assets = null; r.net_assets = null; }
+    if (e.keys.has('unfunded_commitments')) r.unfunded_commitments = null;
+    r.regulatory_aum = null;
+    r.raum_before_exclusion = null;
+    if (e.non_us.length) r.non_us_aum = null;
+  });
   return [...groups.values()].sort(byCurrency);
 }
 
@@ -1356,10 +1467,12 @@ function domicileBasisWarning(dom) {
 }
 
 
-// LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies.
+// LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies. A fund the user edited moves its
+// split to the currency on its card: a currency with no built row gets one, and a row the moves left with nothing is dropped.
 function getLpNavRows() {
-  const navDeltas = currencyDelta('non_us_lp_nav');
-  const rows = (Array.isArray(DATA.lp_nav_by_currency) ? DATA.lp_nav_by_currency : []).map(r => {
+  if (!Array.isArray(DATA.lp_nav_by_currency)) return [];
+  const moves = lpNavMoves();
+  const built = DATA.lp_nav_by_currency.map(r => {
     // Query 4 defines the US and non-US amounts and the share, all over LPs with a country on
     // file. A NULL share (no LP with a country) stays null and shows "—".
     const pctNonUs = r.pct_non_us_lp_nav;
@@ -1372,7 +1485,17 @@ function getLpNavRows() {
       pct_us: pctNonUs != null ? 100 - Number(pctNonUs) : null,
       pct_non_us: pctNonUs ?? null,
     };
-  }).map(row => adjustedLpNavRow(row, navDeltas));
+  });
+  moves.forEach((m, code) => {
+    if (!built.some(r => r.currency === code)) built.push({ currency: code, total: null, non_us: null, us: null, no_country: null, pct_us: null, pct_non_us: null });
+  });
+  const rows = built.map(row => {
+    const m = moves.get(row.currency);
+    if (!m) return row;
+    const moved = movedLpNavRow(row, m);
+    // Empty because of the moves (it held an amount, or it was made for them): not shown.
+    return lpNavRowIsEmpty(moved) && (!lpNavRowIsEmpty(row) || row.total == null) ? null : moved;
+  }).filter(r => r);
   return rows.sort(byCurrency);
 }
 
@@ -1719,8 +1842,8 @@ function clientsCheckHtml() {
     const problem = cardProblems[fundKey(FIRM_EDITS_ID, k)];
     if (problem) parts.push(`<span class="kv-problem">${esc(problem.message)}</span>`);
   });
-  if (!b.allFunds) parts.push(`<span class="kv-check">${esc(ASSUMES_FUNDS_CHECK)}</span>`);
-  if (otherClientsNonUsTyped() > otherClients()) parts.push(`<span class="kv-check">${esc(OTHER_CLIENTS_OVER_NOTE)}</span>`);
+  if (!b.allFunds && !b.other) parts.push(`<span class="kv-check">${esc(ASSUMES_FUNDS_CHECK)}</span>`);
+  if (otherClientsNonUsTyped() > otherClients()) parts.push(`<span class="kv-check">${esc(otherClientsOverNote(otherClientsNonUsTyped(), otherClients()))}</span>`);
   return parts.join('');
 }
 function clientsTotalsHtml() {
@@ -1804,7 +1927,7 @@ function clientTypeChecklistText() {
   if (b.allFunds) return `select "Pooled Investment Vehicles" for 100% of clients.`;
   const parts = b.rows.map(r => `${esc(r.type)}: <strong>${fmtNum(r.count)}</strong> (${fmtPct(r.pct)})`);
   if (b.other) parts.push(`${esc(OTHER_CLIENTS_ROW_LABEL)}: <strong>${fmtNum(b.other)}</strong> (${fmtPct(b.otherPct)})`);
-  return `enter ${parts.join('; ')}. ${esc(ASSUMES_FUNDS_CHECK)}`;
+  return `enter ${parts.join('; ')}.${b.other ? '' : ' ' + esc(ASSUMES_FUNDS_CHECK)}`;
 }
 
 function renderFirmTab() {
@@ -1884,7 +2007,7 @@ function renderFirmTab() {
             <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td><td class="src">Accounts 2100–2999 (negated). Not part of regulatory AUM</td></tr>
             <tr class="total-row"><td>= Net assets per balance sheet</td><td class="num">${fmtMoney(r.net_assets, r.currency)}</td><td class="src">Gross assets − borrowings − other liabilities</td></tr>
             <tr><td>Total NAV</td><td class="num">${fmtMoney(r.net_asset_value, r.currency)}</td><td class="src">From NAV calculations</td></tr>
-            <tr><td>Difference</td><td class="num">${fmtMoney(r.net_assets - r.net_asset_value, r.currency)}</td><td class="src">Net assets per balance sheet − Total NAV. Ask your fund admin if it is large</td></tr>
+            <tr><td>Difference</td><td class="num">${fmtMoney(r.net_assets == null ? null : r.net_assets - r.net_asset_value, r.currency)}</td><td class="src">Net assets per balance sheet − Total NAV. Ask your fund admin if it is large</td></tr>
           </tbody>
         </table>
       </div>`).join('');
@@ -2256,14 +2379,57 @@ function answersSection(f) {
 }
 
 // Schedule D Section 2.B private fund assets, for an exempt reporting adviser: one total per fund currency.
+// Whole units, halves to the even number, as the build writes an amount (Python's round).
+function roundHalfEven(n) {
+  const lo = Math.floor(n), d = n - lo;
+  return d < 0.5 ? lo : d > 0.5 ? lo + 1 : (lo % 2 === 0 ? lo : lo + 1);
+}
+// "EUR 1,234": the code, then the whole amount, the way the build's own sentences write an amount.
+function wholeAmount(code, n) { return (code ? code + ' ' : '') + roundHalfEven(n).toLocaleString('en-US'); }
+// The same for a sentence about an amount in a currency that may not be set: a plain number says so.
+function buildMoney(code, n) { return code ? wholeAmount(code, n) : `${wholeAmount(code, n)} (${NO_CURRENCY_LABEL.toLowerCase()})`; }
+// Section 2.B's rows from the funds as the user has them: each fund's gross + uncalled (gross assets alone when the
+// uncalled figure is unknown), less what it holds through another fund of the firm, added within one currency. The words
+// come from the build (`texts`); only the figures follow the cards.
+function privateFundAssetRows(b) {
+  const t = b.texts || {}, groups = new Map(), incomplete = incompleteByCurrency();
+  effectiveFunds().forEach(f => {
+    const q = q11Figures(f), unknown = q[GROSS_PLUS_UNCALLED] == null, amount = unknown ? q[GROSS_ONLY] : q[GROSS_PLUS_UNCALLED];
+    const emptied = [...incomplete.values()].some(e => e.ids.has(f.fund_uuid));
+    if (amount == null && !emptied) return;
+    const held = numOrNull(f.raum_excluded) || 0, code = normCurrency(f.reporting_currency);
+    if (!groups.has(code)) groups.set(code, { currency: code, total: 0, fund_count: 0, unknown: 0, taken_out: 0, held: 0, emptied: [] });
+    const g = groups.get(code);
+    if (emptied) { g.fund_count += 1; g.emptied.push(fundLabel(f)); return; }
+    g.total += amount - held; g.fund_count += 1; g.unknown += unknown ? 1 : 0; g.taken_out += held ? 1 : 0; g.held += held;
+  });
+  const fill = (text, values) => String(text || '').replace(/\{(\w+)\}/g, (m, k) => (values[k] == null ? m : values[k]));
+  const groupsSorted = [...groups.values()].sort(byCurrency), mixed = groupsSorted.length > 1;
+  const limit = `${t.limit_currency} ${Number(t.limit).toLocaleString('en-US')}`;
+  return groupsSorted.map(g => {
+    // A fund with an empty box has no figure: the row shows a dash and names it, with no limit comparison.
+    if (g.emptied.length) return { fund_count: g.fund_count, display: '—', flag: `${EMPTY_BOX_NOTE} ${g.emptied.join(', ')}.`, limit_line: '' };
+    const amount = buildMoney(g.currency, g.total), scope = { amount, limit, scope: t.scope };
+    const flags = [];
+    if (g.unknown) flags.push(fill(t.unknown, { n: g.unknown, count: g.fund_count, note: t.unknown_note }));
+    if (g.taken_out) flags.push(fill(t.taken_out, { n: g.taken_out, count: g.fund_count, amount: wholeAmount(g.currency, g.held) }));
+    let line;
+    if (g.currency === t.limit_currency && g.total >= Number(t.limit)) line = fill(t.at_or_above, scope);
+    else if (g.currency === t.limit_currency && !mixed) line = fill(t.below, scope);
+    else line = fill(t.convert, Object.assign({ action: fill(g.currency === t.limit_currency ? t.action_add : t.action_convert, { amount }) }, scope));
+    return { fund_count: g.fund_count, display: amount, flag: flags.join(' '), limit_line: line };
+  });
+}
 function privateFundAssetsBlock() {
   const b = (DATA.schedule_d_answers || {}).private_fund_assets;
   if (!b || !b.rows || !b.rows.length) return '';
-  const lines = b.rows.map(r => `<tr><td>${esc(r.display)}${r.flag ? `<div class="section-sub">⚠ ${esc(r.flag)}</div>` : ''}${r.limit_line ? `<div class="section-sub">${esc(r.limit_line)}</div>` : ''}</td><td class="num">${fmtNum(r.fund_count)} funds</td></tr>`).join('');
+  // The build's rows until a card changes; then the same rows worked out again from the cards.
+  const recomputed = !!b.texts && anyCardEdits(), rows = recomputed ? privateFundAssetRows(b) : b.rows;
+  const lines = rows.map(r => `<tr><td>${esc(r.display)}${r.flag ? `<div class="section-sub">⚠ ${esc(r.flag)}</div>` : ''}${r.limit_line ? `<div class="section-sub">${esc(r.limit_line)}</div>` : ''}</td><td class="num">${fmtNum(r.fund_count)} funds</td></tr>`).join('');
   return `
     <div class="section">
       <div class="section-title">${esc(b.title)} ${badge(b.status_kind, esc(b.status))} <span class="src">${esc(b.source_label)}</span></div>
-      <div class="section-sub">${esc(b.note)} ${esc(b.feeders_note)}${b.convert_note ? ' ' + esc(b.convert_note) : ''}</div>
+      <div class="section-sub">${esc(b.note)} ${esc(b.feeders_note)}${recomputed ? (rows.length > 1 ? ' ' + esc(b.texts.convert_note) : '') : (b.convert_note ? ' ' + esc(b.convert_note) : '')}</div>
       <div class="tbl-wrap"><table><tbody>${lines}</tbody></table></div>
     </div>`;
 }

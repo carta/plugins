@@ -377,6 +377,8 @@ Produces **per-fund** investor counts, US vs. non-US breakdown, and owner-type d
 > **Entity-type buckets are mutually exclusive and count LPs only.** Each LP falls into exactly one bucket from Carta's `partner_entity_type` code (a code that is not listed, or none, is `uncategorized`, and both files show that bucket so the buckets add up to the LP count). GPs are not counted in any bucket. This prevents the percentages in Schedule D §7.B.(1) Q.16 from summing to >100%. Individuals include joint accounts, IRAs, estates and trusts of individuals, including Australian family, bare and testamentary trusts (Form ADV Item 5.D counts them as individuals); the buckets are an approximation for the filer to verify.
 >
 > **Country detection caveat:** `partner_country` is user-entered. Always spot-check before filing. Partners with no country on file are surfaced separately. The US list covers the US territories (Puerto Rico, Guam, American Samoa, Northern Mariana Islands, the US Virgin Islands) by code and by name, because Form ADV's "United States person" follows rule 203(m)-1 and Regulation S, which count the territories and possessions as the United States. A bare `VIRGIN ISLANDS` is left as non-US: it can mean the British Virgin Islands, so only a `U.S.`/`US` spelling or the code `VI` counts.
+>
+> **NAV by country:** `us_lp_nav`, `non_us_lp_nav` and `no_country_lp_nav` are amounts of `total_lp_nav` (US and non-US count only LPs with a country on file) and add up to it exactly. `pct_non_us_lp_nav` is rounded to one decimal, so the guide reads the three amounts, never rebuilds them from the share.
 
 ```sql
 WITH
@@ -513,6 +515,20 @@ SELECT
     ROUND(SUM(CASE
         WHEN pc.is_limited_partner
         THEN pc.ending_total_nav ELSE 0 END), 2)                           AS total_lp_nav,
+    ROUND(SUM(CASE
+        WHEN pc.is_limited_partner
+            AND pc.partner_country IS NOT NULL
+            AND UPPER(TRIM(pc.partner_country)) IN (
+                'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
+                'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
+                'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
+                'VI', 'U.S. VIRGIN ISLANDS', 'US VIRGIN ISLANDS', 'UNITED STATES VIRGIN ISLANDS',
+                'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)')
+        THEN pc.ending_total_nav ELSE 0 END), 2)                           AS us_lp_nav,
+    ROUND(SUM(CASE
+        WHEN pc.is_limited_partner
+            AND pc.partner_country IS NULL
+        THEN pc.ending_total_nav ELSE 0 END), 2)                           AS no_country_lp_nav,
     ROUND(
         SUM(CASE
             WHEN pc.is_limited_partner

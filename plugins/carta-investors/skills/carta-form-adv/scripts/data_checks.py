@@ -122,17 +122,20 @@ def is_era(data: Dict[str, Any]) -> bool:
     return str(data.get("adviser_type") or "").strip().lower() == "era"
 
 
+NEGATIVE_VALUE_HEADLINE = "Negative value: {values}."
+# The fund values the negative-value check reads: (label, key, shown for an exempt reporting adviser). The guide reads the
+# same list to run the check on a value typed into a fund card.
+NEGATIVE_VALUE_FIELDS = [("Regulatory AUM", "regulatory_aum", False), ("Total gross assets", "total_gross_assets", True),
+                         ("Other assets", "other_assets", True), ("Net asset value (NAV)", "net_asset_value", True),
+                         ("LP NAV", "lp_nav", True), ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False)]
+
+
 def _negative_values(fund: Dict[str, Any], era: bool) -> List[List[Any]]:
     """[label, amount] for each fund value below zero. Regulatory AUM and asset composition are not shown for an ERA."""
-    fields = [("Regulatory AUM", "regulatory_aum")] if not era else []
-    fields += [("Total gross assets", "total_gross_assets"), ("Other assets", "other_assets"),
-               ("Net asset value (NAV)", "net_asset_value"), ("LP NAV", "lp_nav"), ("GP NAV", "gp_nav")]
-    if not era:
-        fields.append(("Total active FMV", "total_active_fmv"))
     found = []
-    for label, key in fields:
+    for label, key, for_era in NEGATIVE_VALUE_FIELDS:
         n = _num(fund.get(key))
-        if n is not None and n < 0:
+        if (for_era or not era) and n is not None and n < 0:
             found.append([label, n])
     return found
 
@@ -145,8 +148,8 @@ def _fund_warnings(fund: Dict[str, Any], era: bool) -> List[Dict[str, Any]]:
         detail = NEGATIVE_VALUE_NOTE
         if any(label == "Total active FMV" for label, _ in negative):
             detail += " " + NEGATIVE_FMV_NOTE
-        out.append(_warning("negative_value", fund, code, "Negative value: %s." % ", ".join(
-            "%s %s" % (label, money(code, n)) for label, n in negative), detail))
+        out.append(_warning("negative_value", fund, code, NEGATIVE_VALUE_HEADLINE.format(values=", ".join(
+            "%s %s" % (label, money(code, n)) for label, n in negative)), detail))
     nav = _num(fund.get("net_asset_value"))
     investors = _num(fund.get("total_beneficial_owners")) or 0
     if nav is not None and abs(nav) <= NAV_ABOUT_ZERO and investors > 0:
@@ -290,7 +293,10 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
             if row["below_threshold"]:
                 warnings.append(_gap_warning(row))
         warnings.extend(_affiliate_warning(data))
-    return {"title": TITLE, "sub": SUB, "warnings": warnings, "composition": composition}
+    return {"title": TITLE, "sub": SUB, "warnings": warnings, "composition": composition,
+            # The negative-value rule, for the guide to run on a value typed into a fund card.
+            "negative_rule": {"headline": NEGATIVE_VALUE_HEADLINE, "note": NEGATIVE_VALUE_NOTE,
+                              "fields": [{"label": l, "key": k, "era": e} for l, k, e in NEGATIVE_VALUE_FIELDS]}}
 
 
 def attach(data: Dict[str, Any]) -> None:

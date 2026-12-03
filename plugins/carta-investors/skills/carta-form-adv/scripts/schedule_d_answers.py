@@ -182,7 +182,16 @@ LIMIT_203M_SCOPE = ("The limit counts only assets you manage from a place of bus
 SECTION_2B_FEEDERS_CHECKED = ("Assets a fund holds through another fund of yours, where Carta links the position to that "
                               "fund, are taken out so they are counted once. A fund Carta cannot link is not; remove "
                               "any your filing leaves out.")
-SECTION_2B_TAKEN_OUT = "%d of %d funds had assets held through another fund of yours taken out (%s)."
+# One wording for the build (the Excel and the data file) and the guide page, which fills the {placeholders} again when a
+# fund card changes.
+SECTION_2B_TAKEN_OUT = "{n} of {count} funds had assets held through another fund of yours taken out ({amount})."
+SECTION_2B_UNKNOWN = "{n} of {count} funds at gross assets only. {note}"
+LIMIT_LINE_AT_OR_ABOVE = "{amount} is at or above the {limit} limit for the 203(m) exemption. {scope}"
+LIMIT_LINE_BELOW = "{amount} is below the {limit} limit for the 203(m) exemption. {scope}"
+LIMIT_LINE_CONVERT = ("The 203(m) exemption limit is {limit} and Carta does not convert currencies. {action} yourself "
+                      "before you compare it. {scope}")
+LIMIT_ACTION_ADD = "Add the other currencies' totals, converted, to {amount}"
+LIMIT_ACTION_CONVERT = "Convert {amount}"
 SECTION_2B_CONVERT = ("Funds report in more than one currency and Carta does not convert currencies, so each "
                       "total is shown separately. Convert them yourself before entering one figure.")
 
@@ -448,14 +457,14 @@ def limit_line(currency: Optional[str], total: float, mixed: bool) -> str:
     limit proves nothing for a firm with funds in other currencies. "At or above" holds either way, because the other
     currencies only add."""
     limit = "%s %s" % (LIMIT_203M_CURRENCY, format(LIMIT_203M, ","))
+    amount = money(currency, total)
+    fill = {"amount": amount, "limit": limit, "scope": LIMIT_203M_SCOPE}
     if currency == LIMIT_203M_CURRENCY and total >= LIMIT_203M:
-        return "%s is at or above the %s limit for the 203(m) exemption. %s" % (money(currency, total), limit, LIMIT_203M_SCOPE)
+        return LIMIT_LINE_AT_OR_ABOVE.format(**fill)
     if currency == LIMIT_203M_CURRENCY and not mixed:
-        return "%s is below the %s limit for the 203(m) exemption. %s" % (money(currency, total), limit, LIMIT_203M_SCOPE)
-    action = ("Add the other currencies' totals, converted, to %s" % money(currency, total) if currency == LIMIT_203M_CURRENCY
-              else "Convert %s" % money(currency, total))
-    return "The 203(m) exemption limit is %s and Carta does not convert currencies. %s yourself before you compare it. %s" % (
-        limit, action, LIMIT_203M_SCOPE)
+        return LIMIT_LINE_BELOW.format(**fill)
+    action = (LIMIT_ACTION_ADD if currency == LIMIT_203M_CURRENCY else LIMIT_ACTION_CONVERT).format(amount=amount)
+    return LIMIT_LINE_CONVERT.format(action=action, **fill)
 
 
 def private_fund_assets(funds: List[Dict[str, Any]], own_funds_checked: bool = False) -> Dict[str, Any]:
@@ -484,15 +493,23 @@ def private_fund_assets(funds: List[Dict[str, Any]], own_funds_checked: bool = F
         total, count, unknown, taken_out, held = totals[c]
         flags = []
         if unknown:
-            flags.append("%d of %d funds at gross assets only. %s" % (unknown, count, UNCALLED_UNKNOWN_NOTE))
+            flags.append(SECTION_2B_UNKNOWN.format(n=unknown, count=count, note=UNCALLED_UNKNOWN_NOTE))
         if taken_out:
-            flags.append(SECTION_2B_TAKEN_OUT % (taken_out, count, format_amount(c, held)))
+            flags.append(SECTION_2B_TAKEN_OUT.format(n=taken_out, count=count, amount=format_amount(c, held)))
         rows.append({"currency": c, "fund_count": count, "uncalled_unknown": unknown, "funds_taken_out": taken_out,
                      "flag": " ".join(flags), "limit_line": limit_line(c, total, len(totals) > 1),
                      "display": money(c, total)})
     return {"title": SECTION_2B_TITLE, "note": SECTION_2B_NOTE,
             "feeders_note": SECTION_2B_FEEDERS_CHECKED if own_funds_checked else SECTION_2B_FEEDERS,
-            "convert_note": SECTION_2B_CONVERT if len(rows) > 1 else "", "status": VERIFY, "status_kind": "flag",
+            "convert_note": SECTION_2B_CONVERT if len(rows) > 1 else "",
+            # What the guide page needs to say each row again from the cards as the user has them.
+            "texts": {"limit": LIMIT_203M, "limit_currency": LIMIT_203M_CURRENCY, "scope": LIMIT_203M_SCOPE,
+                      "unknown": SECTION_2B_UNKNOWN, "unknown_note": UNCALLED_UNKNOWN_NOTE,
+                      "taken_out": SECTION_2B_TAKEN_OUT,
+                      "at_or_above": LIMIT_LINE_AT_OR_ABOVE, "below": LIMIT_LINE_BELOW, "convert": LIMIT_LINE_CONVERT,
+                      "action_add": LIMIT_ACTION_ADD, "action_convert": LIMIT_ACTION_CONVERT,
+                      "convert_note": SECTION_2B_CONVERT},
+            "status": VERIFY, "status_kind": "flag",
             "source": SOURCE_DATA, "source_label": SOURCE_LABELS[SOURCE_DATA], "rows": rows}
 
 

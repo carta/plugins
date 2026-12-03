@@ -251,11 +251,12 @@ def _pct_of_known(amount: Optional[float], known: Optional[float]) -> Optional[f
     return amount / known * 100 if amount is not None and known is not None and known > 0 else None
 
 
-def _known_country_lp_nav(d: Dict[str, Any]) -> Optional[float]:
-    non_us, pct = to_number(d.get("non_us_lp_nav")), to_number(d.get("pct_non_us_lp_nav"))
-    if non_us is not None and pct is not None and pct > 0:
-        return non_us / pct * 100
-    return to_number(d.get("total_lp_nav"))
+def _lp_nav_non_us_share(non_us: Optional[float], us: Optional[float]) -> Optional[float]:
+    """The non-US share of the NAV with a country on file, from the two parts; never above 100%."""
+    if non_us is None or us is None:
+        return None
+    pct = _pct_of_known(non_us, non_us + us)
+    return None if pct is None else min(100.0, max(0.0, pct))
 
 
 def _pct_non_us_investors(non_us: Optional[float], us: Optional[float]) -> Optional[float]:
@@ -306,9 +307,10 @@ CARD = [
     _demo("us_lp_investors", COUNT), _demo("non_us_lp_investors", COUNT), _demo("lp_investors_no_country_on_file", COUNT),
     _demo("pct_non_us_lp_investors", COUNT, read_only=True, inputs=["us_lp_investors", "non_us_lp_investors"],
           derive=lambda g, f, d: _pct_non_us_investors(g("non_us_lp_investors"), g("us_lp_investors"))),
+    _demo("us_lp_nav", MONEY),
     _demo("non_us_lp_nav", MONEY),
-    _demo("pct_non_us_lp_nav", COUNT, read_only=True, inputs=["non_us_lp_nav"],
-          derive=lambda g, f, d: _pct_of_known(g("non_us_lp_nav"), _known_country_lp_nav(d))),
+    _demo("pct_non_us_lp_nav", COUNT, read_only=True, inputs=["us_lp_nav", "non_us_lp_nav"],
+          derive=lambda g, f, d: _lp_nav_non_us_share(g("non_us_lp_nav"), g("us_lp_nav"))),
     _demo("individual_investors", COUNT), _demo("trust_foundation_investors", COUNT), _demo("corporate_investors", COUNT),
     _demo("pension_plan_investors", COUNT), _demo("fund_investors", COUNT),
     _demo("uncategorized_investors", COUNT, inputs=["lp_investors"] + NAMED_ENTITY_KEYS,
@@ -335,7 +337,7 @@ CARD_LABELS = {
     "gp_investors": "GP investors", "total_investors": "Total beneficial owners (Q13)",
     "us_lp_investors": "US LP investors", "non_us_lp_investors": "Non-US LP investors",
     "lp_investors_no_country_on_file": "No country on file", "pct_non_us_lp_investors": "% non-US investors",
-    "non_us_lp_nav": "Non-US LP NAV", "pct_non_us_lp_nav": "% non-US LP NAV",
+    "us_lp_nav": "US LP NAV", "non_us_lp_nav": "Non-US LP NAV", "pct_non_us_lp_nav": "% non-US LP NAV",
     "individual_investors": "Individual / natural person", "trust_foundation_investors": "Trust / foundation / endowment",
     "corporate_investors": "Corporation / LLC", "pension_plan_investors": "Pension / retirement plan",
     "fund_investors": "Other fund (fund-of-funds, unit trusts and managed schemes)",
