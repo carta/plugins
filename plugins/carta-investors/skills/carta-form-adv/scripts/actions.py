@@ -150,19 +150,26 @@ def _fund_where(fund: Dict[str, Any]) -> str:
     return "%s, %s" % (WHERE[TAB_FUNDS], str(fund.get("fund_name") or "").strip() or "—")
 
 
+def enter_row_text(r: Dict[str, Any]) -> str:
+    """The Actions sentence for an answer box that starts empty: the one place the Enter wording is chosen.
+
+    The guide words a Q2 row again after the user flips the fund's yes or no; that box then has a user source and no
+    suggestion, so it takes `ENTER_TEXT`, which the build ships as `enter_text`.
+    """
+    if r["id"] == answers.Q2_ROW and r["source"] == answers.SOURCE_HINT:
+        return Q2_CONFIRM_TEXT.format(label=r["label"], suggested=r["placeholder"][:1].lower() + r["placeholder"][1:])
+    template = ENTER_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else ENTER_TEXT
+    return template.format(label=r["label"], placeholder=r["placeholder"], suggestion=answers.SUGGESTION_LABEL.lower())
+
+
 def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
     out = {GROUP_ENTER: [], GROUP_VERIFY: []}  # type: Dict[str, List[Dict[str, Any]]]
     uuid = fund.get("fund_uuid")
     for r in rows:
         item = "Schedule D 7.B.(1) %s" % r["id"]
         # A box that starts empty is typed into, whatever the row's status: Manual, Q2 when no record named its state or country, an unclear Q8.(a).
-        q2_hint = r["id"] == answers.Q2_ROW and r["source"] == answers.SOURCE_HINT
         if not r["prefill"]:
-            template = ENTER_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else ENTER_TEXT
-            text = template.format(label=r["label"], placeholder=r["placeholder"],
-                                   suggestion=answers.SUGGESTION_LABEL.lower())
-            if q2_hint:
-                text = Q2_CONFIRM_TEXT.format(label=r["label"], suggested=r["placeholder"][:1].lower() + r["placeholder"][1:])
+            text = enter_row_text(r)
             out[GROUP_ENTER].append(_row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
                                          _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
