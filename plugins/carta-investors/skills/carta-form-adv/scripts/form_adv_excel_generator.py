@@ -22,8 +22,9 @@ import actions
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era
-from schedule_d_answers import (FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D, FIELD_FUND_ID, FIELD_LEGAL_NAME,
-                                FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW, FIELD_OTHER_ADVISERS, NOTE_Q14, SUGGESTION_LABEL,
+from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
+                                FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
+                                FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, Q13_NOTE, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
@@ -69,9 +70,6 @@ MIXED_CURRENCY_NOTE = (
     "shown per currency. " + MIXED_CURRENCY_ACTION
 )
 NO_COUNTRY_LABEL = "No country on file"
-# What the firm-level investor count is: partner records, so an investor in several funds can count once per fund.
-# The HTML guide's LP_RECORDS_LABEL uses the same wording.
-LP_RECORDS_LABEL = "LP records (an investor in several funds may count once per fund)"
 INVESTOR_LIST_SHEET = "Investor List"
 # The LP residency groups, named the same on Firm Overview, Investor List and in the HTML guide
 # (its RESIDENCY map). NO_COUNTRY_LABEL is the group of LPs whose partner_country is empty.
@@ -423,6 +421,15 @@ def sect(ws, row, title, ncols):
 def warn_banner(ws, row, text, cols=4):
     return banner(ws, row, cols, "⚠ " + text, WARN_FILL, WARN_FONT)
 
+def before_you_file(ws, row, cols):
+    """The "Before you file" box at the top of a Firm Overview; returns the row below it."""
+    banner(ws, row, cols, f"Before you file: {BEFORE_YOU_FILE}", WARN_FILL, WARN_FONT)
+    return row + 2
+
+def disclaimer_footer(ws):
+    """The disclaimer under the last row of a sheet; polish_sheet wraps it like any other note."""
+    ws.cell(row=ws.max_row + 2, column=1, value=CLIENT_RESPONSIBILITY).font = ITALIC
+
 def kv(ws, row, label, value, is_carta=True, val_col=2):
     ws.cell(row=row, column=1, value=label).font = BOLD
     if is_carta:
@@ -550,7 +557,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
 
     fund_count = len(funds)
     mixed = len(rollups) > 1
-    row = 1
+    row = before_you_file(ws, 1, 7)
 
     no_nav = no_nav_note(funds)
     if no_nav:
@@ -602,7 +609,8 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     carta_count(ws, row, 2, fund_count, FUND_COUNT_FORMAT); row += 1
     if lp_agg.get("total_lp") is not None:
         ws.cell(row=row, column=1, value=f"Total {LP_RECORDS_LABEL}").font = BOLD
-        carta_count(ws, row, 2, lp_agg["total_lp"]); row += 1
+        carta_count(ws, row, 2, lp_agg["total_lp"])
+        ws.cell(row=row, column=4, value=LP_RECORDS_NOTE).font = ITALIC; row += 1
 
     row += 1
     # Item 5.F.(3), starting from the funds organized outside the US (what most filers report).
@@ -729,7 +737,7 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
     """Firm Overview for an exempt reporting adviser: no Item 5 content, one Schedule D 7.B.(1) row per fund."""
     ws = wb.create_sheet("Firm Overview")
     set_widths(ws, [42, 26, 26, 22, 26, 22])
-    row = 1
+    row = before_you_file(ws, 1, 6)
     sect(ws, row, ERA_BANNER, 6); row += 2
 
     no_nav = no_nav_note(funds, era=True)
@@ -769,7 +777,7 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
             ws.cell(row=row, column=1, value=f"⚠ {f.get('fund_name', '—')}: Q14. {extra}").font = ITALIC
             row += 1
     ws.cell(row=row, column=1,
-        value="⚠ Q16 excludes investors with no country on file from the share; Q13 counts partner records per fund.").font = ITALIC
+        value=f"⚠ Q16 excludes investors with no country on file from the share. Q13: {Q13_NOTE}").font = ITALIC
     write_private_fund_assets(ws, row + 2, data or {}, 6)
 
 
@@ -928,12 +936,13 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
         # Investor counts
         sect(ws, row, "Beneficial Owners (Q.13)", 5); row += 1
         for label, key in [
-            ("LP investors",          "beneficial_owners_lp"),
+            (LP_RECORDS_LABEL,         "beneficial_owners_lp"),
             ("GP investors",          "beneficial_owners_gp"),
             ("Total beneficial owners", "total_beneficial_owners"),
         ]:
             ws.cell(row=row, column=1, value=label).font = BOLD
             carta_count(ws, row, 2, f.get(key)); row += 1
+        ws.cell(row=row, column=1, value=Q13_NOTE).font = ITALIC; row += 1
         if f.get("q13_note"):
             ws.cell(row=row, column=1, value="⚠ " + f["q13_note"]).font = ITALIC; row += 1
         pit = f.get("investor_count_is_point_in_time")
@@ -1511,6 +1520,7 @@ def main():
         build_prior_filing(wb, comparison)
 
     for ws in wb.worksheets:
+        disclaimer_footer(ws)
         polish_sheet(ws)
 
     out_path = Path(args.out)

@@ -7,15 +7,14 @@ description: >
   (5.F.(3): RAUM of non-US funds), Schedule D §7.B.(1) per fund,
   beneficial owner breakdown, asset class composition and capital activity, and flags
   the fields to enter by hand in IARD. Trigger on any of:
-  "Form ADV", "Schedule D", "regulatory AUM", "Form PF" (NAV and fund data only, not
-  the Form PF fields), "annual filing", "annual amendment", "SEC filing",
+  "Form ADV", "Schedule D", "regulatory AUM", "annual filing", "annual amendment", "SEC filing",
   "total AUM for the filing", "AUM for filing", "AUM for the SEC", "regulatory assets",
   "AUM across all funds for the SEC", "filing season", "RAUM",
   "how much AUM to report", "pull our Form ADV data", /carta-form-adv.
   Requires a Carta Fund Administration subscription.
   NOT FOR: 409A valuations, cap table ownership, LP reporting, fund financials,
-  performance benchmarks, SPA coverage (use carta-spa-audit), general fund metrics
-  or NAV lookups (use carta-explore-data).
+  performance benchmarks, SPA coverage (use carta-spa-audit), Form PF,
+  general fund metrics or NAV lookups (use carta-explore-data).
 model: sonnet
 allowed-tools:
   - mcp__carta__welcome
@@ -52,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.86.0</carta-plugin>
+<carta-plugin>carta-investors:7.86.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -79,7 +78,7 @@ The guide and the Excel file ARE the deliverable. **Do not render Form ADV data 
 - "Pull our Form ADV data"
 - "What's our regulatory AUM for our annual filing?"
 - "Show me Schedule D §7.B.(1) data"
-- "What NAV and fund data can I use for Form PF?"
+- "What's our Form ADV Item 5.F regulatory AUM for funds organized outside the US?"
 - "Give me the asset class composition of our portfolio"
 - "What's our annual subscription and distribution activity?"
 
@@ -226,7 +225,7 @@ Both adviser types also run **Query 5** after Query 2 — funds not placed: each
 
 For `registered`, also:
 
-3. **Query 3** — firm-level LP aggregates (Item 5.D, and the Item 5.F.(3) investor look-through). This block is **required**: the generators read LP counts from `firm_aggregates` instead of summing per-fund counts (which double-counts any LP in multiple funds).
+3. **Query 3** — firm-level LP aggregates (Item 5.D, and the Item 5.F.(3) investor look-through). This block is **required**: the generators read the firm-wide LP record count from `firm_aggregates` instead of summing per-fund counts. Either way it is a count of LP records, one per investor per fund: Carta does not match an investor across funds, so an investor in several funds counts once in each. Call it "LP records", never "investors".
 4. **Query 4** — LP NAV by fund reporting currency (the Item 5.F.(3) investor look-through). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
 6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The generators read it from `lp_detail`; without it there are no investor lists and no tab.
 
@@ -317,6 +316,8 @@ Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 > - **Excel filing reference** — saved to `<full path to the .xlsx>`
 >
 > **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
+>
+> {the `client_responsibility` line}
 
 Without it, the guide is a saved file:
 
@@ -326,8 +327,12 @@ Without it, the guide is a saved file:
 > - **Excel filing reference** — `<full path to the .xlsx>`
 >
 > **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
+>
+> {the `client_responsibility` line}
 
 Always give each path in full, as the script printed it — never a bare file name and never a path inside a temp folder.
+
+**The client-responsibility line.** End the message with the `client_responsibility:` line `generate_form_adv_artifact.py` printed (after the HTML path), **word for word, including its `[DRAFT - Legal review pending]` marker**. Do not write your own disclaimer, shorten it or reword it: the text is held in `schedule_d_answers.py` and Legal edits it there. The guide and the Excel file already show the same text, and the guide opens with a "Before you file" box. Say the line again whenever the user says they are about to file. Never say a file is correct, complete or ready to file.
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
 
@@ -383,7 +388,7 @@ Then close with the Escalation Contract reminder and Response Closing.
 | Fund financials, NAV, trial balance | Consolidating financials skills |
 | Performance benchmarks, IRR, TVPI, peer percentile | `/carta-fund-performance` |
 | Co-investor analysis | `carta-co-investors` |
-| Form PF fields (Sections 1–4) | Not produced here. This skill supplies NAV and fund data only; say so, and point to the fund's own Form PF records for the fields themselves. |
+| Form PF fields (Sections 1–4) | Not produced by this skill. Do not send the user elsewhere: treat it as a new Form PF request in this conversation, which routes to the Form PF workflow; if no Form PF workflow is available, say so. For NAV or fund metrics only, use carta-investors:carta-explore-data. |
 | Wants Carta's Fund Admin team to *do* something | `carta-workhub-build` |
 
 ---

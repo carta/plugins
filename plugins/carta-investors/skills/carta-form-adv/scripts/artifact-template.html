@@ -524,8 +524,12 @@ const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the 
 // {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
 const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.";
 const LOOK_THROUGH_NOTE = "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. It can differ from the figure above; agree the method with your compliance team.";
-// What the firm-level investor count is: partner records. The Excel generator's LP_RECORDS_LABEL uses the same wording.
-const LP_RECORDS_LABEL = 'LP records (an investor in several funds may count once per fund)';
+// What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
+// are this wording, and a test keeps the two in step.
+const LP_RECORDS_LABEL = 'LP records';
+const LP_RECORDS_NOTE = 'One record per investor per fund: an investor in several funds counts once in each fund. Carta does not match investors across funds.';
+// What a fund's Q13 count is (schedule_d_answers.py's Q13_NOTE; a test keeps the two in step).
+const Q13_NOTE = 'LP records in this fund plus GP investors.';
 
 // Funds with no NAV for the reporting date: a registered adviser still counts them as Item 5.F accounts and
 // Item 5.D clients; an ERA still needs a Schedule D 7.B.(1) section for each. The Excel generator's
@@ -583,6 +587,12 @@ function warningBanner(html, marginBottom) {
   return `<div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:12px 14px;margin-bottom:${marginBottom}px;color:#78350F;font-size:13px;">
          ⚠ ${html}
        </div>`;
+}
+
+// "Before you file" box at the top of the Firm Overview. The text is DATA.before_you_file, which
+// generate_form_adv_artifact.py writes from schedule_d_answers.py.
+function beforeYouFileBox() {
+  return infoBanner(`<strong>Before you file.</strong> ${esc(DATA.before_you_file || '')}`, 18);
 }
 
 // Money in the given currency. Without a valid currency the amount is a plain grouped
@@ -809,7 +819,7 @@ function renderMetrics() {
   const funds = DATA.funds || [];
   const lp = getFirmLpAggregates();
   const lpNote = lp.source === 'firm_aggregates'
-    ? LP_RECORDS_LABEL
+    ? LP_RECORDS_NOTE
     : '⚠ Sum across funds (may double-count multi-fund LPs)';
   const items = [];
   rollups.forEach(r => {
@@ -819,7 +829,7 @@ function renderMetrics() {
   });
   items.push(
     { label: 'Funds', value: fmtNum(funds.length), note: 'Private funds in this filing' },
-    { label: 'LP Investors', value: fmtNum(lp.total_lp), note: lpNote },
+    { label: LP_RECORDS_LABEL, value: fmtNum(lp.total_lp), note: lpNote },
   );
   const el = document.getElementById('metrics');
   el.innerHTML = items.map(m => `
@@ -916,6 +926,7 @@ function renderEraFirmTab() {
   const q14Notes = (DATA.funds || []).map(f => [f, q14For(f).extra_note]).filter(([, n]) => n)
     .map(([f, n]) => `<div class="section-sub">⚠ ${esc(f.fund_name)}: Q14. ${esc(n)}</div>`).join('');
   document.getElementById('tab-firm').innerHTML = `
+    ${beforeYouFileBox()}
     ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
@@ -926,7 +937,7 @@ function renderEraFirmTab() {
     </div>
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — per private fund ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} Q16 is the non-US share of LP NAV by each investor's country on file; investors with no country on file are left out of it.</div>
+      <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} Q13: ${esc(Q13_NOTE)} Q16 is the non-US share of LP NAV by each investor's country on file; investors with no country on file are left out of it.</div>
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
@@ -1089,6 +1100,7 @@ function renderFirmTab() {
   const noNavWarning = noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : '';
 
   document.getElementById('tab-firm').innerHTML = `
+    ${beforeYouFileBox()}
     ${noNavWarning}
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
@@ -1283,9 +1295,10 @@ function renderFundsTab() {
             ${kv('Total committed', m(f.total_committed_capital))}
 
             <div class="fund-section-title" style="margin-top:16px">Beneficial Owners ${badge('carta','Carta fills')}</div>
-            ${kv('LP investors', fmtNum(d.lp_investors || f.beneficial_owners_lp))}
+            ${kv(LP_RECORDS_LABEL, fmtNum(d.lp_investors || f.beneficial_owners_lp))}
             ${kv('GP investors', fmtNum(d.gp_investors || f.beneficial_owners_gp))}
-            ${IS_ERA ? kv('Total investors (Q13)', fmtNum(f.total_beneficial_owners)) : kv('Total investors', fmtNum(d.total_active_investors || f.total_beneficial_owners))}
+            ${kv('Total beneficial owners (Q13)', fmtNum(f.total_beneficial_owners != null ? f.total_beneficial_owners : d.total_active_investors))}
+            <div class="section-sub">${esc(Q13_NOTE)}</div>
             ${f.q13_note ? `<div class="section-sub">⚠ ${esc(f.q13_note)}</div>` : ''}
             ${kv('US LP investors', fmtNum(d.us_lp_investors))}
             ${kv('Non-US LP investors', fmtNum(d.non_us_lp_investors))}
@@ -1789,7 +1802,8 @@ function renderActionsTab() {
 function renderFooter() {
   document.getElementById('footer').innerHTML =
     `Data as of ${fmtDate(DATA.reporting_date)} · Balance sheet uses effective_date (accounting date) · ` +
-    `Verify legal names, fiscal year ends, and IARD fund IDs before filing · Generated by Carta AI`;
+    `Verify legal names, fiscal year ends, and IARD fund IDs before filing · Generated by Carta AI` +
+    `<div style="margin-top:8px">${esc(DATA.client_responsibility || '')}</div>`;
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────

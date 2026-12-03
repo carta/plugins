@@ -10,7 +10,7 @@ Usage:
                                          --title "Acme Capital — Form ADV 2024" \
                                          --out carta-form-adv/FormADV_AcmeCapital_2024.html
 
-Prints the absolute path of the HTML file it wrote.
+Prints the absolute path of the HTML file it wrote, then the client-responsibility line the closing message says.
 """
 
 import argparse
@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 import actions
 from form_adv_ledger_gate import no_ledger_data_message
+from schedule_d_answers import BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY
 
 
 def _lowercase_keys(obj):
@@ -57,6 +58,9 @@ def main() -> None:
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
 
+    # The guide shows these two texts, held in schedule_d_answers.py, so a data file never carries an older copy.
+    data["client_responsibility"] = CLIENT_RESPONSIBILITY
+    data["before_you_file"] = BEFORE_YOU_FILE
     actions.ensure(data)
 
     # Compact JSON; escape </ so </script> in values can't break out of the script block
@@ -68,6 +72,7 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")
     print(f"Artifact written to {out_path.resolve()}")
+    print(f"client_responsibility: {CLIENT_RESPONSIBILITY}")
 
 
 if __name__ == "__main__":

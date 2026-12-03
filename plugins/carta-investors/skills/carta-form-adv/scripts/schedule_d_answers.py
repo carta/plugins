@@ -55,6 +55,26 @@ FUND_OF_FUNDS_CODE = "FUND_OF_FUNDS"
 # Other issuers named in the Q8(a) note when the pooled holdings do not read like funds.
 Q8_NAMES_SHOWN = 3
 
+# Said at the top of the guide's and the workbook's Firm Overview (BEFORE_YOU_FILE) and at the foot of the guide and of
+# every workbook sheet (CLIENT_RESPONSIBILITY). The guide reads them from the data file `generate_form_adv_artifact.py`
+# writes into it, the workbook imports them, and SKILL.md has the model say CLIENT_RESPONSIBILITY word for word.
+# TODO: Legal reviews this text before the skill is published; the DRAFT marker comes out with their final wording.
+CLIENT_RESPONSIBILITY = ("[DRAFT - Legal review pending] You are responsible for verifying all data before filing. "
+                         "Carta provides this guide and workbook as a convenience from data in Carta; it is not legal, compliance "
+                         "or filing advice, and you are responsible for the accuracy of your filing.")
+BEFORE_YOU_FILE = ("Check every figure against your own records and the Form ADV instructions before you submit. "
+                   "Carta fills what it can from your data and marks what to verify.")
+
+# A firm-wide count of investors is a count of partner records: one per investor per fund. Carta does not match an
+# investor across funds, so one in several funds counts once in each. The guide's template carries a copy that a test
+# keeps in step.
+LP_RECORDS_LABEL = "LP records"
+LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several funds counts once in each fund. "
+                   "Carta does not match investors across funds.")
+# What a fund's Q13 count is, said beside it. It holds in every run; a fund's `q13_note` (own_funds.py) is the only text
+# that says LP records were taken out.
+Q13_NOTE = "LP records in this fund plus GP investors."
+
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 SECTION_SUB = ("Verify rows hold a value from Carta to check before filing; Manual rows are yours to enter, and "
                "the note says why Carta has no value.")
