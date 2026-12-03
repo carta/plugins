@@ -679,7 +679,7 @@ send `false`. The command asks the user to confirm before it submits, then:
 | Result | Do |
 | --- | --- |
 | `submitted: true` | Tell the user it is submitted to Carta for review |
-| `handoff_reason: submit_not_enabled` or `gate_not_enforced` | Submitting from the chat is not available for this form yet: send the user to reload the form, check it and submit it there (Step 9) |
+| `handoff_reason: gate_not_enforced` | Submitting from the chat is not available for this form yet: send the user to reload the form, check it and submit it there (Step 9) |
 | `handoff_reason: not_complete` | Read Step 2 again and go on filling; nothing was submitted |
 | `handoff_reason: firm_sharing_unanswered` | Ask the `firm_sharing_prompt` it returns (Step 6d), record the answer, then call again |
 | refused, listing parties and broken rules | Nothing was submitted. Fix each item with the command for its field (Steps 6–7), read Step 2 again, and offer to submit once it is ready to submit |
