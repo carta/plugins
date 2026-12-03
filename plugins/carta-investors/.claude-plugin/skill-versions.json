@@ -4,8 +4,8 @@
     "headline": "Fund Performance now reads Carta through its current tools. Rebuild it so it keeps loading as Carta's connector changes."
   },
   "carta-home-build": {
-    "version": "1.25.9",
-    "headline": "Home fits narrow windows and phones: tighter spacing, and Suggested for you goes one across so prompts aren't cut off. Rebuild to get it."
+    "version": "1.25.10",
+    "headline": "Capital activity has moved out of Home and now lives in Carta Workhub. Rebuild to get it."
   },
   "carta-lp-summary": {
     "version": "1.5.0",

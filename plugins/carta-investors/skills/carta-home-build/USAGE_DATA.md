@@ -14,7 +14,7 @@ accounts out of adoption numbers (`IS_STAFF_USER`, `IS_DEMO_ACCOUNT` on
 
 A card whose data can't load shows a note in its data area naming the cause, with Try again or
 Check again. When the whole Carta connection is gone (signed out, not added, or no Carta in the
-view), one reconnect panel replaces the capital activity and dashboard sections. When the viewer
+view), one reconnect panel replaces the dashboard section. When the viewer
 is signed out, it says to reconnect in Settings → Connectors → Carta; when Carta was never added
 or isn't in the view, it says to add the Carta connector in Settings → Connectors. Both buttons
 reload Home. The page sends these over the Carta connection, so with the connection gone they
@@ -35,7 +35,7 @@ arrive only when the host still relays UI events.
 | `CartaHome.View.Version` | click | `value` = the skill version the page was built with |
 | `CartaHome.View.First` | render | First load in this browser |
 | `CartaHome.View.Cards` | click | Every dashboard card the firm gets has loaded or failed, and the profile (`get_current_user`) has answered or failed. `value` = the cards shown, in order (`soi`, `perf`, `lp`, `nda`, comma-separated), or `none`. A card whose query failed is shown with its note, so it is in `value`, except NDA insights, which hides on error; its `LoadError` event tells it apart from a card with data. Not sent when Carta isn't connected, there's no active firm, the profile never answers, the reconnect panel is shown, or loading fails at the connector (`Unavailable.NoFirm`, `Unavailable.LoadError`), unless a later load of the same page (on return, or Try again) gets every card |
-| `CartaHome.View.LawOnly` | render | Once per page, a Carta Law firm (NDAs Carta has read, no Fund Admin) got the Law-only Home: NDA prompts, no What's new carousel, no Skill directory tab, a tour without capital activity or the directory. Counts Carta Law firms' Home opens |
+| `CartaHome.View.LawOnly` | render | Once per page, a Carta Law firm (NDAs Carta has read, no Fund Admin) got the Law-only Home: NDA prompts, no What's new carousel, no Skill directory tab, a tour without the directory. Counts Carta Law firms' Home opens |
 | `CartaHome.Unavailable.NoFirm` | render | Once per page, the first time Home finds no active firm in the viewer's Carta context |
 | `CartaHome.Unavailable.LoadError` | render | Once per page, the first time loading the firm's data fails at the connector, after Home's quiet retries for a passing failure |
 | `CartaHome.Load.Recovered` | click | Home's data loaded after a failure. `value` = `<trigger>:<try>`: `open` (first open, after quiet retries), `focus` (the viewer came back to a Home that had failed) or `button` (Try again), and which try worked, e.g. `open:3`. A first-try load on open sends nothing |
@@ -80,16 +80,6 @@ A card whose query answers with no rows is hidden instead of shown blank. A card
 | `CartaHome.Dashboard.CopyPrompt.<dashboard>` | prompt | Copied a dashboard's prompt from its card |
 | `CartaHome.Customize.Open.<dashboard>` | click | Opened a card's customize options |
 | `CartaHome.Customize.CopyPrompt.<dashboard>` | prompt | Copied a card's customize prompt |
-
-## Capital activity
-
-| Event | Type | Meaning |
-|---|---|---|
-| `CartaHome.CapActivity.ViewDetail` / `.CloseDetail` | click | Opened or closed a capital call or distribution's detail |
-| `CartaHome.CapActivity.Dismiss` | click | Hid a card for this session |
-| `CartaHome.CapActivity.Remind` / `.Remind.Send` | click | Started and sent a reminder to one LP. `Remind` carries `value` = `send`, or `resend` for an LP already reminded |
-| `CartaHome.CapActivity.BulkNotify` / `.BulkNotify.Continue` / `.BulkNotify.Send` | click | Started, continued and sent a reminder to several LPs. `Continue` and `Send` carry `value` = how many were selected |
-| `CartaHome.CapActivity.PreviewEmail` | click | Previewed a reminder email |
 
 ## Prompts, directory and What's new
 

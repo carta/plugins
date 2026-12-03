@@ -72,10 +72,8 @@ function showReconnectPanel(code) {
   if (!pane) return;
   _reconnectShown = true;
   const copy = RECONNECT_COPY[code];
-  for (const id of ["ca-section-v2", "dashboards-section"]) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = true;
-  }
+  const dashboards = document.getElementById("dashboards-section");
+  if (dashboards) dashboards.hidden = true;
   const panel = document.createElement("section");
   panel.id = "reconnect-panel";
   panel.className = "reconnect-panel";

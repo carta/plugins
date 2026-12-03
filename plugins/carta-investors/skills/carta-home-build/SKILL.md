@@ -2,8 +2,8 @@
 name: carta-home-build
 description: >
   Builds or rebuilds the Carta Home live artifact — a Cowork dashboard home page that
-  works for any Carta firm. Summary cards for Schedule of Investments, Fund Performance,
-  LP summary and Capital Activity, plus
+  works for any Carta firm. Summary cards for Schedule of Investments, Fund Performance
+  and LP summary, plus
   a Skill Directory of copyable prompts. Auto-detects the active firm from the Carta MCP
   context. Use whenever the user asks to "build the carta home artifact", "rebuild carta
   home", "update my Carta Home", "create my Carta Home", "set up Carta Home", "set up the carta home page", or
@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.88.0</carta-plugin>
+<carta-plugin>carta-investors:7.89.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -138,8 +138,7 @@ at the start of its `description`.
 - **Carta Law firms** (`resources/app/law-only-home.js`) — a firm with NDA insights data and
   no Fund Admin gets NDA prompts (tagged Legal) in the "Suggested for you" slots its recommendations leave, no What's new
   carousel (every item needs Fund Admin) and no Skill directory tab; Plugin news stays. The
-  tour leaves out capital activity for any firm without Fund Admin, and the directory for
-  a Carta Law firm.
+  tour leaves out the directory for a Carta Law firm.
 - **NDA insights** (`resources/app/nda-card.js`, firms with NDAs Carta Law has read) — the
   three NDAs that expire soonest, the NDA count and how many companies are under
   an active restriction (a non-solicit, no-contact or non-circumvention clause), by
@@ -178,25 +177,6 @@ at the start of its `description`.
 - **Firm auto-detection** — calls `list_contexts` without a firm name filter; extracts the
   active firm UUID and name from the response. All DWH queries use `FIRM_ID = '${firmId}'`
   dynamically — the artifact works for any Carta firm with no code changes.
-- **Capital Activity** (`resources/app/capital-activity.js`) — pinned cards for active capital
-  calls and distributions from `fa:list:active-capital-activity`, with a detail overlay
-  listing each LP partner's amount, status, and date — paid date once paid, days late while
-  outstanding. On a capital call, unpaid partners get **Send Reminder** (**Resend**, over the
-  last-reminded date, once one has gone out), which previews and then sends the email via
-  `fa:mutate:send-capital-call-reminder`. A partner with at most 30 (or 1% of the call, if less) left to pay
-  on a capital call reads as **Paid**, and the list runs unpaid, then partly paid, then paid. Other partly paid
-  partners show a **Partially paid** pill,
-  a `$X unpaid` line under the amount called (in the picker too) and days late in gray rather
-  than red — a partner who has paid part of the call is already engaging, so the row never
-  reads as a task. Their reminder lives in the row's ⋯ menu (**Send reminder** / **Resend reminder**),
-  and the row notes when it was last reminded. Rows with `email_notice_enabled: false` show a muted
-  **Email disabled** and no menu — the backend drops those sends silently. **Remind investors**
-  in the summary row, offered only while some remindable partner has paid nothing, batches the
-  same send: a selection table of the remindable investors (unpaid ones ticked to start, partly
-  paid ones listed unticked; a group with any interest that has paid nothing counts as unpaid), then a preview with a picker over each one's own email. One entry per
-  interest group, since the backend collapses a group's rows into a single email. The preview
-  is the confirmation: snoozing it means the next click sends, and a sent batch reads
-  **Sent just now** for 24h (`caBulkRemindedAt`).
 
 ## Dashboard launchers
 
@@ -257,12 +237,10 @@ rejects with `not_in_manifest`:
   unlocks What's new's Portfolio Analytics (`resolveDataCollection` in
   `resources/app/whats-new.js`) and whose pk builds locked ManCo's in-app link
 - `track_ui_event` — relays the page's UI events to Snowplow, called by the vendored tracker
-- `call_tool` — the gateway dispatcher, carrying the Capital Activity reminder sends
-  (`fa__mutate__send-capital-call-reminder`), the Plugin news live-content cards, and the
+- `call_tool` — the gateway dispatcher, carrying the Plugin news live-content cards and the
   Data Collection settings read (`data_collection__get__firm_settings`)
 - `read_tool` — runs a read without asking the viewer; carries the cards' warehouse queries
-  (`dwh__execute__query`), the Fund Admin reads behind Capital Activity, the email preview and
-  the firm logo (`fa__list__*`, `fa__get__*`), `plugin__get__version` for the update banner and
+  (`dwh__execute__query`), `plugin__get__version` for the update banner and
   `plugin__list__skills` for the Skill Directory
 
 ## Source layout — the artifact is BUILT, not hand-edited
@@ -279,7 +257,6 @@ need the full file in context. Edit the small source file for what you're changi
 | `resources/app/directory-views.js` | Skill directory tab: expandable category cards, the search box and its results and empty state, prompt copy and the directory's tracking ids | change how the directory looks or tracks |
 | `resources/app/skill-directory.js` | reads the published directory (`plugin:list:skills`) when idle, validates it, and re-renders over the baked list | change how the published list is merged or when it loads |
 | `resources/carta-home.app.js` | shared/core runtime logic (`_mcp`, format helpers, `fetchLiveData` bootstrap, SOI, Fund Performance, the directory's data and `directoryCategories()`, tour) | change behavior / data fetching for anything not yet split into its own file below |
-| `resources/app/capital-activity.js` | Capital activity cards + detail overlay (fetch/render/dismiss) | change the capital call / distribution cards or their detail modal |
 | `resources/app/version-check.js` | update banner: reads the published version, compares, renders/dismisses | change the banner copy or when it appears |
 | `resources/app/live-content.js` | Plugin news row: Contentful fetch, per-content-type adapters, card render (tag itself lives in the config file above) | change how news cards are fetched, adapted or rendered |
 | `resources/app/segment-dashboards.js` | LP summary card: which firms get it, its warehouse query; which cards show while loading, and the 1–4-card grid | change who sees that card or what it shows |
@@ -686,7 +663,7 @@ the only difference between a first publish and a redeploy.
 Artifact({
   file_path: "<outputs-directory>/carta-home-<slug>.html",
   url: "<Carta Home url from Step 2 — omit entirely on a first publish>",
-  description: "<Firm> — dashboard home: SOI, Fund Performance, LP Summary, Capital Activity, and Skill Directory.",
+  description: "<Firm> — dashboard home: SOI, Fund Performance, LP Summary, and Skill Directory.",
   favicon: "🏠",
   label: "Redeployed from skill bundle",
   capabilities: {
@@ -712,7 +689,7 @@ Artifact({
 > `get_current_user` **must** be there or `fetchUserEnrichment()` fails silently — the
 > debug log never prints and the Skill Directory falls back to showing all categories.
 > `read_tool` carries every card's data read; without it the cards stay empty.
-> `call_tool` carries the Capital Activity reminder sends, and is the gateway dispatcher
+> `call_tool` is the gateway dispatcher
 > the Plugin news live content cards use to reach
 > `marketing__list__content` / `marketing__get__asset_data`
 > (`resources/app/live-content.js`); without it those cards fall back to the static
@@ -938,7 +915,6 @@ Carta Home dashboard as a whole, not on requests for one of those cards in isola
 | Fund Performance | `FUND_ADMIN.TEMPORAL_FUND_COHORT_BENCHMARKS` (chart + metrics); `FUND_ADMIN.AGGREGATE_FUND_METRICS` (Total Value fallback when benchmarks empty) | All funds for the firm, ≥ 2021-06-01 |
 | NDA insights | `FUND_ADMIN.DOCUMENT_AI_RECORD` + `FUND_ADMIN.DOCUMENT_ATTRIBUTE_CARTA_LAW_WORK_ITEM` | carta-nda-dashboard's dedupe, counterparty and expiry rules; `resources/app/nda-card.js` |
 | LP Summary | `FUND_ADMIN.PARTNER_DATA` + `FUND_ADMIN.FUNDS` + `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | Largest LP families by commitment per fund currency, net TVPI from each partner's latest month; Fund Admin firms only (`resources/app/segment-dashboards.js`) |
-| Capital Activity | none — `fa:list:active-capital-activity` + `fa:list:capital-activity-partner` | Active capital calls/distributions + per-partner detail; the row `id`/`fund_uuid` feed the reminder `call_tool` call |
 
 ## Notes
 

@@ -945,7 +945,6 @@ async function fetchLiveData({ final = true } = {}) {
     if (_benchmarkFirmId !== firmId) {
       _benchmarkFirmId = firmId;  // expose for benchmark fetch
       fetchBenchmarkData(realFunds);  // kick off in parallel — no await, independent card
-      fetchCapitalActivity();     // kick off in parallel — no await, pinned card
       segmentSetFirm(firmId);     // LP summary card, for Fund Admin firms
       if (firmName) wnCheckDataCollection(firmName); // no await: unlocks What's new's Portfolio Analytics
     } else {
@@ -1803,14 +1802,6 @@ const TOUR_STEPS = [
     desc:  "Your firm's Carta data, dashboards and skills on one page.",
   },
   {
-    // Spotlights the cards, not the full-width row; _tourPaint picks the copy for a hidden section.
-    id:        'ca-section-v2',
-    spotId:    'ca-section-cards',
-    title:     'Capital activity',
-    desc:      "Open capital calls and distributions, with who's paid. Send reminders to investors without opening Carta.",
-    emptyDesc: "You have no open capital calls or distributions. When you do, they'll show here with who's paid.",
-  },
-  {
     id:    'dashboards-section',
     title: 'Your dashboards',
     skipIfHidden: true,
@@ -1860,8 +1851,6 @@ function tourStart() {
   // Not over the Skill directory tab, where every Home step would point at a hidden pane, and
   // not while the viewer is typing, since the tour takes focus. A later visit opens it instead.
   if (!document.getElementById('tab-recommended')?.classList.contains('active')) return;
-  // Nor over a capital activity pop-up.
-  if (typeof caPopupOpen === 'function' && caPopupOpen()) return;
   if (document.activeElement?.closest?.('input, textarea, [contenteditable="true"]')) return;
   trackHome("click", "CartaHome.Tour.Start");
   _tourReturnFocusEl = document.activeElement;
@@ -1895,7 +1884,7 @@ function _tourShownSteps() {
   return TOUR_STEPS.filter(step => !tourSkipsStep(step) && (!step.skipIfHidden || _tourIsShown(_tourGetEl(step))));
 }
 
-// Hidden by attribute, folded away (capital activity with every card dismissed) or not shown.
+// Hidden by attribute, or not shown.
 function _tourIsShown(el) {
   // offsetParent is null when an ancestor hides it too, like the tab bar a Carta Law firm's
   // Home hides (app/law-only-home.js).
@@ -1914,8 +1903,8 @@ function _tourGetEl(step) {
 
 // Where the spotlight sits now, so the next step can glide from it.
 let _tourSpot = null;
-// The element the open step points at (null for a centred step), and whether to wrap its children.
-let _tourEl = null, _tourFit = false, _tourPaintId = 0;
+// The element the open step points at (null for a centred step).
+let _tourEl = null, _tourPaintId = 0;
 // Where the page is scrolling to, so the card can be placed before the scroll ends, and
 // whether _tourTarget put the card above the cut-out.
 let _tourScrollTo = 0, _tourAbove = false;
@@ -1934,15 +1923,11 @@ function _tourSwitching() {
 // Space between the card and the cut-out, and between the card and the screen edge.
 const TOUR_CARD_GAP = 14, TOUR_SCREEN_MARGIN = 12;
 
-// The element's box in page coordinates, or with `fit` the box around its children (the
-// capital activity cards, not the full-width row they sit in).
-function _tourBox(el, fit) {
-  const kids  = fit ? [...el.children].map(c => c.getBoundingClientRect()).filter(r => r.width) : [];
-  const boxes = kids.length ? kids : [el.getBoundingClientRect()];
-  const top = Math.min(...boxes.map(r => r.top)), left = Math.min(...boxes.map(r => r.left));
-  return { top: top + window.scrollY, left: left + window.scrollX,
-           width: Math.max(...boxes.map(r => r.right)) - left,
-           height: Math.max(...boxes.map(r => r.bottom)) - top };
+// The element's box in page coordinates.
+function _tourBox(el) {
+  const r = el.getBoundingClientRect();
+  return { top: r.top + window.scrollY, left: r.left + window.scrollX,
+           width: r.width, height: r.height };
 }
 
 // The card's height, measured once it has been shown; a typical height before then.
@@ -1959,12 +1944,12 @@ function _tourCardRoom() { return _tourCardHeight() + TOUR_CARD_GAP + TOUR_SCREE
 // can't scroll that far, the card goes above if it fits there. With no element the cut-out is
 // a zero-size point at the centre, which closes it while the scrim stays on. `at` lays the step
 // out for a scroll the page is already at (a resize, which doesn't move the page) instead.
-function _tourTarget(el, fit, at) {
+function _tourTarget(el, at) {
   const vw = window.innerWidth, vh = window.innerHeight, p = TOUR_SPOT_PAD;
   const max = Math.max(0, document.documentElement.scrollHeight - vh);
   if (!el) return { scroll: window.scrollY, above: false,
                     rect: { top: window.scrollY + vh / 2, left: vw / 2, width: 0, height: 0 } };
-  const b      = _tourBox(el, fit);
+  const b      = _tourBox(el);
   const room   = _tourCardRoom();
   const h      = b.height + p * 2;
   const want   = h + room <= vh ? b.top - p - (vh - h - room) / 2 : b.top - p - TOUR_TOP_ROOM;
@@ -1999,14 +1984,9 @@ function _tourPaint() {
   const spotlight = document.getElementById('tour-spotlight');
   const tooltip   = document.getElementById('tour-tooltip');
 
-  // A hidden section gets a centred card rather than a spotlight on nothing. It says nothing
-  // is open only when caNoneOpen(): never while the fetch runs, after it failed, or when the
-  // viewer dismissed cards for activity that is still pending.
+  // A hidden section gets a centred card rather than a spotlight on nothing.
   let el       = _tourGetEl(step);
-  const hidden = !_tourIsShown(el);
-  const desc   = hidden && step.emptyDesc && typeof caNoneOpen === 'function' && caNoneOpen() ? step.emptyDesc : step.desc;
-  if (hidden) el = null;
-  else if (el && step.spotId) el = document.getElementById(step.spotId) || el;
+  if (!_tourIsShown(el)) el = null;
 
   // The card fades out where it is (riding off with the page), the page scrolls while the
   // cut-out eases to its new place, then the card fades in beside it.
@@ -2015,8 +1995,7 @@ function _tourPaint() {
   spotlight.style.display = 'block';
   tooltip.classList.add(TOUR_SWITCHING);
   _tourEl  = el;
-  _tourFit = !!step.spotId;
-  const target = _tourTarget(el, _tourFit);
+  const target = _tourTarget(el);
   _tourScrollTo = target.scroll;
   _tourAbove    = target.above;
   const from   = opening ? _tourTarget(null).rect : _tourSpot;
@@ -2042,7 +2021,7 @@ function _tourPaint() {
                      height: from.height + (to.height - from.height) * k }, !!el || k < 0.5);
     // The card starts fading in for the last fifth of the move, already at its final place,
     // so the screen is never long without text.
-    if (!carded && t >= 0.8) { carded = true; _tourShowCard(step, desc, pos, shown, to); }
+    if (!carded && t >= 0.8) { carded = true; _tourShowCard(step, pos, shown, to); }
     if (t < 1) requestAnimationFrame(glide);
   };
   requestAnimationFrame(glide);
@@ -2054,7 +2033,7 @@ function _tourPaint() {
 function _tourRemeasure() {
   if (!_tourIsOpen()) return;
   if (_tourSwitching()) return _tourPaint();
-  const target  = _tourTarget(_tourEl, _tourFit, window.scrollY);
+  const target  = _tourTarget(_tourEl, window.scrollY);
   _tourScrollTo = window.scrollY;
   _tourAbove    = target.above;
   _tourPlaceSpot(target.rect, !!_tourEl);
@@ -2080,10 +2059,10 @@ function _tourPlaceCard(r = _tourSpot) {
   tooltip.style.left = left + 'px';
 }
 
-function _tourShowCard(step, desc, pos, shown, rect) {
+function _tourShowCard(step, pos, shown, rect) {
   const tooltip = document.getElementById('tour-tooltip');
   document.getElementById('tour-title').textContent   = step.title;
-  document.getElementById('tour-desc').textContent    = desc;
+  document.getElementById('tour-desc').textContent    = step.desc;
   document.getElementById('tour-counter').textContent = `${pos + 1} of ${shown.length}`;
   document.getElementById('tour-next-btn').textContent =
     pos < shown.length - 1 ? 'Next →' : 'Finish tour';
