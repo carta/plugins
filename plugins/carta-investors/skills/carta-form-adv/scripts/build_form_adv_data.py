@@ -923,7 +923,8 @@ def intake(args: argparse.Namespace) -> int:
     else:
         own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], own_inputs[1], era=era)
         lines += own_lines
-    lines.append(_prior_line(args))
+    prior_line, offer_last_year = _prior_line(args)
+    lines.append(prior_line)
     domicile_ask = dom.question != "none"
     flags = []  # type: List[str]
     if not era:
@@ -931,7 +932,7 @@ def intake(args: argparse.Namespace) -> int:
             flags.append("--outside-us suggested")
         if own_ask:
             flags.append("--feeders suggested --own-fund-lps suggested")
-    lines.append(_agent_line("ask", "confirm" if domicile_ask or own_ask else "none"))
+    lines.append(_agent_line("ask", "confirm" if domicile_ask or own_ask or offer_last_year else "none"))
     lines.append(_agent_line("build_flags", " ".join(flags) or "none"))
     print("\n".join(lines))
     return 0
@@ -1002,16 +1003,30 @@ def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
     return out
 
 
-def _prior_line(args: argparse.Namespace) -> str:
-    """Last year's filing: read, or the file is wanted (`--offer-prior-filing`, which SKILL.md passes only when it would
-    ask for one), or none is used."""
+_SHARE_ANNUAL = "Share last year's Form ADV as a link or a PDF and I will %s."
+
+
+def _prior_line(args: argparse.Namespace) -> Tuple[str, bool]:
+    """(the "Last year's filing" line, whether it offers the filer the chance to share the file). The one place that
+    decides the offer: the read says it is wanted (`prior_read.last_year_offer`), or SKILL.md passed
+    `--offer-prior-filing` because a file was wanted and there is no read to judge. `intake` asks when it is true."""
     read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
+    reason = prior_read.last_year_offer(read)
     if read is not None and read.get("status") == prior_read.READ_OK:
-        return "Last year's filing: read (%s), so the guide shows it beside Carta's values." % _filing_label(read)
-    if args.offer_prior_filing:
-        return ("Last year's filing: not found, so last year's values are not carried forward. "
-                "Share the Form ADV as a link or a PDF and I will add it.")
-    return "Last year's filing: none used, so last year's values are not carried forward."
+        if reason:
+            return ("Last year's filing: read (%s), but %s, so it %s. %s"
+                    % (_filing_label(read), reason, prior_read.OTA_CAVEAT, _SHARE_ANNUAL % "use it instead")), True
+        line = "Last year's filing: read (%s), so the guide shows it beside Carta's values" % _filing_label(read)
+        if read.get("filing_use") == "other_than_annual":  # a filer's own interim amendment: read, nothing to offer
+            line += "; it %s" % prior_read.OTA_CAVEAT
+        return line + ".", False
+    if reason not in (None, prior_read.OFFER_UNREAD):
+        return ("Last year's filing: %s, so last year's values are not carried forward. %s"
+                % (reason, _SHARE_ANNUAL % "add it")), True
+    if reason == prior_read.OFFER_UNREAD or args.offer_prior_filing:
+        return ("Last year's filing: not found, so last year's values are not carried forward. %s"
+                % (_SHARE_ANNUAL % "add it")), True
+    return "Last year's filing: none used, so last year's values are not carried forward.", False
 
 
 def build(args: argparse.Namespace) -> int:
@@ -1173,7 +1188,9 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--legal-name", help="the adviser's legal name from the SEC match")
             p.add_argument("--crd", help="the adviser's CRD number from the SEC match")
             p.add_argument("--offer-prior-filing", action="store_true",
-                           help="say last year's filing was not found and offer to add it, only when the skill would ask for it")
+                           help="offer last year's filing when a file was wanted and there is no read to judge (the SEC lists no PDF, the "
+                                "download failed, or a read of a file the user shared exited non-zero); a read that shows the SEC's "
+                                "latest filing is not last year's annual one is offered without it")
             continue
         if name in ("funds", "own-funds", "domicile-names"):
             continue

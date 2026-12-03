@@ -13,7 +13,7 @@ A check never changes a figure. It tells the user what to look at before filing.
 """
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from form_adv_ledger_gate import LEDGER_KEYS
 from prior_filing import NO_CURRENCY_LABEL, currency_sort_key, format_amount, norm_currency, to_number
@@ -46,12 +46,26 @@ CRYPTO_NOTE = ("Carta types this fund's strategy as crypto, but no position is f
                "digital assets line shows zero. Check how the fund's tokens are recorded before you rely on it.")
 OVERLAP_NOTE = ("The six categories add up to more than the total because a position is flagged in two categories. "
                 "Run Query 1 again to count each position once.")
-NO_DATA_NOTE_ONE = ("It has no balance sheet or NAV at the reporting date, but it still counts in {where}. Check that the "
-                    "fund was onboarded to Carta Fund Administration with data for this date, and remove it if your firm "
-                    "does not advise it.")
-NO_DATA_NOTE_MANY = ("They have no balance sheet or NAV at the reporting date, but they still count in {where}. Check that "
-                     "the funds were onboarded to Carta Fund Administration with data for this date, and remove any your "
-                     "firm does not advise.")
+# One statement of how many funds have no NAV and how many of those have no data at all. The Data Checks warning, the
+# guide's and the Excel file's Firm Overview banner all build from these pieces; the guide's script gets them in the data
+# file (`no_nav_texts`) and counts with the same ledger keys, so no second copy of the words exists. The Actions row for
+# the funds with no data is the warning's detail (`NO_DATA_DETAIL_*`).
+NO_NAV_TEXTS = {
+    "count": {"one": "{missing} of {total} funds has no NAV for the reporting date",
+              "many": "{missing} of {total} funds have no NAV for the reporting date"},
+    "empty": {"one": ", of which {empty} has no data at all", "many": ", of which {empty} have no data at all"},
+    "tail": {"registered": {"one": "It still counts as an account in Item 5.F and a client in Item 5.D; remove any your firm does not advise.",
+                            "many": "They still count as accounts in Item 5.F and clients in Item 5.D; remove any your firm does not advise."},
+             "era": {"one": "It still needs a Schedule D 7.B.(1) section; remove any your firm does not advise.",
+                     "many": "They still need a Schedule D 7.B.(1) section; remove any your firm does not advise."}},
+    "ledger_keys": list(LEDGER_KEYS),
+}
+NO_DATA_DETAIL_ONE = ("Confirm this fund belongs in the filing (Carta has no data for it): {names}. It still counts in {where}. "
+                      "Check that it was onboarded to Carta Fund Administration with data for this date, and remove it if "
+                      "your firm does not advise it.")
+NO_DATA_DETAIL_MANY = ("Confirm these {count} funds belong in the filing (Carta has no data for them): {names}. They still "
+                       "count in {where}. Check that they were onboarded to Carta Fund Administration with data for this "
+                       "date, and remove any your firm does not advise.")
 AFFILIATE_NOTE = ("These LP records carry your firm's name. Carta does not flag related persons, so they are not "
                   "flagged as related persons here; check whether each one is, for Item 5.D and Q14.")
 
@@ -169,15 +183,46 @@ def _fund_warnings(fund: Dict[str, Any], era: bool) -> List[Dict[str, Any]]:
     return out
 
 
-def _no_data_warning(funds: List[Dict[str, Any]], era: bool) -> List[Dict[str, Any]]:
+def funds_without_data(funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The funds with no ledger value at all (no NAV row, no journal entries). Empty when no fund has one: that is the
+    ledger gate's stop, not a fund to single out."""
     empty = [f for f in funds if all(f.get(k) in (None, "") for k in LEDGER_KEYS)]
-    if not empty or len(empty) == len(funds):  # no fund with data is the ledger gate's stop, not a warning
+    return [] if len(empty) == len(funds) else empty
+
+
+def _no_nav_parts(funds: List[Dict[str, Any]]) -> Tuple[int, int]:
+    missing = sum(1 for f in funds if f.get("net_asset_value") in (None, ""))
+    return missing, len(funds_without_data(funds))
+
+
+def no_nav_count_sentence(funds: List[Dict[str, Any]]) -> Optional[str]:
+    """How many funds have no NAV, and of those how many have no data at all; None when every fund has a NAV."""
+    missing, empty = _no_nav_parts(funds)
+    if not missing:
+        return None
+    text = NO_NAV_TEXTS["count"]["one" if missing == 1 else "many"].format(missing=missing, total=len(funds))
+    if empty:
+        text += NO_NAV_TEXTS["empty"]["one" if empty == 1 else "many"].format(empty=empty)
+    return text + "."
+
+
+def no_nav_note(funds: List[Dict[str, Any]], era: bool = False) -> Optional[str]:
+    """The Firm Overview banner in both files: the count sentence, then what the funds still mean for the filing."""
+    sentence = no_nav_count_sentence(funds)
+    if not sentence:
+        return None
+    missing, _ = _no_nav_parts(funds)
+    return "%s %s" % (sentence, NO_NAV_TEXTS["tail"]["era" if era else "registered"]["one" if missing == 1 else "many"])
+
+
+def _no_data_warning(funds: List[Dict[str, Any]], era: bool) -> List[Dict[str, Any]]:
+    empty = funds_without_data(funds)
+    if not empty:
         return []
     names = ", ".join(str(f.get("fund_name") or f.get("fund_uuid")) for f in empty)
     where = "Schedule D 7.B.(1)" if era else "Items 5.D and 5.F"
-    one = len(empty) == 1
-    return [_warning("no_data", None, None, "%d of %d funds %s no data: %s." % (
-        len(empty), len(funds), "has" if one else "have", names), (NO_DATA_NOTE_ONE if one else NO_DATA_NOTE_MANY).format(where=where))]
+    detail = (NO_DATA_DETAIL_ONE if len(empty) == 1 else NO_DATA_DETAIL_MANY).format(names=names, where=where, count=len(empty))
+    return [_warning("no_data", None, None, no_nav_count_sentence(funds), detail)]
 
 
 def _composition_funds(funds: List[Dict[str, Any]], held: Dict[str, float]) -> List[Dict[str, Any]]:

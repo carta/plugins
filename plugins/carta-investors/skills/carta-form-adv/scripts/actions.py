@@ -19,12 +19,17 @@ other home. Rows come from, in the order they hold the filing back:
 * Confirm matches: the own-fund findings that rest on a name or amount match, or could not be settled;
 * Filing: funds left out of the filing (Query 5) and what differs from last year's filing.
 
+A row that reads the same for two or more funds is one firm-level row naming them (`_shared_rows`), so a firm's list does not grow
+with its fund count; a fund with no data at all has no per-fund rows but one by-hand row, and the Check row for funds with no data
+asks once whether they belong in the filing.
+
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
 `answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use. A row names a fund and a Form ADV item, never an investor.
 """
-from typing import Any, Dict, Iterable, List, Optional
+import hashlib
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from data_checks import is_era
+from data_checks import funds_without_data, is_era
 import own_funds
 import prior_filing
 import saved_answers
@@ -76,7 +81,7 @@ Q2_CONFIRM_TEXT = "{label}: confirm; suggested {suggested}."
 DOMICILE_FIRM_ITEM = "Items 5.F.(3) and 5.C.(2)"
 DOMICILE_FIRM_TEXT = ("{count} of {total} funds have a suggested domicile, not a confirmed one: no record gave their state or country. "
                       "Items 5.F.(3) and 5.C.(2) count each fund where it is suggested, so a fund organized outside the US "
-                      "may be counted as a US fund. Confirm each one under its Schedule D Q2 action.")
+                      "may be counted as a US fund. Confirm each one under Schedule D Q2.")
 Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
                    "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
 Q11_METHOD_ITEM = "Schedule D 7.B.(1) Q11"
@@ -97,6 +102,20 @@ PRIOR_ITEM = "Compared with last year"
 CHOOSE_TEXT = "{label}: {conflict} Carta's new value is shown; tick this row to use your earlier answer."
 CARRIED_TEXT = "Confirm the {count} answer{s} carried over from last year's saved file (marked \"{marker}\")."
 CARRIED_ITEM = "Saved answers"
+
+# A row that says the same thing for several funds is one firm-level row naming them; a row nobody else shares stays the fund's own.
+SHARED_FUND_LABEL = "{count} funds"
+SHARED_ALL_FUNDS = "Applies to all {count} funds."
+SHARED_ALL_WITH_DATA = "Applies to all {count} funds that have data."
+SHARED_SOME_FUNDS = "Applies to {count} funds: {names}."
+NO_DATA_BY_HAND_TEXT = ("Carta has no data for this fund. If it stays in the filing, enter its Schedule D 7.B.(1) items "
+                        "by hand in IARD.")
+NO_DATA_BY_HAND_ITEM = "Schedule D 7.B.(1)"
+Q10_TYPE_ITEM = "Schedule D 7.B.(1) Q10"
+Q10_TYPE_TEXT = ("Carta tags all {count} funds that have data as \"{fund_type}\" from their strategy code, which is only a hint. "
+                 "Confirm Q10 for each fund against its offering documents.")
+# Q10 is asked about once only for a firm with more funds than this.
+Q10_TYPE_MIN_FUNDS = 3
 
 # Firm-level items IARD asks for that Carta cannot answer: (Form ADV item, the field, where to find it). The guide's
 # IARD Checklist tab lists the same items for an exempt reporting adviser; a test keeps the two in step.
@@ -129,8 +148,9 @@ FIRM_ENTRIES_REGISTERED = [
     ("Sched A/B","Direct and indirect ownership of the adviser",              "Cap table / ownership records"),
 ]  # type: List[Any]
 
-# A data check whose headline names investors gives its detail line alone; any other gives the headline, then the detail.
-CHECK_USES_DETAIL = ("affiliate_lp",)
+# A data check whose detail line stands alone (it names investors, or already carries the headline's facts) gives only the
+# detail; any other gives the headline, then the detail.
+CHECK_USES_DETAIL = ("affiliate_lp", "no_data")
 
 
 def _target(tab: str, fund_uuid: Optional[str] = None) -> Dict[str, Any]:
@@ -162,40 +182,92 @@ def enter_row_text(r: Dict[str, Any]) -> str:
     return template.format(label=r["label"], placeholder=r["placeholder"], suggestion=answers.SUGGESTION_LABEL.lower())
 
 
-def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
-    out = {GROUP_ENTER: [], GROUP_VERIFY: []}  # type: Dict[str, List[Dict[str, Any]]]
+def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple[str, Dict[str, Any]]]:
+    """(the question's id, the row) for every Enter and Verify row of one fund's Schedule D answers."""
+    out = []  # type: List[Tuple[str, Dict[str, Any]]]
     uuid = fund.get("fund_uuid")
     for r in rows:
         item = "Schedule D 7.B.(1) %s" % r["id"]
         # A box that starts empty is typed into, whatever the row's status: Manual, Q2 when no record named its state or country, an unclear Q8.(a).
         if not r["prefill"]:
             text = enter_row_text(r)
-            out[GROUP_ENTER].append(_row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
-                                         _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
+            out.append((r["id"], _row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
+                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer")))
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
                                    shows=SHOWS_BY_SOURCE.get(r["source"], SHOWS_DEFAULT))
-            out[GROUP_VERIFY].append(_row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
-                                          _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
+            out.append((r["id"], _row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
+                                      _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer")))
     return out
+
+
+def _shared_rows(keyed: List[Tuple[str, Dict[str, Any]]], rows_for: int, others: int) -> List[Dict[str, Any]]:
+    """Rows whose group, question and text are the same for two or more funds become one firm-level row that names them
+    (the filer does not decide or enter anything differently per fund); a row no other fund shares stays the fund's own.
+    The merged id holds the question and a digest of the text and of the funds the row covers, so a saved tick closes
+    the row only while it says the same words about the same funds (a fund added, or one that gains data, makes a new id
+    and the row starts Open), and `replaces` lists the per-fund ids it stands for so a tick saved against them still
+    closes it. `rows_for` is how many funds
+    have rows; `others` how many more the filing holds (funds with no data, which have no rows)."""
+    groups = {}  # type: Dict[Tuple[str, str, str], List[Dict[str, Any]]]
+    for key, row in keyed:
+        groups.setdefault((row["group"], key, row["text"]), []).append(row)
+    out = []  # type: List[Dict[str, Any]]
+    for (group, key, text), rows in groups.items():
+        # Q2 names each fund's own state or country, and the guide rewords its row when the user flips the fund's yes or no.
+        if len(rows) == 1 or key == answers.Q2_ROW:
+            out.extend(rows)
+            continue
+        count = len(rows)
+        names = ", ".join(r["fund"] for r in rows)
+        if count == rows_for:
+            applies = (SHARED_ALL_WITH_DATA if others else SHARED_ALL_FUNDS).format(count=count)
+        else:
+            applies = SHARED_SOME_FUNDS.format(count=count, names=names)
+        first = rows[0]
+        covered = ",".join(sorted(str(r["fund_uuid"]) for r in rows))
+        digest = hashlib.sha1(("%s\n%s" % (text, covered)).encode("utf-8")).hexdigest()[:8]
+        row = _row("%s|all|%s|%s" % (group, key, digest), group, None, first["item"], "%s %s" % (text, applies),
+                   WHERE[TAB_FUNDS], _target(TAB_FUNDS), first["answer_id"], first["closes_with"])
+        row["fund"] = SHARED_FUND_LABEL.format(count=count)
+        row["replaces"] = [r["id"] for r in rows]
+        if first["closes_with"] == "answer":
+            row["answer_funds"] = [r["fund_uuid"] for r in rows]
+        out.append(row)
+    return out
+
+
+def _fund_type_row(data: Dict[str, Any], with_data: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """One Verify row when every fund that has data carries the same Carta type and the firm has more than a few funds."""
+    types = {str(f.get("fund_type_classification") or "").strip() for f in with_data}
+    if len(with_data) < 2 or len(data.get("funds") or []) <= Q10_TYPE_MIN_FUNDS or len(types) != 1 or "" in types:
+        return None
+    return _row("verify|firm|q10_type", GROUP_VERIFY, None, Q10_TYPE_ITEM,
+                Q10_TYPE_TEXT.format(count=len(with_data), fund_type=types.pop()), WHERE[TAB_FUNDS], _target(TAB_FUNDS))
 
 
 def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     funds = data.get("funds") or []
     by_fund = (data.get("schedule_d_answers") or {}).get("by_fund") or {}
-    enter, verify = [], []  # type: List[Dict[str, Any]], List[Dict[str, Any]]
-    for fund in funds:
+    no_data = {f.get("fund_uuid") for f in funds_without_data(funds)}
+    with_data = [f for f in funds if f.get("fund_uuid") and f.get("fund_uuid") not in no_data]
+    keyed_enter, keyed_verify = [], []  # type: List[Tuple[str, Dict[str, Any]]], List[Tuple[str, Dict[str, Any]]]
+    by_hand = []  # type: List[Dict[str, Any]]
+    for fund in with_data:
         uuid = fund.get("fund_uuid")
-        if not uuid:
-            continue
-        got = _answer_rows(fund, by_fund.get(uuid) or [])
-        enter += got[GROUP_ENTER]
-        verify += got[GROUP_VERIFY]
+        for key, row in _answer_rows(fund, by_fund.get(uuid) or []):
+            (keyed_enter if row["group"] == GROUP_ENTER else keyed_verify).append((key, row))
         for n, (field, source) in enumerate(answers.PER_FUND_ENTRIES):
-            enter.append(_row("enter|%s|field%d" % (uuid, n), GROUP_ENTER, fund, "Schedule D 7.B.(1)",
-                              ENTER_FIELD_TEXT.format(field=field, source=source), _fund_where(fund),
-                              _target(TAB_FUNDS, uuid)))
+            keyed_enter.append(("field%d" % n, _row("enter|%s|field%d" % (uuid, n), GROUP_ENTER, fund, "Schedule D 7.B.(1)",
+                                                    ENTER_FIELD_TEXT.format(field=field, source=source), _fund_where(fund),
+                                                    _target(TAB_FUNDS, uuid))))
+    for fund in funds:
+        if fund.get("fund_uuid") in no_data:
+            by_hand.append(_row("enter|%s|by_hand" % fund["fund_uuid"], GROUP_ENTER, fund, NO_DATA_BY_HAND_ITEM,
+                                NO_DATA_BY_HAND_TEXT, _fund_where(fund), _target(TAB_FUNDS, fund["fund_uuid"])))
+    enter = _shared_rows(keyed_enter, len(with_data), len(no_data)) + by_hand
+    verify = _shared_rows(keyed_verify, len(with_data), len(no_data))
     for n, (item, field, source) in enumerate(FIRM_ENTRIES_ERA if is_era(data) else FIRM_ENTRIES_REGISTERED):
         enter.append(_row("enter|firm|%d" % n, GROUP_ENTER, None, item,
                           ENTER_FIELD_TEXT.format(field=field, source=source), WHERE[TAB_IARD], _target(TAB_IARD)))
@@ -207,6 +279,9 @@ def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         verify.append(_row("verify|firm|domicile", GROUP_VERIFY, None, DOMICILE_FIRM_ITEM,
                            DOMICILE_FIRM_TEXT.format(count=len(guessed), total=len(funds)), WHERE[TAB_FIRM],
                            _target(TAB_FIRM)))
+    q10 = _fund_type_row(data, with_data)
+    if q10:
+        verify.append(q10)
     return {GROUP_ENTER: enter, GROUP_VERIFY: verify}
 
 

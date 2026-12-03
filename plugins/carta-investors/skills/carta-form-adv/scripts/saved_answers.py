@@ -753,12 +753,22 @@ def attach_action_ticks(data: Dict[str, Any]) -> None:
     block = data.get("saved_answers")
     if not isinstance(block, dict):
         return
-    ids = {i["id"] for i in (data.get("actions") or {}).get("items") or []}
+    items = (data.get("actions") or {}).get("items") or []
+    ids = {i["id"] for i in items}
+    pending = block.pop("pending_ticks", [])
     keep = []
-    for a in block.pop("pending_ticks", []):
+    # A row shared by several funds is closed by a tick saved on its own id, or by ticks saved on every per-fund id it replaces.
+    for i in items:
+        replaced = i.get("replaces")
+        if replaced and i["id"] not in pending and all(r in pending for r in replaced):
+            keep.append(i["id"])
+    covered = {r for i in items if i.get("replaces") and i["id"] in keep for r in i["replaces"]}
+    for a in pending:
+        if a in covered:
+            continue
         if a in ids and a not in keep:
             keep.append(a)
-        else:
+        elif a not in ids:
             block["counts"]["ignored"] += 1
     block["actions_done"] = keep
     block["counts"]["actions"] = len(keep)
@@ -832,7 +842,8 @@ def done_action_ids(data: Dict[str, Any]) -> set:
     ids = set(block.get("actions_done") or [])
     answered = {(a["fund_uuid"], a["key"]) for a in block.get("applied") or []} | reviewed_rows(data)
     for i in (data.get("actions") or {}).get("items") or []:
-        if i.get("closes_with") == "answer" and (i.get("fund_uuid"), i.get("answer_id")) in answered:
+        funds = i.get("answer_funds") or [i.get("fund_uuid")]  # a row shared by several funds closes once each has its answer
+        if i.get("closes_with") == "answer" and all((u, i.get("answer_id")) in answered for u in funds):
             ids.add(i["id"])
         elif i.get("closes_with") == "q11_method" and block.get("q11_method") and not block.get("last_year"):
             ids.add(i["id"])

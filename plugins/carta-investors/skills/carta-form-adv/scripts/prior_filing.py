@@ -5,8 +5,8 @@
 """Read last year's Form ADV and set its Schedule D 7.B.(1) values beside Carta's.
 
     prior_filing.py read --source sec --crd <crd> --reporting-date YYYY-MM-DD --out FILE
-    prior_filing.py read --source client --pdf <path to a PDF the user shared> [--reporting-date YYYY-MM-DD] --out FILE
-    prior_filing.py read --source client --url <https link the user pasted> [--reporting-date YYYY-MM-DD] --out FILE
+    prior_filing.py read --source client --pdf <path to a PDF the user shared> [--reporting-date YYYY-MM-DD] --out FILE [--replace-only-if-ok]
+    prior_filing.py read --source client --url <https link the user pasted> [--reporting-date YYYY-MM-DD] --out FILE [--replace-only-if-ok]
 
 `--source sec` downloads the adviser's latest public Form ADV PDF from reports.adviserinfo.sec.gov, the same
 file `sec_adviser_lookup.py` reads. The SEC site shows only the latest filing, so it counts as last year's only
@@ -34,6 +34,7 @@ import argparse
 import ipaddress
 import json
 import math
+import os
 import re
 import socket
 import sys
@@ -257,10 +258,38 @@ def last_year_usable(use: Optional[str], filed: Optional[str], reporting_date: O
     if use is None or use == "last_year":
         return True, ""
     if use == "other_than_annual":
-        return True, "an Other-Than-Annual Amendment may not have refreshed Schedule D"
+        return True, "an Other-Than-Annual Amendment %s" % OTA_CAVEAT
     if use == "current_season":
         return False, "the filing was filed %s, after %s, so it is this season's filing, not last year's" % (filed, reporting_date)
     return False, "the filing's type or date could not be read from its cover"
+
+
+OTA_CAVEAT = "may not have refreshed Item 5 or Schedule D"  # the one wording: the intake's last-year line says it in chat, and the read's notes carry it to the guide and the Excel file
+OFFER_UNREAD = "unread"  # `last_year_offer` when the filing could not be read, so the SEC's own statement is not known
+
+
+def last_year_offer(read: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Whether the filer is offered the chance to share last year's Form ADV, given the `read` result. The one home
+    of that rule. None when last year's annual filing is in hand (a filing the filer shared that read ok, or an
+    annual amendment filed on or before the reporting date that read ok) or there is no read to judge. Otherwise
+    what the SEC had, as a clause: the SEC's latest filing is an interim amendment, this season's filing, or has a
+    cover that could not be read. `OFFER_UNREAD` when the file could not be read at all.
+
+    A read that is ok from the SEC but is an Other-Than-Annual Amendment still feeds the guide; the offer lets the
+    filer replace it with the annual filing."""
+    if not isinstance(read, dict):
+        return None
+    ok = read.get("status") == READ_OK
+    if read.get("source") != "sec":
+        return None if ok else OFFER_UNREAD
+    use, filed = read.get("filing_use"), read.get("filing_date")
+    if use == "other_than_annual" and ok:
+        return "the SEC shows only an Other-Than-Annual Amendment filed %s" % filed
+    if use == "current_season":
+        return "the SEC's latest filing is this season's, filed %s; last year's annual filing is not on the SEC" % filed
+    if use == "unknown":
+        return "the SEC's latest filing's type or date could not be read"
+    return None if ok else OFFER_UNREAD
 
 
 def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_date: Optional[str], crd: Optional[str] = None) -> Dict[str, Any]:
@@ -611,6 +640,9 @@ def _parser() -> argparse.ArgumentParser:
     r.add_argument("--url", help="--source client: an https link the user pasted")
     r.add_argument("--reporting-date", help="YYYY-MM-DD; a filing dated after it is this season's, not last year's")
     r.add_argument("--out", required=True, help="where to write the JSON result")
+    r.add_argument("--replace-only-if-ok", action="store_true",
+                   help="leave an existing --out file as it is unless this read's status is ok, so a file the user "
+                        "shares cannot replace the SEC's read with one that could not be used")
     return parser
 
 
@@ -637,6 +669,8 @@ def run(argv: Optional[List[str]] = None, client: Optional[sec.SecClient] = None
         return (3 if exc.blocked else 1), None, "Reading last year's filing failed: %s" % exc
     except sec.CapReached:
         return 1, None, "Reading last year's filing failed: stopped at the request limit"
+    if args.replace_only_if_ok and result["status"] != READ_OK and os.path.exists(args.out):
+        return 0, result, ""
     try:
         with open(args.out, "w", encoding="utf-8") as fh:
             json.dump(result, fh, indent=1)

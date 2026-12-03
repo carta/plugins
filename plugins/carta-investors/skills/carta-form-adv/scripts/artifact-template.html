@@ -644,17 +644,22 @@ const LP_RECORDS_NOTE = 'One record per investor per fund: an investor in severa
 // What a fund's Q13 count is (schedule_d_answers.py's Q13_NOTE; a test keeps the two in step).
 const Q13_NOTE = 'LP records in this fund plus GP investors.';
 
-// Funds with no NAV for the reporting date: a registered adviser still counts them as Item 5.F accounts and
-// Item 5.D clients; an ERA still needs a Schedule D 7.B.(1) section for each. The Excel generator's
-// no_nav_note builds the same two sentences.
+// Funds with no NAV for the reporting date, and how many of them have no data at all. data_checks.py's `no_nav_note`
+// builds the same sentence for the Excel file from the same pieces (`DATA.no_nav_texts`).
+// `empty` repeats data_checks.py's `funds_without_data`: no fund counts as empty when none has data (the ledger gate's case).
 function noNavNote(funds) {
-  const missing = funds.filter(f => f.net_asset_value == null || f.net_asset_value === '').length;
+  const T = DATA.no_nav_texts;
+  if (!T) return '';
+  const blank = v => v == null || v === '';
+  const missing = funds.filter(f => blank(f.net_asset_value)).length;
   if (!missing) return '';
-  const one = missing === 1;
-  if (IS_ERA) {
-    return `${missing} of ${funds.length} funds ${one ? 'has' : 'have'} no NAV for the reporting date. ${one ? 'It still needs' : 'They still need'} a Schedule D 7.B.(1) section; remove any your firm does not advise.`;
-  }
-  return `${missing} of ${funds.length} funds ${one ? 'has' : 'have'} no NAV for the reporting date. ${one ? 'It still counts' : 'They still count'} as ${one ? 'an account' : 'accounts'} in Item 5.F and ${one ? 'a client' : 'clients'} in Item 5.D; remove any your firm does not advise.`;
+  let empty = funds.filter(f => T.ledger_keys.every(k => blank(f[k]))).length;
+  if (empty === funds.length) empty = 0;
+  const pick = (block, n) => block[n === 1 ? 'one' : 'many'];
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+  const values = { missing, total: funds.length, empty };
+  return fill(pick(T.count, missing), values) + (empty ? fill(pick(T.empty, empty), values) : '') + '. '
+    + pick(T.tail[IS_ERA ? 'era' : 'registered'], missing);
 }
 
 // A valid 3-letter currency code, upper-cased; null when missing or not a code.
@@ -2725,20 +2730,26 @@ const ACTIONS_TITLE = (ACTIONS || {}).title || 'Actions';
 const actionsTicked = Object.create(null);
 const ACTION_PANES = { firm: 'tab-firm', funds: 'tab-funds', iard: 'tab-iard', prior: 'tab-prior' };
 function actionItems() { return (ACTIONS || {}).items || []; }
-function actionFund(item) { return (DATA.funds || []).find(f => f.fund_uuid && f.fund_uuid === item.fund_uuid) || null; }
-function actionAnswerRow(item) {
-  const f = actionFund(item);
+function fundByUuid(uuid) { return (DATA.funds || []).find(f => f.fund_uuid && f.fund_uuid === uuid) || null; }
+function actionFund(item) { return fundByUuid(item.fund_uuid); }
+function actionAnswerRowFor(uuid, answerId) {
+  const f = fundByUuid(uuid);
   const rows = f ? answerRows(f.fund_uuid) : [];
-  const index = rows.findIndex(r => r.id === item.answer_id);
+  const index = rows.findIndex(r => r.id === answerId);
   return index === -1 ? null : { f, r: rows[index], index };
 }
-// Done by the user's own answer elsewhere on the page, so the row's tick cannot be taken back here.
+function actionAnswerRow(item) { return actionAnswerRowFor(item.fund_uuid, item.answer_id); }
+// Done by the user's own answer elsewhere on the page, so the row's tick cannot be taken back here. A row several funds
+// share (`answer_funds`) is Done once every one of those funds has its answer.
 function actionAnswered(item) {
   if (item.closes_with === 'q11_method') return q11Choice !== null;
   if (item.closes_with === 'saved_choice') return false;
   if (item.closes_with !== 'answer') return false;
-  const t = actionAnswerRow(item);
-  return !!t && ['reviewed', 'entered'].indexOf(answerKind(t.f, t.r)) !== -1;
+  const funds = item.answer_funds || [item.fund_uuid];
+  return funds.length > 0 && funds.every(uuid => {
+    const t = actionAnswerRowFor(uuid, item.answer_id);
+    return !!t && ['reviewed', 'entered'].indexOf(answerKind(t.f, t.r)) !== -1;
+  });
 }
 // A Choose row is Done while the user's earlier answer is the one in use, so its tick is the store, not a tick of its own.
 function actionChoice(item) { return item.closes_with === 'saved_choice' ? ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === item.fund_uuid && c.key === item.answer_id) || null : null; }

@@ -28,7 +28,7 @@ import actions
 import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
-from data_checks import is_era
+from data_checks import is_era, no_nav_note
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, Q13_NOTE, SUGGESTION_LABEL,
@@ -195,24 +195,6 @@ def q11_note(fund):
     if figures[GROSS_PLUS_UNCALLED] is None and figures[GROSS_ONLY] is not None:
         return UNCALLED_UNKNOWN_NOTE
     return ""
-
-
-# Funds with no NAV for the reporting date: a registered adviser still counts them as Item 5.F accounts and
-# Item 5.D clients; an ERA still needs a Schedule D 7.B.(1) section for each. The HTML template's noNavNote
-# builds the same two sentences.
-def no_nav_note(funds, era=False):
-    """Warning for funds with no NAV at the reporting date, or None when every fund has one."""
-    missing = sum(1 for f in funds if f.get("net_asset_value") in (None, ""))
-    if not missing:
-        return None
-    one = missing == 1
-    if era:
-        return (f"{missing} of {len(funds)} funds {'has' if one else 'have'} no NAV for the reporting date. "
-                f"{'It still needs' if one else 'They still need'} a Schedule D 7.B.(1) section; "
-                f"remove any your firm does not advise.")
-    return (f"{missing} of {len(funds)} funds {'has' if one else 'have'} no NAV for the reporting date. "
-            f"{'It still counts' if one else 'They still count'} as {'an account' if one else 'accounts'} in Item 5.F "
-            f"and {'a client' if one else 'clients'} in Item 5.D; remove any your firm does not advise.")
 
 
 # Amounts that sum across funds, rolled up within one currency.
@@ -1723,7 +1705,8 @@ def build_asset_composition(wb, rollups, checks=None):
 
 
 ACTIONS_SHEET = "Actions"
-ACTIONS_SHEET_DESCRIPTION = "Everything to enter, verify or confirm before filing, one row each, with a Status you set to Done"
+ACTIONS_SHEET_DESCRIPTION = ("Everything to enter, verify or confirm before filing, with a Status you set to Done; "
+                             "an entry that is the same for several funds is one row naming them")
 ACTIONS_HEADERS = ["Group", "Fund", "Form ADV item", "What to do", "Where to find it", "Status", "Your answer or notes"]
 ACTIONS_WIDTHS = [16, 30, 26, 70, 40, 10, 40]
 ACTIONS_STATUS_OPTIONS = '"%s,%s"' % (actions.STATUS_OPEN, actions.STATUS_DONE)
