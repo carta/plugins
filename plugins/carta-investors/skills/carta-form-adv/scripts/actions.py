@@ -67,7 +67,7 @@ ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
 VERIFY_TEXT = "Check {label}: {shows} {display}."
 VERIFY_SUGGESTION_TEXT = "Check {label}: {display} ({suggestion})."
 # Who the value in a Verify row came from, said as the subject of "... shows <value>". A Form ADV value names its filing's
-# type and date instead (the fund's `domicile_from`).
+# type and date instead (the row's `origin`).
 SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "the Form ADV filing shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
                    answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",
                    answers.SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms show"}
@@ -108,8 +108,11 @@ NO_DATA_BY_HAND_TEXT = ("Carta has no data for this fund. If it stays in the fil
                         "by hand in IARD.")
 NO_DATA_BY_HAND_ITEM = "Schedule D 7.B.(1)"
 Q10_TYPE_ITEM = "Schedule D 7.B.(1) Q10"
-Q10_TYPE_TEXT = ("Carta tags all {count} funds that have data as \"{fund_type}\" from their strategy code, which is only a hint. "
-                 "Confirm Q10 for each fund against its offering documents.")
+Q10_TYPE_TEXT = ("Carta tags {funds} as \"{fund_type}\" from the strategy code, which is only a hint. "
+                 "Confirm Q10 against the offering documents.")
+Q10_FUNDS_ALL = "all {count} funds that have data"
+Q10_FUND_UNSETTLED = "{name}, which has data and no type in the Form ADV filing,"
+Q10_FUNDS_UNSETTLED = "{count} funds that have data and no type in the Form ADV filing ({names})"
 # Q10 is asked about once only for a firm with more funds than this.
 Q10_TYPE_MIN_FUNDS = 3
 
@@ -167,12 +170,12 @@ def _fund_where(fund: Dict[str, Any]) -> str:
     return "%s, %s" % (WHERE[TAB_FUNDS], str(fund.get("fund_name") or "").strip() or "—")
 
 
-def _shows(fund: Dict[str, Any], source: str) -> str:
+def _shows(row: Dict[str, Any]) -> str:
     """The subject of "... shows <value>" for a Verify row's source; a Form ADV value names the filing it was read from."""
-    origin = str(fund.get("domicile_from") or "").strip()
-    if source == answers.SOURCE_ADV and origin:
+    origin = str(row.get("origin") or "").strip()
+    if row["source"] == answers.SOURCE_ADV and origin:
         return origin + " shows"
-    return SHOWS_BY_SOURCE.get(source, SHOWS_DEFAULT)
+    return SHOWS_BY_SOURCE.get(row["source"], SHOWS_DEFAULT)
 
 
 def enter_row_text(r: Dict[str, Any]) -> str:
@@ -202,7 +205,7 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
-                                   shows=_shows(fund, r["source"]))
+                                   shows=_shows(r))
             out.append((r["id"], _row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
                                       _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer",
                                       requirement=r["required"])))
@@ -247,12 +250,23 @@ def _shared_rows(keyed: List[Tuple[str, Dict[str, Any]]], rows_for: int, others:
 
 
 def _fund_type_row(data: Dict[str, Any], with_data: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """One Verify row when every fund that has data carries the same Carta type and the firm has more than a few funds."""
-    types = {str(f.get("fund_type_classification") or "").strip() for f in with_data}
-    if len(with_data) < 2 or len(data.get("funds") or []) <= Q10_TYPE_MIN_FUNDS or len(types) != 1 or "" in types:
+    """One Verify row when every fund that has data and no Q10 type in the Form ADV filing (`fund_type_filing`) carries the
+    same Carta type, at least 2 funds have data and the firm has more than a few funds. A fund the filing gives a type for is
+    left out: one whose type differs from Carta's is asked about in its own Q10 row, and one whose type agrees needs no question."""
+    unsettled = [f for f in with_data if not f.get("fund_type_filing")]
+    types = {str(f.get("fund_type_classification") or "").strip() for f in unsettled}
+    if (not unsettled or len(with_data) < 2 or len(data.get("funds") or []) <= Q10_TYPE_MIN_FUNDS or len(types) != 1
+            or "" in types):
         return None
+    names = [str(f.get("fund_name") or "").strip() for f in unsettled]
+    if len(unsettled) == len(with_data):
+        funds = Q10_FUNDS_ALL.format(count=len(unsettled))
+    elif len(unsettled) == 1:
+        funds = Q10_FUND_UNSETTLED.format(name=names[0])
+    else:
+        funds = Q10_FUNDS_UNSETTLED.format(count=len(unsettled), names=", ".join(names))
     return _row("verify|firm|q10_type", GROUP_VERIFY, None, Q10_TYPE_ITEM,
-                Q10_TYPE_TEXT.format(count=len(with_data), fund_type=types.pop()), WHERE[TAB_FUNDS], _target(TAB_FUNDS),
+                Q10_TYPE_TEXT.format(funds=funds, fund_type=types.pop()), WHERE[TAB_FUNDS], _target(TAB_FUNDS),
                 requirement=required_fields.of("q10_type"))
 
 

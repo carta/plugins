@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.93.0</carta-plugin>
+<carta-plugin>carta-investors:7.93.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -204,7 +204,7 @@ It prints JSON and a `status`:
 - Exit 2 (the link was refused, or an argument or file is not usable): say why, from the message, and do not retry the link. Carry on without a read and pass `--offer-prior-filing` to the intake, so the confirmation offers to add the PDF.
 - Exit 1 (a download or read failure) or exit 3 (the site blocked the request): do not retry. Carry on without a read and pass `--offer-prior-filing` to the intake, so the confirmation offers to add the PDF.
 
-Never use values from a file that is not `ok`. The read's `yes_no` says whether the PDF has form fields; no Yes/No item is read, so the guide says to enter them from last year's filing. Never guess a checkbox.
+Never use values from a file that is not `ok`. The read's `yes_no` says whether the PDF has form fields; no Yes/No item is read, so the guide says to enter them from last year's filing. Never guess a checkbox: the only one read is Question 10's type of fund, the box whose image differs from the other six, and a fund with no such box has no type.
 
 **Q11 gross asset value method — never asked up front; default to the recommended method and flag it.** Schedule D §7.B.(1) Q11 is filed two ways: gross assets plus unfunded (uncalled) commitments, or gross assets only. Run this once, here in the main conversation, after the prior filing step. Leave `--prior-read` out when no `prior_read.json` was written, leave `--crd` out when the SEC did not confirm the firm and the user gave none, and give `--prior-filing-source` the `prior_filing` source you recorded (`sec_latest`, `user` or `none`):
 

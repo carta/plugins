@@ -80,7 +80,7 @@ The data file also carries `actions`: the one list of what to enter, verify, che
 guide's Actions tab and the Excel file's Actions sheet show (`actions.py` holds the rules). When Query 5 is saved its rows
 are kept as `funds_not_placed`, and each is an action; without it the list has no left-out funds.
 
-The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
+The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
 `schedule_d_answers.py` holds the rules and the wording. Whenever Query 7 was saved (for a registered adviser, with Query 8), the data file also keeps Query 7's rows as
 `pooled_positions`, which Q8(a) reads to tell funds from operating companies.
@@ -538,6 +538,14 @@ def domicile_plan(funds: List[Dict[str, Any]], prior: Optional[Dict[str, Any]] =
     result, `warehouse` the rows of Query 9. With none of them every fund is `hint` or `unmatched`."""
     reasons = [domicile_reasons(f) for f in funds]
     return [fund_domicile.decide(r) for r in fund_domicile.collect(funds, reasons, prior, form_d, warehouse)]
+
+
+def apply_fund_types(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> None:
+    """Set `fund_type_filing` and `fund_type_filing_from` on each fund whose own fund in the Form ADV read gives a Q10 type;
+    `schedule_d_answers` turns one that differs from Carta's type into the fund's Q10 row."""
+    for fund, found in zip(funds, fund_domicile.adv_fund_types(funds, read)):
+        if found:
+            fund.update(fund_type_filing=found["type"], fund_type_filing_from=found["from"])
 
 
 def _hint_fields(decision: Dict[str, Any]) -> Dict[str, Any]:
@@ -1045,8 +1053,10 @@ def build(args: argparse.Namespace) -> int:
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)
     form_d = _read_json(args.form_d_read, "--form-d-read") if args.form_d_read else None
-    plan = _domicile_inputs(args, funds, _domicile_read(args, prior), form_d)
+    filing_read = _domicile_read(args, prior)
+    plan = _domicile_inputs(args, funds, filing_read, form_d)
     apply_domicile(funds, args.outside_us, plan, era=era)
+    apply_fund_types(funds, filing_read)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")

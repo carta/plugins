@@ -952,7 +952,7 @@ def mark_saved(ws, row, col, data, fund, key):
 
 
 def write_answers(ws, row, data, fund):
-    """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
+    """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
     Returns the next free row; nothing is written when the data file has none for the fund."""
     block = data.get("schedule_d_answers") or {}
     rows = (block.get("by_fund") or {}).get(fund.get("fund_uuid"))

@@ -16,14 +16,15 @@ or an https link the user pasted (only https, never a local or private address, 
 checked the same way). Both write the same result, tagged `source: sec` or `source: client`.
 
 The result is the filing's cover (type, date), the fund-level answers of Schedule D 7.B.(1) for each private fund
-(Q2 state and country organized, Q11 gross asset value, Q13 beneficial owners, Q14, Q15(a), Q16) and the private fund ID
+(Q2 state and country organized, Q10 type of fund, Q11 gross asset value, Q13 beneficial owners, Q14, Q15(a), Q16) and the private fund ID
 (805-...), and goes to
 `--out` and stdout. `build_form_adv_data.py build --prior-filing-read FILE` sets it against Carta's own figures.
 `compare` writes the words both generators show (`STATUS_LABELS`, `SOURCE_LABELS`, `TYPE_LABELS`), so neither
 generator holds its own copy.
 
 Yes/No answers sit in checkbox form fields, which text extraction loses. No Yes/No item is read; the result's
-`yes_no` says whether the PDF carries form fields at all.
+`yes_no` says whether the PDF carries form fields at all. Question 10's boxes are images: the one that differs from
+the other six is the type of fund (`page_q10_marks`).
 
 Exit codes: 0 read (a PDF that cannot be used is a normal result with its own `status`), 1 the file or link could
 not be fetched or read, 2 unusable input, 3 the server blocked the request (HTTP 403 or 429).
@@ -31,6 +32,7 @@ not be fetched or read, 2 unusable input, 3 the server blocked the request (HTTP
 from __future__ import annotations
 
 import argparse
+import hashlib
 import ipaddress
 import json
 import math
@@ -107,6 +109,18 @@ _Q13 = re.compile(r"\b13\.\s+Approximate\s+number\s+of\s+the\s+private\s+fund.s\
 _Q14 = re.compile(r"\b14\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+you\s+and\s+your\s+related\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
 _Q15A = re.compile(r"\b15\.\s+\(a\)\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+\(in\s+the\s+aggregate\)\s+by\s+funds\s+of\s+funds:\s*(\d+(?:\.\d+)?)\s*%")
 _Q16 = re.compile(r"\b16\.\s+What\s+is\s+the\s+approximate\s+percentage\s+of\s+the\s+private\s+fund\s+beneficially\s+owned\s+by\s+non-United\s+States\s+persons:\s*(\d+(?:\.\d+)?)\s*%")
+
+# Question 10's seven checkboxes are drawn as images, not text: the page prints all seven labels and the checked box is the one
+# image that differs from the other six. `read_pdf` finds it and writes it into the page text as a `Q10_MARK` line after the
+# question, which is where `parse_funds` reads it.
+Q10_TYPES = ("Hedge fund", "Liquidity fund", "Private equity fund", "Real estate fund", "Securitized asset fund",
+             "Venture capital fund", "Other private fund")
+Q10_QUESTION_TEXT = "What type of fund is the private fund?"
+_Q10_QUESTION = re.compile(r"\b10\.\s+" + _words(Q10_QUESTION_TEXT))
+_Q10_QUESTION_TAIL = re.compile(_words(Q10_QUESTION_TEXT) + r"\s*$")
+_Q10_MARK_PREFIX = "[Question 10 checkbox marked:"
+Q10_MARK = _Q10_MARK_PREFIX + " %s]"
+_Q10_MARKED = re.compile(re.escape(_Q10_MARK_PREFIX) + r"\s*([^\]\n]+)\]")
 
 # Question 2 prints "State:" and "Country:" labels with each answer on the line after its label: `State: Country:` then
 # `Cayman Islands`, or `State:` then `Delaware` then `Country:` then `United States`. The answer counts only when it is
@@ -236,8 +250,90 @@ def mark_repeated_funds(funds: List[Dict[str, Any]]) -> List[str]:
     return [f["name"] for f in flagged]
 
 
+def q10_type(text: Any) -> Optional[str]:
+    """The Q10 type a text names, in `Q10_TYPES` spelling: "Venture Capital Fund" and "Other Private Fund (Fund of Funds)"
+    are Carta's words for two of them. None for any other text."""
+    key = " ".join(re.sub(r"\([^)]*\)", " ", str(text or "")).lower().split())
+    return next((t for t in Q10_TYPES if t.lower() == key), None)
+
+
+def _xobject_digests(resources: Any, found: Dict[str, str], depth: int = 0) -> None:
+    """Fill `found` with a digest of each XObject reachable from `resources`, by name (the names a form's content uses
+    included): an image's data, and a form's own content with the digests of the images it draws, so two forms that wrap
+    different images differ."""
+    xobjects = (resources or {}).get("/XObject") if resources else None
+    if not xobjects or depth > 4:
+        return
+    for name, ref in xobjects.items():
+        obj = ref.get_object()
+        kind = obj.get("/Subtype")
+        if kind == "/Image":
+            found[str(name)] = hashlib.sha1(obj.get_data()).hexdigest()
+        elif kind == "/Form":
+            inner = {}  # type: Dict[str, str]
+            _xobject_digests(obj.get("/Resources"), inner, depth + 1)
+            found.update(inner)  # a form's content draws its own images by their names in its resources
+            found[str(name)] = hashlib.sha1(obj.get_data() + "".join(inner[k] for k in sorted(inner)).encode()).hexdigest()
+
+
+def _content_streams(obj: Any, depth: int = 0) -> List[str]:
+    """The decoded content of a page or form and of the forms it draws, outermost first."""
+    streams = []  # type: List[str]
+    contents = obj.get_contents() if hasattr(obj, "get_contents") else obj
+    if contents is not None:
+        streams.append(contents.get_data().decode("latin-1"))
+    xobjects = (obj.get("/Resources") or {}).get("/XObject") if depth < 4 else None
+    for ref in (xobjects or {}).values():
+        child = ref.get_object()
+        if child.get("/Subtype") == "/Form":
+            streams += _content_streams(child, depth + 1)
+    return streams
+
+
+_STREAM_EVENT = re.compile(r"\(((?:\\.|[^)\\])*)\)\s*Tj|(/\S+)\s+Do\b")
+
+
+def page_q10_marks(page: Any) -> List[Optional[str]]:
+    """Per Question 10 on a page, in order, the type whose checkbox image differs from the other six; None when the
+    seven boxes are not all found, or none or more than one differs. Never a guess from the labels."""
+    digests = {}  # type: Dict[str, str]
+    _xobject_digests(page.get("/Resources"), digests)
+    marks = []  # type: List[Optional[str]]
+    for stream in _content_streams(page):
+        events = [("text", m.group(1)) if m.group(1) is not None else ("box", digests.get(m.group(2), ""))
+                  for m in _STREAM_EVENT.finditer(stream)]
+        window = lambda i: "".join(v for k, v in events[max(0, i - 5):i + 1] if k == "text")  # noqa: E731
+        starts = [i for i, (kind, _) in enumerate(events)
+                  if kind == "text" and _Q10_QUESTION_TAIL.search(window(i)) and not (i and _Q10_QUESTION_TAIL.search(window(i - 1)))]
+        # A question's boxes are those between it and the next Question 10, so a fund short of boxes takes none of the next fund's.
+        for i, end in zip(starts, starts[1:] + [len(events)]):
+            boxes = [v for k, v in events[i + 1:end] if k == "box"]
+            odd = [n for n, h in enumerate(boxes) if h and boxes.count(h) == 1]
+            marks.append(Q10_TYPES[odd[0]] if len(boxes) == len(Q10_TYPES) and len(odd) == 1 else None)
+    return marks
+
+
+def with_q10_marks(page: Any, text: str) -> str:
+    """`text` of a page with a `Q10_MARK` line after each Question 10 whose checked type `page_q10_marks` found. A page
+    whose boxes cannot be read keeps its text as it is."""
+    questions = list(_Q10_QUESTION.finditer(text))
+    if not questions:
+        return text
+    try:
+        marks = page_q10_marks(page)
+    except Exception:  # an image or content stream pypdf cannot read leaves Q10 unread, never the whole filing
+        return text
+    if len(marks) != len(questions):  # the boxes and the text do not line up: read none
+        return text
+    for match, mark in reversed(list(zip(questions, marks))):
+        if mark:
+            text = text[:match.end()] + "\n" + Q10_MARK % mark + text[match.end():]
+    return text
+
+
 def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
-    """The private funds of Schedule D 7.B.(1) with their fund ID, Q2 (`parse_q2`) and Q11, Q13, Q14, Q15(a) and Q16.
+    """The private funds of Schedule D 7.B.(1) with their fund ID, Q2 (`parse_q2`), Q10 (the type `read_pdf` marked, in
+    `Q10_TYPES` spelling) and Q11, Q13, Q14, Q15(a) and Q16.
 
     A value the filing does not hold, or whose section does not parse, is None; it is never another fund's value. A fund
     counts when the filing holds any of its Q11 to Q16 answers. Funds that repeat each other's values are flagged
@@ -256,12 +352,15 @@ def parse_funds(page_texts: List[str]) -> List[Dict[str, Any]]:
         # name (and the same ID, when both blocks print one) is the same fund.
         row = next((f for f in funds if f["name"] == name and (not fund_id or not f["fund_id"] or f["fund_id"] == fund_id)), None)
         if row is None:
-            row = {"name": name, "fund_id": fund_id, "q2": None, "q11": None, "q13": None, "q14": None, "q15a": None,
+            row = {"name": name, "fund_id": fund_id, "q2": None, "q10": None, "q11": None, "q13": None, "q14": None, "q15a": None,
                    "q16": None}
             funds.append(row)
         row["fund_id"] = row["fund_id"] or fund_id
         if row["q2"] is None:
             row["q2"] = parse_q2(block)
+        marked = _Q10_MARKED.search(block)
+        if marked and row["q10"] is None:
+            row["q10"] = q10_type(marked.group(1))
         for key, pattern in (("q11", _Q11), ("q13", _Q13), ("q14", _Q14), ("q15a", _Q15A), ("q16", _Q16)):
             found = pattern.search(block)
             if found and row[key] is None:
@@ -288,7 +387,8 @@ def form_field_summary(reader: Any) -> Dict[str, Any]:
 def read_pdf(body: bytes) -> Tuple[List[str], Dict[str, Any]]:
     """(page texts, yes/no summary) of a PDF in memory. Raises sec.LookupFailed when it cannot be opened or read."""
     reader = sec.open_pdf(body)
-    return sec.reader_page_texts(reader), form_field_summary(reader)
+    texts = sec.reader_page_texts(reader)
+    return [with_q10_marks(page, text) for page, text in zip(reader.pages, texts)], form_field_summary(reader)
 
 
 def last_year_usable(use: Optional[str], filed: Optional[str], reporting_date: Optional[str]) -> Tuple[bool, str]:

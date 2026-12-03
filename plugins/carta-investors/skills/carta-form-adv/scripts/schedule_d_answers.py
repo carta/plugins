@@ -2,7 +2,8 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""The Schedule D Section 7.B.(1) questions beyond Q1, Q10, Q11, Q13 and Q16, answered where Carta holds the data.
+"""The Schedule D Section 7.B.(1) questions beyond Q1, Q11, Q13 and Q16, answered where Carta holds the data. Q10 has a
+row only for a fund whose Form ADV filing gives a type other than Carta's.
 
 Registered advisers and exempt reporting advisers (ERAs) both complete 7.B.(1) for every private fund, so the
 rows are the same for both. `attach` writes them into the data file as `schedule_d_answers`; the guide and the
@@ -23,7 +24,7 @@ from data_checks import is_era, looks_like_fund, money, share_pct
 import required_fields
 from own_funds import ROLE_HELD, ROLE_HOLDS, merge_source
 from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
-                          currency_sort_key, format_amount, norm_currency, q11_figures, q14_figure, to_number)
+                          currency_sort_key, format_amount, norm_currency, q10_type, q11_figures, q14_figure, to_number)
 
 VERIFY = "Verify"
 MANUAL = "Manual"
@@ -131,6 +132,9 @@ NOTE_Q2_BY_SOURCE = {
     SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms give this as the fund's domicile. " + NOTE_Q2_CHECK,
     SOURCE_HINT: "{origin}. " + NOTE_Q2_CHECK,
 }
+NOTE_Q10 = "{origin} gives this fund's type as {filing}; Carta's strategy code gives {carta}. Check it against the offering documents."
+NOTE_Q10_CARTA = "\"{type}\""
+NOTE_Q10_CARTA_NONE = "no type"
 NOTE_Q3 = "Carta does not mark which GP partner record is the fund's general partner or manager."
 NOTE_Q6 = "Carta holds no master or feeder field. Answer 6.(a) to 6.(c) from the fund documents."
 NOTE_Q6_LINK = ("Carta's link between this fund and other funds of yours shows this. Carta holds no master or feeder "
@@ -203,6 +207,7 @@ SECTION_2B_CONVERT = ("Funds report in more than one currency and Carta does not
 # The labels of the rows Carta cannot answer.
 LABEL_Q2 = "State or country organized"
 LABEL_Q3 = "General partner or manager"
+LABEL_Q10 = "Type of private fund (Q10)"
 LABEL_Q6 = "Master or feeder fund"
 LABEL_Q8_B = "Invests in funds you or a related person manage? (8.(b))"
 LABEL_Q14 = "% owned by you and your related persons"
@@ -260,13 +265,14 @@ def _pct(value: float) -> str:
 
 def _row(q: str, id: str, label: str, display: str, status: str, source: str, note: str,
          hint: Optional[str] = None, placeholder: str = "", prefill: Optional[str] = None,
-         percent: Optional[float] = None) -> Dict[str, Any]:
+         percent: Optional[float] = None, origin: str = "") -> Dict[str, Any]:
     """One answer. `display` is what the Excel file prints beside the `note`. The guide shows an answer box that starts
     with `prefill` (by default `display` of a Verify row and nothing for a Manual row; a row whose `display` is not an
     answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
     what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
     figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
-    with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py`."""
+    with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py`. `origin`
+    names the filing or record a Form ADV value was read from."""
     if hint is None:
         hint = note
     if prefill is None:
@@ -274,7 +280,7 @@ def _row(q: str, id: str, label: str, display: str, status: str, source: str, no
     return {"q": q, "id": id, "label": label, "display": display, "prefill": prefill, "status": status,
             "status_kind": "manual" if status == MANUAL else "flag", "percent": percent, "required": required_fields.of(id),
             "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": hint,
-            "placeholder": placeholder}
+            "placeholder": placeholder, "origin": origin}
 
 
 def _manual(q: str, id: str, label: str, note: str, placeholder: str, hint: str = "") -> Dict[str, Any]:
@@ -308,7 +314,7 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
         # A state or country a record named is a value to file: the box starts with it (the default prefill).
         origin = str(fund.get("domicile_from") or "").strip()
         note = NOTE_Q2_BY_SOURCE.get(source, NOTE_Q2_CHECK).format(origin=origin)
-        return _row("Q2", Q2_ROW, label, value, VERIFY, source, note)
+        return _row("Q2", Q2_ROW, label, value, VERIFY, source, note, origin=origin)
     answer = Q2_PLACEHOLDER_OUTSIDE if outside else Q2_PLACEHOLDER_IN_US
     # Only whether it is in the US is known: the box stays empty until the user enters the state or country.
     return _row("Q2", Q2_ROW, label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
@@ -336,6 +342,20 @@ def _held_mostly_through_other_funds(fund: Dict[str, Any], gross: Optional[float
     held = to_number(fund.get("raum_excluded")) or 0.0
     return (str(fund.get("role") or "").strip().lower() in ("holds", "both") and gross is not None and gross > 0
             and held >= HELD_THROUGH_OWN_FUNDS_SHARE * gross)
+
+
+def _q10(fund: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Q10 when the fund's Form ADV filing gives a type other than Carta's: the filing's type is the suggestion and Carta's
+    is in the note. None when the filing gives none, or the two agree."""
+    filing = q10_type(fund.get("fund_type_filing"))
+    carta = q10_type(fund.get("fund_type_classification"))
+    if filing is None or filing == carta:
+        return None
+    given = str(fund.get("fund_type_classification") or "").strip()
+    origin = str(fund.get("fund_type_filing_from") or "").strip()
+    note = NOTE_Q10.format(origin=origin, filing=filing.lower(),
+                           carta=NOTE_Q10_CARTA.format(type=given) if given else NOTE_Q10_CARTA_NONE)
+    return _row("Q10", "Q10", LABEL_Q10, filing, VERIFY, SOURCE_ADV, note, origin=origin)
 
 
 def _q8_unclear(label: str, note: str) -> Dict[str, Any]:
@@ -446,6 +466,7 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
     demo = demo or {}
     q14 = q14_answer(fund, demo, era)
     q6, q8b = _q6_q8b(fund)
+    q10 = _q10(fund)
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
     label_q15_a = "% owned by funds of funds (15.(a))"
     rows = [_q2(fund),
@@ -453,6 +474,7 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
             q6,
             _q8_a(fund, positions),
             q8b,
+            *([q10] if q10 else []),
             _row("Q14", "Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
                  q14["hint"], enter_from(FUND_DOCUMENTS), percent=q14["value"]),
             (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)

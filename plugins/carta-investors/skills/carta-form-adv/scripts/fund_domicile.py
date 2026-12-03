@@ -335,6 +335,12 @@ def _lookalike(record: Optional[Dict[str, Any]], other_name: Any) -> Optional[Di
                 **{"from": "%s for \"%s\", %s" % (record["from"], str(other_name or "").strip(), LOOKALIKE_NOTE)})
 
 
+def _strict_matches(funds: List[Dict[str, Any]], prior: List[Dict[str, Any]]) -> List[Optional[int]]:
+    """Per Carta fund, in order: the index of its fund in `prior` by private fund ID, else by a strict name (`_adv_pass`);
+    None for a fund the filing does not clearly hold. The match fund domicile and the Q10 type use."""
+    return [index for index, _ in match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True)]
+
+
 def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
     """One pass over the Form ADV read: per Carta fund, in order, `(own, lookalikes)`. `own` is what the filing says
     about the fund, matched by private fund ID (805-...) and else by a name that is the same after
@@ -349,8 +355,7 @@ def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
     origin = adv_filing_origin(read)
     own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[Optional[Dict[str, Any]]]
     loose_matches = match_prior_funds(funds, prior, same_name=lambda a, b: a == b)
-    for (index, _), (loose, _) in zip(match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True),
-                                      loose_matches):
+    for index, (loose, _) in zip(_strict_matches(funds, prior), loose_matches):
         if index is not None:
             q2 = prior[index].get("q2") or {}
             own.append(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin))
@@ -369,6 +374,17 @@ def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
 def adv_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
     """Per Carta fund, in order: what the Form ADV read says about it (`_adv_pass`)."""
     return _adv_pass(funds, read)[0]
+
+
+def adv_fund_types(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, str]]]:
+    """Per Carta fund, in order: the Q10 type its own fund in the Form ADV read gives, as `{"type", "from"}` (`from` names
+    the filing, `adv_filing_origin`); None for a fund the filing does not hold or gives no readable type for."""
+    prior = domicile_funds(read)
+    if not prior:
+        return [None] * len(funds)
+    origin = adv_filing_origin(read)
+    return [{"type": prior[i]["q10"], "from": origin} if i is not None and prior[i].get("q10") else None
+            for i in _strict_matches(funds, prior)]
 
 
 def _formd_entities(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Tuple[str, List[Dict[str, Any]]]]:
