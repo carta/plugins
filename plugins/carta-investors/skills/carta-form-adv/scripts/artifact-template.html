@@ -78,7 +78,7 @@
     /* ── Q11 table and its method picker ────────────────────────────── */
     .q11-table th { white-space: normal; vertical-align: bottom; }
     .q11-table th:first-child, .q11-table td:first-child { min-width: 190px; width: 30%; }
-    .q11-table .q11-col { min-width: 140px; }
+    .q11-table .q11-col { min-width: 110px; }
     .q11-table .q11-alt { color: var(--text-subtle); }
     .q11-table .q11-answer { background: var(--positive-subtle); font-weight: 600; }
     .q11-tag { display: block; font-size: 11px; font-weight: 500; color: var(--text-subtle); }
@@ -90,12 +90,28 @@
     .q11-opt input { margin: 0; }
     .q11-opt.selected { border-color: var(--info-strong); background: var(--info-subtle); color: var(--info-strong); font-weight: 600; }
     .q11-opt:focus-within { outline: 2px solid var(--info-strong); outline-offset: 2px; }
-    .q11-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-    .q11-copy { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
-    .q11-copy:hover { background: var(--info-subtle); }
-    .q11-copy:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
-    .q11-status { font-size: 12px; color: var(--positive-strong); font-weight: 600; }
-    .q11-copy-box { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; margin-bottom: 8px; }
+    .copy-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .copy-btn { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
+    .copy-btn:hover { background: var(--info-subtle); }
+    .copy-btn:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .copy-status { font-size: 12px; color: var(--positive-strong); font-weight: 600; }
+    .copy-box { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; margin-bottom: 8px; }
+
+    /* ── Answer boxes: the Schedule D answers table and the Q11 amounts ─ */
+    .q11-table th, .q11-table td { padding-left: 10px; padding-right: 10px; }
+    .q11-table .q11-box { min-width: 130px; }
+    .q11-table .q11-box .ans-input { min-width: 120px; }
+    .answers-table td:first-child { min-width: 170px; width: 28%; }
+    .answers-table td:nth-child(2) { min-width: 230px; width: 38%; }
+    .ans-input { display: block; width: 100%; min-width: 150px; font: inherit; font-size: 13px; padding: 6px 8px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); }
+    .ans-input::placeholder { color: var(--text-subtle); opacity: 1; }
+    .ans-input:focus-visible, .ans-review input:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .ans-hint, .ans-tag { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
+    .ans-tag { font-weight: 600; color: var(--info-strong); }
+    .ans-review { display: block; margin-top: 6px; font-size: 12px; }
+    .ans-review[hidden] { display: none; }
+    .ans-review input { margin-right: 6px; vertical-align: middle; }
+    .ans-q { font-weight: 500; }
 
     /* ── Drill-down: investors behind a table row ───────────────────── */
     .drill-btn { background: none; border: none; padding: 0; font: inherit; color: var(--info-strong); cursor: pointer; text-align: left; }
@@ -212,14 +228,22 @@ const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so t
 function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
 const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
 // Under the section title "Q11 Gross asset value" the column headers need only the method.
-const Q11_COLUMN_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + unfunded commitments', [GROSS_ONLY]: 'Gross assets only' };
+const Q11_COLUMN_LABELS = { ...Q11_LABELS, [GROSS_PLUS_UNCALLED]: 'Gross assets + unfunded commitments' };
 const Q11_PICKER_LEGEND = 'Q11 method';
 const Q11_ANSWER_TAG = 'Your Q11 answer';
 const Q11_ALTERNATIVE_TAG = 'alternative';
+const Q11_KEY = 'Q11';
+const Q11_COPY_STATUS_ID = 'q11-copy-status';
+const Q11_COPY_BOX_ID = 'q11-copy-box';
+// The words for an answer box (reviewed, you entered, the progress line) come from schedule_d_answers.py through the
+// data file; an older file without them shows no status words.
+const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
 const Q11_YOU_CHOSE = 'You chose';
 const Q11_COPY_LABEL = 'Copy Q11 answers';
-const Q11_COPIED = 'Copied';
-const Q11_COPY_BLOCKED = 'Copying was blocked here. The text below is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.';
+const Q11_BOX_HEADER = 'Q11 amount to enter';
+const Q11_BOX_PLACEHOLDER = 'Enter the amount';
+const COPIED = 'Copied';
+const COPY_BLOCKED = 'Copying was blocked here. The text below is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.';
 // Shown beside the chosen method when the user did not confirm it and some fund's two methods differ: the rule
 // `has_unfunded_commitments` and `method_not_confirmed` in prior_filing.py hold, which this mirrors.
 const METHOD_NOT_CONFIRMED = 'default method, verify';
@@ -269,16 +293,36 @@ function q11ExcelNote() {
   if (q11Choice === GROSS_METHOD) return `The Excel file was built with ${built}, the same as your pick.`;
   return `The Excel file was built with ${built}, not ${Q11_COLUMN_LABELS[q11Choice].toLowerCase()}. Tell me and I will rebuild the Excel file to match your pick.`;
 }
-// One line per fund in the chosen method: "<fund name>: <amount> <currency>". Each amount keeps its own fund's
-// currency and nothing is added across funds; a fund with no figure shows a dash.
+// The Q11 amount for one fund as the box shows it: the user's own text once they typed one, else the chosen method's
+// figure with its currency code. A fund with no figure starts with an empty box.
+function q11DefaultText(f) {
+  const amount = q11Figures(f)[q11Answer()];
+  const code = normCurrency(f.reporting_currency);
+  return amount == null ? '' : `${fmtMoney(amount, null)}${code ? ' ' + code : ''}`;
+}
+function q11AnswerText(f) { return String(effectiveValue(f, Q11_KEY, q11DefaultText(f))); }
+// One line per fund: "<fund name>: <the answer in the box>". Each amount keeps its own fund's currency and nothing is
+// added across funds; a fund with no answer shows a dash.
 function q11CopyText() {
-  const method = q11Answer();
   return (DATA.funds || []).map(f => {
-    const amount = q11Figures(f)[method];
-    const code = normCurrency(f.reporting_currency);
-    const name = f.fund_name == null || f.fund_name === '' ? '—' : String(f.fund_name);
-    return amount == null ? `${name}: —` : `${name}: ${fmtMoney(amount, null)}${code ? ' ' + code : ''}`;
+    const answer = q11AnswerText(f).trim();
+    return `${fundLabel(f)}: ${answer === '' ? '—' : answer}`;
   }).join('\n');
+}
+// One fund's Q11 box, with the tag under it that says the user entered it once the box no longer holds the chosen method's amount.
+function q11BoxTagId(i) { return 'q11-box-tag-' + i; }
+function q11BoxCell(f, i) {
+  const fid = f.fund_uuid;
+  return `<td class="q11-box"><input type="text" class="ans-input" id="q11-box-${i}" data-fund="${escRaw(fid)}" data-index="${i}" value="${escRaw(q11AnswerText(f))}" placeholder="${escRaw(Q11_BOX_PLACEHOLDER)}" aria-label="${escRaw(Q11_TITLE + ' for ' + fundLabel(f))}" oninput="q11BoxInput(this)">
+            <div class="ans-tag" id="${q11BoxTagId(i)}">${escRaw(editedTag(fid, Q11_KEY))}</div></td>`;
+}
+function q11BoxInput(input) {
+  const f = (DATA.funds || [])[Number(input.dataset.index)];
+  if (!f) return;
+  const own = q11DefaultText(f);
+  if (input.value.trim() === own.trim()) clearOverride(f.fund_uuid, Q11_KEY); else setOverride(f.fund_uuid, Q11_KEY, input.value);
+  const tag = document.getElementById(q11BoxTagId(input.dataset.index));
+  if (tag) tag.textContent = editedTag(f.fund_uuid, Q11_KEY);
 }
 // The picker, the copy button and the note about the Excel file. The radio buttons are real inputs so the keyboard
 // and screen readers work without extra code; `checked` follows the answer now in force.
@@ -289,37 +333,75 @@ function q11Controls() {
       <div class="q11-controls">
         <fieldset class="q11-picker"><legend>${esc(Q11_PICKER_LEGEND)}</legend>${options}
         </fieldset>
-        <div class="q11-actions">
-          <button type="button" class="q11-copy" onclick="q11Copy()">${esc(Q11_COPY_LABEL)}</button>
-          <span class="q11-status" id="q11-copy-status" role="status" aria-live="polite"></span>
-        </div>
-        <textarea class="q11-copy-box" id="q11-copy-box" rows="${Math.max(2, (DATA.funds || []).length)}" readonly hidden aria-label="${esc(Q11_COPY_LABEL)}"></textarea>
+        ${copyControl(Q11_COPY_LABEL, 'onclick="q11Copy()"', Q11_COPY_STATUS_ID, Q11_COPY_BOX_ID, Math.max(2, (DATA.funds || []).length))}
         <div class="section-sub" id="q11-excel-note">${esc(q11ExcelNote())}</div>
       </div>`;
 }
-function q11Status(text) {
-  const el = document.getElementById('q11-copy-status');
-  if (el) el.textContent = text;
+// A copy button with its polite status line and the hidden box that shows the text selected when the clipboard is
+// refused; `buttonAttrs` is the button's onclick (and any data attributes). Both copy buttons use it.
+function copyControl(label, buttonAttrs, statusId, boxId, rows) {
+  return `<div class="copy-actions">
+          <button type="button" class="copy-btn" ${buttonAttrs}>${esc(label)}</button>
+          <span class="copy-status" id="${statusId}" role="status" aria-live="polite"></span>
+        </div>
+        <textarea class="copy-box" id="${boxId}" rows="${rows}" readonly hidden aria-label="${escRaw(label)}"></textarea>`;
 }
-function q11Copy() {
-  const text = q11CopyText();
-  // Clipboard access can be refused (or missing) in a sandboxed view: show the text selected instead.
+// Put `text` on the clipboard and say so in the status element; when the clipboard is refused (or missing) in a
+// sandboxed view, show the text selected in the box instead. Both copy buttons use it.
+function copyWithFallback(text, statusId, boxId) {
+  const status = msg => { const el = document.getElementById(statusId); if (el) el.textContent = msg; };
   const refused = () => {
-    const box = document.getElementById('q11-copy-box');
+    const box = document.getElementById(boxId);
     if (box) { box.hidden = false; box.value = text; if (box.focus) box.focus(); if (box.select) box.select(); }
-    q11Status(Q11_COPY_BLOCKED);
+    status(COPY_BLOCKED);
   };
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => q11Status(Q11_COPIED), refused);
+      navigator.clipboard.writeText(text).then(() => status(COPIED), refused);
     } else refused();
   } catch (e) { refused(); }
 }
-// Record the pick and redraw every place that shows the Q11 answer. The redraw rebuilds the tabs, so it keeps what the
-// user had open (fund cards, investor drill-downs) open and the keyboard focus on the pick.
-function q11Choose(method) {
-  if (method !== GROSS_PLUS_UNCALLED && method !== GROSS_ONLY) return;
-  q11Choice = method;
+function q11Copy() { copyWithFallback(q11CopyText(), Q11_COPY_STATUS_ID, Q11_COPY_BOX_ID); }
+
+// ── What the user changes on this page ───────────────────────────────────
+// One store for every edit: pageEdits[fundId][key] = the user's value, where `key` is a question id such as "Q14" or
+// a data field name. Nothing here knows about any table; a table shows `effectiveValue(fund, key, base)` and writes
+// through setOverride and clearOverride. It lives in memory only: the page may be shown in a sandbox that allows no
+// storage, so a reload starts again from the build's values.
+const pageEdits = Object.create(null);
+function overrideMap(fundId, create) {
+  const id = String(fundId);
+  if (!pageEdits[id] && create) pageEdits[id] = Object.create(null);
+  return pageEdits[id] || null;
+}
+function isEdited(fundId, key) {
+  const m = overrideMap(fundId, false);
+  return !!m && Object.prototype.hasOwnProperty.call(m, key);
+}
+function setOverride(fundId, key, value) { overrideMap(fundId, true)[key] = value; }
+function clearOverride(fundId, key) {
+  const m = overrideMap(fundId, false);
+  if (m) delete m[key];
+}
+// The user's value for the key, else `base` when the caller has one (a question's answer is not a field of the
+// fund), else the fund's own field of that name.
+function effectiveValue(fund, key, base) {
+  if (isEdited(fund.fund_uuid, key)) return overrideMap(fund.fund_uuid, false)[key];
+  return base !== undefined ? base : fund[key];
+}
+// How many of the fund's keys the user changed; `keys` limits the count to those keys.
+function editedCount(fundId, keys) {
+  const m = overrideMap(fundId, false);
+  if (!m) return 0;
+  return Object.keys(m).filter(k => !keys || keys.indexOf(k) !== -1).length;
+}
+// What a box says beside itself once the user changed it; empty while it holds the build's value.
+function editedTag(fundId, key) {
+  return isEdited(fundId, key) ? (ANSWER_LABELS.entered || '') : '';
+}
+// Redraw every tab, keeping the fund cards and investor drill-downs that were open and the keyboard focus (the element
+// with `focusId`).
+function redrawPage(focusId) {
   const open = Array.from(document.querySelectorAll('.fund-card')).map(c => c.classList.contains('open'));
   const openDrills = Array.from(document.querySelectorAll('.drill-btn[aria-expanded="true"]')).map(b => b.getAttribute('aria-controls'));
   renderFirmTab();
@@ -327,8 +409,14 @@ function q11Choose(method) {
   renderIARDTab();
   document.querySelectorAll('.fund-card').forEach((c, i) => { if (open[i]) c.classList.add('open'); });
   openDrills.forEach(id => { const b = document.querySelector(`.drill-btn[aria-controls="${id}"]`); if (b) toggleDrill(b); });
-  const picked = document.getElementById('q11-method-' + method);
-  if (picked && picked.focus) picked.focus();
+  const target = focusId ? document.getElementById(focusId) : null;
+  if (target && target.focus) target.focus();
+}
+// Record the pick and redraw every place that shows the Q11 answer.
+function q11Choose(method) {
+  if (method !== GROSS_PLUS_UNCALLED && method !== GROSS_ONLY) return;
+  q11Choice = method;
+  redrawPage('q11-method-' + method);
 }
 function numOrNull(v) {
   if (v == null || v === '' || typeof v === 'boolean') return null;
@@ -379,7 +467,13 @@ function q11Unknown(f) {
 // ── Formatting helpers ────────────────────────────────────────────────────
 function esc(s) {
   if (s == null || s === '') return '—';
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return escRaw(s);
+}
+// A fund's name as the page shows it: a dash for a fund with no name.
+function fundLabel(f) { return f.fund_name == null || f.fund_name === '' ? '—' : String(f.fund_name); }
+// Escaped text for an attribute or a box's value, where an empty string stays empty and not a dash.
+function escRaw(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 const NON_DISCRETIONARY_ASSUMPTION = 'assumed; Carta does not track discretion';
 const MIXED_CURRENCY_ACTION = 'Convert them yourself before entering a single figure in IARD.';
@@ -788,11 +882,12 @@ function renderEraFirmTab() {
   const rollups = computeFirmRollups();
   const demos = DATA.investor_demographics || {};
   const noNav = noNavNote(DATA.funds || []);
-  const rows = (DATA.funds || []).map(f => {
+  const rows = (DATA.funds || []).map((f, i) => {
     const d = demos[f.fund_uuid] || {};
     return `<tr><td>${esc(f.fund_name)}</td>
             ${q11Cell(f, GROSS_METHOD)}
             ${q11Cell(f, Q11_OTHER_METHOD)}
+            ${q11BoxCell(f, i)}
             <td class="num">${fmtNum(f.total_beneficial_owners)}</td>
             <td class="num">${esc(q14For(f).display || '—')}</td>
             <td class="num">${fmtPct(d.pct_non_us_lp_nav)}</td></tr>`;
@@ -814,7 +909,7 @@ function renderEraFirmTab() {
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
-          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, q11FullLabel(GROSS_METHOD))}${q11ColumnHeader(Q11_OTHER_METHOD, q11FullLabel(Q11_OTHER_METHOD))}<th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser and related persons</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
+          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, q11FullLabel(GROSS_METHOD))}${q11ColumnHeader(Q11_OTHER_METHOD, q11FullLabel(Q11_OTHER_METHOD))}<th>${esc(Q11_BOX_HEADER)}</th><th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser and related persons</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
           <tbody>${rows}
           </tbody>
         </table>
@@ -934,8 +1029,8 @@ function renderFirmTab() {
             <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
-  const q11Rows = funds.map(f => {
-    return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}
+  const q11Rows = funds.map((f, i) => {
+    return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
             <td class="src">${esc(currencyLabel(normCurrency(f.reporting_currency)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
   }).join('');
 
@@ -1003,7 +1098,7 @@ function renderFirmTab() {
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
-          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>Currency and notes</th></tr></thead>
+          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>${esc(Q11_BOX_HEADER)}</th><th>Currency and notes</th></tr></thead>
           <tbody>
             ${q11Rows}
           </tbody>
@@ -1219,22 +1314,118 @@ function renderFundsTab() {
 // Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 for one fund, exactly as build_form_adv_data.py wrote them
 // (schedule_d_answers.py holds the rules and the wording). Absent from an older data file: nothing is shown.
 const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, JOURNAL_ENTRIES, AGGREGATE_INVESTMENTS_HISTORY';
-const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country are Manual there, with the reason";
-function sourceTag(row) {
-  return `<span class="src">${esc(row.source_label)}</span>`;
+const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country are empty boxes there, each saying where to find the answer";
+// ── The answers table: one editable box per question ─────────────────────
+// A box starts with the row's prefill: Carta's value for a Verify row that has one; empty for a Manual row, for Q2 and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
+// the row's id; the reviewed tick is the only state kept apart from it.
+const answersReviewed = Object.create(null);
+function answerRows(fundId) { return ((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []; }
+function answerCartaValue(row) { return String(row.prefill); }
+function answerValue(fund, row) { return String(effectiveValue(fund, row.id, answerCartaValue(row))); }
+// 'manual' (nothing in the box), 'carta' (Carta's value, not yet ticked), 'reviewed' or 'entered'.
+function answerKind(fund, row) {
+  const value = answerValue(fund, row).trim();
+  if (value === '') return 'manual';
+  if (value !== answerCartaValue(row).trim()) return 'entered';
+  return answersReviewed[fund.fund_uuid + '|' + row.id] ? 'reviewed' : 'carta';
+}
+function answerStatusLabel(kind) { return ANSWER_LABELS[kind]; }
+// The Source cell: the user's own words replace where Carta's value came from.
+function answerSourceLabel(fund, row) {
+  return answerKind(fund, row) === 'entered' ? ANSWER_LABELS.entered : row.source_label;
+}
+// Typing sets the box's value; typing Carta's value back clears the edit. Any edit also takes back the tick.
+function answerSet(fund, row, text) {
+  delete answersReviewed[fund.fund_uuid + '|' + row.id];
+  if (text.trim() === answerCartaValue(row).trim()) clearOverride(fund.fund_uuid, row.id);
+  else setOverride(fund.fund_uuid, row.id, text);
+}
+function answerReview(fund, row, ticked) {
+  const key = fund.fund_uuid + '|' + row.id;
+  if (ticked && answerKind(fund, row) === 'carta') answersReviewed[key] = true; else delete answersReviewed[key];
+}
+function answerProgress(fund) {
+  const rows = answerRows(fund.fund_uuid);
+  const done = rows.filter(r => ['reviewed', 'entered'].indexOf(answerKind(fund, r)) !== -1).length;
+  return (ANSWER_LABELS.progress || '').replace('{done}', done).replace('{total}', rows.length);
+}
+// One line per question with the user's answer: "Q14: 12.5%". A question with two parts is told apart by its id.
+function answerCopyText(fund) {
+  const lines = answerRows(fund.fund_uuid).map(r => {
+    const value = answerValue(fund, r).trim();
+    return `${r.id}: ${value === '' ? '—' : value}`;
+  });
+  return [fundLabel(fund), ...lines].join('\n');
+}
+// The id of an element of one fund's answers (a row's parts are "<row>", "<row>-status", "<row>-src", "<row>-check", ...;
+// the fund's own are "progress", "copy-status" and "copy-box"). The markup and the in-place refresh both build ids here.
+function answerDomId(fundId, part) { return 'ans-' + String(fundId).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + part; }
+function answerRowDomId(fundId, i, part) { return answerDomId(fundId, part ? i + '-' + part : i); }
+// The tick shows only on a row whose box holds Carta's value.
+function answerReviewHidden(kind) { return kind === 'manual' || kind === 'entered'; }
+function answerStatusBadge(fund, row) {
+  const kind = answerKind(fund, row);
+  return badge(kind === 'reviewed' || kind === 'entered' ? 'user' : row.status_kind, esc(answerStatusLabel(kind)));
+}
+function answerRowHtml(f, r, i) {
+  const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), kind = answerKind(f, r);
+  const name = `${r.q} ${r.label}`;
+  const hint = r.hint ? `<div class="ans-hint" id="${id('hint')}">${esc(r.hint)}</div>` : '';
+  const describedBy = r.hint ? ` aria-describedby="${id('hint')}"` : '';
+  const check = r.status_kind === 'manual' ? '' : `
+          <label class="ans-review" id="${id('review')}"${answerReviewHidden(kind) ? ' hidden' : ''}><input type="checkbox" id="${id('check')}" data-fund="${escRaw(fid)}" data-row="${i}"${kind === 'reviewed' ? ' checked' : ''} onchange="answerTick(this)">${esc(ANSWER_LABELS.looks_right)}</label>`;
+  return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label></td>
+        <td><input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}</td>
+        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
+}
+// Which fund and row a box in the page belongs to.
+function answerTarget(el) {
+  const f = (DATA.funds || []).find(x => String(x.fund_uuid) === el.dataset.fund);
+  return f ? { f, r: answerRows(f.fund_uuid)[Number(el.dataset.row)] } : null;
+}
+// Update what a change affects around the box (status, source, the tick, the progress line) without redrawing
+// the table, so the box keeps the keyboard focus while the user types.
+function answerRefresh(f, r, i) {
+  const id = part => answerRowDomId(f.fund_uuid, i, part), kind = answerKind(f, r);
+  const set = (domId, html) => { const el = document.getElementById(domId); if (el) el.innerHTML = html; };
+  set(id('status'), answerStatusBadge(f, r));
+  set(id('src'), esc(answerSourceLabel(f, r)));
+  const review = document.getElementById(id('review')), check = document.getElementById(id('check'));
+  if (review) review.hidden = answerReviewHidden(kind);
+  if (check) check.checked = kind === 'reviewed';
+  const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
+  if (progress) progress.textContent = answerProgress(f);
+}
+function answerInput(input) {
+  const t = answerTarget(input);
+  if (!t || !t.r) return;
+  answerSet(t.f, t.r, input.value);
+  answerRefresh(t.f, t.r, Number(input.dataset.row));
+}
+function answerTick(box) {
+  const t = answerTarget(box);
+  if (!t || !t.r) return;
+  answerReview(t.f, t.r, box.checked);
+  answerRefresh(t.f, t.r, Number(box.dataset.row));
+}
+function answerCopy(fundId) {
+  const f = (DATA.funds || []).find(x => String(x.fund_uuid) === String(fundId));
+  if (!f) return;
+  copyWithFallback(answerCopyText(f), answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'));
 }
 function answersSection(f) {
   const block = DATA.schedule_d_answers || {};
-  const rows = (block.by_fund || {})[f.fund_uuid];
-  if (!rows || !rows.length) return '';
-  const body = rows.map(r => `<tr><td>${esc(r.q)} ${esc(r.label)}</td><td>${esc(r.display)}</td>
-        <td>${badge(r.status_kind, esc(r.status))}</td><td>${sourceTag(r)}</td><td class="src">${esc(r.note)}</td></tr>`).join('');
+  const rows = answerRows(f.fund_uuid);
+  if (!rows.length) return '';
+  const body = rows.map((r, i) => answerRowHtml(f, r, i)).join('');
   return `
         <div class="fund-section-title" style="margin-top:16px">${esc(block.title)}</div>
-        <div class="section-sub">${esc(block.sub)}</div>
+        <div class="section-sub">${esc(block.guide_sub || block.sub)}</div>
+        <div class="section-sub" id="${answerDomId(f.fund_uuid, 'progress')}" role="status">${esc(answerProgress(f))}</div>
+        ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
-          <table class="coverage-table">
-            <thead><tr><th>Question</th><th>Carta's answer</th><th>Status</th><th>Source</th><th>Notes</th></tr></thead>
+          <table class="coverage-table answers-table">
+            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th></tr></thead>
             <tbody>${body}</tbody>
           </table>
         </div>`;

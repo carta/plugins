@@ -136,9 +136,9 @@ GP_SHARE_NOTE = NOTE_Q14  # the Q14 row of schedule_d_answers.py; the HTML templ
 # the wording below, and a test keeps both in step.
 Q11_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + uncalled (unfunded) commitments", GROSS_ONLY: "Gross assets only"}
 Q11_TITLE = "Q11 Gross asset value"
-# Under the "Q11 Gross asset value per fund" title, a column header needs only the method. The HTML guide repeats
-# these two strings, and a test keeps both in step.
-Q11_COLUMN_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + unfunded commitments", GROSS_ONLY: "Gross assets only"}
+# Under the "Q11 Gross asset value per fund" title, a column header needs only the method. The HTML guide builds
+# the same dict from its Q11_LABELS, and a test keeps both in step.
+Q11_COLUMN_LABELS = {**Q11_LABELS, GROSS_PLUS_UNCALLED: "Gross assets + unfunded commitments"}
 RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
 
 
@@ -163,6 +163,13 @@ def q11_header(method, alternative=False, unconfirmed=False):
 def q11_column_header(method, alternative=False, unconfirmed=False):
     """A column header of the Q11 per-fund table, whose title already says Q11 gross asset value."""
     return _q11_suffixed(Q11_COLUMN_LABELS[method], alternative, unconfirmed)
+
+
+def q11_column_header(method, alternative=False, unconfirmed=False):
+    """A column header of the Q11 per-fund table, whose title already says Q11 gross asset value."""
+    if alternative:
+        return f"{Q11_COLUMN_LABELS[method]} (alternative)"
+    return Q11_COLUMN_LABELS[method] + (f" ({METHOD_NOT_CONFIRMED})" if unconfirmed else "")
 
 
 def q11_note(fund):

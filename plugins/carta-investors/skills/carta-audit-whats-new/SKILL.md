@@ -44,7 +44,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.83.18</carta-plugin>
+<carta-plugin>carta-investors:7.84.0</carta-plugin>
 
 # What's new since last check
 

@@ -8,9 +8,12 @@ Registered advisers and exempt reporting advisers (ERAs) both complete 7.B.(1) f
 rows are the same for both. `attach` writes them into the data file as `schedule_d_answers`; the guide and the
 Excel file render those rows as they are, so the wording lives here and nowhere else.
 
-Each row has a `status`: `Verify` (Carta gives a value; check it before filing) or `Manual` (Carta has none; the
-`note` says why). `source` says where a value came from: `data` (read from Carta's records), `hint` (a guess
-the user has not confirmed) or `user` (the user confirmed it). Nothing is summed across currencies.
+Each row has an `id` (the question, the key the guide keeps the user's edits under), a `status`: `Verify` (Carta
+gives a value; check it before filing) or `Manual` (Carta has none; the `note` says why). `source` says where a
+value came from: `data` (read from Carta's records), `hint` (a guess the user has not confirmed) or `user` (the
+user confirmed it). The guide shows each row as an editable box: `hint` is the one line under the box (only where it
+tells the user something to check or do) and `placeholder` is what an empty box says; the Excel file reads
+`note`. Nothing is summed across currencies.
 
 For an ERA the block also holds Section 2.B private fund assets, one total per fund currency.
 """
@@ -43,6 +46,37 @@ Q8_NAMES_SHOWN = 3
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 SECTION_SUB = ("Verify rows hold a value from Carta to check before filing; Manual rows are yours to enter, and "
                "the note says why Carta has no value.")
+# The guide's own wording for the same table: every answer is a box the user can change.
+GUIDE_SUB = ("Each answer is a box you can change. A box that starts with Carta's value needs a check before filing; "
+             "an empty box is yours to fill in.")
+# What the user's progress through the table says; {done} and {total} are counts of answers.
+PROGRESS_TEMPLATE = "{done} of {total} answers reviewed or entered"
+# The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).
+ANSWER_CARTA = "Carta's answer"
+ANSWER_REVIEWED = "Reviewed"
+ANSWER_ENTERED = "You entered"
+LOOKS_RIGHT_LABEL = "Looks right"
+COPY_ANSWERS_LABEL = "Copy my answers"
+# What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
+ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
+                 "looks_right": LOOKS_RIGHT_LABEL, "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE}
+
+# What an empty Manual box says, and the one line under a box that tells the user something to check or do.
+def enter_from(document: str) -> str:
+    return "Enter from " + document
+
+
+FORMATION_DOCUMENTS = "the fund formation documents"
+FUND_DOCUMENTS = "the fund documents"
+SUBSCRIPTION_AGREEMENTS = "the subscription agreements"
+AUDIT_LETTER = "the audit engagement letter"
+ADMINISTRATION_AGREEMENT = "your administration agreement"
+HINT_Q2 = "Enter the state or country from %s." % FORMATION_DOCUMENTS
+HINT_Q23 = "One answer for 23.(a) to (h)."
+HINT_Q26_A = "Carta also sets this mark for investments-only access; check it against %s." % ADMINISTRATION_AGREEMENT
+HINT_Q26_B = "Enter the legal name from %s." % ADMINISTRATION_AGREEMENT
+HINT_Q26_REST = "Location, whether the administrator is a related person, and who sends investor account statements."
+PLACEHOLDER_Q8_A = "Enter Yes or No from %s" % FUND_DOCUMENTS
 
 NOTE_Q2_DOMICILE = "Carta does not hold the fund's state or country. Enter it from the formation documents."
 NOTE_Q2_NONE = "Carta holds no state or country of organization for the fund."
@@ -81,8 +115,7 @@ NOTE_Q26_YES = ("Carta marks this fund as administered by Carta, and investments
                 "Enter the legal name from your administration agreement.")
 NOTE_Q26_NO = ("Carta does not mark this fund as administered by Carta. Answer from your administration "
                "agreement.")
-NOTE_Q26_REST = ("Location, whether the administrator is a related person, and who sends investor account "
-                 "statements: from your administration agreement.")
+NOTE_Q26_REST = HINT_Q26_REST[:-1] + ": from " + ADMINISTRATION_AGREEMENT + "."
 
 # Section 2.B (ERAs that report under 203(m), Item 2.B.(2) or (3)).
 SECTION_2B_TITLE = "Schedule D Section 2.B — private fund assets (203(m) advisers only)"
@@ -142,27 +175,38 @@ def _pct(value: float) -> str:
     return "%.1f%%" % value
 
 
-def _row(q: str, label: str, display: str, status: str, source: str, note: str,
+def _row(q: str, id: str, label: str, display: str, status: str, source: str, note: str,
+         hint: Optional[str] = None, placeholder: str = "", prefill: Optional[str] = None,
          percent: Optional[float] = None) -> Dict[str, Any]:
-    """`percent` is the figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file
-    stores it as a number with a percent format, the guide shows `display`."""
-    return {"q": q, "label": label, "display": display, "status": status,
+    """One answer. `display` is what the Excel file prints beside the `note`. The guide shows an answer box that starts
+    with `prefill` (by default `display` of a Verify row and nothing for a Manual row; a row whose `display` is not an
+    answer, such as Q2's or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
+    what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
+    figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
+    with a percent format, the guide shows `display`."""
+    if hint is None:
+        hint = note
+    if prefill is None:
+        prefill = "" if status == MANUAL else display
+    return {"q": q, "id": id, "label": label, "display": display, "prefill": prefill, "status": status,
             "status_kind": "manual" if status == MANUAL else "flag", "percent": percent,
-            "source": source, "source_label": SOURCE_LABELS[source], "note": note}
+            "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": hint,
+            "placeholder": placeholder}
 
 
-def _manual(q: str, label: str, note: str) -> Dict[str, Any]:
-    return _row(q, label, DASH, MANUAL, SOURCE_NONE, note)
+def _manual(q: str, id: str, label: str, note: str, placeholder: str, hint: str = "") -> Dict[str, Any]:
+    return _row(q, id, label, DASH, MANUAL, SOURCE_NONE, note, hint, placeholder)
 
 
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
     outside = fund.get("organized_outside_us")
     label = LABEL_Q2
     if not isinstance(outside, bool):
-        return _manual("Q2", label, NOTE_Q2_NONE)
+        return _manual("Q2", "Q2", label, NOTE_Q2_NONE, enter_from(FORMATION_DOCUMENTS))
     source = SOURCE_USER if fund.get("domicile_source") == SOURCE_USER else SOURCE_HINT
     answer = "Outside the US: enter the country" if outside else "In the US: enter the state"
-    return _row("Q2", label, answer, VERIFY, source, NOTE_Q2_DOMICILE)
+    # The answer is only whether it is in the US: the box stays empty until the user enters the state or country.
+    return _row("Q2", "Q2", label, answer, VERIFY, source, NOTE_Q2_DOMICILE, HINT_Q2, placeholder=answer, prefill="")
 
 
 def _issuer_check(positions: List[Dict[str, Any]], gross: float):
@@ -186,6 +230,11 @@ def _holds_only_other_funds(fund: Dict[str, Any], gross: Optional[float]) -> boo
     return str(fund.get("role") or "").strip().lower() in ("holds", "both") and gross is not None and gross > 0 and held >= gross
 
 
+def _q8_unclear(label: str, note: str) -> Dict[str, Any]:
+    """Q8.(a) when Carta cannot say yes or no: the Excel file shows `Q8_UNCLEAR` and the guide's box starts empty."""
+    return _row("Q8", "Q8.(a)", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA, note, prefill="", placeholder=PLACEHOLDER_Q8_A)
+
+
 def _q8_a(fund: Dict[str, Any], positions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """`positions` are the fund's pooled positions from Query 7, or None when that query was not saved."""
     label = "Fund of funds? (8.(a))"
@@ -197,39 +246,43 @@ def _q8_a(fund: Dict[str, Any], positions: Optional[List[Dict[str, Any]]] = None
     share_text = ("; pooled investment vehicles are %s of gross assets by Carta's asset flags" % _pct(share)
                   if share is not None else "")
     if _holds_only_other_funds(fund, gross):
-        return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA, NOTE_Q8_FEEDER)
+        return _q8_unclear(label, NOTE_Q8_FEEDER)
     if code == FUND_OF_FUNDS_CODE:
-        return _row("Q8", label, "Yes", VERIFY, SOURCE_DATA,
+        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA,
                     "Carta's strategy code for this fund is fund of funds%s." % share_text)
     if share is None:
-        return _manual("Q8", label, NOTE_Q8_NONE)
+        return _manual("Q8", "Q8.(a)", label, NOTE_Q8_NONE, PLACEHOLDER_Q8_A)
     flagged = ("Pooled investment vehicles are %s of gross assets by Carta's asset flags; the form answers yes "
                "at %d percent or more of total assets." % (_pct(share), int(FUND_OF_FUNDS_SHARE)))
     if share < FUND_OF_FUNDS_SHARE:
-        return _row("Q8", label, "No", VERIFY, SOURCE_DATA, flagged)
+        return _row("Q8", "Q8.(a)", label, "No", VERIFY, SOURCE_DATA, flagged)
     if positions is None:
-        return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA, NOTE_Q8_NO_ISSUERS.format(share=_pct(share)))
+        return _q8_unclear(label, NOTE_Q8_NO_ISSUERS.format(share=_pct(share)))
     fund_share, others = _issuer_check(positions, gross)
     if fund_share >= FUND_OF_FUNDS_SHARE:
-        return _row("Q8", label, "Yes", VERIFY, SOURCE_DATA,
+        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA,
                     flagged + " Issuers whose names read like funds are %s of gross assets." % _pct(fund_share))
     names = "; the largest other issuers are " + ", ".join(others) if others else ""
-    return _row("Q8", label, Q8_UNCLEAR, VERIFY, SOURCE_DATA,
-                NOTE_Q8_NOT_FUNDS.format(share=_pct(share), fund_share=_pct(fund_share), names=names))
+    return _q8_unclear(label, NOTE_Q8_NOT_FUNDS.format(share=_pct(share), fund_share=_pct(fund_share), names=names))
 
 
 def _q26(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
     label = "Administrator other than your firm? (26.(a))"
     administered = _flag(fund.get("is_administered_by_carta"))
     if administered:
-        return [_row("Q26", label, "Yes", VERIFY, SOURCE_DATA, NOTE_Q26_YES),
-                _row("Q26", "Name of administrator (26.(b))", "Carta", VERIFY, SOURCE_DATA, NOTE_Q26_YES),
-                _manual("Q26", LABEL_Q26_REST, NOTE_Q26_REST)]
-    return [_manual("Q26", label, NOTE_Q26_NO), _manual("Q26", "26.(b) to (f)", NOTE_Q26_NO)]
+        return [_row("Q26", "Q26.(a)", label, "Yes", VERIFY, SOURCE_DATA, NOTE_Q26_YES, HINT_Q26_A),
+                _row("Q26", "Q26.(b)", "Name of administrator (26.(b))", "Carta", VERIFY, SOURCE_DATA, NOTE_Q26_YES,
+                     HINT_Q26_B),
+                _manual("Q26", "Q26.(c)-(f)", LABEL_Q26_REST, NOTE_Q26_REST, enter_from(ADMINISTRATION_AGREEMENT),
+                        HINT_Q26_REST)]
+    placeholder = enter_from(ADMINISTRATION_AGREEMENT)
+    return [_manual("Q26", "Q26.(a)", label, NOTE_Q26_NO, placeholder),
+            _manual("Q26", "Q26.(b)-(f)", "26.(b) to (f)", NOTE_Q26_NO, placeholder)]
 
 
 def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any]) -> Dict[str, Any]:
-    """Q14 as both files show it: `display`, the `note` to print beside it, `extra_note` (what is specific to the fund,
+    """Q14 as both files show it: `display`, the `note` to print beside it, `hint` (what the guide prints under the box:
+    the note of a figure, or what is specific to a fund with no figure), `extra_note` (what is specific to the fund,
     empty for a plain figure), `status`, `source` and `value`. `prior_filing.q14_figure` holds the arithmetic."""
     q = q14_figure(fund, demo)
     code = norm_currency(fund.get("reporting_currency"))
@@ -253,6 +306,8 @@ def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any]) -> Dict[str, Any]:
                 answer["source"] = SOURCE_HINT
     answer["note"] = " ".join(t for t in (NOTE_Q14, answer["extra_note"]) if t) if answer["status"] == VERIFY \
         else answer["extra_note"]
+    # A fund with no figure keeps only the sentence that says what to do: "no committed capital" is the empty box.
+    answer["hint"] = answer["note"] if answer["status"] == VERIFY or q["state"] == Q14_NO_INVESTOR else ""
     return answer
 
 
@@ -261,16 +316,17 @@ def _q6_q8b(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
     Manual when Carta has no link for the fund."""
     holds, held_by = fund.get("own_fund_holds") or [], fund.get("own_fund_held_by") or []
     if not holds and not held_by:
-        return [_manual("Q6", LABEL_Q6, NOTE_Q6), _manual("Q8", LABEL_Q8_B, NOTE_Q8_B)]
+        return [_manual("Q6", "Q6", LABEL_Q6, NOTE_Q6, enter_from(FUND_DOCUMENTS)),
+                _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))]
     parts = []
     if holds:
         parts.append(ROLE_HOLDS + ": " + ", ".join(str(h["fund_name"]) for h in holds))
     if held_by:
         parts.append(ROLE_HELD + ": " + ", ".join(str(h["fund_name"]) for h in held_by))
-    q6 = _row("Q6", LABEL_Q6, "; ".join(parts), VERIFY, merge_source([x.get("source") for x in holds + held_by]) or SOURCE_DATA, NOTE_Q6_LINK)
+    q6 = _row("Q6", "Q6", LABEL_Q6, "; ".join(parts), VERIFY, merge_source([x.get("source") for x in holds + held_by]) or SOURCE_DATA, NOTE_Q6_LINK)
     if not holds:
-        return [q6, _manual("Q8", LABEL_Q8_B, NOTE_Q8_B)]
-    q8 = _row("Q8", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA,
+        return [q6, _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))]
+    q8 = _row("Q8", "Q8.(b)", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA,
               NOTE_Q8_B_LINK % ", ".join(str(h["fund_name"]) for h in holds))
     return [q6, q8]
 
@@ -282,16 +338,19 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
     q14 = q14_answer(fund, demo)
     q6, q8b = _q6_q8b(fund)
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
+    label_q15_a = "% owned by funds of funds (15.(a))"
     rows = [_q2(fund),
-            _manual("Q3", LABEL_Q3, NOTE_Q3),
+            _manual("Q3", "Q3", LABEL_Q3, NOTE_Q3, enter_from(FORMATION_DOCUMENTS)),
             q6,
             _q8_a(fund, positions),
             q8b,
-            _row("Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"], percent=q14["value"]),
-            (_row("Q15", "% owned by funds of funds (15.(a))", _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)
-             if fof is not None else _manual("Q15", "% owned by funds of funds (15.(a))", NOTE_Q15_A_NONE)),
-            _manual("Q15", LABEL_Q15_B, NOTE_Q15_B),
-            _manual("Q23", LABEL_Q23, NOTE_Q23)]
+            _row("Q14", "Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
+                 q14["hint"], enter_from(FUND_DOCUMENTS), percent=q14["value"]),
+            (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)
+             if fof is not None else _manual("Q15", "Q15.(a)", label_q15_a, NOTE_Q15_A_NONE,
+                                             enter_from(SUBSCRIPTION_AGREEMENTS))),
+            _manual("Q15", "Q15.(b)", LABEL_Q15_B, NOTE_Q15_B, enter_from(SUBSCRIPTION_AGREEMENTS)),
+            _manual("Q23", "Q23", LABEL_Q23, NOTE_Q23, enter_from(AUDIT_LETTER), HINT_Q23)]
     return rows + _q26(fund)
 
 
@@ -372,7 +431,8 @@ def attach(data: Dict[str, Any]) -> None:
             by_fund[uuid] = fund_rows(fund, demos.get(uuid) or {}, None if positions is None else positions.get(uuid, []))
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}) for f in funds if f.get("fund_uuid")}
-    block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
+    block = {"title": SECTION_TITLE, "sub": SECTION_SUB, "guide_sub": GUIDE_SUB, "answer_labels": ANSWER_LABELS,
+             "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block
