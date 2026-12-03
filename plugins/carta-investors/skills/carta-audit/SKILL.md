@@ -10,8 +10,9 @@ description: >-
   engagement" — or when they ask for audit documents without saying which fund or year. Establishes
   the fund and year the other audit skills reuse, so the caller is not asked twice. NOT FOR:
   downloading audit documents for a known fund and year (carta-investors:carta-audit-download),
-  checking whether they are complete (carta-investors:carta-audit-readiness), or what changed since
-  the last check (carta-investors:carta-audit-whats-new).
+  checking whether they are complete (carta-investors:carta-audit-readiness), what changed since
+  the last check (carta-investors:carta-audit-whats-new), or uploading files an audit checklist asks
+  for (carta-investors:carta-audit-upload).
 allowed-tools:
   - mcp__carta__call_tool
   - mcp__carta__read_tool
@@ -47,7 +48,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.93.2</carta-plugin>
+<carta-plugin>carta-investors:7.94.0</carta-plugin>
 
 # Start an audit
 

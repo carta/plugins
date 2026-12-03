@@ -272,6 +272,19 @@
       "body": "Sends one or many files from your computer to your firm's Documents page in Carta, which then classifies each document for you automatically."
     }
   },
+  "carta-audit-upload": {
+    "category": "fund-admin",
+    "name": "Send audit documents to Carta",
+    "order": 22,
+    "prompts": [
+      "**Send these to Carta** for the audit",
+      "Upload my **audit docs** for every fund at {{FIRM}}"
+    ],
+    "whatsNewCopy": {
+      "headline": "Clear every fund's audit document requests in one go",
+      "body": "Drop your audit documents and Claude matches each file to the items every fund's audit checklist in Carta still needs, then uploads them."
+    }
+  },
   "carta-download-firm-document": {
     "category": "fund-admin",
     "name": "Download a firm document",
