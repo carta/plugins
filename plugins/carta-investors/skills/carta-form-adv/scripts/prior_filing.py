@@ -68,9 +68,9 @@ DEFAULT_TYPE_LABEL = TYPE_LABELS["other"]
 # Schedule D 7.B.(1) Q11 is filed two ways; `gross_method` in the data file says which.
 GROSS_PLUS_UNCALLED = "gross_plus_uncalled"
 GROSS_ONLY = "gross_only"
-# Both files add this to the Q11 header when the user did not confirm the method (`gross_method_confirmed` is not
-# true in the data file) and some fund's two methods differ.
-METHOD_NOT_CONFIRMED = "method not confirmed"
+# Both files add this to the Q11 header while the method is still the skill's default (`gross_method_confirmed` is
+# not true in the data file) and some fund's two methods differ.
+METHOD_NOT_CONFIRMED = "default method, verify"
 # A filing for this season's reporting date is no comparison for last year's values, but its Q11 shows the method.
 SEASON_FUNDS = "season_funds"
 
@@ -356,8 +356,8 @@ def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
 
 def has_unfunded_commitments(funds: Optional[List[Dict[str, Any]]]) -> bool:
     """Some fund has unfunded commitments above zero, so the two Q11 methods differ. The one home of this rule:
-    whether the method question is asked and whether a header says "method not confirmed" both follow it (the
-    guide template's `METHOD_UNCONFIRMED` is its JavaScript copy)."""
+    whether the Q11 method is flagged as a default and whether a header says "default method, verify" both follow
+    it (the guide template's `METHOD_UNCONFIRMED` is its JavaScript copy)."""
     return any((to_number(f.get("unfunded_commitments")) or 0) > 0 for f in funds or [])
 
 

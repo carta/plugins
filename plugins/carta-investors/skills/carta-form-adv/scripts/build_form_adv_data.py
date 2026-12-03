@@ -57,10 +57,10 @@ status per item. A read whose status is not `ok` is refused.
 written to the data file as `gross_method`; both files headline that value and show the other beside it.
 Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever is chosen.
 `--gross-method-confirmed` says the user chose it (written as `gross_method_confirmed`); without it, both files add
-"method not confirmed" to the Q11 header whenever some fund has unfunded commitments, so the two methods differ.
-`gross-method` prints JSON saying whether to ask the user which method they use and what to recommend (see
+"default method, verify" to the Q11 header whenever some fund has unfunded commitments, so the two methods differ.
+`gross-method` prints JSON saying which method to start with and, when a filing for this season shows one, which it recommends (see
 `gross_method_plan`); it reads the result of `prior_filing.py read` even when that read is not last year's, and
-`--crd` (or a prior filing source) says the firm has filed before, so a filing that could not be read still gets the question.
+`--crd` (or a prior filing source) says the firm has filed before, so a filing that could not be read still gets the default flagged for the user to verify.
 
 The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
@@ -702,12 +702,13 @@ def list_own_funds(args: argparse.Namespace) -> int:
 
 
 def gross_method_plan(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]], has_prior_filing: bool) -> Dict[str, Any]:
-    """Whether to ask the Q11 method question, and what to recommend.
+    """Which Q11 method to start with, and whether the user must be told it is an assumption (`ask`).
 
-    No question when no fund has unfunded commitments above zero (both methods give the same figure: gross assets
-    only, said in the chat), and none when the firm has no Form ADV before this one (`has_prior_filing` is false:
-    no CRD, no read and no source from the SEC or the user), even if that filing could not be read. Otherwise ask, and
-    recommend the method a filing for this reporting date shows (`infer_gross_method`), else the default."""
+    `ask` is false when no fund has unfunded commitments above zero (both methods give the same figure: gross assets
+    only, said in the chat), and when the firm has no Form ADV before this one (`has_prior_filing` is false: no CRD,
+    no read and no source from the SEC or the user), even if that filing could not be read. Otherwise `ask` is true and
+    `recommended` is the method a filing for this reporting date shows (`infer_gross_method`), else the default. The
+    skill never puts the question to the user up front; it builds with `recommended` and flags it as a default."""
     if not prior_read.has_unfunded_commitments(funds):
         return {"ask": False, "method": prior_read.GROSS_ONLY, "reason": "no_unfunded_commitments"}
     inferred = None

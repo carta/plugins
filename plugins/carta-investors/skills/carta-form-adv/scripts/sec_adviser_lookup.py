@@ -211,6 +211,11 @@ def _same_fund(a: str, b: str) -> bool:
     return same_numbers and all(t in short_tokens or t in _VEHICLE_WORDS for t in long_tokens)
 
 
+def _carta_keys(carta_names: List[str]) -> List[str]:
+    """The Carta fund names as `normalize_fund` spells them, without names under MIN_SEC_NAME_CHARS, which match too much."""
+    return [c for c in (normalize_fund(n) for n in carta_names) if len(c) >= MIN_SEC_NAME_CHARS]
+
+
 def match_funds(sec_names: List[str], carta_names: List[str]) -> List[str]:
     """The SEC fund names that name the same fund as one of the Carta fund names.
 
@@ -218,8 +223,7 @@ def match_funds(sec_names: List[str], carta_names: List[str]) -> List[str]:
     "Zephyr Ridge Fund" or "Zephyr Ridge Fund II", so a look-alike firm whose funds share this firm's stem is not matched.
     Each SEC name counts once. A name under MIN_SEC_NAME_CHARS after normalising is ignored.
     Returns them as `normalize_fund` spells them, so the caller can test distinctiveness."""
-    carta = [normalize_fund(c) for c in carta_names]
-    carta = [c for c in carta if len(c) >= MIN_SEC_NAME_CHARS]
+    carta = _carta_keys(carta_names)
     matched = []  # type: List[str]
     for raw in sec_names:
         sec = normalize_fund(raw)
@@ -228,6 +232,12 @@ def match_funds(sec_names: List[str], carta_names: List[str]) -> List[str]:
         if any(_same_fund(sec, c) for c in carta):
             matched.append(sec)
     return matched
+
+
+def carta_funds_matched(matched: List[str], carta_names: List[str]) -> int:
+    """How many of the Carta fund names name the same fund as at least one matched SEC name, however many SEC
+    vehicles (main, feeder, parallel) that takes."""
+    return sum(1 for c in _carta_keys(carta_names) if any(_same_fund(m, c) for m in matched))
 
 
 def is_confirmed(matched: List[str], carta_fund_count: int) -> bool:
@@ -476,6 +486,7 @@ def search(client: SecClient, name: str, carta_names: List[str], reporting_date:
     if len(verified) == 1 or (len(verified) > 1 and len(verified[0][2]) > len(verified[1][2])):
         cand, detail, matched, cover = verified[0]
         filed = cover["date"] or detail["latest_filing_date"]
+        carta_hit = carta_funds_matched(matched, carta_names)
         result.update({
             "confirmed": True,
             "crd": cand["crd"],
@@ -485,7 +496,11 @@ def search(client: SecClient, name: str, carta_names: List[str], reporting_date:
             "latest_filing_date": filed,
             "latest_filing_type": cover["type"],
             "filing_use": filing_use(cover["type"], filed, reporting_date),
-            "evidence": {"matched_fund_names": len(matched)},
+            "evidence": {"matched_fund_names": len(matched), "matched_carta_funds": carta_hit},
+            # Every one of the firm's fund names is in this adviser's filing and no other adviser was verified:
+            # the skill proceeds with the match without asking the user to confirm the firm. Counted per Carta
+            # fund: a main vehicle and its feeder can both match one Carta fund, and that is still one fund.
+            "all_funds_matched": len(verified) == 1 and carta_hit == len(carta_names),
         })
         for other, _, other_matched, _ in verified[1:]:
             unverified.append(_unconfirmed(other, other_matched))

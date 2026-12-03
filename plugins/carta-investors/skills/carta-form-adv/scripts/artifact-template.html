@@ -190,7 +190,7 @@ const Q11_OTHER_METHOD = GROSS_METHOD === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GRO
 const Q11_CHECKLIST_NOTE = `Q11 gross asset value is shown as ${Q11_LABELS[GROSS_METHOD].toLowerCase()}, with ${Q11_LABELS[Q11_OTHER_METHOD].toLowerCase()} beside it; use the method your firm used last year.`;
 // Shown beside the chosen method when the user did not confirm it and some fund's two methods differ: the rule
 // `has_unfunded_commitments` and `method_not_confirmed` in prior_filing.py hold, which this mirrors.
-const METHOD_NOT_CONFIRMED = 'method not confirmed';
+const METHOD_NOT_CONFIRMED = 'default method, verify';
 const METHOD_UNCONFIRMED = DATA.gross_method_confirmed !== true
   && (DATA.funds || []).some(f => (Number(f.unfunded_commitments) || 0) > 0);
 function q11Header(method, alternative) {
