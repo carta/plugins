@@ -52,7 +52,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.85.0</carta-plugin>
+<carta-plugin>carta-investors:7.86.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -67,8 +67,8 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, the firm's own funds counted once, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
-- **Excel filing reference** (same data, with a Manual Fields sheet for IARD entry). Always a saved file, because an artifact cannot be an Excel workbook.
+- **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, the firm's own funds counted once, Schedule D §7.B.(1) per fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Excel filing reference** (same data, with an Actions sheet: every field to enter in IARD, verify or confirm, one row each, with a Status to set to Done). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
 
@@ -222,7 +222,7 @@ Then run the rest, in order:
 
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets). It also returns each fund's GP share of committed capital (`pct_gp_commitment`, Q14) and the NAV share held by investors Carta types as a fund of funds (`pct_fund_of_funds_nav`, Q15.(a)); both files show them per fund, for either adviser type, with Q2, Q3, Q6, Q8, Q23 and Q26 marked Verify or Manual.
 
-Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). It is not stored in the data file: Step 5 and Fund Scope Disambiguation name each row to the user. No rows is normal and means no fund was left out.
+Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Save it as `q5.json` like the others (`check` and `build` take `--q5`); the build keeps its rows as `funds_not_placed` and each becomes a row of the Actions list in both files. Step 5 and Fund Scope Disambiguation also name each row to the user. No rows is normal and means no fund was left out.
 
 For `registered`, also:
 
@@ -316,7 +316,7 @@ Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 > - **Interactive filing guide** — [Open <FirmName> — Form ADV <Year>](<url the publish returned>)
 > - **Excel filing reference** — saved to `<full path to the .xlsx>`
 >
-> Blue = Carta-filled. Orange = manual IARD entry. The Manual Fields sheet (Excel) and IARD Checklist tab (guide) list every field needing manual entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
 
 Without it, the guide is a saved file:
 
@@ -325,11 +325,13 @@ Without it, the guide is a saved file:
 > - **Interactive filing guide** — `<full path to the .html>`; open it in a browser (File → Print → Save as PDF exports it)
 > - **Excel filing reference** — `<full path to the .xlsx>`
 >
-> Blue = Carta-filled. Orange = manual IARD entry. The Manual Fields sheet (Excel) and IARD Checklist tab (guide) list every field needing manual entry.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file. Blue = Carta-filled. Orange = manual IARD entry.
 
 Always give each path in full, as the script printed it — never a bare file name and never a path inside a temp folder.
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, or a fund with no data. Do not list them all in chat.
+
+**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them.
 
 **Matched to.** For a firm matched to its SEC filing, say in one line which adviser and filing you used (legal name, CRD, the adviser type, and the latest filing's type and date), so the user can see it and correct it. When all of the firm's fund names matched and you did not ask, say so, counting your Carta fund names and never the SEC's vehicles: "I matched your firm to **{legal_name}** (CRD {crd}), {a registered investment adviser | an exempt reporting adviser (ERA)}, because all {carta_fund_count} of your Carta fund names are in its Form ADV (latest filing: {an Annual Amendment | an Other-Than-Annual Amendment} filed {latest_filing_date}). If that is not your firm, tell me and I'll rebuild the guide." Never present it as something the user already confirmed.
 

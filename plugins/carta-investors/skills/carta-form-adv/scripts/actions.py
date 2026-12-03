@@ -1,0 +1,294 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = []
+# ///
+"""The Actions list: everything to enter, verify or confirm before filing, in one list both files show.
+
+`attach` writes it into the data file as `actions`; the guide's Actions tab and the Excel file's Actions sheet render
+the rows as they are, so the wording lives in the module that owns each source and here only where a sentence has no
+other home. Rows come from, in the order they hold the filing back:
+
+* Enter: every answer box of `schedule_d_answers` that starts empty (a Manual row, Q2 when no record named its state or country, a Q8.(a)
+  Carta cannot answer), the per-fund fields no row asks (`schedule_d_answers.PER_FUND_ENTRIES`) and the firm-level
+  items IARD asks for (`FIRM_ENTRIES_*` below);
+* Verify: every filled answer the user has not already confirmed, and the Q11 method until the user picks it;
+* Check the data: the warnings in `checks` (`data_checks.py`), one row each: negative values, a ledger gap, funds with
+  no data (still counted in Item 5.D and 5.F), a crypto fund with no digital assets, LP records named like the firm;
+* Confirm matches: the own-fund findings that rest on a name or amount match, or could not be settled;
+* Filing: funds left out of the filing (Query 5) and what differs from last year's filing.
+
+Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
+`answer_id`), or picks the Q11 method (`closes_with`). A row names a fund and a Form ADV item, never an investor.
+"""
+from typing import Any, Dict, List, Optional
+
+from data_checks import is_era
+import own_funds
+import prior_filing
+import schedule_d_answers as answers
+
+GROUP_ENTER, GROUP_VERIFY, GROUP_CHECK, GROUP_CONFIRM, GROUP_FILING = "enter", "verify", "check", "confirm", "filing"
+GROUPS = [(GROUP_ENTER, "Enter"), (GROUP_VERIFY, "Verify"), (GROUP_CHECK, "Check the data"),
+          (GROUP_CONFIRM, "Confirm matches"), (GROUP_FILING, "Filing")]
+GROUP_LABELS = dict(GROUPS)
+GROUP_HELP = {
+    GROUP_ENTER: "Carta has no value; type it from the document named.",
+    GROUP_VERIFY: "Carta gives a value; check it before filing.",
+    GROUP_CHECK: "Something in the figures to look at with your fund admin.",
+    GROUP_CONFIRM: "Own funds Carta found by name or amount, or could not settle.",
+    GROUP_FILING: "Funds left out of the filing, and what differs from last year.",
+}
+STATUS_OPEN, STATUS_DONE = "Open", "Done"
+TITLE = "Actions"
+SUB = "What to enter, check or confirm before filing, in the order they hold the filing back."
+# The guide's honest limit, and the Excel file's.
+LIMIT_NOTE = "Your ticks stay on this page only while it is open; they are not saved yet."
+EXCEL_NOTE = "Set Status to Done as you go. The guide does not read this file."
+PROGRESS_TEMPLATE = "{done} of {total} actions done"
+COPY_LABEL = "Copy open actions"
+NONE_TEXT = "Nothing to do: no action is open."
+WHOLE_FIRM = "Whole firm"
+
+# Where a row's place is; the guide's tab and the Excel file's sheet carry the same words.
+TAB_FIRM, TAB_FUNDS, TAB_IARD, TAB_PRIOR = "firm", "funds", "iard", "prior"
+WHERE = {TAB_FIRM: "Firm Overview", TAB_FUNDS: "Per-Fund Detail", TAB_IARD: "IARD Checklist (guide)",
+         TAB_PRIOR: "Last Year's Filing"}
+WHERE_OWN_FUNDS = "Firm Overview, Your own funds, counted once (Own Funds sheet in Excel)"
+
+ENTER_TEXT = "{label}. {placeholder}."
+ENTER_SUGGESTION_TEXT = "{label}. {placeholder} ({suggestion})."
+ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
+VERIFY_TEXT = "Check {label}: Carta shows {display}."
+VERIFY_SUGGESTION_TEXT = "Check {label}: Carta shows {display} ({suggestion})."
+Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
+                   "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
+Q11_METHOD_ITEM = "Schedule D 7.B.(1) Q11"
+CONFIRM_ROLE_TEXT = "Confirm this fund's own-fund role, {role} ({basis}), against the fund documents."
+CONFIRM_RECORDS_TEXT = ("Confirm {count} LP record{s} left out of the counts as your own funds ({basis}) against the "
+                        "fund documents.")
+LEFT_OUT_ITEM = "Funds in the filing"
+LEFT_OUT_AFTER_DATE = ("Left out of the filing: formed {vintage_date}, after {reporting_date}. If it was formed on or "
+                       "before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the "
+                       "filing again.")
+LEFT_OUT_NO_STATUS = ("Left out of the filing: no onboarding status in Carta. If your firm advises it, ask your fund "
+                      "admin to confirm its status in Carta, then run the filing again.")
+LEFT_OUT_OTHER = "Left out of the filing ({reason}). Check whether your firm advises it."
+PRIOR_REVIEW_TEXT = "Review {count} item{s} that differ from last year's filing ({items}); the Last Year's Filing tab lists them."
+PRIOR_MISSING_TEXT = ("This fund is in last year's filing but not among Carta's funds for this date: check whether it "
+                      "belongs in this filing.")
+PRIOR_ITEM = "Compared with last year"
+
+# Firm-level items IARD asks for that Carta cannot answer: (Form ADV item, the field, where to find it). The guide's
+# IARD Checklist tab lists the same items for an exempt reporting adviser; a test keeps the two in step.
+FIRM_ENTRIES_ERA = [
+    ("Item 1",    "Identifying information about the adviser (names, addresses, contacts, websites, books and records)", "IARD / internal"),
+    ("Item 2.B",  "Basis for reporting as an exempt reporting adviser (venture capital or private fund adviser)",        "Internal legal"),
+    ("Item 2.C",  "State securities authority notice filings",                                                            "Internal legal"),
+    ("Item 3",    "Form of organization, fiscal year end, state or country of organization",                            "Formation documents"),
+    ("Sched D 2.B", "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
+    ("Item 6",    "Other business activities",                                                                           "Internal"),
+    ("Item 7.A",  "Affiliated advisers and broker-dealers",                                                              "Internal legal"),
+    ("Item 7.B",  "Private funds the adviser or a related person advises (Schedule D 7.B.(1) per fund)",               "Fund list from Carta"),
+    ("Item 10",   "Control persons",                                                                                     "Ownership records"),
+    ("Item 11",   "Disclosure information (regulatory / criminal history)",                                              "Compliance / legal"),
+    ("Sched A/B/C", "Direct owners, executive officers and indirect owners of the adviser",                             "Cap table / ownership records"),
+]  # type: List[Any]
+FIRM_ENTRIES_REGISTERED = [
+    ("5.A",      "Total number of employees (full-time + part-time)",        "Internal HR records"),
+    ("5.B",      "Employees performing investment advisory functions",         "Internal HR records"),
+    ("5.C",      "Types of compensation arrangements (checkboxes)",           "Advisory agreements / fund docs"),
+    ("5.E",      "% of regulatory AUM using performance-based fees",          "Advisory agreements"),
+    ("5.G",      "Types of advisory services provided (checkboxes)",          "Advisory agreements"),
+    ("5.J",      "Sponsor wrap fee programs? (Y/N)",                          "Internal"),
+    ("Item 6",   "Other business activities",                                 "Internal"),
+    ("Item 7.A", "Affiliated advisers and broker-dealers",                    "Internal legal"),
+    ("Item 8",   "Participation or interest in client transactions",          "Compliance records"),
+    ("Item 9",   "Custodian name, address, sweep arrangements",               "Custody agreement"),
+    ("Item 10",  "Control persons",                                            "Ownership records"),
+    ("Item 11",  "Disclosure information (regulatory / criminal history)",    "Compliance / legal"),
+    ("Sched A/B","Direct and indirect ownership of the adviser",              "Cap table / ownership records"),
+]  # type: List[Any]
+
+# A data check whose headline names investors gives its detail line alone; any other gives the headline, then the detail.
+CHECK_USES_DETAIL = ("affiliate_lp",)
+
+
+def _target(tab: str, fund_uuid: Optional[str] = None) -> Dict[str, Any]:
+    return {"tab": tab, "fund_uuid": fund_uuid}
+
+
+def _row(id: str, group: str, fund: Optional[Dict[str, Any]], item: str, text: str, where: str,
+         target: Optional[Dict[str, Any]], answer_id: Optional[str] = None,
+         closes_with: Optional[str] = None) -> Dict[str, Any]:
+    name = str((fund or {}).get("fund_name") or "").strip() if fund else ""
+    return {"id": id, "group": group, "group_label": GROUP_LABELS[group], "fund_uuid": (fund or {}).get("fund_uuid"),
+            "fund": name or (WHOLE_FIRM if fund is None else "—"), "item": item, "text": text, "where": where,
+            "target": target, "answer_id": answer_id, "closes_with": closes_with, "status": STATUS_OPEN}
+
+
+def _fund_where(fund: Dict[str, Any]) -> str:
+    return "%s, %s" % (WHERE[TAB_FUNDS], str(fund.get("fund_name") or "").strip() or "—")
+
+
+def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    out = {GROUP_ENTER: [], GROUP_VERIFY: []}  # type: Dict[str, List[Dict[str, Any]]]
+    uuid = fund.get("fund_uuid")
+    for r in rows:
+        item = "Schedule D 7.B.(1) %s" % r["id"]
+        # A box that starts empty is typed into, whatever the row's status: Manual, Q2 when no record named its state or country, an unclear Q8.(a).
+        if not r["prefill"]:
+            template = ENTER_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else ENTER_TEXT
+            text = template.format(label=r["label"], placeholder=r["placeholder"],
+                                   suggestion=answers.SUGGESTION_LABEL.lower())
+            out[GROUP_ENTER].append(_row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
+                                         _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
+        elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
+            template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
+            text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower())
+            out[GROUP_VERIFY].append(_row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
+                                          _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
+    return out
+
+
+def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+    funds = data.get("funds") or []
+    by_fund = (data.get("schedule_d_answers") or {}).get("by_fund") or {}
+    enter, verify = [], []  # type: List[Dict[str, Any]], List[Dict[str, Any]]
+    for fund in funds:
+        uuid = fund.get("fund_uuid")
+        if not uuid:
+            continue
+        got = _answer_rows(fund, by_fund.get(uuid) or [])
+        enter += got[GROUP_ENTER]
+        verify += got[GROUP_VERIFY]
+        for n, (field, source) in enumerate(answers.PER_FUND_ENTRIES):
+            enter.append(_row("enter|%s|field%d" % (uuid, n), GROUP_ENTER, fund, "Schedule D 7.B.(1)",
+                              ENTER_FIELD_TEXT.format(field=field, source=source), _fund_where(fund),
+                              _target(TAB_FUNDS, uuid)))
+    for n, (item, field, source) in enumerate(FIRM_ENTRIES_ERA if is_era(data) else FIRM_ENTRIES_REGISTERED):
+        enter.append(_row("enter|firm|%d" % n, GROUP_ENTER, None, item,
+                          ENTER_FIELD_TEXT.format(field=field, source=source), WHERE[TAB_IARD], _target(TAB_IARD)))
+    if prior_filing.method_not_confirmed(data):
+        verify.insert(0, _row("verify|firm|q11_method", GROUP_VERIFY, None, Q11_METHOD_ITEM, Q11_METHOD_TEXT,
+                              WHERE[TAB_FIRM], _target(TAB_FIRM), None, "q11_method"))
+    return {GROUP_ENTER: enter, GROUP_VERIFY: verify}
+
+
+def _fund_lookup(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    return {f["fund_uuid"]: f for f in data.get("funds") or [] if f.get("fund_uuid")}
+
+
+def _checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    funds = _fund_lookup(data)
+    block = data.get("checks")
+    out = []  # type: List[Dict[str, Any]]
+    for n, w in enumerate((block.get("warnings") if isinstance(block, dict) else None) or []):
+        fund = funds.get(w.get("fund_uuid"))
+        text = w.get("detail") if w.get("code") in CHECK_USES_DETAIL else "%s %s" % (w.get("headline"), w.get("detail"))
+        out.append(_row("check|%s|%s|%d" % (w.get("fund_uuid") or "firm", w.get("code"), n), GROUP_CHECK,
+                        fund, "Data check", str(text or ""),
+                        _fund_where(fund) if fund else WHERE[TAB_FIRM], _target(TAB_FUNDS if fund else TAB_FIRM,
+                                                                                  w.get("fund_uuid") if fund else None)))
+    return out
+
+
+def _confirms(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    block = data.get("own_funds")
+    if not isinstance(block, dict):
+        return []
+    funds = _fund_lookup(data)
+    era = is_era(data)
+    out = []  # type: List[Dict[str, Any]]
+    target = _target(TAB_FIRM)
+    for r in block.get("funds") or []:
+        if r.get("role_confirmed", True):
+            continue
+        out.append(_row("confirm|%s|role" % r.get("fund_uuid"), GROUP_CONFIRM, funds.get(r.get("fund_uuid")),
+                        "Section 2.B" if era else "Item 5.F.(2)",
+                        CONFIRM_ROLE_TEXT.format(role=str(r.get("role_label") or "").lower(),
+                                                 basis=r.get("basis_label") or ""), WHERE_OWN_FUNDS, target))
+    counts = {}  # type: Dict[Any, int]
+    for r in block.get("lp_records") or []:
+        if not r.get("confirmed", True):
+            key = (r.get("fund_uuid"), r.get("basis_label"))
+            counts[key] = counts.get(key, 0) + 1
+    for (uuid, basis), n in sorted(counts.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][1]))):
+        out.append(_row("confirm|%s|lp|%s" % (uuid, basis), GROUP_CONFIRM, funds.get(uuid), "Item 5.D, Q13, Q16",
+                        CONFIRM_RECORDS_TEXT.format(count=n, s="" if n == 1 else "s", basis=(basis or "").lower()),
+                        WHERE_OWN_FUNDS, target))
+    for n, f in enumerate(block.get("finding_items") or []):
+        text = own_funds.FINDING_ACTIONS.get(f.get("kind"))
+        if text:
+            out.append(_row("confirm|%s|finding%d" % (f.get("fund_uuid"), n), GROUP_CONFIRM,
+                            funds.get(f.get("fund_uuid")), "Section 2.B" if era else "Item 5.F.(2), Q13", text,
+                            WHERE_OWN_FUNDS, target))
+    return out
+
+
+def _left_out(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    out = []  # type: List[Dict[str, Any]]
+    for n, r in enumerate(data.get("funds_not_placed") or []):
+        reason = r.get("reason")
+        if reason == "formed_after_reporting_date":
+            text = LEFT_OUT_AFTER_DATE.format(vintage_date=str(r.get("vintage_date") or "—")[:10],
+                                              reporting_date=data.get("reporting_date"))
+        elif reason == "onboarding_status_unknown":
+            text = LEFT_OUT_NO_STATUS
+        else:
+            text = LEFT_OUT_OTHER.format(reason=reason)
+        out.append(_row("filing|%s|left_out|%d" % (r.get("fund_uuid"), n), GROUP_FILING,
+                        {"fund_uuid": r.get("fund_uuid"), "fund_name": r.get("fund_name")}, LEFT_OUT_ITEM, text,
+                        "Not in the files: left out of the filing", None))
+    return out
+
+
+def _prior(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    comparison = (data.get("prior_filing") or {}).get("comparison")
+    if not isinstance(comparison, dict):
+        return []
+    by_name = {}  # type: Dict[Any, List[Dict[str, Any]]]
+    for f in data.get("funds") or []:
+        by_name.setdefault(f.get("fund_name"), []).append(f)
+    out = []  # type: List[Dict[str, Any]]
+    for r in comparison.get("funds") or []:
+        differs = [it for it in r.get("items") or [] if it.get("status") != prior_filing.SAME]
+        if not differs:
+            continue
+        fund = (by_name.get(r.get("fund_name")) or [None])[0] or {"fund_name": r.get("fund_name")}
+        out.append(_row("filing|%s|prior" % (fund.get("fund_uuid") or r.get("fund_name")), GROUP_FILING, fund,
+                        PRIOR_ITEM, PRIOR_REVIEW_TEXT.format(
+                            count=len(differs), s="" if len(differs) == 1 else "s",
+                            items=", ".join(str(it.get("item")) for it in differs)),
+                        WHERE[TAB_PRIOR], _target(TAB_PRIOR)))
+    for n, f in enumerate(comparison.get("not_in_carta") or []):
+        out.append(_row("filing|prior_missing|%d" % n, GROUP_FILING, {"fund_uuid": None, "fund_name": f.get("name")},
+                        PRIOR_ITEM, PRIOR_MISSING_TEXT, WHERE[TAB_PRIOR], _target(TAB_PRIOR)))
+    return out
+
+
+def build(data: Dict[str, Any]) -> Dict[str, Any]:
+    got = _enter_and_verify(data)
+    items = (got[GROUP_ENTER] + got[GROUP_VERIFY] + _checks(data) + _confirms(data) + _left_out(data)
+             + _prior(data))
+    counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
+    return {"title": TITLE, "sub": SUB, "status_open": STATUS_OPEN, "status_done": STATUS_DONE, "limit_note": LIMIT_NOTE, "excel_note": EXCEL_NOTE,
+            "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
+            "groups": [{"key": g, "label": label, "help": GROUP_HELP[g], "count": counts[g]} for g, label in GROUPS],
+            "where": WHERE, "total": len(items), "items": items}
+
+
+def attach(data: Dict[str, Any]) -> None:
+    """Write `actions` into the data file. Run it last: it reads the answers, the own-fund block and the comparison."""
+    data["actions"] = build(data)
+
+
+def ensure(data: Dict[str, Any]) -> None:
+    """Both generators call this: a data file written before the list existed gets it from its own contents."""
+    if not isinstance(data.get("actions"), dict):
+        attach(data)
+
+
+def summary(block: Dict[str, Any]) -> str:
+    """The one line the build prints and SKILL.md's closing message quotes: how many actions are open, by group."""
+    parts = ["%d %s" % (g["count"], g["label"].lower()) for g in block["groups"] if g["count"]]
+    return "actions: %d open (%s)" % (block["total"], ", ".join(parts)) if parts else "actions: 0 open"

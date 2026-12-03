@@ -17,6 +17,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+import actions
 from form_adv_ledger_gate import no_ledger_data_message
 
 
@@ -55,6 +56,8 @@ def main() -> None:
     if message:
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
+
+    actions.ensure(data)
 
     # Compact JSON; escape </ so </script> in values can't break out of the script block
     data_json = json.dumps(data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")

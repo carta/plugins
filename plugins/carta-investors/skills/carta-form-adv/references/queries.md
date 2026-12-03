@@ -36,7 +36,7 @@
 | % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
-| Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user; not in the filing files |
+| Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user and listed in the Actions tab and sheet; not in the filing figures |
 | Legal Structure | FUNDS | legal_structure | Sched D §7.B.(1) organizational form |
 | Administered by Carta | FUNDS | is_administered_by_carta | Sched D §7.B.(1) Q26 (administrator); investments-only access sets it too |
 | % owned by funds of funds | Query 2 | `pct_fund_of_funds_nav`: NAV of LPs whose `partner_entity_type` is `fund_of_funds` over the NAV of all partners | Sched D §7.B.(1) Q15.(a) |

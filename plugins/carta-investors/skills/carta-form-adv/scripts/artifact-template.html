@@ -113,6 +113,15 @@
     .ans-review input { margin-right: 6px; vertical-align: middle; }
     .ans-q { font-weight: 500; }
 
+    /* ── Actions tab ────────────────────────────────────────────────── */
+    .actions-table td:first-child { width: 48px; text-align: center; }
+    .actions-table td:nth-child(4) { min-width: 280px; }
+    .action-done td { color: var(--text-subtle); }
+    .action-done td:nth-child(4) { text-decoration: line-through; }
+    .action-box:focus-visible, .action-go:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .action-go { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
+    .action-go:hover { background: var(--info-subtle); }
+
     /* ── Drill-down: investors behind a table row ───────────────────── */
     .drill-btn { background: none; border: none; padding: 0; font: inherit; color: var(--info-strong); cursor: pointer; text-align: left; }
     .drill-btn:hover { text-decoration: underline; }
@@ -197,6 +206,7 @@
   <div class="tabs" id="tab-nav"></div>
 
   <div id="tab-firm" class="tab-pane active"></div>
+  <div id="tab-actions" class="tab-pane"></div>
   <div id="tab-funds" class="tab-pane"></div>
   <div id="tab-iard" class="tab-pane"></div>
   <div id="tab-prior" class="tab-pane"></div>
@@ -338,7 +348,7 @@ function q11Controls() {
       </div>`;
 }
 // A copy button with its polite status line and the hidden box that shows the text selected when the clipboard is
-// refused; `buttonAttrs` is the button's onclick (and any data attributes). Both copy buttons use it.
+// refused; `buttonAttrs` is the button's onclick (and any data attributes). Every copy button uses it.
 function copyControl(label, buttonAttrs, statusId, boxId, rows) {
   return `<div class="copy-actions">
           <button type="button" class="copy-btn" ${buttonAttrs}>${esc(label)}</button>
@@ -347,7 +357,7 @@ function copyControl(label, buttonAttrs, statusId, boxId, rows) {
         <textarea class="copy-box" id="${boxId}" rows="${rows}" readonly hidden aria-label="${escRaw(label)}"></textarea>`;
 }
 // Put `text` on the clipboard and say so in the status element; when the clipboard is refused (or missing) in a
-// sandboxed view, show the text selected in the box instead. Both copy buttons use it.
+// sandboxed view, show the text selected in the box instead. Every copy button uses it.
 function copyWithFallback(text, statusId, boxId) {
   const status = msg => { const el = document.getElementById(statusId); if (el) el.textContent = msg; };
   const refused = () => {
@@ -407,6 +417,7 @@ function redrawPage(focusId) {
   renderFirmTab();
   renderFundsTab();
   renderIARDTab();
+  renderActionsTab();
   document.querySelectorAll('.fund-card').forEach((c, i) => { if (open[i]) c.classList.add('open'); });
   openDrills.forEach(id => { const b = document.querySelector(`.drill-btn[aria-controls="${id}"]`); if (b) toggleDrill(b); });
   const target = focusId ? document.getElementById(focusId) : null;
@@ -610,24 +621,28 @@ function badge(type, text) {
 }
 
 // ── Tab switching ─────────────────────────────────────────────────────────
+const tabButtons = Object.create(null);   // pane id -> its button
+function showTab(paneId) {
+  if (!tabButtons[paneId]) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  tabButtons[paneId].classList.add('active');
+  document.getElementById(paneId).classList.add('active');
+}
+function actionsTabLabel() { return `${ACTIONS_TITLE} (${actionsOpenCount()})`; }
 function initTabs() {
-  const tabs = [
-    { id: 'tab-firm',  label: 'Firm Overview' },
-    { id: 'tab-funds', label: `Per-Fund Detail (${(DATA.funds || []).length})` },
-    { id: 'tab-iard',  label: 'IARD Checklist' },
-  ];
+  const tabs = [{ id: 'tab-firm', label: 'Firm Overview' }];
+  if (ACTIONS) tabs.push({ id: 'tab-actions', label: actionsTabLabel() });
+  tabs.push({ id: 'tab-funds', label: `Per-Fund Detail (${(DATA.funds || []).length})` },
+            { id: 'tab-iard',  label: 'IARD Checklist' });
   if (priorComparison()) tabs.push({ id: 'tab-prior', label: "Last Year's Filing" });
   const nav = document.getElementById('tab-nav');
   tabs.forEach((t, i) => {
     const btn = document.createElement('button');
     btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
     btn.textContent = t.label;
-    btn.onclick = () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(t.id).classList.add('active');
-    };
+    btn.onclick = () => showTab(t.id);
+    tabButtons[t.id] = btn;
     nav.appendChild(btn);
   });
 }
@@ -1212,6 +1227,7 @@ function renderFundsTab() {
 
     const card = document.createElement('div');
     card.className = 'fund-card';
+    card.id = fundCardId(f.fund_uuid);
     card.innerHTML = `
       <div class="fund-header" onclick="this.closest('.fund-card').classList.toggle('open')">
         <div>
@@ -1369,6 +1385,8 @@ function answerDomId(fundId, part) { return 'ans-' + String(fundId).replace(/[^A
 function answerRowDomId(fundId, i, part) { return answerDomId(fundId, part ? i + '-' + part : i); }
 // The tick shows only on a row whose box holds Carta's value.
 function answerReviewHidden(kind) { return kind === 'manual' || kind === 'entered'; }
+// A fund card's id, so the Actions tab can open it.
+function fundCardId(fundId) { return answerDomId(fundId, 'card'); }
 function answerStatusBadge(fund, row) {
   const kind = answerKind(fund, row);
   return badge(kind === 'reviewed' || kind === 'entered' ? 'user' : row.status_kind, esc(answerStatusLabel(kind)));
@@ -1401,6 +1419,7 @@ function answerRefresh(f, r, i) {
   if (check) check.checked = kind === 'reviewed';
   const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
   if (progress) progress.textContent = answerProgress(f);
+  renderActionsTab();
 }
 function answerInput(input) {
   const t = answerTarget(input);
@@ -1472,7 +1491,7 @@ function assetRow(label, fmv, total, currency) {
 
 // ── Tab 3 for an exempt reporting adviser ─────────────────────────────────
 // Items 1, 2.B, 2.C, 3, 6, 7, 10 and 11, Schedules A, B and C and Schedule D 7.B.(1) per fund. The Excel
-// generator's ERA_MANUAL_ROWS lists the same items.
+// actions.py's FIRM_ENTRIES_ERA lists the same items.
 function renderEraIARDTab() {
   document.getElementById('tab-iard').innerHTML = `
     <div class="section">
@@ -1508,7 +1527,7 @@ function renderEraIARDTab() {
             <tr><td>Sched D §7.B.(1) Q14 — Owned by the adviser</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS commitments</td><td>GP share of committed capital; related persons are not identified</td></tr>
             <tr><td>Sched D §7.B.(1) Q16 — Non-US owners</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
             <tr><td>Sched D §7.B.(1) Q8.(a), Q15.(a), Q26.(a) and (b)</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">${ANSWERS_SOURCES}</td><td>${ANSWERS_MANUAL_NOTE}</td></tr>
-            <tr><td>Sched D §7.B.(1) — remaining questions</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Q4, Q5, Q7, Q9, Q12, Q17–Q22 and Q24–Q28 not listed above: see the Manual Fields sheet in the Excel file</td></tr>
+            <tr><td>Sched D §7.B.(1) — remaining questions</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Q4, Q5, Q7, Q9, Q12, Q17–Q22 and Q24–Q28 not listed above: enter them from the fund documents; the Actions tab has a row per fund for the ones it tracks, such as the fund ID, fiscal year end, valuation and custodian</td></tr>
             <tr><td>Items 1, 2.B, 2.C, 3, 6, 7, 10, 11</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>From IARD, internal and compliance records</td></tr>
             <tr><td>Schedules A, B, C</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Cap table / ownership records</td></tr>
             <tr><td>Sched D Section 2.B — private fund assets (203(m))</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">Query 1 gross assets + unfunded commitments, per currency</td><td>Only for advisers reporting under 203(m); gross assets plus uncalled commitments</td></tr>
@@ -1669,6 +1688,103 @@ function renderPriorTab() {
     </div>`;
 }
 
+// ── Actions tab: what to enter, verify or confirm before filing ───────────
+// The list is `actions.py`'s, as the build wrote it (it holds the rules and the wording). A row is Done when the user
+// ticks it, or when the answer it points at is Reviewed or You entered in the fund's card, or when the Q11 method is
+// picked. The ticks live in memory only, like every other edit on this page.
+const ACTIONS = DATA.actions || null;
+const ACTIONS_TITLE = (ACTIONS || {}).title || 'Actions';
+const actionsTicked = Object.create(null);
+const ACTION_PANES = { firm: 'tab-firm', funds: 'tab-funds', iard: 'tab-iard', prior: 'tab-prior' };
+function actionItems() { return (ACTIONS || {}).items || []; }
+function actionFund(item) { return (DATA.funds || []).find(f => f.fund_uuid && f.fund_uuid === item.fund_uuid) || null; }
+function actionAnswerRow(item) {
+  const f = actionFund(item);
+  const rows = f ? answerRows(f.fund_uuid) : [];
+  const index = rows.findIndex(r => r.id === item.answer_id);
+  return index === -1 ? null : { f, r: rows[index], index };
+}
+// Done by the user's own answer elsewhere on the page, so the row's tick cannot be taken back here.
+function actionAnswered(item) {
+  if (item.closes_with === 'q11_method') return q11Choice !== null;
+  if (item.closes_with !== 'answer') return false;
+  const t = actionAnswerRow(item);
+  return !!t && ['reviewed', 'entered'].indexOf(answerKind(t.f, t.r)) !== -1;
+}
+function actionDone(item) { return !!actionsTicked[item.id] || actionAnswered(item); }
+function actionsOpenCount() { return actionItems().filter(i => !actionDone(i)).length; }
+function actionsProgressText() {
+  const total = actionItems().length;
+  return ((ACTIONS || {}).progress || '').replace('{done}', total - actionsOpenCount()).replace('{total}', total);
+}
+// One line per open action: its group, the fund and the Form ADV item. The text of a row can carry a figure or a name
+// from the data, so it is not copied.
+function actionsCopyText() {
+  return actionItems().filter(i => !actionDone(i)).map(i => `${i.group_label}: ${i.fund}, ${i.item}`).join('\n');
+}
+function actionsCopy() { copyWithFallback(actionsCopyText(), 'actions-copy-status', 'actions-copy-box'); }
+function actionTick(box) {
+  const id = box.dataset.id;
+  if (box.checked) actionsTicked[id] = true; else delete actionsTicked[id];
+  renderActionsTab();
+  const again = Array.from(document.querySelectorAll('.action-box')).find(b => b.dataset.id === id);
+  if (again && again.focus) again.focus();
+}
+// Show the place a row points at: its tab, the fund's card opened, and the answer box focused when the row is one.
+function actionGo(id) {
+  const item = actionItems().find(i => i.id === id);
+  if (!item || !item.target) return;
+  showTab(ACTION_PANES[item.target.tab] || 'tab-firm');
+  let el = null;
+  if (item.target.tab === 'funds' && item.target.fund_uuid) {
+    el = document.getElementById(fundCardId(item.target.fund_uuid));
+    if (el) {
+      el.classList.add('open');
+      const t = actionAnswerRow(item);
+      const box = t ? document.getElementById(answerRowDomId(t.f.fund_uuid, t.index)) : null;
+      if (box && box.focus) box.focus();
+      else if (el.scrollIntoView) el.scrollIntoView();
+    }
+  } else if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
+}
+function actionRowHtml(item, n) {
+  const done = actionDone(item), derived = actionAnswered(item);
+  const label = `${item.fund}, ${item.item}`;
+  const go = esc(item.where) + (item.target ? `<div style="margin-top:6px"><button type="button" class="action-go" data-id="${escRaw(item.id)}" onclick="actionGo(this.dataset.id)" aria-label="Show ${escRaw(label)} in ${escRaw(item.where)}">Show</button></div>` : '');
+  return `<tr class="${done ? 'action-done' : ''}">
+        <td><input type="checkbox" class="action-box" data-id="${escRaw(item.id)}"${done ? ' checked' : ''}${derived ? ' disabled' : ''} onchange="actionTick(this)" aria-label="Done: ${escRaw(label)}"></td>
+        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(item.text)}</td><td>${go}</td>
+        <td>${badge(done ? 'user' : 'manual', esc(done ? ACTIONS.status_done : ACTIONS.status_open))}</td></tr>`;
+}
+function renderActionsTab() {
+  const el = document.getElementById('tab-actions');
+  if (!ACTIONS || !el) return;
+  const items = actionItems();
+  const sections = (ACTIONS.groups || []).map(g => {
+    const rows = items.filter(i => i.group === g.key);
+    if (!rows.length) return '';
+    const open = rows.filter(i => !actionDone(i)).length;
+    return `
+      <div class="fund-section-title" style="margin-top:16px">${esc(g.label)} (${open} of ${rows.length} open)</div>
+      <div class="section-sub">${esc(g.help)}</div>
+      <div class="tbl-wrap"><table class="coverage-table actions-table">
+        <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Where</th><th>Status</th></tr></thead>
+        <tbody>${rows.map(actionRowHtml).join('')}</tbody>
+      </table></div>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="section">
+      <div class="section-title">${esc(ACTIONS_TITLE)}</div>
+      <div class="section-sub">${esc(ACTIONS.sub)}</div>
+      <div class="section-sub" id="actions-progress" role="status">${esc(actionsProgressText())}</div>
+      <div class="section-sub">${esc(ACTIONS.limit_note)}</div>
+      ${copyControl(ACTIONS.copy_label, 'onclick="actionsCopy()"', 'actions-copy-status', 'actions-copy-box', Math.max(2, Math.min(items.length, 12)))}
+      ${items.length ? sections : `<div class="section-sub">${esc(ACTIONS.none_text)}</div>`}
+    </div>`;
+  const btn = tabButtons['tab-actions'];
+  if (btn) btn.textContent = actionsTabLabel();
+}
+
 // ── Footer ────────────────────────────────────────────────────────────────
 function renderFooter() {
   document.getElementById('footer').innerHTML =
@@ -1684,6 +1800,7 @@ renderFirmTab();
 renderFundsTab();
 renderIARDTab();
 renderPriorTab();
+renderActionsTab();
 renderFooter();
 </script>
 </body>

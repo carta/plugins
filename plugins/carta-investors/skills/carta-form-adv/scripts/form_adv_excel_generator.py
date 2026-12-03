@@ -17,10 +17,14 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.cell.cell import MergedCell
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
+import actions
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era
-from schedule_d_answers import (MANUAL_FIELDS, NOTE_Q14, SUGGESTION_LABEL, UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
+from schedule_d_answers import (FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D, FIELD_FUND_ID, FIELD_LEGAL_NAME,
+                                FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW, FIELD_OTHER_ADVISERS, NOTE_Q14, SUGGESTION_LABEL,
+                                UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
@@ -448,15 +452,16 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False, ha
         ws.cell(row=row, column=3, value=desc)
 
     ws.cell(row=8, column=1, value="Sheets").font = BOLD
+    # The Actions sheet sits right after the Legend, so it heads the list.
+    actions_row = [(ACTIONS_SHEET, ACTIONS_SHEET_DESCRIPTION)]
     if era:
-        sheets = [
+        sheets = actions_row + [
             ("Firm Overview",         "Schedule D §7.B.(1) per fund — Q11 gross asset value, Q13 beneficial owners, Q14 share owned by the adviser, Q16 non-US share"),
             ("Per-Fund Detail",       "Schedule D §7.B.(1) — balance sheet, NAV, capital activity, investor counts per fund"),
             ("Investor Demographics", "US vs. non-US breakdown and entity type breakdown per fund"),
-            ("Manual Fields",         "All fields requiring manual IARD entry, organized by ADV item"),
         ]
     else:
-        sheets = [
+        sheets = actions_row + [
             ("Firm Overview",         "Items 5.C.(2), 5.D and 5.F — regulatory AUM, RAUM of funds organized outside the US (5.F.(3)) with the investor look-through beside it, and the balance sheet down to NAV"),
             ("Per-Fund Detail",       "Schedule D §7.B.(1) — balance sheet, NAV, capital activity, investor counts per fund"),
             ("Investor Demographics", "US vs. non-US breakdown and entity type breakdown per fund"),
@@ -465,10 +470,9 @@ def build_legend(wb, firm_name, reporting_date, has_investor_list, era=False, ha
             sheets.append((INVESTOR_LIST_SHEET, "Item 5.F.(3) — each LP with its country on file, US / non-US group and LP NAV"))
         sheets += [
             ("Asset Composition",     "Schedule D §5.K.(1) — FMV by asset class"),
-            ("Manual Fields",         "All fields requiring manual IARD entry, organized by ADV item"),
         ]
     if has_checks:
-        sheets.insert(1, (DATA_CHECKS_SHEET, "Warnings to look at before filing, and each fund's positions against its ledger value"))
+        sheets.insert(2, (DATA_CHECKS_SHEET, "Warnings to look at before filing, and each fund's positions against its ledger value"))
     for i, (name, desc) in enumerate(sheets, 9):
         ws.cell(row=i, column=2, value=name).font = BOLD
         ws.cell(row=i, column=3, value=desc)
@@ -869,19 +873,20 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
         # Identification
         sect(ws, row, "Identification (Schedule D §7.B.(1))", 5); row += 1
         for label, val, is_carta in [
-            ("Legal fund name (verify vs. Carta display name)",  f.get("fund_name"),                  True),
-            ("Private Fund ID Number",                           None,                                 False),
+            (FIELD_LEGAL_NAME,                                    f.get("fund_name"),                  True),
+            (FIELD_FUND_ID,                                      None,                                 False),
             ("Fund type classification",                         f.get("fund_type_classification"),    True),
             ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True),
             ("Legal structure",                                  f.get("legal_structure"),              True),
             ("Reporting currency",                               currency_label(cur),                  True),
             *([] if era else [(DOMICILE_FIELD_LABEL,            domicile_cell(f),                     True)]),
             ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True),
-            ("Fiscal year end month",                            None,                                 False),
-            ("Open to new investors? (Y/N)",                     None,                                 False),
-            ("3(c)(1) or 3(c)(7) exemption?",                   None,                                 False),
-            ("Form D file number (021- from SEC EDGAR)",         None,                                 False),
-            ("Minimum investment amount",                        None,                                 False),
+            (FIELD_FISCAL_YEAR_END,                               None,                                 False),
+            (FIELD_OPEN_TO_NEW,                                   None,                                 False),
+            (FIELD_EXEMPTION,                                    None,                                 False),
+            (FIELD_FORM_D,                                       None,                                 False),
+            (FIELD_MIN_INVESTMENT,                                None,                                 False),
+            (FIELD_OTHER_ADVISERS,                                None,                                 False),
         ]:
             is_date = isinstance(val, datetime)
             kv(ws, row, label, val if is_date else fmt_val(val), is_carta=is_carta)
@@ -972,21 +977,6 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             if lk: carta_money(ws, row, 3, f.get(lk), cur)
             if gk: carta_money(ws, row, 4, f.get(gk), cur)
             row += 1
-
-        # Per-fund manual fields
-        sect(ws, row, "Manual Fields — Enter in IARD", 5); row += 1
-        for label in [
-            "Auditor name, city, country, PCAOB registration #",
-            "Custodian name and address",
-            "Is custodian a related person? (Y/N)",
-            "Frequency of asset valuation",
-            "Who performs valuation (internal / third-party)?",
-            "Side pocket arrangement? (Y/N)",
-            "Gate on investor redemptions? (Y/N)",
-            "Primary adviser for this fund? (Y/N)",
-        ]:
-            ws.cell(row=row, column=1, value=label).font = BOLD
-            manual(ws, row, 2); row += 1
 
         row += 2  # spacer between funds
 
@@ -1243,19 +1233,13 @@ def build_asset_composition(wb, rollups, checks=None):
         row += 1
 
 
-ERA_MANUAL_ROWS = [
-    ("Item 1",    "Identifying information about the adviser (names, addresses, contacts, websites, books and records)", "IARD / internal"),
-    ("Item 2.B",  "Basis for reporting as an exempt reporting adviser (venture capital or private fund adviser)",        "Internal legal"),
-    ("Item 2.C",  "State securities authority notice filings",                                                            "Internal legal"),
-    ("Item 3",    "Form of organization, fiscal year end, state or country of organization",                            "Formation documents"),
-    ("Sched D 2.B", "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
-    ("Item 6",    "Other business activities",                                                                           "Internal"),
-    ("Item 7.A",  "Affiliated advisers and broker-dealers",                                                              "Internal legal"),
-    ("Item 7.B",  "Private funds the adviser or a related person advises (Schedule D 7.B.(1) per fund)",               "Fund list from Carta"),
-    ("Item 10",   "Control persons",                                                                                     "Ownership records"),
-    ("Item 11",   "Disclosure information (regulatory / criminal history)",                                              "Compliance / legal"),
-    ("Sched A/B/C", "Direct owners, executive officers and indirect owners of the adviser",                             "Cap table / ownership records"),
-]
+ACTIONS_SHEET = "Actions"
+ACTIONS_SHEET_DESCRIPTION = "Everything to enter, verify or confirm before filing, one row each, with a Status you set to Done"
+ACTIONS_HEADERS = ["Group", "Fund", "Form ADV item", "What to do", "Where to find it", "Status", "Your answer or notes"]
+ACTIONS_WIDTHS = [16, 30, 26, 70, 40, 10, 40]
+ACTIONS_STATUS_OPTIONS = '"%s,%s"' % (actions.STATUS_OPEN, actions.STATUS_DONE)
+ACTIONS_HEADER_ROW = 5
+ACTIONS_STATUS_COL = ACTIONS_HEADERS.index("Status") + 1
 
 
 def has_data_checks(checks):
@@ -1300,54 +1284,37 @@ def build_data_checks(wb, checks):
     ws.freeze_panes = "A4"
 
 
-def build_manual_fields(wb, era=False):
-    ws = wb.create_sheet("Manual Fields")
-    hdr(ws, 1, ["ADV Item", "Field", "Where to Find It"], col_widths=[12, 48, 42])
-
-    sect(ws, 1, "Fields That Must Be Entered Manually in IARD", 3)
-    hdr(ws, 2, ["ADV Item", "Field", "Where to Find It"])
-
-    row = 3
-    sched_d = [
-        ("§7.B.(1)", "Private Fund ID Number",                                    "Generate in IARD portal"),
-        ("§7.B.(1)", "Legal fund name (verify vs. Carta display name)",           "Fund formation documents"),
-        ("§7.B.(1)", "Primary adviser for this fund? (Y/N)",                     "Advisory agreement"),
-        ("§7.B.(1)", "Other advisers / sub-advisers",                             "Fund documents"),
-        ("§7.B.(1)", "Fiscal year end month",                                     "Fund documents"),
-        ("§7.B.(1)", "Currently open to new investors? (Y/N)",                   "Internal"),
-        ("§7.B.(1)", "Minimum investment amount",                                  "Subscription agreements"),
-        ("§7.B.(1)", "Auditor name, city, country, PCAOB registration #",        "Audit engagement letter"),
-        ("§7.B.(1)", "Frequency of asset valuation",                              "Fund documents / valuation policy"),
-        ("§7.B.(1)", "Who performs valuation (internal / third-party)?",          "Valuation policy"),
-        ("§7.B.(1)", "Is custodian a related person? (Y/N)",                     "Custody agreement"),
-        ("§7.B.(1)", "Fund exemption: 3(c)(1) or 3(c)(7)?",                     "Fund formation documents"),
-        ("§7.B.(1)", "Form D file number (021- from SEC EDGAR)",                 "SEC EDGAR"),
-        *(("§7.B.(1)", field, where) for field, where in MANUAL_FIELDS),
-        ("§7.B.(1)", "Side pocket arrangement? (Y/N)",                            "Fund documents"),
-        ("§7.B.(1)", "Gate on investor redemptions? (Y/N)",                      "Fund documents"),
-    ]
-    registered = [
-        ("5.A",      "Total number of employees (full-time + part-time)",        "Internal HR records"),
-        ("5.B",      "Employees performing investment advisory functions",         "Internal HR records"),
-        ("5.C",      "Types of compensation arrangements (checkboxes)",           "Advisory agreements / fund docs"),
-        ("5.E",      "% of regulatory AUM using performance-based fees",          "Advisory agreements"),
-        ("5.G",      "Types of advisory services provided (checkboxes)",          "Advisory agreements"),
-        ("5.J",      "Sponsor wrap fee programs? (Y/N)",                          "Internal"),
-        *sched_d,
-        ("Item 6",   "Other business activities",                                 "Internal"),
-        ("Item 7.A", "Affiliated advisers and broker-dealers",                    "Internal legal"),
-        ("Item 8",   "Participation or interest in client transactions",          "Compliance records"),
-        ("Item 9",   "Custodian name, address, sweep arrangements",               "Custody agreement"),
-        ("Item 10",  "Control persons",                                            "Ownership records"),
-        ("Item 11",  "Disclosure information (regulatory / criminal history)",    "Compliance / legal"),
-        ("Sched A/B","Direct and indirect ownership of the adviser",              "Cap table / ownership records"),
-    ]
-    for item, field, source in (ERA_MANUAL_ROWS + sched_d if era else registered):
-        ws.cell(row=row, column=1, value=item)
-        c = ws.cell(row=row, column=2, value=field)
-        c.fill = MANUAL_FILL; c.font = MANUAL_FONT
-        ws.cell(row=row, column=3, value=source).font = ITALIC
-        row += 1
+def build_actions(wb, block):
+    """The Actions sheet: `actions.py`'s list as it is, every row Open. The user sets Status in the Status column (the
+    header's filter lists a Status) and types an answer or a note beside it."""
+    items = block.get("items") or []
+    ws = wb.create_sheet(ACTIONS_SHEET)
+    ncols = len(ACTIONS_HEADERS)
+    sect(ws, 1, block.get("title", ""), ncols)
+    for row, text in ((2, block.get("sub", "")), (3, block.get("excel_note", ""))):
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=ncols)
+        ws.cell(row=row, column=1, value=text).font = ITALIC
+    first, last = ACTIONS_HEADER_ROW + 1, ACTIONS_HEADER_ROW + max(len(items), 1)
+    hdr(ws, ACTIONS_HEADER_ROW, ACTIONS_HEADERS, col_widths=ACTIONS_WIDTHS)
+    if not items:
+        ws.merge_cells(start_row=first, start_column=1, end_row=first, end_column=ncols)
+        ws.cell(row=first, column=1, value=block.get("none_text", "")).font = ITALIC
+        return
+    validation = DataValidation(type="list", formula1=ACTIONS_STATUS_OPTIONS, allow_blank=False)
+    ws.add_data_validation(validation)
+    for n, item in enumerate(items):
+        row = first + n
+        for col, key in enumerate(("group_label", "fund", "item", "text", "where"), 1):
+            c = ws.cell(row=row, column=col, value=item.get(key))
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+        if item.get("group") == actions.GROUP_ENTER:
+            ws.cell(row=row, column=1).fill = MANUAL_FILL
+            ws.cell(row=row, column=1).font = MANUAL_FONT
+        ws.cell(row=row, column=ACTIONS_STATUS_COL, value=item.get("status")).alignment = Alignment(vertical="top")
+        validation.add(ws.cell(row=row, column=ACTIONS_STATUS_COL))
+        ws.cell(row=row, column=ncols).alignment = Alignment(wrap_text=True, vertical="top")
+    ws.freeze_panes = ws.cell(row=first, column=1)
+    ws.auto_filter.ref = "A%d:%s%d" % (ACTIONS_HEADER_ROW, get_column_letter(ncols), last)
 
 
 # ── Layout shared by every sheet ─────────────────────────────────────────────
@@ -1511,6 +1478,7 @@ def main():
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
 
+    actions.ensure(data)
     wb = Workbook()
     wb.remove(wb.active)
 
@@ -1536,7 +1504,8 @@ def main():
         build_own_funds(wb, data["own_funds"])
     if not era:
         build_asset_composition(wb, rollups, checks)
-    build_manual_fields(wb, era)
+    build_actions(wb, data["actions"])
+    wb.move_sheet(ACTIONS_SHEET, offset=2 - len(wb.sheetnames))
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):
         build_prior_filing(wb, comparison)

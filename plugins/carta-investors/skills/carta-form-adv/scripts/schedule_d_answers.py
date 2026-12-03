@@ -160,7 +160,7 @@ SECTION_2B_CONVERT = ("Funds report in more than one currency and Carta does not
                       "total is shown separately. Convert them yourself before entering one figure.")
 
 
-# The labels of the rows Carta cannot answer; the Excel Manual Fields sheet lists them as MANUAL_FIELDS.
+# The labels of the rows Carta cannot answer.
 LABEL_Q2 = "State or country organized"
 LABEL_Q3 = "General partner or manager"
 LABEL_Q6 = "Master or feeder fund"
@@ -169,13 +169,34 @@ LABEL_Q14 = "% owned by you and your related persons"
 LABEL_Q15_B = "% held by qualified clients (15.(b))"
 LABEL_Q23 = "Auditor"
 LABEL_Q26_REST = "26.(c) to (f)"
-MANUAL_FIELDS = [
-    ("Q2 " + LABEL_Q2, "Fund formation documents"),
-    ("Q3 " + LABEL_Q3 + " names", "Fund formation documents"),
-    ("Q6 " + LABEL_Q6 + ", and the feeders", "Fund documents"),
-    ("Q8 " + LABEL_Q8_B, "Fund documents"),
-    ("Q15 " + LABEL_Q15_B, "Subscription agreements"),
-    ("Q26 " + LABEL_Q26_REST + " Administrator location, related person, who sends statements", "Administration agreement"),
+# The Schedule D 7.B.(1) fields Carta holds nothing for and no answer row asks. Both files name them from here: the Excel
+# Identification block shows them as manual cells and the Actions list has one row per fund and field.
+FIELD_FUND_ID = "Private Fund ID Number"
+FIELD_LEGAL_NAME = "Legal fund name (verify vs. Carta display name)"
+FIELD_OTHER_ADVISERS = "Other advisers / sub-advisers"
+FIELD_FISCAL_YEAR_END = "Fiscal year end month"
+FIELD_OPEN_TO_NEW = "Currently open to new investors? (Y/N)"
+FIELD_MIN_INVESTMENT = "Minimum investment amount"
+FIELD_EXEMPTION = "Fund exemption: 3(c)(1) or 3(c)(7)?"
+FIELD_FORM_D = "Form D file number (021- from SEC EDGAR)"
+# Every field a fund still needs typed into IARD that no answer row asks: (the field, where to find it). The Actions list
+# adds one row per fund and field.
+PER_FUND_ENTRIES = [
+    (FIELD_FUND_ID, "Generate in IARD portal"),
+    (FIELD_LEGAL_NAME, "Fund formation documents"),
+    (FIELD_OTHER_ADVISERS, "Fund documents"),
+    (FIELD_FISCAL_YEAR_END, "Fund documents"),
+    (FIELD_OPEN_TO_NEW, "Internal"),
+    (FIELD_MIN_INVESTMENT, "Subscription agreements"),
+    (FIELD_EXEMPTION, "Fund formation documents"),
+    (FIELD_FORM_D, "SEC EDGAR"),
+    ("Custodian name and address", "Custody agreement"),
+    ("Is custodian a related person? (Y/N)", "Custody agreement"),
+    ("Frequency of asset valuation", "Fund documents / valuation policy"),
+    ("Who performs valuation (internal / third-party)?", "Valuation policy"),
+    ("Side pocket arrangement? (Y/N)", "Fund documents"),
+    ("Gate on investor redemptions? (Y/N)", "Fund documents"),
+    ("Primary adviser for this fund? (Y/N)", "Advisory agreement"),
 ]  # type: List[Any]
 
 # Both generators show it beside a figure that holds a fund's gross assets for want of its uncalled commitments.

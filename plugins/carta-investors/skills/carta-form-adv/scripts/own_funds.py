@@ -260,6 +260,16 @@ def _removable(fund: Dict[str, Any], linked: float) -> float:
     return round(min(linked, cap), 2)
 
 
+# What the user does about each kind of finding, one sentence per kind and with no investor or issuer name, for the
+# Actions list; the finding's own text (the line above it in the guide) says what was found.
+FINDING_ACTIONS = {
+    "position": "A position this fund holds fits two of your funds: settle which fund it is from the fund documents.",
+    "lp_record": "An LP record in this fund fits two of your funds: settle which fund it is from the fund documents.",
+    "linked_position": ("Carta links this fund's position to another of your funds, but no investor record there was "
+                        "identified: find the record in the fund documents."),
+}
+
+
 def _ambiguous_text(by_uuid: Dict[str, Dict[str, Any]], finding: Dict[str, Any]) -> str:
     names = " and ".join(_fund_name(by_uuid, u) for u in finding["candidates"])
     where = _fund_name(by_uuid, finding["fund_uuid"])
@@ -636,6 +646,7 @@ def _block(data, rows, records, found, answered, fund_answer, lp_answer, before)
         "unconfirmed_lp_records": sum(1 for r in lp_rows if not r["confirmed"]),
         "circular": found["circular"],
         "findings": [f["text"] for f in found["findings"]],
+        "finding_items": [{"kind": f["kind"], "fund_uuid": f["fund_uuid"]} for f in found["findings"]],
         "funds": rows,
         "raum_by_currency": [by_currency[k] for k in sorted(by_currency, key=lambda c: (c is None, c or ""))],
         "lp_records": lp_rows,

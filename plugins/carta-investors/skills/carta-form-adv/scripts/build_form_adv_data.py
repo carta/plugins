@@ -73,6 +73,10 @@ Item 5.F.(2) regulatory AUM is gross assets plus unfunded commitments whichever 
 `gross_method_plan`); it reads the result of `prior_filing.py read` even when that read is not last year's, and
 `--crd` (or a prior filing source) says the firm has filed before, so a filing that could not be read still gets the default flagged for the user to verify.
 
+The data file also carries `actions`: the one list of what to enter, verify, check and confirm before filing, which the
+guide's Actions tab and the Excel file's Actions sheet show (`actions.py` holds the rules). When Query 5 is saved its rows
+are kept as `funds_not_placed`, and each is an action; without it the list has no left-out funds.
+
 The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
 `schedule_d_answers.py` holds the rules and the wording. Whenever Query 7 was saved (for a registered adviser, with Query 8), the data file also keeps Query 7's rows as
@@ -106,6 +110,7 @@ import re
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import actions
 import data_checks
 import fund_domicile
 import own_funds
@@ -115,6 +120,8 @@ import schedule_d_answers
 QUERIES = (1, 2, 3, 4, 6)
 # Queries 7 and 8 find the firm's own funds inside its own data. They go together and are read when saved.
 OWN_FUND_QUERIES = (7, 8)
+# Query 5 lists the funds Queries 1-4 leave out of the filing. It is read when saved, and each row becomes an action.
+NOT_PLACED_QUERY = 5
 # An ERA runs Query 7 alone: it takes assets held through another fund of the firm out of Section 2.B, and it
 # removes no LP record, so Query 8 is not read.
 ERA_OWN_FUND_QUERIES = (7,)
@@ -898,6 +905,8 @@ def build(args: argparse.Namespace) -> int:
     data["gross_method_confirmed"] = bool(args.gross_method_confirmed)
     schedule_d_answers.attach(data)
     data_checks.attach(data)
+    if _files_for(args, NOT_PLACED_QUERY):
+        data["funds_not_placed"] = _load_all(args, (NOT_PLACED_QUERY,))[NOT_PLACED_QUERY]
     if prior is not None:
         data["prior_filing"] = prior
         # The comparison is rebuilt from the read each time, so it always matches this run's figures.
@@ -905,9 +914,11 @@ def build(args: argparse.Namespace) -> int:
         comparison = prior_read.compare(data)
         if comparison is not None:
             prior["comparison"] = comparison
+    actions.attach(data)
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
+    print(actions.summary(data["actions"]))
     if fund_domicile.source_counts_text(plan):
         print("domicile: %s; asked about or suggested: %d" % (
             fund_domicile.source_counts_text(plan), sum(1 for d in plan if d["status"] != fund_domicile.SETTLED)))
@@ -955,7 +966,7 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
         if name == "clear":
             continue
-        for n in QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,):
+        for n in QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY):
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
         if name == "names":
             continue
@@ -973,7 +984,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--crd", help="the adviser's CRD number when the SEC confirmed the firm: a firm with a CRD has filed before")
             continue
         if name == "check":
-            p.add_argument("--query", type=int, action="append", choices=QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,))
+            p.add_argument("--query", type=int, action="append",
+                           choices=QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY))
         else:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
