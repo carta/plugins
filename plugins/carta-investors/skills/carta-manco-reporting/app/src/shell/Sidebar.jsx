@@ -39,11 +39,11 @@ function NavIcon({ name, active }) {
   );
 }
 
-// Left-side vertical nav: Carta mark, firm name (+ "Switch firm" when `canSwitchFirm` — see
-// App.jsx's own comment for exactly who that is), nav items (optional NavIcon per item), then
-// an as-of line pinned to the bottom via a flex spacer — same layout carta-fund-modeling uses
-// for its own DataStatus.
-export default function Sidebar({ firmName, canSwitchFirm, onChooseFirm, route, items, onNavigate, asOf, lastPostedDate, footerAction, shared, userName, onSignOut, signOutLabel, signOutBusy }) {
+// Left-side vertical nav: Carta mark, firm name (+ "Switch firm" when `canSwitchFirm`, and
+// "Switch entity" when `canSwitchEntity` — see App.jsx's own comments for exactly who sees
+// each), nav items (optional NavIcon per item), then an as-of line pinned to the bottom via a
+// flex spacer — same layout carta-fund-modeling uses for its own DataStatus.
+export default function Sidebar({ firmName, canSwitchFirm, canSwitchEntity, onChooseFirm, onChooseEntity, route, items, onNavigate, asOf, lastPostedDate, footerAction, shared, userName, onSignOut, signOutLabel, signOutBusy }) {
   // A shared report's route starts with `parentSlug`, but its row is drawn under the item
   // `afterSlug` names — that item is the one that reads as active.
   const sharedActive = !!shared?.items.some(i => sharedItemRoute(shared.parentSlug, i) === route);
@@ -56,8 +56,13 @@ export default function Sidebar({ firmName, canSwitchFirm, onChooseFirm, route, 
             {firmName || "Loading…"}
           </div>
           {canSwitchFirm && (
-            <button type="button" onClick={onChooseFirm} data-testid="switch-firm" style={styles.switchFirm}>
+            <button type="button" onClick={onChooseFirm} data-testid="switch-firm" style={styles.sidebarLink}>
               Switch firm
+            </button>
+          )}
+          {canSwitchEntity && (
+            <button type="button" onClick={onChooseEntity} data-testid="switch-entity" style={styles.sidebarLink}>
+              Switch entity
             </button>
           )}
         </div>
@@ -288,8 +293,9 @@ const styles = {
     wordBreak: "break-word",
   },
   // Matches carta-fund-modeling's own sidebar "Switch firm" link: chromeless inline text,
-  // underlined so it reads as a link rather than a caption.
-  switchFirm: {
+  // underlined so it reads as a link rather than a caption. Shared by "Switch firm" and
+  // "Switch entity" — same visual language, not two copies of it.
+  sidebarLink: {
     ...sans,
     display: "block",
     border: "none",
@@ -447,7 +453,7 @@ const styles = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  // A footer-weight link: same shape as switchFirm's, muted (FAINT, not BLUE) so it reads as
+  // A footer-weight link: same shape as sidebarLink's, muted (FAINT, not BLUE) so it reads as
   // a quiet account action rather than competing with the nav above it.
   signOut: {
     ...sans,

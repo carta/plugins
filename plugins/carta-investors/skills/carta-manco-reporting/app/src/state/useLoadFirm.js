@@ -129,9 +129,11 @@ export default function useLoadFirm(trigger, onDone) {
             if (msg.code === MULTIPLE_MANCO_ENTITIES) {
               // Not an error and not done: the load is paused mid-stream on a real choice.
               // chooseMancoEntity resumes it with the pick; nothing else in this hook does.
+              // firmUuid is this call's own pin (possibly none), the same one the resumed
+              // load must reuse, not one re-derived from anything on screen.
               finished = true;
               setLoadStatus(null);
-              setMancoChoice({ slug, entities: msg.entities || [] });
+              setMancoChoice({ slug, firmUuid, entities: msg.entities || [] });
               return;
             }
           } catch { /* skip */ }
@@ -241,15 +243,29 @@ export default function useLoadFirm(trigger, onDone) {
   // the chooser never touched controllerRef in the first place.
   const closeChooser = useCallback(() => setChooser(null), []);
 
-  // MancoEntityChooser's onPick: resumes the load mancoChoice paused, on the same slug, now
-  // naming which ManCo entity to use. The paused load itself already finished the stream (see
-  // the `msg.entities` branch in runLoad) well before this pick happens, which is why
-  // resumeLoad's controller-replacement matters here too.
+  // The "Switch entity" link's own route to MancoEntityChooser, for a firm whose ManCo pick
+  // is already made (cached or auto-picked) and whose snapshot already carries every
+  // candidate (server/worker.js's own `mancoEntities` field) — unlike reopenChooser, this
+  // needs no round trip: the entities are already on screen. Takes the whole `{slug,
+  // firmUuid, entities}` frame from the caller (App.jsx builds it from the snapshot's own
+  // `mancoSwitch` field, handleLoadFirm's own stamp of the load that built it) rather than
+  // tracking the last load in this hook: a dashboard served straight from the server's
+  // cached snapshot (no /api/load-firm call this session ever made) has no load of its own
+  // to remember, and the snapshot's display name can drop a suffix (LLC, LP, Inc …) the
+  // server's slug still carries. Closing it (closeMancoChoice) starts no controller either,
+  // the same as closeChooser.
+  const switchMancoEntity = useCallback((frame) => setMancoChoice(frame), []);
+  const closeMancoChoice = useCallback(() => setMancoChoice(null), []);
+
+  // MancoEntityChooser's onPick: resumes the load mancoChoice paused, on the same slug and
+  // firmUuid, now naming which ManCo entity to use. The paused load itself already finished
+  // the stream (see the `msg.entities` branch in runLoad) well before this pick happens,
+  // which is why resumeLoad's controller-replacement matters here too.
   const chooseMancoEntity = useCallback((entityId) => {
     if (!mancoChoice) return;
-    const { slug } = mancoChoice;
+    const { slug, firmUuid } = mancoChoice;
     setMancoChoice(null);
-    resumeLoad(slug, entityId);
+    resumeLoad(slug, entityId, firmUuid);
   }, [resumeLoad, mancoChoice]);
 
   // FirmDisambiguator's onPick: resumes the load firmChoice paused, on the same slug, now
@@ -266,6 +282,6 @@ export default function useLoadFirm(trigger, onDone) {
 
   return {
     loadStatus, loadError, errorCode, chooser, choose, closeChooser, reopenChooser,
-    mancoChoice, chooseMancoEntity, firmChoice, chooseFirm,
+    mancoChoice, chooseMancoEntity, switchMancoEntity, closeMancoChoice, firmChoice, chooseFirm,
   };
 }

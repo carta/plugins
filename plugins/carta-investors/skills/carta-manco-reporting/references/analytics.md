@@ -92,6 +92,7 @@ Every row spells the full id, prefix included.
 | `MancoReporting.Nav.ShowHiddenReports` | click | Sidebar → "Show N hidden" under "Shared with you". |
 | `MancoReporting.Nav.AutoLoadSharedReportsFailed` | render | The hosted app's own check for new shared reports (on open, or when the tab came back) failed. Nothing shown to the user; "Load shared reports" still retries. |
 | `MancoReporting.Nav.SwitchFirm` | click | Sidebar → "Switch firm". Hosted only; shown to everyone except a non-staff user who holds exactly one firm (`pinnedFirm()`, `state/firmAccess.js`). |
+| `MancoReporting.Nav.SwitchEntity` | click | Sidebar → "Switch entity". Hosted only; shown only while the loaded snapshot names more than one ManCo entity (`mancoEntities`, `server/worker.js`). |
 | `MancoReporting.Nav.SignOut` | click | Sidebar → "Sign out". Hosted only. |
 
 ### Dashboard

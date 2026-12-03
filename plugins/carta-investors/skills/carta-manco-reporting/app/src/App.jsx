@@ -370,7 +370,7 @@ export default function App() {
   const loadTrigger = notReady ? loadAttempt + 1 : 0;
   const {
     loadStatus, loadError, errorCode, chooser, choose, closeChooser, reopenChooser,
-    mancoChoice, chooseMancoEntity, firmChoice, chooseFirm,
+    mancoChoice, chooseMancoEntity, switchMancoEntity, closeMancoChoice, firmChoice, chooseFirm,
   } = useLoadFirm(loadTrigger, async () => {
     const stillNotReady = await fetchData();
     reportsApi.reload();
@@ -427,6 +427,33 @@ export default function App() {
   // "Choose a different firm" — but from a fully loaded dashboard, where `chooser` alone
   // wouldn't trigger the full-page guard below (see its own comment).
   const onChooseFirm = useCallback(() => { trackClick("MancoReporting.Nav.SwitchFirm"); reopenChooser(); }, [reopenChooser]);
+
+  // Whether the sidebar offers "Switch entity": only once this firm's own snapshot names
+  // more than one ManCo entity (server/worker.js's own `mancoEntities` field, present only
+  // then) — a firm with just one has nothing to switch to. Independent of canSwitchFirm:
+  // a non-staff user pinned to their one firm can still hold several entities within it.
+  const canSwitchEntity = (snapshot?.mancoEntities?.length || 0) > 1;
+  // Replaces the loaded dashboard with MancoEntityChooser, using the entities the snapshot
+  // already carries — no round trip, unlike onChooseFirm's reopenChooser. `mancoSwitch`
+  // (handleLoadFirm's own stamp, alongside `mancoEntities`) names the slug and firmUuid of
+  // the load that actually built this snapshot — however it reached this session, including
+  // straight from the server's own cache with no /api/load-firm call this session ever made
+  // — so the pick resumes that same firm, never one re-derived from the snapshot's display
+  // name (which can drop a suffix the server's slug still carries).
+  const onChooseEntity = useCallback(() => {
+    trackClick("MancoReporting.Nav.SwitchEntity");
+    switchMancoEntity({ ...snapshot.mancoSwitch, entities: snapshot.mancoEntities });
+  }, [switchMancoEntity, snapshot]);
+
+  // MancoEntityChooser's onPick: drops the loaded snapshot and accounts first, so the guard
+  // below shows the full-page LoadingScreen (and with it, no sidebar to start a second pick
+  // from) for the whole multi-step DWH load the entity switch starts, the same as a page
+  // load with nothing cached yet.
+  const onPickEntity = useCallback((entityId) => {
+    setSnapshot(null);
+    setAccountsData(null);
+    chooseMancoEntity(entityId);
+  }, [chooseMancoEntity]);
 
   // Sign out, hosted-only (signOut() calls /auth/logout, which only the Worker serves) —
   // ported from carta-fund-modeling's own sign-out state machine. signOut() reloads the
@@ -563,8 +590,10 @@ export default function App() {
   const sidebarProps = {
     firmName: displayFirmName(snapshot?.firmName),
     canSwitchFirm,
+    canSwitchEntity,
     userName,
     onChooseFirm,
+    onChooseEntity,
     // /auth/logout is hosted-only — the local dev server never signs anyone in to sign out of.
     onSignOut: hostedApp ? onSignOut : null,
     signOutLabel,
@@ -621,13 +650,14 @@ export default function App() {
   // apply to this firm. Covering the whole page instead reads as one loading state
   // rather than a part-loaded shell. The local dev server has no such placeholder
   // problem (there's always exactly one firm, already known), so it keeps the sidebar.
-  // `chooser` also covers the sidebar's own "Switch firm" link, opened over an
-  // already-loaded dashboard (`snapshot` non-null): that's why `chooser` has to be in
-  // this condition on its own, not covered already by `notReady || !snapshot`.
-  // `loadStatus`/`mancoChoice`/`firmChoice` stay out of it: `pickFirm` (above) never starts an
-  // in-page load once a snapshot exists, so none of them can be set while this guard would
-  // otherwise read "already loaded" and show the old firm's dashboard underneath.
-  if (hostedApp && !error && (notReady || !snapshot || chooser)) {
+  // `chooser` and `mancoChoice` also cover the sidebar's own "Switch firm" and "Switch
+  // entity" links, each replacing an already-loaded dashboard (`snapshot` non-null):
+  // that's why both have to be in this condition on their own, not covered already by
+  // `notReady || !snapshot`. `loadStatus`/`firmChoice` stay out of it: `pickFirm` navigates
+  // away instead of starting an in-page load, and onPickEntity (below) clears `snapshot`
+  // before its own load starts — neither can be set while this guard would otherwise read
+  // "already loaded" and show the old firm's dashboard underneath.
+  if (hostedApp && !error && (notReady || !snapshot || chooser || mancoChoice)) {
     if (chooser) {
       return (
         <>
@@ -641,7 +671,8 @@ export default function App() {
       return (
         <>
           <style>{GLOBAL_CSS}</style>
-          <MancoEntityChooser entities={mancoChoice.entities} onPick={chooseMancoEntity} />
+          <MancoEntityChooser entities={mancoChoice.entities} onPick={onPickEntity}
+            onCancel={snapshot ? closeMancoChoice : undefined} />
         </>
       );
     }
