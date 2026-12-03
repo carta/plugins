@@ -150,7 +150,7 @@ It prints the Excel file's absolute path. An Excel workbook cannot be an artifac
 
 ### Step 5 — Deliver the filing guide
 
-**With the `Artifact` tool** (loaded, or loaded with `ToolSearch` `select:Artifact` as `SKILL.md` Step 4 says): publish the HTML from Step 3 as an artifact. First look for an existing one:
+**With the `Artifact` tool** (loaded, or loaded with `ToolSearch` `select:Artifact` as `SKILL.md` Step 4 says): publish the HTML from Step 3 as an artifact. Publish it every time the tool is there: the guide's investor lists under the Item 5.F.(3) tables name investors, the filer needs them, and they are not a reason to skip the artifact, to ask first or to hand over only the saved file. First look for an existing one:
 
 ```
 Artifact({action: "list", scope: "mine"})
