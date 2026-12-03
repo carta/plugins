@@ -132,6 +132,9 @@ def is_era(data):
 # the wording below, and a test keeps both in step.
 Q11_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + uncalled (unfunded) commitments", GROSS_ONLY: "Gross assets only"}
 Q11_TITLE = "Q11 Gross asset value"
+# Under the "Q11 Gross asset value per fund" title, a column header needs only the method. The HTML guide repeats
+# these two strings, and a test keeps both in step.
+Q11_COLUMN_LABELS = {GROSS_PLUS_UNCALLED: "Gross assets + unfunded commitments", GROSS_ONLY: "Gross assets only"}
 RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
 
 
@@ -141,11 +144,21 @@ def q11_columns(method):
     return method, other
 
 
-def q11_header(method, alternative=False, unconfirmed=False):
-    """The Q11 column or row label; the chosen method says so when the user did not confirm it."""
+def _q11_suffixed(label, alternative, unconfirmed):
+    """A Q11 label with its suffix: the alternative says so; the chosen method says so when the user did not confirm it."""
     if alternative:
-        return f"{Q11_TITLE}: {Q11_LABELS[method]} (alternative)"
-    return f"{Q11_TITLE}: {Q11_LABELS[method]}" + (f" ({METHOD_NOT_CONFIRMED})" if unconfirmed else "")
+        return f"{label} (alternative)"
+    return label + (f" ({METHOD_NOT_CONFIRMED})" if unconfirmed else "")
+
+
+def q11_header(method, alternative=False, unconfirmed=False):
+    """The Q11 column or row label, for places with no section title above it."""
+    return _q11_suffixed(f"{Q11_TITLE}: {Q11_LABELS[method]}", alternative, unconfirmed)
+
+
+def q11_column_header(method, alternative=False, unconfirmed=False):
+    """A column header of the Q11 per-fund table, whose title already says Q11 gross asset value."""
+    return _q11_suffixed(Q11_COLUMN_LABELS[method], alternative, unconfirmed)
 
 
 def q11_note(fund):
@@ -374,7 +387,7 @@ def hdr(ws, row, values, col_widths=None):
         c = ws.cell(row=row, column=i, value=v)
         c.fill = HDR_FILL
         c.font = HDR_FONT
-        c.alignment = Alignment(horizontal="center")
+        c.alignment = Alignment(horizontal="center", wrap_text=True)
     if col_widths:
         for i, w in enumerate(col_widths, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
@@ -791,7 +804,7 @@ def build_q11_table(wb_sheet, row, funds, method, unconfirmed=False):
     sect(ws, row, "Schedule D §7.B.(1) — " + Q11_TITLE + " per fund", 4); row += 1
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
     ws.cell(row=row, column=1, value=RAUM_UNCHANGED_NOTE).font = ITALIC; row += 1
-    hdr(ws, row, ["Fund", q11_header(headline, unconfirmed=unconfirmed), q11_header(other, True), "Notes"]); row += 1
+    hdr(ws, row, ["Fund", q11_column_header(headline, unconfirmed=unconfirmed), q11_column_header(other, True), "Notes"]); row += 1
     for f in funds:
         cur = norm_currency(f.get("reporting_currency"))
         figures = q11_figures(f)

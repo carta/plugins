@@ -63,6 +63,8 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 
 **Form ADV reads last year's filing when it can.** To carry forward Schedule D values that do not change, `carta-form-adv` runs `prior_filing.py` on one prior Form ADV: the adviser's latest public PDF from `reports.adviserinfo.sec.gov` (one request, the same file as above; its values are compared with Carta's only when its cover says it was filed before your reporting date, and a filing dated after it is read only to see which Q11 gross asset value method it used, so the guide can start from that method), or a PDF or `https` link you share. It fetches a link only when you paste it, only over `https`, looks up the link's address first and refuses a local or private one, follows at most 5 redirects and only to a public `https` address (the SEC's PDF is a single request), identifies itself as `CartaFormADV/1.0` and stops if the site answers HTTP 403 or 429. The PDF is read in memory on your machine with the `pypdf` package; the script writes only the values it reads (fund names, 805- fund IDs, and the Schedule D answers) to a JSON file in the skill's `~/.cache/carta-form-adv` folder. Nothing from your Carta data is sent to the SEC or to your link.
 
+**The Form ADV guide copies to your clipboard only when you click.** Its "Copy Q11 answers" button writes one line per fund (fund name, amount, currency) to your clipboard, and only when you press it. The Q11 method you pick in the guide is kept in the open page and is never stored or sent anywhere.
+
 ### KYC
 
 | Skill | Description |

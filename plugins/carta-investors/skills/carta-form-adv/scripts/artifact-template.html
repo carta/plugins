@@ -75,6 +75,28 @@
     .num { text-align: right; font-variant-numeric: tabular-nums; }
     .total-row td { font-weight: 600; background: var(--surface-underlay); }
 
+    /* ── Q11 table and its method picker ────────────────────────────── */
+    .q11-table th { white-space: normal; vertical-align: bottom; }
+    .q11-table th:first-child, .q11-table td:first-child { min-width: 190px; width: 30%; }
+    .q11-table .q11-col { min-width: 140px; }
+    .q11-table .q11-alt { color: var(--text-subtle); }
+    .q11-table .q11-answer { background: var(--positive-subtle); font-weight: 600; }
+    .q11-tag { display: block; font-size: 11px; font-weight: 500; color: var(--text-subtle); }
+    .q11-table .q11-answer .q11-tag { color: var(--positive-strong); font-weight: 600; }
+    .q11-controls { margin-bottom: 12px; }
+    .q11-picker { display: flex; flex-wrap: wrap; gap: 8px; border: none; padding: 0; margin: 0 0 8px; }
+    .q11-picker legend { font-size: 12px; font-weight: 600; padding: 0; margin-bottom: 6px; }
+    .q11-opt { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border-default); padding: 7px 14px; font-size: 13px; cursor: pointer; background: var(--surface-bg); }
+    .q11-opt input { margin: 0; }
+    .q11-opt.selected { border-color: var(--info-strong); background: var(--info-subtle); color: var(--info-strong); font-weight: 600; }
+    .q11-opt:focus-within { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .q11-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .q11-copy { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
+    .q11-copy:hover { background: var(--info-subtle); }
+    .q11-copy:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .q11-status { font-size: 12px; color: var(--positive-strong); font-weight: 600; }
+    .q11-copy-box { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; margin-bottom: 8px; }
+
     /* ── Drill-down: investors behind a table row ───────────────────── */
     .drill-btn { background: none; border: none; padding: 0; font: inherit; color: var(--info-strong); cursor: pointer; text-align: left; }
     .drill-btn:hover { text-decoration: underline; }
@@ -86,6 +108,7 @@
     /* ── Badges ──────────────────────────────────────────────────────── */
     .badge { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
     .badge-carta { background: var(--info-subtle); color: var(--info-strong); }
+    .badge-user { background: var(--positive-subtle); color: var(--positive-strong); }
     .badge-manual { background: var(--warn-subtle); color: var(--warn-strong); }
     .badge-flag { background: var(--negative-subtle); color: var(--negative-strong); }
 
@@ -186,16 +209,126 @@ const Q11_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + uncalled (unfunded) 
 const Q11_TITLE = 'Q11 Gross asset value';
 const RAUM_UNCHANGED_NOTE = 'Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose.';
 const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
-const Q11_OTHER_METHOD = GROSS_METHOD === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY;
-const Q11_CHECKLIST_NOTE = `Q11 gross asset value is shown as ${Q11_LABELS[GROSS_METHOD].toLowerCase()}, with ${Q11_LABELS[Q11_OTHER_METHOD].toLowerCase()} beside it; use the method your firm used last year.`;
+function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
+const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
+// Under the section title "Q11 Gross asset value" the column headers need only the method.
+const Q11_COLUMN_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + unfunded commitments', [GROSS_ONLY]: 'Gross assets only' };
+const Q11_PICKER_LEGEND = 'Q11 method';
+const Q11_ANSWER_TAG = 'Your Q11 answer';
+const Q11_ALTERNATIVE_TAG = 'alternative';
+const Q11_YOU_CHOSE = 'You chose';
+const Q11_COPY_LABEL = 'Copy Q11 answers';
+const Q11_COPIED = 'Copied';
+const Q11_COPY_BLOCKED = 'Copying was blocked here. The text below is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.';
 // Shown beside the chosen method when the user did not confirm it and some fund's two methods differ: the rule
 // `has_unfunded_commitments` and `method_not_confirmed` in prior_filing.py hold, which this mirrors.
 const METHOD_NOT_CONFIRMED = 'default method, verify';
 const METHOD_UNCONFIRMED = DATA.gross_method_confirmed !== true
   && (DATA.funds || []).some(f => (Number(f.unfunded_commitments) || 0) > 0);
+
+// The method the user picked on this page; null until they pick. It lives in memory only: the page may be shown
+// in a sandbox that allows no storage, so a reload starts again from the method the build used.
+let q11Choice = null;
+// The method that is the Q11 answer now: the user's pick, else the one the build used.
+function q11Answer() { return q11Choice || GROSS_METHOD; }
+function q11Alternative() { return q11Other(q11Answer()); }
+function q11IsUnconfirmed() { return q11Choice === null && METHOD_UNCONFIRMED; }
+function q11ChecklistNote() {
+  return `Q11 gross asset value is shown as ${Q11_LABELS[q11Answer()].toLowerCase()}, with ${Q11_LABELS[q11Alternative()].toLowerCase()} beside it; use the method your firm used last year.`;
+}
+// The long label, for places with no section title above it.
+function q11FullLabel(method) { return Q11_TITLE + ': ' + Q11_LABELS[method]; }
 function q11Header(method, alternative) {
-  if (alternative) return Q11_TITLE + ': ' + Q11_LABELS[method] + ' (alternative)';
-  return Q11_TITLE + ': ' + Q11_LABELS[method] + (METHOD_UNCONFIRMED ? ' (' + METHOD_NOT_CONFIRMED + ')' : '');
+  if (alternative) return q11FullLabel(method) + ' (alternative)';
+  return q11FullLabel(method) + (q11IsUnconfirmed() ? ' (' + METHOD_NOT_CONFIRMED + ')' : '');
+}
+// One Q11 table column: the build's method first, the other beside it, in a fixed order so a pick changes the
+// emphasis and not the layout. The answer carries a tag once the user has picked; the other is always tagged.
+function q11ColumnClass(method) {
+  if (method !== q11Answer()) return 'q11-col q11-alt';
+  return q11Choice ? 'q11-col q11-answer' : 'q11-col';
+}
+function q11ColumnHeader(method, label) {
+  let tag = '';
+  if (method !== q11Answer()) tag = Q11_ALTERNATIVE_TAG;
+  else if (q11Choice) tag = Q11_ANSWER_TAG;
+  else if (q11IsUnconfirmed()) tag = METHOD_NOT_CONFIRMED;
+  return `<th class="num ${q11ColumnClass(method)}">${esc(label)}${tag ? `<span class="q11-tag">(${esc(tag)})</span>` : ''}</th>`;
+}
+function q11Cell(f, method) {
+  return `<td class="num ${q11ColumnClass(method)}">${fmtMoney(q11Figures(f)[method], f.reporting_currency)}</td>`;
+}
+// The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
+function q11SectionBadges() {
+  return q11Choice ? badge('user', Q11_YOU_CHOSE) : `${badge('carta', 'Carta fills')} ${badge('flag', 'Verify')}`;
+}
+// What the Excel file holds against what the user picked; the build's method is the one in the file.
+function q11ExcelNote() {
+  const built = Q11_COLUMN_LABELS[GROSS_METHOD].toLowerCase();
+  if (q11Choice === null) return `The Excel file was built with ${built}. If you pick the other one here, tell me and I will rebuild the Excel file to match.`;
+  if (q11Choice === GROSS_METHOD) return `The Excel file was built with ${built}, the same as your pick.`;
+  return `The Excel file was built with ${built}, not ${Q11_COLUMN_LABELS[q11Choice].toLowerCase()}. Tell me and I will rebuild the Excel file to match your pick.`;
+}
+// One line per fund in the chosen method: "<fund name>: <amount> <currency>". Each amount keeps its own fund's
+// currency and nothing is added across funds; a fund with no figure shows a dash.
+function q11CopyText() {
+  const method = q11Answer();
+  return (DATA.funds || []).map(f => {
+    const amount = q11Figures(f)[method];
+    const code = normCurrency(f.reporting_currency);
+    const name = f.fund_name == null || f.fund_name === '' ? '—' : String(f.fund_name);
+    return amount == null ? `${name}: —` : `${name}: ${fmtMoney(amount, null)}${code ? ' ' + code : ''}`;
+  }).join('\n');
+}
+// The picker, the copy button and the note about the Excel file. The radio buttons are real inputs so the keyboard
+// and screen readers work without extra code; `checked` follows the answer now in force.
+function q11Controls() {
+  const options = [GROSS_METHOD, Q11_OTHER_METHOD].map(m => `
+        <label class="q11-opt${m === q11Answer() ? ' selected' : ''}"><input type="radio" name="q11-method" id="q11-method-${m}" value="${m}"${m === q11Answer() ? ' checked' : ''} onchange="q11Choose(this.value)"><span>${esc(Q11_COLUMN_LABELS[m])}</span></label>`).join('');
+  return `
+      <div class="q11-controls">
+        <fieldset class="q11-picker"><legend>${esc(Q11_PICKER_LEGEND)}</legend>${options}
+        </fieldset>
+        <div class="q11-actions">
+          <button type="button" class="q11-copy" onclick="q11Copy()">${esc(Q11_COPY_LABEL)}</button>
+          <span class="q11-status" id="q11-copy-status" role="status" aria-live="polite"></span>
+        </div>
+        <textarea class="q11-copy-box" id="q11-copy-box" rows="${Math.max(2, (DATA.funds || []).length)}" readonly hidden aria-label="${esc(Q11_COPY_LABEL)}"></textarea>
+        <div class="section-sub" id="q11-excel-note">${esc(q11ExcelNote())}</div>
+      </div>`;
+}
+function q11Status(text) {
+  const el = document.getElementById('q11-copy-status');
+  if (el) el.textContent = text;
+}
+function q11Copy() {
+  const text = q11CopyText();
+  // Clipboard access can be refused (or missing) in a sandboxed view: show the text selected instead.
+  const refused = () => {
+    const box = document.getElementById('q11-copy-box');
+    if (box) { box.hidden = false; box.value = text; if (box.focus) box.focus(); if (box.select) box.select(); }
+    q11Status(Q11_COPY_BLOCKED);
+  };
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => q11Status(Q11_COPIED), refused);
+    } else refused();
+  } catch (e) { refused(); }
+}
+// Record the pick and redraw every place that shows the Q11 answer. The redraw rebuilds the tabs, so it keeps what the
+// user had open (fund cards, investor drill-downs) open and the keyboard focus on the pick.
+function q11Choose(method) {
+  if (method !== GROSS_PLUS_UNCALLED && method !== GROSS_ONLY) return;
+  q11Choice = method;
+  const open = Array.from(document.querySelectorAll('.fund-card')).map(c => c.classList.contains('open'));
+  const openDrills = Array.from(document.querySelectorAll('.drill-btn[aria-expanded="true"]')).map(b => b.getAttribute('aria-controls'));
+  renderFirmTab();
+  renderFundsTab();
+  renderIARDTab();
+  document.querySelectorAll('.fund-card').forEach((c, i) => { if (open[i]) c.classList.add('open'); });
+  openDrills.forEach(id => { const b = document.querySelector(`.drill-btn[aria-controls="${id}"]`); if (b) toggleDrill(b); });
+  const picked = document.getElementById('q11-method-' + method);
+  if (picked && picked.focus) picked.focus();
 }
 function numOrNull(v) {
   if (v == null || v === '' || typeof v === 'boolean') return null;
@@ -639,10 +772,9 @@ function renderEraFirmTab() {
   const noNav = noNavNote(DATA.funds || []);
   const rows = (DATA.funds || []).map(f => {
     const d = demos[f.fund_uuid] || {};
-    const q = q11Figures(f);
     return `<tr><td>${esc(f.fund_name)}</td>
-            <td class="num">${fmtMoney(q[GROSS_METHOD], f.reporting_currency)}</td>
-            <td class="num">${fmtMoney(q[Q11_OTHER_METHOD], f.reporting_currency)}</td>
+            ${q11Cell(f, GROSS_METHOD)}
+            ${q11Cell(f, Q11_OTHER_METHOD)}
             <td class="num">${fmtNum(f.total_beneficial_owners)}</td>
             <td class="num">${esc(q14For(f).display || '—')}</td>
             <td class="num">${fmtPct(d.pct_non_us_lp_nav)}</td></tr>`;
@@ -660,9 +792,10 @@ function renderEraFirmTab() {
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — per private fund ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} Q16 is the non-US share of LP NAV by each investor's country on file; investors with no country on file are left out of it.</div>
+      ${q11Controls()}
       <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Fund</th><th class="num">${esc(q11Header(GROSS_METHOD))}</th><th class="num">${esc(q11Header(Q11_OTHER_METHOD, true))}</th><th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser and related persons</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
+        <table class="q11-table">
+          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, q11FullLabel(GROSS_METHOD))}${q11ColumnHeader(Q11_OTHER_METHOD, q11FullLabel(Q11_OTHER_METHOD))}<th class="num">Q13 Beneficial owners</th><th class="num">Q14 % owned by the adviser and related persons</th><th class="num">Q16 % non-US (LP NAV)</th></tr></thead>
           <tbody>${rows}
           </tbody>
         </table>
@@ -789,9 +922,7 @@ function renderFirmTab() {
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
   const q11Rows = funds.map(f => {
-    const q = q11Figures(f);
-    return `<tr><td>${esc(f.fund_name)}</td><td class="num">${fmtMoney(q[GROSS_METHOD], f.reporting_currency)}</td>
-            <td class="num">${fmtMoney(q[Q11_OTHER_METHOD], f.reporting_currency)}</td>
+    return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}
             <td class="src">${esc(currencyLabel(normCurrency(f.reporting_currency)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
   }).join('');
 
@@ -853,11 +984,12 @@ function renderFirmTab() {
     ${ownFundsSection()}
 
     <div class="section">
-      <div class="section-title">Schedule D §7.B.(1) — ${Q11_TITLE} per fund ${badge('carta','Carta fills')} ${badge('flag','Verify')}</div>
+      <div class="section-title">Schedule D §7.B.(1) — ${Q11_TITLE} per fund ${q11SectionBadges()}</div>
       <div class="section-sub">${RAUM_UNCHANGED_NOTE} Each amount is in its fund's own currency and is never added across funds.</div>
+      ${q11Controls()}
       <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Fund</th><th class="num">${esc(q11Header(GROSS_METHOD))}</th><th class="num">${esc(q11Header(Q11_OTHER_METHOD, true))}</th><th>Currency and notes</th></tr></thead>
+        <table class="q11-table">
+          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>Currency and notes</th></tr></thead>
           <tbody>
             ${q11Rows}
           </tbody>
@@ -972,7 +1104,7 @@ function renderFundsTab() {
           <div class="fund-meta">${esc(f.fund_type_classification)}  ·  ${esc(f.investment_strategy_code)}  ·  Formed ${fmtDate(f.formation_date)}</div>
         </div>
         <div style="display:flex;align-items:center">
-          <span class="fund-aum-chip">${IS_ERA ? `Q11 ${Q11_LABELS[GROSS_METHOD].toLowerCase()}: ${m(q11Figures(f)[GROSS_METHOD])}` : `Reg AUM: ${m(f.regulatory_aum)}`}</span>
+          <span class="fund-aum-chip">${IS_ERA ? `Q11 ${Q11_LABELS[q11Answer()].toLowerCase()}: ${m(q11Figures(f)[q11Answer()])}` : `Reg AUM: ${m(f.regulatory_aum)}`}</span>
           <span class="fund-toggle">&#8964;</span>
         </div>
       </div>
@@ -998,8 +1130,8 @@ function renderFundsTab() {
             ${kv('Borrowings outstanding', m(f.total_borrowings_outstanding))}
             ${kv('Unfunded commitments', m(f.unfunded_commitments))}
             ${IS_ERA ? '' : kv('Regulatory AUM', m(f.regulatory_aum))}
-            ${kv(q11Header(GROSS_METHOD), m(q11Figures(f)[GROSS_METHOD]))}
-            ${kv(q11Header(Q11_OTHER_METHOD, true), m(q11Figures(f)[Q11_OTHER_METHOD]))}
+            ${kv(q11Header(q11Answer()), m(q11Figures(f)[q11Answer()]))}
+            ${kv(q11Header(q11Alternative(), true), m(q11Figures(f)[q11Alternative()]))}
             ${q11Unknown(f) ? `<div class="section-sub">${esc(UNCALLED_UNKNOWN_NOTE)}</div>` : ''}
             ${IS_ERA ? '' : `<div class="section-sub">${esc(RAUM_UNCHANGED_NOTE)}</div>`}
             ${kv('Net asset value (NAV)', m(f.net_asset_value))}
@@ -1139,7 +1271,7 @@ function renderEraIARDTab() {
         ${step(3,  `Schedules A, B and C — direct owners, executive officers and indirect owners of the adviser. ${badge('manual','Manual')}`)}
         ${step(4,  `Schedule D Section 2.B private fund assets for 203(m) advisers — only if you report as a private fund adviser under 203(m). The Firm Overview tab shows Carta's figure (gross assets plus uncalled commitments of your funds, per currency); agree the method with your compliance team. ${badge('carta','Carta fills')} ${badge('flag','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) Q1 — For each private fund, enter the fund name and IARD fund ID. ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
-        ${step(6,  `Schedule D §7.B.(1) Q10 and Q11 — Fund type and current gross asset value for each fund. ${esc(Q11_CHECKLIST_NOTE)} The Firm Overview tab lists Q11 per fund. ${badge('carta','Carta fills')} ${badge('flag','Verify fund type')}${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''}`)}
+        ${step(6,  `Schedule D §7.B.(1) Q10 and Q11 — Fund type and current gross asset value for each fund. ${esc(q11ChecklistNote())} The Firm Overview tab lists Q11 per fund. ${badge('carta','Carta fills')} ${badge('flag','Verify fund type')}${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''}`)}
         ${step(7,  `Schedule D §7.B.(1) Q13 — Enter beneficial owner counts (LP + GP) for each fund. ${badge('carta','Carta fills')}`)}
         ${step(8,  `Schedule D §7.B.(1) Q14 and Q16 — Enter the percentage owned by the adviser and its related persons (Q14) and by non-US persons (Q16) for each fund. ${esc(GP_SHARE_NOTE)} ${badge('carta','Carta fills')} ${badge('flag','Verify')}`)}
         ${step(9,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${badge('carta','Carta fills')}`)}
@@ -1158,7 +1290,7 @@ function renderEraIARDTab() {
             <tr><td>Sched D §7.B.(1) Q1 — Fund name</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.fund_name</td><td>Display names may differ from legal entity names</td></tr>
             <tr><td>Sched D §7.B.(1) Q1 — IARD fund ID</td><td>${badge('manual','Manual')}</td><td class="src">—</td><td>Not stored in Carta — retrieve from IARD</td></tr>
             <tr><td>Sched D §7.B.(1) Q10 — Fund type</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">FUNDS.investment_strategy_code</td><td>Final SEC classification is a legal determination</td></tr>
-            <tr><td>Sched D §7.B.(1) Q11 — Gross asset value</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>${esc(Q11_LABELS[GROSS_METHOD])}; requires ledger data for the reporting date</td></tr>
+            <tr><td>Sched D §7.B.(1) Q11 — Gross asset value</td><td>${badge('carta','Carta fills')}</td><td class="src">JOURNAL_ENTRIES + MONTHLY_NAV_CALCULATIONS</td><td>${esc(Q11_LABELS[q11Answer()])}; requires ledger data for the reporting date</td></tr>
             <tr><td>Sched D §7.B.(1) Q13 — Beneficial owners</td><td>${badge('carta','Carta fills')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS</td><td>Point-in-time if NAV calc exists; else snapshot</td></tr>
             <tr><td>Sched D §7.B.(1) Q14 — Owned by the adviser</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_MONTHLY_NAV_CALCULATIONS commitments</td><td>GP share of committed capital; related persons are not identified</td></tr>
             <tr><td>Sched D §7.B.(1) Q16 — Non-US owners</td><td>${badge('carta','Carta fills')} ${badge('flag','Verify')}</td><td class="src">PARTNER_DATA.partner_country</td><td>Approximate — user-entered country field</td></tr>
@@ -1186,7 +1318,7 @@ function renderIARDTab() {
         ${step(2,  `Item 5.D — Client Type: select "Pooled Investment Vehicles" for 100% of clients. ${badge('carta','Carta fills')}`)}
         ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. Carta cannot tell which assets are non-discretionary: split them if some are.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${badge('carta','Carta fills')}`)}
         ${step(4,  `${NON_US_RAUM_TITLE}: ${nonUsChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
-        ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${esc(Q11_CHECKLIST_NOTE)} ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
+        ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${esc(q11ChecklistNote())} ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q.13 — Enter beneficial owner counts (LP + GP) for each fund. ${badge('carta','Carta fills')}`)}
         ${step(7,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${badge('carta','Carta fills')}`)}
         ${step(8,  `Schedule D §7.B.(1) — Beneficial owner types: select checkboxes for individual, corporate, pension, fund-of-funds, etc. ${badge('carta','Carta fills')} ${badge('manual','% estimates')}`)}
