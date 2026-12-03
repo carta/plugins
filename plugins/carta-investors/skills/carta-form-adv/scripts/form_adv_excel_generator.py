@@ -134,7 +134,7 @@ DOMICILE_MISSING_WARNING = (
 # {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
 DOMICILE_UNCONFIRMED_WARNING = (
     "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting "
-    "currency, legal structure and feeders found in the ledger). Confirm each fund's domicile before filing.")
+    "currency and legal structure). Confirm each fund's domicile before filing.")
 LOOK_THROUGH_NOTE = (
     "An estimate of the non-US share held through each fund's investors, as Schedule D Question 16 asks per fund. "
     "It can differ from the figure above; agree the method with your compliance team.")

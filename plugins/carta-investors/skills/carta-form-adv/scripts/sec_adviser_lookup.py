@@ -30,6 +30,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -183,7 +184,17 @@ def name_variants(name: str) -> List[str]:
 
 _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9",
           "x": "10", "xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15"}
-_FUND_LEGAL = {"lp", "llc", "ltd", "llp", "inc", "l", "p", "the", "a"}
+# Legal forms that end a fund's name. Domicile matching (`normalize_fund(strict=True)`) keeps and compares them.
+_LEGAL_FORMS = frozenset({"lp", "llc", "ltd", "llp", "inc", "scsp", "scs", "sarl", "sicav"})
+# The forms a US fund carries: a name with none still matches a name with one of these, never one with another form.
+_US_LEGAL_FORMS = frozenset({"lp", "llc", "llp", "inc"})
+# Forms that exist only outside the US; every one must be a marker in `OFFSHORE_NAME_MARKERS`.
+NON_US_LEGAL_FORMS = _LEGAL_FORMS - _US_LEGAL_FORMS
+# What the loose name drops. A non-US form (SCSp, SCS, SARL, SICAV) is not dropped: it keeps a parallel fund of another
+# form from reading as the same fund, which prior-filing, own-fund and Form PF matching rely on.
+_FUND_LEGAL = frozenset({"lp", "llc", "ltd", "llp", "inc", "l", "p", "the", "a"})
+# "L.P.", "L.L.C.", "S.C.Sp." and "S.a r.l." spelled with full stops read as the form they abbreviate.
+_DOTTED_LEGAL = re.compile(r"\b(l\.\s?p|l\.\s?l\.\s?c|l\.\s?l\.\s?p|s\.\s?c\.\s?sp|s\.\s?c\.\s?s|s\.\s?a\.?\s?r\.\s?l)\b\.?")
 # Words that name a kind of fund rather than a fund: a match made of these alone proves nothing.
 _FUND_GENERIC = {"fund", "funds", "capital", "partners", "ventures", "venture", "growth", "opportunity", "opportunities",
                  "investors", "investment", "investments", "holdings", "series", "spv", "feeder", "parallel", "master",
@@ -192,13 +203,36 @@ _FUND_GENERIC = {"fund", "funds", "capital", "partners", "ventures", "venture", 
 _VEHICLE_WORDS = {"feeder", "parallel", "offshore", "onshore", "master", "blocker", "co", "invest", "aiv"}
 
 
-def normalize_fund(name: str) -> str:
-    """Case, punctuation, legal suffixes and roman numerals removed, so two spellings compare equal."""
-    text = name.lower().replace("&", " and ")
-    text = re.sub(r"\b(l\.\s?p\.|l\.\s?l\.\s?c\.)", " ", text)
+def normalize_fund(name: str, strict: bool = False) -> str:
+    """Case, punctuation, legal forms and roman numerals normalised, so two spellings compare equal.
+
+    The loose form (the default) also drops the forms LP, LLC, Ltd, LLP and Inc and the words "a" and "the", so
+    "Oakmere Fund I LP", "Oakmere Fund I Ltd" and "Oakmere Fund I-A" all read "oakmere fund 1": enough to tell which
+    adviser a fund belongs to, never enough to say where a fund is organized. It keeps SCSp, SCS, SARL and SICAV, so a
+    parallel fund in one of those forms stays apart from its LP. The `strict` form keeps every legal form and a class
+    or series letter, and drops only "the"; compare strict names with `same_fund_strict`."""
+    text = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode("ascii").replace("&", " and ")
+    text = _DOTTED_LEGAL.sub(lambda m: " %s " % re.sub(r"[^a-z]", "", m.group(1)), text)
     text = re.sub(r"[^a-z0-9]+", " ", text)
-    tokens = [_ROMAN.get(t, t) for t in text.split() if t not in _FUND_LEGAL]
-    return " ".join(tokens)
+    dropped = {"the"} if strict else _FUND_LEGAL
+    return " ".join(_ROMAN.get(t, t) for t in text.split() if t not in dropped)
+
+
+def _split_legal(strict_name: str) -> Tuple[str, frozenset]:
+    tokens = strict_name.split()
+    return " ".join(t for t in tokens if t not in _LEGAL_FORMS), frozenset(t for t in tokens if t in _LEGAL_FORMS)
+
+
+def same_fund_strict(a: str, b: str) -> bool:
+    """Two `normalize_fund(strict=True)` names that name one entity: the same words, class or series letter and legal
+    form. A name with no legal form still matches one that carries a US form ("Oakmere Fund I" and "Oakmere Fund I
+    LP"), never one that carries another ("Oakmere Fund I Ltd"). "Fund I" is not "Fund I-A", and "Series" is not
+    "Series A"."""
+    core_a, legal_a = _split_legal(a)
+    core_b, legal_b = _split_legal(b)
+    if core_a != core_b or not core_a:
+        return False
+    return legal_a == legal_b or (not legal_a and legal_b <= _US_LEGAL_FORMS) or (not legal_b and legal_a <= _US_LEGAL_FORMS)
 
 
 def _contains(haystack: str, needle: str) -> bool:

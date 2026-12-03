@@ -64,8 +64,13 @@ WHERE_OWN_FUNDS = "Firm Overview, Your own funds, counted once (Own Funds sheet 
 ENTER_TEXT = "{label}. {placeholder}."
 ENTER_SUGGESTION_TEXT = "{label}. {placeholder} ({suggestion})."
 ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
-VERIFY_TEXT = "Check {label}: Carta shows {display}."
-VERIFY_SUGGESTION_TEXT = "Check {label}: Carta shows {display} ({suggestion})."
+VERIFY_TEXT = "Check {label}: {shows} {display}."
+VERIFY_SUGGESTION_TEXT = "Check {label}: the suggestion is {display}, not confirmed."
+# Who the value in a Verify row came from, said as the subject of "... shows <value>".
+SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "last year's Form ADV shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
+                   answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",
+                   answers.SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms show"}
+SHOWS_DEFAULT = "Carta shows"
 Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
                    "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
 Q11_METHOD_ITEM = "Schedule D 7.B.(1) Q11"
@@ -153,7 +158,8 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> Dict[str, 
                                          _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
-            text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower())
+            text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
+                                   shows=SHOWS_BY_SOURCE.get(r["source"], SHOWS_DEFAULT))
             out[GROUP_VERIFY].append(_row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
                                           _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
     return out

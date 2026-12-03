@@ -305,58 +305,107 @@ def adv_filing_origin(read: Dict[str, Any]) -> str:
     return "Form ADV filed %s" % read["filing_date"] if read.get("filing_date") else "Form ADV (%s)" % kind
 
 
+LOOKALIKE_NOTE = "a different name from this fund's"
+
+
+def _lookalike(record: Optional[Dict[str, Any]], other_name: Any) -> Optional[Dict[str, Any]]:
+    """A record read for an entity whose name differs from the fund's only by legal form or series letter ("Oakmere Fund
+    I Ltd" for "Oakmere Fund I LP"): a different entity may be organized elsewhere, so it settles nothing. It keeps
+    the place it names as text, and its `in_us` is None so `decide` turns it into a conflict."""
+    if record is None:
+        return None
+    return dict(record, in_us=None, lookalike=True,
+                **{"from": "%s for \"%s\", %s" % (record["from"], str(other_name or "").strip(), LOOKALIKE_NOTE)})
+
+
 def adv_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
-    """Per Carta fund, in order: what the Form ADV read says, matched by private fund ID (805-...) and else by a name that
-    is equal after `sec.normalize_fund` (never a part of a name, so "Alder Fund I" is not "Alder Fund I Feeder"; an unclear
-    match is left unmatched: `match_prior_funds`). A fund absent from the filing, or a filing that is not an `ok` read,
-    gives None."""
+    """Per Carta fund, in order: what the Form ADV read says, matched by private fund ID (805-...) and else by a name
+    that is the same after `sec.normalize_fund(strict=True)` (the same legal form and series letter, never a part of a
+    name, so "Alder Fund I" is not "Alder Fund I Feeder" or "Alder Fund I Ltd"; an unclear match is left unmatched:
+    `match_prior_funds`). A fund absent from the filing, or a filing that is not an `ok` read, gives None."""
     if not isinstance(read, dict) or read.get("status") != "ok":
         return [None] * len(funds)
     prior = read.get("funds") or []
     origin = adv_filing_origin(read)
     out = []  # type: List[Optional[Dict[str, Any]]]
-    for index, _ in match_prior_funds(funds, prior, same_name=lambda a, b: a == b):
+    for index, _ in match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True):
         q2 = (prior[index].get("q2") or {}) if index is not None else {}
         out.append(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin))
     return out
 
 
-def _entity_name_key(name: Any) -> str:
-    return sec.normalize_fund(str(name or ""))
+def adv_lookalikes(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """Per Carta fund, in order: a look-alike record for the Form ADV fund whose name matches only once the legal form
+    and series letter are ignored (`_lookalike`), else None. A fund `adv_evidence` matched has none."""
+    if not isinstance(read, dict) or read.get("status") != "ok":
+        return [None] * len(funds)
+    prior = read.get("funds") or []
+    origin = adv_filing_origin(read)
+    strict = match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True)
+    out = []  # type: List[Optional[Dict[str, Any]]]
+    for (index, _), (loose, _) in zip(strict, match_prior_funds(funds, prior, same_name=lambda a, b: a == b)):
+        if index is not None or loose is None:
+            out.append(None)
+            continue
+        q2 = prior[loose].get("q2") or {}
+        out.append(_lookalike(_record(SOURCE_ADV, place_from_filing(q2.get("state"), q2.get("country")), origin),
+                              prior[loose].get("name")))
+    return out
 
 
-def formd_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
-    """Per Carta fund, in order: what the fund's own Form D says. Only an entity whose name equals the fund's name after
-    `sec.normalize_fund` counts (never a part of a name), and only when that name is `sec.distinctive_name` (an unrelated issuer can carry
-    "Growth Fund II"). The newest filing of each entity is used, and a name that
-    belongs to entities with different answers gives None."""
+def _formd_entities(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Tuple[str, List[Dict[str, Any]]]]:
+    """Per Carta fund, in order: (its strict name, the newest filing of each EDGAR entity whose name is the fund's name
+    apart from legal form and series letter), only when the fund's name is `sec.distinctive_name` (an unrelated issuer
+    can carry "Growth Fund II")."""
     records = {}  # type: Dict[str, Dict[str, Any]]
     for item in (read or {}).get("funds") or []:
         records[str(item.get("name") or "")] = item
-    out = []  # type: List[Optional[Dict[str, Any]]]
+    out = []  # type: List[Tuple[str, List[Dict[str, Any]]]]
     for fund in funds:
         name = str(fund.get("fund_name") or "")
-        key = _entity_name_key(name)
-        item = records.get(name) or {}
+        key = sec.normalize_fund(name)
         newest = {}  # type: Dict[str, Dict[str, Any]]
-        for entity in item.get("entities") or []:
-            if not sec.distinctive_name(key) or _entity_name_key(entity.get("name")) != key:
-                continue
-            cik = str(entity.get("cik") or "")
-            if cik not in newest or str(entity.get("filed") or "") > str(newest[cik].get("filed") or ""):
-                newest[cik] = entity
-        places = []  # type: List[Tuple[Dict[str, Any], Dict[str, Any]]]
-        for entity in newest.values():
-            place = place_from_edgar(entity.get("code"))
-            if place is not None:
-                places.append((place, entity))
-        answers = {(p["value"], p["in_us"]) for p, _ in places}
-        if len(answers) != 1:
-            out.append(None)
+        for entity in (records.get(name) or {}).get("entities") or []:
+            if sec.distinctive_name(key) and sec.normalize_fund(str(entity.get("name") or "")) == key:
+                cik = str(entity.get("cik") or "")
+                if cik not in newest or str(entity.get("filed") or "") > str(newest[cik].get("filed") or ""):
+                    newest[cik] = entity
+        out.append((sec.normalize_fund(name, strict=True), list(newest.values())))
+    return out
+
+
+def _formd_record(entity: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    origin = "SEC Form D filed %s (accession %s)" % (entity.get("filed") or "unknown date", entity.get("accession") or "unknown")
+    return _record(SOURCE_FORMD, place_from_edgar(entity.get("code")), origin)
+
+
+def _same_entity_name(entity: Dict[str, Any], strict_name: str) -> bool:
+    return sec.same_fund_strict(sec.normalize_fund(str(entity.get("name") or ""), strict=True), strict_name)
+
+
+def formd_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """Per Carta fund, in order: what the fund's own Form D says. Only an entity whose name is the fund's name with the
+    same words, series letter and legal form counts (`sec.same_fund_strict`; never a part of a name), and only when
+    that name is `sec.distinctive_name`. The newest filing of each entity is used, and a name that belongs to entities
+    with different answers gives None."""
+    out = []  # type: List[Optional[Dict[str, Any]]]
+    for strict_name, entities in _formd_entities(funds, read):
+        found = [(r, e) for e in entities if _same_entity_name(e, strict_name) for r in [_formd_record(e)] if r is not None]
+        answers = {(r["value"], r["in_us"]) for r, _ in found}
+        out.append(found[0][0] if len(answers) == 1 else None)
+    return out
+
+
+def formd_lookalikes(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
+    """Per Carta fund, in order: a look-alike record (`_lookalike`) for each EDGAR entity whose name matches only once
+    the legal form and series letter are ignored. A fund with an entity of its own name has none."""
+    out = []  # type: List[List[Dict[str, Any]]]
+    for strict_name, entities in _formd_entities(funds, read):
+        if any(_same_entity_name(e, strict_name) for e in entities):
+            out.append([])
             continue
-        place, entity = places[0]
-        origin = "SEC Form D filed %s (accession %s)" % (entity.get("filed") or "unknown date", entity.get("accession") or "unknown")
-        out.append(_record(SOURCE_FORMD, place, origin))
+        looks = [_lookalike(_formd_record(e), e.get("name")) for e in entities]
+        out.append([r for r in looks if r is not None])
     return out
 
 
@@ -385,21 +434,26 @@ def hint_record(reasons: List[str]) -> Optional[Dict[str, Any]]:
     return {"source": SOURCE_HINT, "value": None, "in_us": False, "from": "; ".join(reasons)}
 
 
-def collect(funds: List[Dict[str, Any]], reasons: List[List[str]], place_reasons: List[List[str]],
-            prior_read: Optional[Dict[str, Any]] = None, form_d_read: Optional[Dict[str, Any]] = None,
+def collect(funds: List[Dict[str, Any]], reasons: List[List[str]], prior_read: Optional[Dict[str, Any]] = None,
+            form_d_read: Optional[Dict[str, Any]] = None,
             warehouse_rows: Optional[List[Dict[str, Any]]] = None) -> List[List[Dict[str, Any]]]:
     """Per fund, every record from every source, in precedence order.
 
-    `reasons` are all of a fund's reasons to guess it is outside the US; `place_reasons` are only the ones that name a
-    place (a name marker, the reporting currency, the legal structure). A feeder reason names no place, so it flags a
-    fund only when no record names one: a Delaware feeder with a Delaware Form ADV record is not a conflict."""
+    `reasons` are a fund's reasons to guess it is outside the US (a name marker, the reporting currency, the legal
+    structure); each names a place, so the hint is a record only when it flags the fund. A look-alike record (a filing
+    entity that differs only in legal form or series letter) is kept only when no record for the fund's own name
+    exists: beside a real record it is another entity's answer and would only add noise."""
     adv = adv_evidence(funds, prior_read)
     formd = formd_evidence(funds, form_d_read)
+    adv_looks = adv_lookalikes(funds, prior_read)
+    formd_looks = formd_lookalikes(funds, form_d_read)
     warehouse = warehouse_evidence(funds, warehouse_rows)
     out = []  # type: List[List[Dict[str, Any]]]
     for i in range(len(funds)):
         named = warehouse[i] + [r for r in (adv[i], formd[i]) if r is not None]
-        hint = hint_record(place_reasons[i] if named else reasons[i])
+        if not named:
+            named = [r for r in [adv_looks[i]] + formd_looks[i] if r is not None]
+        hint = hint_record(reasons[i])
         records = named + ([hint] if hint is not None else [])
         records.sort(key=lambda r: DOMICILE_PRECEDENCE.index(r["source"]))
         out.append(records)
@@ -446,10 +500,16 @@ def conflict_text(decision: Dict[str, Any]) -> str:
     return "; ".join(says(r) for r in decision["records"])
 
 
+def has_own_record(decision: Dict[str, Any]) -> bool:
+    """A record for the fund's own name: not the hint and not a look-alike."""
+    return any(r["source"] != SOURCE_HINT and not r.get("lookalike") for r in decision["records"])
+
+
 def needs_form_d(decision: Dict[str, Any]) -> bool:
-    """A fund no record settled: only these are looked up on EDGAR. A fund with a conflict already has an answer to
-    ask about."""
-    return decision["status"] in (HINT_ONLY, UNMATCHED)
+    """A fund no record settled and none of whose records is for its own name: only these are looked up on EDGAR. A fund
+    whose records disagree already has an answer to ask about; one whose only record is a look-alike ("Fund I Ltd" for
+    "Fund I LP") is still looked up, because its own Form D entity may settle it."""
+    return decision["status"] in (HINT_ONLY, UNMATCHED) or not has_own_record(decision)
 
 
 def source_counts(decisions: List[Dict[str, Any]]) -> Dict[str, int]:

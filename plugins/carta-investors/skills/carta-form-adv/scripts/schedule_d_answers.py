@@ -125,7 +125,7 @@ NOTE_Q2_NONE = "No filing or Carta record gives a state or country of organizati
 NOTE_Q2_CHECK = "Check it against the formation documents."
 NOTE_Q2_BY_SOURCE = {
     SOURCE_ADV: "Read from the {origin}, so it is the answer given then; a fund formed since is not in that filing. " + NOTE_Q2_CHECK,
-    SOURCE_FORMD: "Read from the {origin}, a public filing for a fund with this exact name. " + NOTE_Q2_CHECK,
+    SOURCE_FORMD: "Read from the {origin}, a public filing under this fund's name, with the same legal form and series letter. " + NOTE_Q2_CHECK,
     SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address for the fund gives this. " + NOTE_Q2_CHECK,
     SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms give this as the fund's domicile. " + NOTE_Q2_CHECK,
     SOURCE_HINT: "{origin}. " + NOTE_Q2_CHECK,

@@ -526,15 +526,17 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
 
 
 def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]],
-                      same_name: Callable[[str, str], bool] = sec._same_fund) -> List[Tuple[Optional[int], Optional[str]]]:
+                      same_name: Callable[[str, str], bool] = sec._same_fund,
+                      strict: bool = False) -> List[Tuple[Optional[int], Optional[str]]]:
     """Per Carta fund, in order: (index of the matching fund in last year's filing, how it matched).
 
     The private fund ID (805-...) matches first, when the Carta row holds one (`private_fund_id`). Otherwise
-    `same_name`, given two names as `sec.normalize_fund` spells them, decides: the strict `sec._same_fund` rule by default
-    (a feeder's name is its main fund's plus a vehicle word), or exact equality for a caller that must not match those. A fund that matches more than one fund in the other
+    `same_name`, given two names as `sec.normalize_fund` spells them (with its `strict` argument as given here), decides:
+    the `sec._same_fund` rule by default (a feeder's name is its main fund's plus a vehicle word), or exact equality, or
+    `sec.same_fund_strict` on strict names for a caller that must not match across a legal form or series letter. A fund that matches more than one fund in the other
     list, or that two funds of the other list match, is left unmatched rather than guessed."""
     prior_ids = [(f.get("fund_id") or "").strip().lower() for f in prior_funds]
-    prior_names = [sec.normalize_fund(f.get("name") or "") for f in prior_funds]
+    prior_names = [sec.normalize_fund(f.get("name") or "", strict) for f in prior_funds]
     candidates = []  # type: List[Tuple[List[int], str]]
     for fund in carta_funds:
         ident = str(fund.get("private_fund_id") or "").strip().lower()
@@ -542,7 +544,7 @@ def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[
         if by_id:
             candidates.append((by_id, MATCH_ID))
             continue
-        name = sec.normalize_fund(str(fund.get("fund_name") or ""))
+        name = sec.normalize_fund(str(fund.get("fund_name") or ""), strict)
         by_name = [i for i, p in enumerate(prior_names) if len(name) >= sec.MIN_SEC_NAME_CHARS and len(p) >= sec.MIN_SEC_NAME_CHARS and same_name(name, p)]
         candidates.append((by_name, MATCH_NAME))
     claimed = {}  # type: Dict[int, int]

@@ -41,10 +41,12 @@ _NAME_CIK = re.compile(r"\s*\(CIK\s+\d+\)\s*$")
 
 
 def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
-    """The Form D filing entities that carry exactly this fund name, from one full-text search answer.
+    """The Form D filing entities that carry this fund's name, from one full-text search answer.
 
     A filing lists its issuer and related entities side by side (`display_names`, `ciks` and `inc_states` line up by
-    position), so an entity counts only when its own name equals the fund name after `normalize_fund`; a hit whose lists
+    position), so an entity counts only when its own name equals the fund name after `normalize_fund` (case,
+    punctuation, legal form and series letter ignored). `fund_domicile` then separates the entities that also match
+    in legal form and series letter, which are the fund's own, from the look-alikes, which settle nothing; a hit whose lists
     do not line up, or whose accession number is not in EDGAR's form, is skipped. Each entity: cik, name, code (EDGAR's
     state or country code of incorporation), filed (YYYY-MM-DD) and accession."""
     try:

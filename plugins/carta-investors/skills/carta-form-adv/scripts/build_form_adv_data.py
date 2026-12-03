@@ -31,7 +31,7 @@ file `form_d_lookup.py search --funds` reads, and prints its path and count as J
 `funds` prints what the domicile question shows: what the records settled (`settled_count`, `settled_outside_us`,
 `settled_sources`, `adv_filing`), the funds whose sources disagree (`conflict_count`, one line each), the funds no record
 settled that look organized outside the US, numbered in Query 1 order, each with why, a count of the other funds, and a
-`question:` line (`exceptions`, `count_only`, `list_all` or `none`). It reads Queries 2, 7, 8 and 9 when they are saved. It also
+`question:` line (`exceptions`, `count_only`, `list_all` or `none`). It reads Query 1, and Queries 2 and 9 when they are saved. It also
 writes every fund, numbered the way `--outside-us` reads, to DIR/fund_numbers.txt (`<number>. <name> | id <fund_uuid>`)
 and prints that path as `fund_numbers_file:`: a fund the user names that the question did not show is mapped to its
 number from that file only, so the user is never shown a line for every fund.
@@ -109,7 +109,7 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import actions
 import data_checks
@@ -164,17 +164,13 @@ _OUTSIDE_US_WORDS = ("suggested", "none", "all")
 # `_name_words` folds case, accents and full stops, so "S.a r.l." reads "sa rl" and "S.a.r.l." and "SARL" read "sarl".
 # Each entry is (what the folded name holds, how the reason words it).
 OFFSHORE_NAME_MARKERS = (("cayman", "Cayman"), ("offshore", "Offshore"), ("ltd", "Ltd"), ("bvi", "BVI"),
-                         ("british virgin", "British Virgin"), ("scsp", "SCSp"), ("sicav", "SICAV"),
+                         ("british virgin", "British Virgin"), ("scsp", "SCSp"), ("scs", "SCS"), ("sicav", "SICAV"),
                          ("sarl", "S.a r.l."), ("sa rl", "S.a r.l."))
 # A name with one of these words is a US company and is never flagged by any hint.
 US_NAME_SUFFIXES = ("inc", "incorporated", "corp", "corporation")
-# Words that make an exempt reporting adviser's fund worth asking about, where no ledger link shows a feeder.
-ERA_FEEDER_NAME_WORDS = ("feeder", "blocker", "master")
 # Legal structures that exist only outside the US (Carta's legal_structure also takes lp, llc, corporation and the like;
 # a US corporation uses the same value, so it is not listed).
 _NON_US_STRUCTURES = frozenset({"ltd", "sarl", "sa", "scsp", "scs", "sca"})
-REASON_FEEDER_LINK = "a feeder of another of your funds"
-REASON_FEEDER_NAME = "its name says " + " or ".join(ERA_FEEDER_NAME_WORDS)
 # Most of a fund's LP NAV from investors outside the US is shown beside the fund. Investor country is not fund
 # country, so it never flags a fund by itself.
 MAJORITY_NON_US_LP_NAV = 50.0
@@ -479,19 +475,14 @@ def _name_words(name: Any) -> str:
     return " %s " % re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
-def feeder_like_name(fund: Dict[str, Any]) -> bool:
-    """The fund's name says feeder, blocker or master (the only signal an exempt reporting adviser's run has)."""
-    words = _name_words(fund.get("fund_name"))
-    return any(" %s " % w in words for w in ERA_FEEDER_NAME_WORDS)
-
-
-def domicile_reasons(fund: Dict[str, Any], extra: Optional[str] = None) -> List[str]:
+def domicile_reasons(fund: Dict[str, Any]) -> List[str]:
     """Why the fund is probably organized outside the US, in plain words; empty when nothing says so.
 
     The one place a guess about domicile is made. A name with a US company suffix (Inc, Corp) is never flagged.
-    Otherwise the reasons are: a marker in the name, a reporting currency other than USD, a legal structure that
-    exists only outside the US, and `extra` (the caller's own reason, such as a feeder found in the ledger). It
-    reads the currency to guess a domicile, it never labels an amount. Only a starting point for the user."""
+    Otherwise the reasons are: a marker in the name, a reporting currency other than USD, and a legal structure that
+    exists only outside the US. A feeder, blocker or master is domiciled where its own records say, so that role is
+    never a reason. It reads the currency to guess a domicile, it never labels an amount. Only a starting point for
+    the user."""
     words = _name_words(fund.get("fund_name"))
     if any(" %s " % w in words for w in US_NAME_SUFFIXES):
         return []
@@ -502,35 +493,11 @@ def domicile_reasons(fund: Dict[str, Any], extra: Optional[str] = None) -> List[
     structure = str(fund.get("legal_structure") or "").strip().lower()
     if structure in _NON_US_STRUCTURES:
         reasons.append("its legal structure is %s" % structure)
-    if extra:
-        reasons.append(extra)
     return reasons
 
 
-def domicile_hint(fund: Dict[str, Any], extra: Optional[str] = None) -> bool:
-    return bool(domicile_reasons(fund, extra))
-
-
-# A fund whose positions in the firm's other funds are at least this share of what it holds looks like a feeder.
-FEEDER_SHARE = 0.95
-
-
-def detected_feeders(funds: List[Dict[str, Any]], own_fund_rows: Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]]) -> Set[str]:
-    """fund_uuids that own-fund detection (Queries 7 and 8) calls feeders: nearly all their holdings are other funds of the firm."""
-    if own_fund_rows is None:
-        return set()
-    # Only the warehouse link (`invested_fund_uuid`): a name match is not a ledger finding, and the build's own-fund
-    # step drops name-only findings the same way when the user keeps them in.
-    found = own_funds.detect(funds, own_fund_rows[0], own_fund_rows[1], include_hints=False)
-    return {uuid for uuid, d in found["funds"].items()
-            if d["linked_share"] is not None and d["linked_share"] >= FEEDER_SHARE}
-
-
-def _extras(funds: List[Dict[str, Any]], feeders: Set[str], era: bool) -> List[Optional[str]]:
-    """Per fund, the reason beyond name, currency and structure: a feeder in the ledger, or for an ERA a feeder-like name."""
-    if era:
-        return [REASON_FEEDER_NAME if feeder_like_name(f) else None for f in funds]
-    return [REASON_FEEDER_LINK if f.get("fund_uuid") in feeders else None for f in funds]
+def domicile_hint(fund: Dict[str, Any]) -> bool:
+    return bool(domicile_reasons(fund))
 
 
 def _user_choice(spec: str, count: int) -> List[bool]:
@@ -551,23 +518,26 @@ def _user_choice(spec: str, count: int) -> List[bool]:
     return [i in chosen for i in range(1, count + 1)]
 
 
-def domicile_plan(funds: List[Dict[str, Any]], extras: List[Optional[str]], prior: Optional[Dict[str, Any]] = None,
+def domicile_plan(funds: List[Dict[str, Any]], prior: Optional[Dict[str, Any]] = None,
                   form_d: Optional[Dict[str, Any]] = None,
                   warehouse: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """Per fund, in Query 1 order, what every source says and the state it leaves the fund in (`fund_domicile.decide`).
     `prior` is the `prior_filing.py read` result (used when its status is ok), `form_d` the `form_d_lookup.py search`
     result, `warehouse` the rows of Query 9. With none of them every fund is `hint` or `unmatched`."""
-    reasons = [domicile_reasons(f, x) for f, x in zip(funds, extras)]
-    place_reasons = [domicile_reasons(f) for f in funds]
-    return [fund_domicile.decide(r) for r in fund_domicile.collect(funds, reasons, place_reasons, prior, form_d, warehouse)]
+    reasons = [domicile_reasons(f) for f in funds]
+    return [fund_domicile.decide(r) for r in fund_domicile.collect(funds, reasons, prior, form_d, warehouse)]
 
 
 def _hint_fields(decision: Dict[str, Any]) -> Dict[str, Any]:
     """A fund nobody settled, as the suggestion: the hint's own answer, or for a conflict the first record's, never
-    confirmed. A conflict whose records name no place the skill knows suggests outside the US."""
+    confirmed. A conflict whose records name no place the skill knows suggests outside the US. A conflict made only of
+    look-alike records (another entity's answer) suggests what the name, currency and structure hint says."""
     status, winner = decision["status"], decision["winner"]
     if status == fund_domicile.CONFLICT:
-        outside = True if winner is None or winner["in_us"] is None else not winner["in_us"]
+        if not fund_domicile.has_own_record(decision):
+            outside = any(r["source"] == fund_domicile.SOURCE_HINT for r in decision["records"])
+        else:
+            outside = True if winner is None or winner["in_us"] is None else not winner["in_us"]
         return {"organized_outside_us": outside, "domicile_source": DOMICILE_HINT,
                 "domicile_value": winner["value"] if winner else None, "domicile_from": fund_domicile.conflict_text(decision)}
     return {"organized_outside_us": status == fund_domicile.HINT_ONLY, "domicile_source": DOMICILE_HINT}
@@ -628,15 +598,10 @@ def _warehouse_rows(args: argparse.Namespace) -> Optional[List[Dict[str, Any]]]:
     return _load_all(args, (WAREHOUSE_DOMICILE_QUERY,))[WAREHOUSE_DOMICILE_QUERY]
 
 
-def _domicile_inputs(args: argparse.Namespace, funds: List[Dict[str, Any]], era: bool,
-                     prior: Optional[Dict[str, Any]], form_d: Optional[Dict[str, Any]],
-                     own_inputs: Optional[Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]] = None) -> List[Dict[str, Any]]:
-    """The plan `list_funds`, `domicile-names` and `build` all use: feeders, hints and every record read. `own_inputs` is
-    Queries 7 and 8 when the caller has loaded them already (a registered adviser's feeders come from them)."""
-    feeders = set()  # type: Set[str]
-    if not era:
-        feeders = detected_feeders(funds, own_inputs if own_inputs is not None else _own_fund_inputs(args))
-    return domicile_plan(funds, _extras(funds, feeders, era), prior, form_d, _warehouse_rows(args))
+def _domicile_inputs(args: argparse.Namespace, funds: List[Dict[str, Any]], prior: Optional[Dict[str, Any]],
+                     form_d: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The plan `list_funds`, `domicile-names` and `build` all use: hints and every record read."""
+    return domicile_plan(funds, prior, form_d, _warehouse_rows(args))
 
 
 def _plan_inputs(args: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -645,7 +610,7 @@ def _plan_inputs(args: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[D
     funds = _load_all(args, (1,))[1]
     prior = _read_json(args.prior_read, "--prior-read") if getattr(args, "prior_read", None) else None
     form_d = _read_json(args.form_d_read, "--form-d-read") if getattr(args, "form_d_read", None) else None
-    return funds, _domicile_inputs(args, funds, era, prior, form_d)
+    return funds, _domicile_inputs(args, funds, prior, form_d)
 
 
 class _Domicile:
@@ -664,6 +629,7 @@ class _Domicile:
         self.conflicts = []  # type: List[Tuple[int, str]]
         self.flagged = []  # type: List[Tuple[int, str]]
         self.unmatched = []  # type: List[int]
+        self.settled_lines = []  # type: List[Tuple[int, str]]
         for i, (f, d) in enumerate(zip(self.funds, self.plan)):
             currency = f.get("reporting_currency") or prior_read.NO_CURRENCY_LABEL.lower()
             if d["status"] == fund_domicile.CONFLICT:
@@ -676,7 +642,18 @@ class _Domicile:
                 self.flagged.append((i, "%s | %s | %s" % (self.labels[i], currency, note)))
             elif d["status"] == fund_domicile.UNMATCHED:
                 self.unmatched.append(i)
+            elif d["status"] == fund_domicile.SETTLED:
+                self.settled_lines.append((i, "%s | %s | %s" % (self.labels[i], currency, fund_domicile.says(d["winner"]))))
         self.settled = [d for d in self.plan if d["status"] == fund_domicile.SETTLED]
+
+    @property
+    def lists_every_settled(self) -> bool:
+        """True when every settled fund is shown by name; above LIST_ALL_FUNDS_UP_TO only those outside the US are."""
+        return len(self.settled_lines) <= LIST_ALL_FUNDS_UP_TO
+
+    def settled_to_show(self) -> List[str]:
+        """The settled funds shown by name, so the user can catch a wrong one: see `lists_every_settled`."""
+        return [text for i, text in self.settled_lines if self.lists_every_settled or not self.plan[i]["winner"]["in_us"]]
 
     @property
     def question(self) -> str:
@@ -698,8 +675,8 @@ class _Domicile:
 
 def list_funds(args: argparse.Namespace) -> int:
     """What the domicile question shows: the funds whose sources disagree, the funds likely organized outside the US
-    that no record settled (numbered as `--outside-us` reads them) and a count of the rest. Reads Query 1, and Queries 2, 7,
-    8 and 9, `--prior-read` and `--form-d-read` when given. A fund a record settled is counted, never asked about."""
+    that no record settled (numbered as `--outside-us` reads them) and a count of the rest. Reads Query 1, and Queries 2 and 9,
+    `--prior-read` and `--form-d-read` when given. A fund a record settled is counted, never asked about."""
     dom = _Domicile(args)
     labels, unmatched = dom.labels, dom.unmatched
     path = _write_fund_numbers(args, dom)
@@ -975,8 +952,14 @@ def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
     total = len(dom.funds)
     out = []  # type: List[str]
     if dom.settled:
-        out.append("Where funds are organized: %d of %d settled from your records (%s); %d of those are outside the US."
-                   % (len(dom.settled), total, fund_domicile.source_counts_text(dom.plan), dom.settled_outside_us))
+        outside = dom.settled_outside_us
+        out.append("Where funds are organized: %d of %d settled from your records (%s); %d of those %s outside the US."
+                   % (len(dom.settled), total, fund_domicile.source_counts_text(dom.plan), outside, "is" if outside == 1 else "are"))
+        shown = dom.settled_to_show()
+        if shown:
+            out.append("Settled from a record%s (number, name, currency, what the record says):"
+                       % ("" if dom.lists_every_settled else ", outside the US"))
+            out.extend(shown)
         if dom.adv_filing:
             out.append("The Form ADV answers are from %s, so a fund formed since is not in it." % dom.adv_filing)
     if era:
@@ -1028,7 +1011,7 @@ def build(args: argparse.Namespace) -> int:
     out = os.path.abspath(os.path.expanduser(out))
     prior = prior_filing(args, out)
     form_d = _read_json(args.form_d_read, "--form-d-read") if args.form_d_read else None
-    plan = _domicile_inputs(args, funds, era, (prior or {}).get("read"), form_d, extra)
+    plan = _domicile_inputs(args, funds, (prior or {}).get("read"), form_d)
     apply_domicile(funds, args.outside_us, plan, era=era)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
