@@ -616,7 +616,6 @@ const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const ITEM_5C2 = 'Item 5.C.(2)';
 const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
 const TOTAL_CLIENTS_LABEL = 'Total clients';
-const OWN_FUND_AS_BUILT_NOTE = "Your own-fund check is as built: what a feeder holds in another of your funds leaves the 5.F.(3) figure by the build's domicile answers, so check the funds that hold each other after you change one.";
 const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; save your answers and ask me to rebuild from that file to carry a fund's domicile into it.";
 const CLIENTS_COPY_LABEL = 'Copy 5.D, 5.C.(2) and 5.F.(3) answers';
 const CLIENTS_COPY_STATUS_ID = 'clients-copy-status';
@@ -1264,11 +1263,11 @@ const ROLLUP_KEYS = [
   'regulatory_aum', 'fair_market_value', 'cash', 'other_assets', 'total_gross_assets',
   'unfunded_commitments', 'total_borrowings_outstanding', 'other_liabilities', 'net_asset_value',
 ];
-// What Item 5.F.(3) counts of one fund: its regulatory AUM when it is organized outside the US, less what it holds
-// through another fund of the firm that is also outside the US (counted there).
-function fundNonUsAmount(f) {
-  return f.organized_outside_us === true ? (f.regulatory_aum || 0) - (f.raum_excluded_outside_us || 0) : 0;
-}
+// A fund's regulatory AUM after what it holds through other funds of the firm left it; that part is counted in the
+// fund that holds the asset, so the funds' counted amounts add up to Item 5.F.(2).
+function fundCountedRaum(f) { return (f.regulatory_aum || 0) - (f.raum_excluded || 0); }
+// What Item 5.F.(3) counts of one fund: its counted regulatory AUM when the fund is organized outside the US.
+function fundNonUsAmount(f) { return f.organized_outside_us === true ? fundCountedRaum(f) : 0; }
 function computeFirmRollups() {
   const groups = new Map();
   effectiveFunds().forEach(f => {
@@ -1277,7 +1276,7 @@ function computeFirmRollups() {
     const r = groups.get(code);
     r.fund_count += 1;
     // A position held through another fund of the firm is counted in that other fund.
-    const counted = (f.regulatory_aum || 0) - (f.raum_excluded || 0);
+    const counted = fundCountedRaum(f);
     if (f.organized_outside_us === true) {
       r.non_us_funds += 1;
       r.non_us_aum += fundNonUsAmount(f);
@@ -1683,14 +1682,14 @@ const YES_NO_OPTIONS = [{ value: '', text: NOT_ANSWERED_OPTION }, ...[true, fals
 function clientsText(n) { return `${fmtNum(n)} client${n === 1 ? '' : 's'}`; }
 function clientsRowHtml(f) {
   const ef = effectiveFund(f), cur = cardCurrency(f), id = part => clientsDomId(f, part);
-  const counted = fundNonUsAmount(ef);
-  const counts = ef.organized_outside_us === true && counted !== (ef.regulatory_aum || 0)
-    ? `<div class="cl-note">${fmtMoney(counted, cur)} counts toward Item 5.F.(3)</div>` : '';
+  const counted = ef.regulatory_aum == null ? null : fundCountedRaum(ef);
+  const counts = (ef.raum_excluded || 0) > 0
+    ? `<div class="cl-note">${esc(HELD_THROUGH_OTHER_FUNDS_NOTE)}: ${fmtMoney(ef.raum_excluded, cur)}</div>` : '';
   const outside = cardValue(f, 'organized_outside_us');
   return `<tr>
         <td class="cl-fund">${esc(f.fund_name)}</td>
         <td>${esc(currencyLabel(cur))}</td>
-        <td class="num">${fmtMoney(ef.regulatory_aum, cur)}${counts}</td>
+        <td class="num">${fmtMoney(counted, cur)}${counts}</td>
         <td>${clientsSelectHtml(f, 'outside', 'organized_outside_us', CLIENTS_COLUMNS.outside, YES_NO_OPTIONS, yesNoText(outside))}
             <div class="kv-note" id="${id('outside-note')}">${clientsOutsideNote(f)}</div></td>
         <td>${clientsSelectHtml(f, 'client', 'client_type', CLIENTS_COLUMNS.client, CLIENT_TYPES.map(t => ({ value: t, text: t })), cardValue(f, 'client_type'))}
@@ -1730,7 +1729,6 @@ function clientsTotalsHtml() {
   const raumRows = rollups.map(r => `
             <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
             <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
-  const domicileEdited = (DATA.funds || []).some(domicileChanged), ownFundExclusion = (DATA.funds || []).some(f => (f.raum_excluded || 0) > 0);
   return `
       ${domicileBasisWarning(dom)}
       <div class="tbl-wrap">
@@ -1742,7 +1740,7 @@ function clientsTotalsHtml() {
           </tbody>
         </table>
       </div>
-      <div class="section-sub">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}${domicileEdited && ownFundExclusion ? ' ' + esc(OWN_FUND_AS_BUILT_NOTE) : ''}</div>`;
+      <div class="section-sub">${DATA.own_funds ? OWN_FUNDS_CHECKED_NOTE : DOUBLE_COUNT_NOTE}</div>`;
 }
 function clientTypeTableHtml() {
   const b = clientBreakdown(effectiveFunds(), otherClients());

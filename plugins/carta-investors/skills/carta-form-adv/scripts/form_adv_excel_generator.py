@@ -160,6 +160,8 @@ Q11_TITLE = "Q11 Gross asset value"
 # Under the "Q11 Gross asset value per fund" title, a column header needs only the method. The HTML guide builds
 # the same dict from its Q11_LABELS, and a test keeps both in step.
 Q11_COLUMN_LABELS = {**Q11_LABELS, GROSS_PLUS_UNCALLED: "Gross assets + unfunded commitments"}
+NON_US_FUND_AMOUNT_LABEL = "Counts toward Item 5.F.(3)"
+NON_US_FUND_FLAG_LABEL = "Organized outside the US (1 = yes)"
 RAUM_UNCHANGED_NOTE = "Item 5.F.(2) regulatory AUM is gross assets + uncalled (unfunded) commitments whichever Q11 method you choose."
 
 
@@ -242,8 +244,9 @@ BALANCE_SHEET_ROWS = [
 
 
 # Between "+ Unfunded commitments" and "= Regulatory AUM" when the own-fund check took assets out of the firm figure.
+HELD_THROUGH_OTHER_FUNDS_NOTE = "Positions held through another of your funds, counted there"
 HELD_THROUGH_OTHER_FUNDS_ROW = ("− Held through your other funds", "raum_excluded",
-                                "Positions held through another of your funds, counted there")
+                                HELD_THROUGH_OTHER_FUNDS_NOTE)
 
 
 def balance_sheet_rows(rollup):
@@ -300,6 +303,22 @@ def money_format(currency=None):
     positive = f'"{code} "#,##0' if code else "#,##0"
     return f"{positive};({positive})"
 
+def non_us_flag_formula(domicile_ref):
+    """1 when the first word of the domicile answer is yes, 0 when it is no, a dash otherwise (empty included). The
+    words are the ones `saved_answers.parse_yes_no` reads (yes/y/true, no/n/false); Excel compares text without regard
+    to case. The first word is the text before the first comma, space or parenthesis, so the built answers "Yes",
+    "No, Delaware" and "No (From Form D)" read correctly while "Not sure" and "N/A" do not."""
+    t = f'SUBSTITUTE(SUBSTITUTE(TRIM({domicile_ref}),","," "),"("," ")'
+    w = f'LEFT({t},FIND(" ",{t}&" ")-1)'
+    return (f'=IF(OR({w}="Yes",{w}="Y",{w}="TRUE"),1,'
+            f'IF(OR({w}="No",{w}="N",{w}="FALSE"),0,"—"))')
+
+
+def counted_raum(fund):
+    """A fund's regulatory AUM after the part held through other funds of the firm left it."""
+    return (fund.get("regulatory_aum") or 0) - (fund.get("raum_excluded") or 0)
+
+
 def rollup_by_currency(funds):
     """One roll-up per fund reporting currency, in a stable order (codes A-Z, no-currency last).
     Amounts are only ever added within a currency."""
@@ -324,9 +343,9 @@ def rollup_by_currency(funds):
         # Funds organized outside the US, added within this currency only.
         outside = [f for f in groups[code] if f.get("organized_outside_us") is True]
         r["non_us_fund_count"] = len(outside)
-        # Only the part held in a fund also outside the US leaves this figure: the other fund counts it.
-        r["non_us_regulatory_aum"] = sum((f.get("regulatory_aum") or 0) - (f.get("raum_excluded_outside_us") or 0)
-                                         for f in outside)
+        # Each fund counts under its own domicile: a fund outside the US adds its regulatory AUM after what it holds
+        # through other funds of the firm left it (that part is counted in the fund that holds the asset).
+        r["non_us_regulatory_aum"] = sum(counted_raum(f) for f in outside)
         rollups.append(r)
     return rollups
 
@@ -619,6 +638,12 @@ LIVE_LEGEND = ("Blue figures come from Carta: change one and every black figure 
                "Black figures are formulas; do not type over them.")
 
 
+def _non_us_cells(fund_cells, indices):
+    """The Per-Fund Detail cells of these funds, or [] unless every one has its 5.F.(3) amount and flag."""
+    cells = [fund_cells[i] for i in indices] if fund_cells else []
+    return cells if cells and all("non_us_amount" in c and "non_us_flag" in c for c in cells) else []
+
+
 def fund_ref(fund_cells, index, key):
     """The address on Per-Fund Detail of one fund's figure, for a formula on another sheet."""
     return sheet_ref(PER_FUND_SHEET, fund_cells[index][key])
@@ -714,7 +739,19 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         suffix = currency_suffix(cur, mixed)
         ws.cell(row=row, column=1, value=NON_US_RAUM_LABEL + suffix).font = BOLD
         if dom["complete"]:
-            carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
+            members = [i for i, f in enumerate(funds) if norm_currency(f.get("reporting_currency")) == cur]
+            cells = _non_us_cells(fund_cells, members)
+            if cells:
+                # The funds' own cells decide: changing a fund's domicile or its figures on Per-Fund Detail moves both.
+                # A dash when any fund's answer is neither yes nor no (a sum would skip it).
+                flags = [sheet_ref(PER_FUND_SHEET, c["non_us_flag"]) for c in cells]
+                amounts = [sheet_ref(PER_FUND_SHEET, c["non_us_amount"]) for c in cells]
+                live(ws, row, 2, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(amounts)}))',
+                     r["non_us_regulatory_aum"], r["non_us_regulatory_aum"], money_format(cur))
+                live(ws, row, 3, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(flags)}))',
+                     r["non_us_fund_count"], r["non_us_fund_count"], COUNT_FORMAT)
+            else:
+                carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
             if dom["unconfirmed"]:
                 ws.cell(row=row, column=4, value=SUGGESTION_LABEL).font = ITALIC
         else:
@@ -731,8 +768,14 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
 
     sect(ws, row, ITEM_5C2_TITLE, 4); row += 1
     ws.cell(row=row, column=1, value=FUNDS_OUTSIDE_US_LABEL).font = BOLD
-    carta_count(ws, row, 2, dom["non_us"] if dom["complete"] else None)
-    carta_pct(ws, row, 3, dom["pct"])
+    cells = _non_us_cells(fund_cells, range(len(funds))) if dom["complete"] else []
+    if cells:
+        flags = ",".join(sheet_ref(PER_FUND_SHEET, c["non_us_flag"]) for c in cells)
+        live(ws, row, 2, f'=IF(COUNT({flags})<{len(cells)},"—",SUM({flags}))', dom["non_us"], dom["non_us"], COUNT_FORMAT)
+        live(ws, row, 3, f'=IF(ISNUMBER(B{row}),B{row}/{len(cells)},"—")', dom["pct"], dom["pct"], PCT_FORMAT, percent=True)
+    else:
+        carta_count(ws, row, 2, dom["non_us"] if dom["complete"] else None)
+        carta_pct(ws, row, 3, dom["pct"])
     ws.cell(row=row, column=4, value=f"out of {dom['total']} funds ({EACH_FUND_IS_ONE_CLIENT})").font = ITALIC
     row += 2
 
@@ -846,7 +889,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
             ws.cell(row=row, column=1, value=label).font = BOLD
             figure = amounts[key]
             if key in ("fair_market_value", "cash", "other_assets", "unfunded_commitments", "total_borrowings_outstanding",
-                       "net_asset_value") and funds_cells(key):
+                       "net_asset_value", "raum_excluded") and funds_cells(key):
                 live(ws, row, 2, sum_formula(funds_cells(key)), sum_of([funds[i].get(key) for i in members]), figure, fmt)
             elif key == "total_gross_assets":
                 parts = [at[k] for k in FUND_SUMS[key]]
@@ -1166,6 +1209,8 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                 value_cell.alignment = Alignment(horizontal="left")
             if card_key:
                 mark_saved(ws, row, 2, data or {}, f, card_key)
+            if card_key == "organized_outside_us":
+                refs["domicile"] = f"$B${row}"
             row += 1
 
         # Balance sheet
@@ -1181,6 +1226,9 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             ("Total borrowings outstanding",                "total_borrowings_outstanding"),
             ("Unfunded commitments",                    "unfunded_commitments"),
             *([] if era else [("Regulatory AUM (gross assets + unfunded)", "regulatory_aum")]),
+            *([] if era or not f.get("raum_excluded") else [(HELD_THROUGH_OTHER_FUNDS_NOTE, "raum_excluded")]),
+            *([] if era or not isinstance(f.get("organized_outside_us"), bool) else
+              [(NON_US_FUND_AMOUNT_LABEL, "non_us_amount"), (NON_US_FUND_FLAG_LABEL, "non_us_flag")]),
             ("Net asset value (NAV)",                       "net_asset_value"),
             ("LP NAV",                                      "lp_nav"),
             ("GP NAV",                                      "gp_nav"),
@@ -1192,6 +1240,16 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             if key in FUND_SUMS and all(part in refs for part in FUND_SUMS[key]):
                 parts = FUND_SUMS[key]
                 live(ws, row, 2, sum_formula([refs[p] for p in parts]), sum_of([f.get(p) for p in parts]), f.get(key), fmt)
+            elif key in ("non_us_amount", "non_us_flag"):
+                flag, outside = refs.get("non_us_flag"), f["organized_outside_us"]
+                if key == "non_us_flag":
+                    live(ws, row, 2, non_us_flag_formula(refs["domicile"]) if "domicile" in refs else None,
+                         int(outside), int(outside), COUNT_FORMAT)
+                else:
+                    taken = f"-IF(ISNUMBER({refs['raum_excluded']}),{refs['raum_excluded']},0)" if "raum_excluded" in refs else ""
+                    amount = f"IF(ISNUMBER({refs['regulatory_aum']}),{refs['regulatory_aum']},0){taken}"
+                    expected = counted_raum(f) if outside else 0
+                    live(ws, row, 2, f'=IF({flag}=1,{amount},IF({flag}=0,0,"—"))' if flag else None, expected, expected, fmt)
             elif key == "lp_nav" and listed:
                 live(ws, row, 2, nav_formula(ranges, fund_key, own_funds=True),
                      tally.fund_all_nav[f.get("fund_name")], f.get(key), fmt)

@@ -336,22 +336,6 @@ def _resolve_funds(funds, found, feeders, positions, lps):
     return chosen
 
 
-def _excluded_outside_us(fund: Dict[str, Any], applied: Dict[str, Any], excluded: float,
-                         by_uuid: Dict[str, Dict[str, Any]]) -> float:
-    """The part of `excluded` that also leaves the Item 5.F.(3) figure: an amount leaves it only when the fund it
-    leaves and the fund that counts it now are both organized outside the US. A whole-fund feeder's amount is
-    split by each held position's share of what it holds in the firm's funds."""
-    if fund.get("organized_outside_us") is not True:
-        return 0.0
-    held = applied["held"]
-    total = sum(h["position_value"] for h in held)
-    if total <= 0:
-        return 0.0
-    outside = sum(h["position_value"] for h in held
-                  if by_uuid.get(h["fund_uuid"], {}).get("organized_outside_us") is True)
-    return round(min(excluded * outside / total, excluded), 2)
-
-
 def _subtract(row: Dict[str, Any], key: str, amount: float, digits: Optional[int] = None) -> None:
     """Take `amount` off `row[key]`: a count never goes below zero, an amount can (a fund's NAV may be negative)."""
     if row.get(key) is None:
@@ -448,12 +432,10 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
                                     for s in masters.get(uuid, [])]
         if excluded:
             fund["raum_excluded"], fund["raum_exclusion_basis"] = excluded, ap["basis"]
-            fund["raum_excluded_outside_us"] = _excluded_outside_us(fund, ap, excluded, by_uuid)
         row = {"fund_uuid": uuid, "fund_name": fund.get("fund_name"), "currency": _code(fund.get("reporting_currency")),
                "role": role, "role_label": ROLE_LABELS[role], "role_source": source,
                "role_confirmed": bool(confirmed), "basis_label": _basis_label(source, bool(confirmed)),
                "regulatory_aum": fund.get("regulatory_aum"), "raum_excluded": excluded,
-               "raum_excluded_outside_us": fund.get("raum_excluded_outside_us", 0.0),
                "raum_counted": round(before[uuid] - excluded, 2) if fund.get("regulatory_aum") is not None else None,
                "exclusion_basis": ap["basis"] if excluded else None, "name_hints": words,
                "holds": [{"fund_name": h["fund_name"], "position_value": round(h["position_value"], 2),
