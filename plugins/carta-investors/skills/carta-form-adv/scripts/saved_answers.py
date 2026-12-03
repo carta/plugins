@@ -69,6 +69,12 @@ CLIENT_TYPES = [
 EARLIER_LABEL = "You entered earlier"
 EARLIER_LAST_YEAR_LABEL = "You entered earlier (last year's file)"
 SAVE_LABEL = "Save my answers"
+# Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
+GUIDE_EXCEL_NOTE = ("Edits made in the guide are not copied into the Excel file, and edits made in the Excel file are not "
+                    "copied into the guide. To carry your guide edits into the Excel file, use {save} in the guide and ask me "
+                    "to rebuild with your saved answers (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel "
+                    "file, so edits made there are not kept."
+                    ).format(save=SAVE_LABEL)
 # What saving does, said on the fund cards' limits note and under the clients table.
 SAVE_KEEPS_TEXT = "{save} keeps them in a file for the next run; the Excel file keeps Carta's values until it is built from that file"
 COPY_LABEL = "Copy the answers file"
@@ -158,15 +164,20 @@ def parse_count(v: Any) -> Read:
     return (True, int(s)) if re.match(r"^\d+$", s, re.ASCII) else (False, None)
 
 
+# The words that read as yes and as no; the guide's parseYesNo and the Excel's domicile flag read the same ones.
+YES_WORDS = ("yes", "y", "true")
+NO_WORDS = ("no", "n", "false")
+
+
 def parse_yes_no(v: Any) -> Read:
     if isinstance(v, bool):
         return True, v
     s = _text(v).strip().lower()
     if s == "":
         return True, None
-    if s in ("yes", "y", "true"):
+    if s in YES_WORDS:
         return True, True
-    if s in ("no", "n", "false"):
+    if s in NO_WORDS:
         return True, False
     return False, None
 

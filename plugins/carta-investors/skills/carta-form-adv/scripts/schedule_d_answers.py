@@ -51,6 +51,8 @@ SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURC
 
 # Item 8's note says a fund of funds invests 10 percent or more of its total assets in pooled vehicles.
 FUND_OF_FUNDS_SHARE = 10.0
+# A fund that holds this share of its gross assets through other funds of the firm is read as a feeder for Q8.(a).
+HELD_THROUGH_OWN_FUNDS_SHARE = 0.90
 FUND_OF_FUNDS_CODE = "FUND_OF_FUNDS"
 # Other issuers named in the Q8(a) note when the pooled holdings do not read like funds.
 Q8_NAMES_SHOWN = 3
@@ -138,8 +140,8 @@ NOTE_Q8_B = "Carta does not say whether the funds this fund invests in are manag
 NOTE_Q8_B_LINK = "Carta shows this fund holding other funds of yours: %s. Check them against the fund documents."
 NOTE_Q8_NONE = "Carta has no gross assets above zero to measure pooled holdings against."
 Q8_UNCLEAR = "Verify"
-NOTE_Q8_FEEDER = ("Carta finds that all of this fund's assets are held through another fund of yours. Check the form's feeder treatment before you "
-                  "answer 8.(a).")
+NOTE_Q8_FEEDER = ("Carta finds that at least {share} of this fund's gross assets are held through other funds of yours. Check the form's "
+                  "feeder treatment before you answer 8.(a).").format(share="%d%%" % round(HELD_THROUGH_OWN_FUNDS_SHARE * 100))
 NOTE_Q8_NO_ISSUERS = ("Carta's asset flags put {share} of gross assets in pooled investment vehicles, but the issuers were "
                       "not checked, and a position can be flagged as a fund when the issuer is an operating company. "
                       "Check the holdings before you answer yes.")
@@ -282,6 +284,11 @@ def domicile_confirmed(source: Any) -> bool:
     return source in DOMICILE_CONFIRMED_SOURCES
 
 
+def unconfirmed_domicile_funds(funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Funds whose domicile answer is only the suggestion."""
+    return [f for f in funds if isinstance(f.get("organized_outside_us"), bool) and not domicile_confirmed(f.get("domicile_source"))]
+
+
 # The id of the Schedule D Q2 row; saved_answers.py and the guide name the same row.
 Q2_ROW = "Q2"
 
@@ -321,10 +328,12 @@ def _issuer_check(positions: List[Dict[str, Any]], gross: float):
     return share_pct(fund_value, gross), [name for _, name in others[:Q8_NAMES_SHOWN]]
 
 
-def _holds_only_other_funds(fund: Dict[str, Any], gross: Optional[float]) -> bool:
-    """True when the own-fund check took out all of the fund's gross assets as held through another fund of the firm."""
+def _held_mostly_through_other_funds(fund: Dict[str, Any], gross: Optional[float]) -> bool:
+    """True when the own-fund check took out at least `HELD_THROUGH_OWN_FUNDS_SHARE` of the fund's gross assets as held
+    through other funds of the firm (the rest is typically cash, so a feeder is not required to hold none)."""
     held = to_number(fund.get("raum_excluded")) or 0.0
-    return str(fund.get("role") or "").strip().lower() in ("holds", "both") and gross is not None and gross > 0 and held >= gross
+    return (str(fund.get("role") or "").strip().lower() in ("holds", "both") and gross is not None and gross > 0
+            and held >= HELD_THROUGH_OWN_FUNDS_SHARE * gross)
 
 
 def _q8_unclear(label: str, note: str) -> Dict[str, Any]:
@@ -342,7 +351,7 @@ def _q8_a(fund: Dict[str, Any], positions: Optional[List[Dict[str, Any]]] = None
     share = share_pct(pooled, gross) if gross is not None and gross > 0 else None
     share_text = ("; pooled investment vehicles are %s of gross assets by Carta's asset flags" % _pct(share)
                   if share is not None else "")
-    if _holds_only_other_funds(fund, gross):
+    if _held_mostly_through_other_funds(fund, gross):
         return _q8_unclear(label, NOTE_Q8_FEEDER)
     if code == FUND_OF_FUNDS_CODE:
         return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA,

@@ -9,6 +9,8 @@ script does the rest: it parses the rows, refuses a result the server cut short,
 pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py clear --dir DIR
+    build_form_adv_data.py forget-prior --dir DIR
+    build_form_adv_data.py forget-query --dir DIR --query 7|8
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py domicile-names --dir DIR [--adviser-type registered|era] [--prior-read FILE]
     build_form_adv_data.py funds --dir DIR [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
@@ -1105,6 +1107,26 @@ def clear(args: argparse.Namespace) -> int:
     return 0
 
 
+def forget_prior(args: argparse.Namespace) -> int:
+    """Remove the saved read of last year's Form ADV (`prior_read.json`) so no later step, in this skill or another that
+    reads the folder, uses a filing the user rejected. Other files are left alone."""
+    path = os.path.join(args.dir, PRIOR_READ_FILE)
+    existed = os.path.exists(path)
+    if existed:
+        os.remove(path)
+    print("forgot %s" % PRIOR_READ_FILE if existed else "no %s to forget" % PRIOR_READ_FILE)
+    return 0
+
+
+def forget_query(args: argparse.Namespace) -> int:
+    """Remove the saved pages of one own-fund query, so a build without it does not read them from the folder."""
+    removed = [os.path.basename(f) for f in _page_files(args.dir, args.query)]
+    for name in removed:
+        os.remove(os.path.join(args.dir, name))
+    print("forgot %d page file(s) of q%d" % (len(removed), args.query))
+    return 0
+
+
 def check(args: argparse.Namespace) -> int:
     wanted = args.query or (ERA_QUERIES if args.adviser_type == "era" else QUERIES)
     loaded = _load_all(args, wanted)
@@ -1116,11 +1138,14 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, fn in (("clear", clear), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("intake", intake), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
+    for name, fn in (("clear", clear), ("forget-prior", forget_prior), ("forget-query", forget_query), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("intake", intake), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
         p.add_argument("--dir", required=True, help="folder holding the saved query results")
-        if name == "clear":
+        if name in ("clear", "forget-prior"):
+            continue
+        if name == "forget-query":
+            p.add_argument("--query", type=int, required=True, choices=OWN_FUND_QUERIES, help="the own-fund query whose saved pages to remove")
             continue
         for n in QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY):
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)

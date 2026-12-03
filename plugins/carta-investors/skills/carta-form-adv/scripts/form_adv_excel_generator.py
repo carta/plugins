@@ -32,7 +32,7 @@ from data_checks import is_era
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, Q13_NOTE, SUGGESTION_LABEL,
-                                UNCALLED_UNKNOWN_NOTE, domicile_confirmed)
+                                UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, currency_sort_key, gross_method,
@@ -303,15 +303,19 @@ def money_format(currency=None):
     positive = f'"{code} "#,##0' if code else "#,##0"
     return f"{positive};({positive})"
 
+# Item 5.D's amount line, one per currency, beside the client count (the guide's table header says the same).
+CLIENT_RAUM_LABEL = "Regulatory AUM"
+
 def non_us_flag_formula(domicile_ref):
     """1 when the first word of the domicile answer is yes, 0 when it is no, a dash otherwise (empty included). The
-    words are the ones `saved_answers.parse_yes_no` reads (yes/y/true, no/n/false); Excel compares text without regard
-    to case. The first word is the text before the first comma, space or parenthesis, so the built answers "Yes",
-    "No, Delaware" and "No (From Form D)" read correctly while "Not sure" and "N/A" do not."""
+    words are `saved_answers.YES_WORDS` and `NO_WORDS`; Excel compares text without regard to case. The first word is
+    the text before the first comma, space or parenthesis, so the built answers "Yes", "No, Delaware" and
+    "No (From Form D)" read correctly while "Not sure" and "N/A" do not."""
     t = f'SUBSTITUTE(SUBSTITUTE(TRIM({domicile_ref}),","," "),"("," ")'
     w = f'LEFT({t},FIND(" ",{t}&" ")-1)'
-    return (f'=IF(OR({w}="Yes",{w}="Y",{w}="TRUE"),1,'
-            f'IF(OR({w}="No",{w}="N",{w}="FALSE"),0,"—"))')
+    def any_of(words):
+        return "OR(" + ",".join(f'{w}="{x}"' for x in words) + ")"
+    return f'=IF({any_of(saved_answers.YES_WORDS)},1,IF({any_of(saved_answers.NO_WORDS)},0,"—"))'
 
 
 def counted_raum(fund):
@@ -361,7 +365,7 @@ def domicile_summary(funds):
         "complete": complete,
         "total": len(funds),
         "non_us": non_us,
-        "unconfirmed": sum(1 for f in flagged if not domicile_confirmed(f.get("domicile_source"))),
+        "unconfirmed": len(unconfirmed_domicile_funds(funds)),
         "pct": non_us / len(funds) * 100 if complete else None,
     }
 
@@ -682,6 +686,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     # Item 5.F — one block per currency; a single block when all funds share one. Its amounts read the balance sheet
     # below, so they are filled in once that block has its rows.
     regulatory_aum_cells = []
+    total_raum_rows = {}  # currency -> row of its "Total regulatory AUM" cell, which Item 5.D reads
     for r in rollups:
         cur = r["currency"]
         title = "Item 5.F — Regulatory AUM"
@@ -702,6 +707,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         regulatory_aum_cells.append((cur, r, discretionary_row, False))
         live(ws, row - 1, 2, f"=SUM(B{discretionary_row},B{discretionary_row + 1})", r["regulatory_aum"],
              r["regulatory_aum"], money_format(cur))
+        total_raum_rows[cur] = row - 1  # the "Total regulatory AUM" row Item 5.D reads
         if r["raum_excluded"]:
             ws.cell(row=row, column=1, value="Before leaving out your own funds").font = ITALIC
             carta_money(ws, row, 2, r["raum_before_exclusion"], cur)
@@ -718,6 +724,12 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     kv(ws, row, "Client type",         "Pooled Investment Vehicles");  row += 1
     ws.cell(row=row, column=1, value="Number of clients").font = BOLD
     carta_count(ws, row, 2, fund_count, FUND_COUNT_FORMAT); row += 1
+    # Every fund is one pooled investment vehicle here, so the type's regulatory AUM is Item 5.F's total, one row per currency.
+    for r in rollups:
+        cur = r["currency"]
+        ws.cell(row=row, column=1, value=CLIENT_RAUM_LABEL + currency_suffix(cur, mixed)).font = BOLD
+        live(ws, row, 2, f"=B{total_raum_rows[cur]}", r["regulatory_aum"], r["regulatory_aum"], money_format(cur))
+        row += 1
     if lp_agg.get("total_lp") is not None:
         ws.cell(row=row, column=1, value=f"Total {LP_RECORDS_LABEL}").font = BOLD
         live(ws, row, 2, f'=SUM({ranges.col("counts_once")})' if ranges else None,

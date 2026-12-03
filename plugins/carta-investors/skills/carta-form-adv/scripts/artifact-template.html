@@ -594,6 +594,9 @@ const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and asse
 const CLIENTS_OUTSIDE_US_SUB = 'Item 5.F.(3) asks for the part of your regulatory AUM that belongs to clients who are non-US persons. For a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Item 5.C.(2) asks what percent of your clients are non-US persons: the clients outside the US out of all your clients, which is the client count Item 5.D shows. Both follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
 const CLIENTS_TABLE_HELP = "Change a fund's answers to see the totals, Item 5.D and the checklist follow. Your changes stay on this page while it is open." + (SAVE_KEEPS_SENTENCE ? " " + SAVE_KEEPS_SENTENCE + "; client types and other clients carry into the guide only." : "");
 const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data: the same count Item 5.F shows as accounts.';
+const CLIENT_RAUM_NOTE = "The regulatory AUM beside each client type is the regulatory AUM of the funds of that type, after what a fund holds through your other funds is left out, added within each currency and never across currencies. Carta does not know the regulatory AUM of the other clients you enter, so enter that in IARD yourself.";
+const CLIENT_RAUM_HEADER = 'Regulatory AUM';
+const CLIENT_RAUM_INLINE = 'regulatory AUM';  // the same words inside a sentence of the IARD checklist
 const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
 // The client types of Item 5.D, in the form's order. Carta maps every fund to the pooled investment vehicles type.
 const CLIENT_TYPES = [
@@ -605,7 +608,7 @@ const CLIENT_TYPES = [
 ];
 const CLIENT_TYPE_HELP = 'Choose one of the client types of Item 5.D.';
 const CLIENT_TYPE_FIELD_LABEL = 'Client type (Item 5.D)';
-const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: 'Regulatory AUM', outside: 'Organized outside the US?', client: 'Client type' };
+const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: CLIENT_RAUM_HEADER, outside: 'Organized outside the US?', client: 'Client type' };
 const NOT_ANSWERED_OPTION = '—';
 const ASSUMES_FUNDS_CHECK = 'This assumes these clients are all funds; count other clients you advise.';
 const OTHER_CLIENTS_LABEL = 'Other clients you advise (not funds)';
@@ -1412,12 +1415,35 @@ function computeFirmRollups() {
 // Item 5.D's clients: every fund is one client of its type, plus the other clients the user entered. `funds` are the
 // funds as the user has them; the types come from the card's client type.
 function clientTypeOf(f) { return cardValue(f, 'client_type'); }
+// Regulatory AUM of a set of funds, one entry per reporting currency (codes A-Z, no currency last). Each fund counts
+// after what it holds through other funds of the firm left it, and amounts are only added within a currency; a
+// currency none of the funds has a figure for is left out.
+function raumByCurrency(funds) {
+  const sums = new Map();
+  funds.forEach(f => {
+    if (f.regulatory_aum == null) return;
+    const code = normCurrency(f.reporting_currency);
+    sums.set(code, (sums.get(code) || 0) + fundCountedRaum(f));
+  });
+  return [...sums].map(([currency, amount]) => ({ currency, amount })).sort(byCurrency);
+}
+// One cell's text: each currency's amount, with the currency named when the firm's funds span several.
+function raumLines(entries, mixed) {
+  return entries.map(e => fmtMoney(e.amount, e.currency) + currencySuffix(e.currency, mixed));
+}
 function clientBreakdown(funds, otherClients) {
   const other = otherClients || 0, total = funds.length + other, counts = new Map();
   funds.forEach(f => { const t = clientTypeOf(f); counts.set(t, (counts.get(t) || 0) + 1); });
-  const rows = CLIENT_TYPES.filter(t => counts.has(t)).map(t => ({ type: t, count: counts.get(t), pct: total ? counts.get(t) / total * 100 : null }));
-  return { total, other, otherPct: total && other ? other / total * 100 : null, rows, allFunds: other === 0 && rows.every(r => r.type === CLIENT_TYPE_POOLED) };
+  const mixed = new Set(funds.map(f => normCurrency(f.reporting_currency))).size > 1;
+  const rows = CLIENT_TYPES.filter(t => counts.has(t)).map(t => ({
+    type: t, count: counts.get(t), pct: total ? counts.get(t) / total * 100 : null,
+    raum: raumLines(raumByCurrency(funds.filter(f => clientTypeOf(f) === t)), mixed),
+  }));
+  return { total, other, otherPct: total && other ? other / total * 100 : null, rows, raumTotal: raumLines(raumByCurrency(funds), mixed),
+           allFunds: other === 0 && rows.every(r => r.type === CLIENT_TYPE_POOLED) };
 }
+// A regulatory AUM cell: one line per currency, a dash when there is no figure.
+function raumCellHtml(lines) { return lines.length ? lines.map(esc).join('<br>') : '—'; }
 // The firm's own entries, kept in the one store under FIRM_EDITS_ID; a count the user typed that is not a whole number
 // is held back with its reason, as on the cards.
 function firmEntry(key) { return numOrNull(effectiveValue({ fund_uuid: FIRM_EDITS_ID }, key, null)); }
@@ -1867,15 +1893,15 @@ function clientsTotalsHtml() {
 }
 function clientTypeTableHtml() {
   const b = clientBreakdown(effectiveFunds(), otherClients());
-  const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td></tr>`).join('')
-    + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td></tr>` : '');
+  const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${raumCellHtml(r.raum)}</td></tr>`).join('')
+    + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td><td class="num">—</td></tr>` : '');
   return `
-      <div class="section-sub">Based on fund entity types: Carta maps every fund to pooled investment vehicles; change a fund's client type in the table below. ${CLIENT_COUNT_NOTE}</div>
+      <div class="section-sub">Based on fund entity types: Carta maps every fund to pooled investment vehicles; change a fund's client type in the table below. ${CLIENT_COUNT_NOTE} ${CLIENT_RAUM_NOTE}</div>
       <div class="tbl-wrap">
         <table>
-          <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th></tr></thead>
+          <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th><th class="num">${CLIENT_RAUM_HEADER}</th></tr></thead>
           <tbody>${rows}
-            <tr class="total-row"><td>${TOTAL_CLIENTS_LABEL}</td><td class="num">${b.total ? fmtPct(100) : '—'}</td><td class="num">${fmtNum(b.total)}</td></tr>
+            <tr class="total-row"><td>${TOTAL_CLIENTS_LABEL}</td><td class="num">${b.total ? fmtPct(100) : '—'}</td><td class="num">${fmtNum(b.total)}</td><td class="num">${raumCellHtml(b.raumTotal)}</td></tr>
           </tbody>
         </table>
       </div>`;
@@ -1909,7 +1935,7 @@ function clientsCopyText() {
   const funds = effectiveFunds(), b = clientBreakdown(funds, otherClients()), dom = domicileSummary();
   const rollups = computeFirmRollups(), mixed = rollups.length > 1;
   const lines = ['Item 5.D — Client type'];
-  b.rows.forEach(r => lines.push(`${r.type}: ${clientsText(r.count)} (${fmtPct(r.pct)})`));
+  b.rows.forEach(r => lines.push(`${r.type}: ${clientsText(r.count)} (${fmtPct(r.pct)}); ${CLIENT_RAUM_HEADER} ${r.raum.length ? r.raum.join(', ') : '—'}`));
   if (b.other) lines.push(`${OTHER_CLIENTS_ROW_LABEL}: ${clientsText(b.other)} (${fmtPct(b.otherPct)})`);
   lines.push('', NON_US_RAUM_TITLE);
   rollups.forEach(r => lines.push(`${NON_US_RAUM_LABEL}${currencySuffix(r.currency, mixed)}: ${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}`));
@@ -1924,8 +1950,9 @@ function clientsCopyText() {
 function clientsCopy() { copyWithFallback(clientsCopyText(), CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID); }
 function clientTypeChecklistText() {
   const b = clientBreakdown(effectiveFunds(), otherClients());
-  if (b.allFunds) return `select "Pooled Investment Vehicles" for 100% of clients.`;
-  const parts = b.rows.map(r => `${esc(r.type)}: <strong>${fmtNum(r.count)}</strong> (${fmtPct(r.pct)})`);
+  const raum = lines => lines.length ? `; ${CLIENT_RAUM_INLINE} <strong>${lines.map(esc).join(', ')}</strong>` : '';
+  if (b.allFunds) return `select "Pooled Investment Vehicles" for 100% of clients${raum(b.raumTotal)}.`;
+  const parts = b.rows.map(r => `${esc(r.type)}: <strong>${fmtNum(r.count)}</strong> (${fmtPct(r.pct)})${raum(r.raum)}`);
   if (b.other) parts.push(`${esc(OTHER_CLIENTS_ROW_LABEL)}: <strong>${fmtNum(b.other)}</strong> (${fmtPct(b.otherPct)})`);
   return `enter ${parts.join('; ')}.${b.other ? '' : ' ' + esc(ASSUMES_FUNDS_CHECK)}`;
 }

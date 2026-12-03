@@ -75,6 +75,7 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")
     print(f"Artifact written to {out_path.resolve()}")
+    print(f"guide_excel_note: {saved_answers.GUIDE_EXCEL_NOTE}")
     print(f"client_responsibility: {CLIENT_RESPONSIBILITY}")
 
 

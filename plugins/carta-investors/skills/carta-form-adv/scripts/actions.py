@@ -71,6 +71,12 @@ SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "last year's Form ADV shows", answers.SOU
                    answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",
                    answers.SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms show"}
 SHOWS_DEFAULT = "Carta shows"
+# Q2's suggestion is only a guess at in or outside the US, so its rows ask for a confirmation instead of presenting it as Carta's value.
+Q2_CONFIRM_TEXT = "{label}: confirm; suggested {suggested}."
+DOMICILE_FIRM_ITEM = "Items 5.F.(3) and 5.C.(2)"
+DOMICILE_FIRM_TEXT = ("{count} of {total} funds have a suggested domicile, not a confirmed one: no record gave their state or country. "
+                      "Items 5.F.(3) and 5.C.(2) count each fund where it is suggested, so a fund organized outside the US "
+                      "may be counted as a US fund. Confirm each one under its Schedule D Q2 action.")
 Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
                    "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
 Q11_METHOD_ITEM = "Schedule D 7.B.(1) Q11"
@@ -150,10 +156,13 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> Dict[str, 
     for r in rows:
         item = "Schedule D 7.B.(1) %s" % r["id"]
         # A box that starts empty is typed into, whatever the row's status: Manual, Q2 when no record named its state or country, an unclear Q8.(a).
+        q2_hint = r["id"] == answers.Q2_ROW and r["source"] == answers.SOURCE_HINT
         if not r["prefill"]:
             template = ENTER_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else ENTER_TEXT
             text = template.format(label=r["label"], placeholder=r["placeholder"],
                                    suggestion=answers.SUGGESTION_LABEL.lower())
+            if q2_hint:
+                text = Q2_CONFIRM_TEXT.format(label=r["label"], suggested=r["placeholder"][:1].lower() + r["placeholder"][1:])
             out[GROUP_ENTER].append(_row("enter|%s|%s" % (uuid, r["id"]), GROUP_ENTER, fund, item, text,
                                          _fund_where(fund), _target(TAB_FUNDS, uuid), r["id"], "answer"))
         elif r["status"] == answers.VERIFY and r["source"] != answers.SOURCE_USER:
@@ -186,6 +195,11 @@ def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     if prior_filing.method_not_confirmed(data):
         verify.insert(0, _row("verify|firm|q11_method", GROUP_VERIFY, None, Q11_METHOD_ITEM, Q11_METHOD_TEXT,
                               WHERE[TAB_FIRM], _target(TAB_FIRM), None, "q11_method"))
+    guessed = answers.unconfirmed_domicile_funds(funds)
+    if guessed and not is_era(data):  # an ERA files no Item 5.F.(3) or 5.C.(2)
+        verify.append(_row("verify|firm|domicile", GROUP_VERIFY, None, DOMICILE_FIRM_ITEM,
+                           DOMICILE_FIRM_TEXT.format(count=len(guessed), total=len(funds)), WHERE[TAB_FIRM],
+                           _target(TAB_FIRM)))
     return {GROUP_ENTER: enter, GROUP_VERIFY: verify}
 
 

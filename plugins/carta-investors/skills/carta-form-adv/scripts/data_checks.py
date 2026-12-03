@@ -126,12 +126,14 @@ NEGATIVE_VALUE_HEADLINE = "Negative value: {values}."
 # The fund values the negative-value check reads: (label, key, shown for an exempt reporting adviser). The guide reads the
 # same list to run the check on a value typed into a fund card.
 NEGATIVE_VALUE_FIELDS = [("Regulatory AUM", "regulatory_aum", False), ("Total gross assets", "total_gross_assets", True),
-                         ("Other assets", "other_assets", True), ("Net asset value (NAV)", "net_asset_value", True),
-                         ("LP NAV", "lp_nav", True), ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False)]
+                         ("Net asset value (NAV)", "net_asset_value", True), ("LP NAV", "lp_nav", True),
+                         ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False)]
 
 
 def _negative_values(fund: Dict[str, Any], era: bool) -> List[List[Any]]:
-    """[label, amount] for each fund value below zero. Regulatory AUM and asset composition are not shown for an ERA."""
+    """[label, amount] for each fund value below zero. Regulatory AUM and asset composition are not shown for an ERA.
+    Other assets is not listed: it holds contra-asset accounts (queries.md), so a negative balance there is normal; a
+    negative total is caught by Total gross assets."""
     found = []
     for label, key, for_era in NEGATIVE_VALUE_FIELDS:
         n = _num(fund.get(key))
