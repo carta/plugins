@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.17</carta-plugin>
+<carta-plugin>carta-investors:7.94.20</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -118,7 +118,13 @@ Each run records each checkpoint at most once, and exactly one of `skill_finishe
 
 ### Step 3 — Run the queries (silently)
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the SQL. Then read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/filing-guide.md` Step 2 before Query 1: it defines `<DATA_DIR>` and how each result is saved, checked and paged. Run this once, before Query 1, so no file from an earlier run is read:
+Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/queries.md` for the SQL. Then read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/filing-guide.md` Step 2 before Query 1: it says how each result is saved, checked and paged. Before Query 1, fix `<context_name>`, the name `list_contexts` gave for the context you set, and print this run's `<DATA_DIR>` with it and the reporting date. Use that path in every command below; do not build the folder name yourself, and do not change `<context_name>` later in the run:
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py run-dir --firm-name "<context_name>" --reporting-date <reporting_date>
+```
+
+Then run this once, before Query 1, so no file from an earlier run is read:
 
 ```bash
 uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py clear --dir <DATA_DIR>

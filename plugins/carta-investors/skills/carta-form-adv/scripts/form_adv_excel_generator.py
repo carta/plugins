@@ -51,6 +51,8 @@ SAVED_FILL   = PatternFill("solid", fgColor="DCFCE7")   # light green — an ans
 # The spreadsheet convention: blue for a typed-in value, black for a formula.
 CARTA_FONT   = Font(color="0000FF")
 CALC_FONT    = Font(color="000000")
+CALC_BOLD    = Font(color="000000", bold=True)
+CALC_ITALIC  = Font(color="000000", italic=True)
 MANUAL_FONT  = Font(color="7C2D12", italic=True)
 HDR_FONT     = Font(color="1E293B", bold=True)
 WARN_FONT    = Font(bold=True, color="78350F")
@@ -151,6 +153,10 @@ Q11_TITLE = "Q11 Gross asset value"
 # Under the "Q11 Gross asset value per fund" title, a column header needs only the method. The HTML guide builds
 # the same dict from its Q11_LABELS, and a test keeps both in step.
 Q11_COLUMN_LABELS = {**Q11_LABELS, GROSS_PLUS_UNCALLED: "Gross assets + unfunded commitments"}
+# The total rows at the top of the per-fund Q11 table: one per currency, "Total" when the funds share one. A column
+# with a fund that has no figure shows a dash and this note. The HTML guide repeats both and a test keeps them in step.
+Q11_TOTAL_LABEL = "Total"
+Q11_TOTAL_UNKNOWN_NOTE = "{column}: no total, {count} of {funds} funds have no figure."
 NON_US_FUND_AMOUNT_LABEL = "Counts toward Item 5.F.(3)"
 NON_US_FUND_FLAG_LABEL = "Organized outside the US (1 = yes)"
 
@@ -184,6 +190,49 @@ def q11_note(fund):
     if figures[GROSS_PLUS_UNCALLED] is None and figures[GROSS_ONLY] is not None:
         return UNCALLED_UNKNOWN_NOTE
     return ""
+
+
+def q11_currency_groups(funds):
+    """[(currency code, [indices of its funds])], codes A-Z with the no-currency group last."""
+    groups = {}
+    for i, f in enumerate(funds):
+        groups.setdefault(norm_currency(f.get("reporting_currency")), []).append(i)
+    return sorted(groups.items(), key=lambda group: currency_sort_key(group[0]))
+
+
+def q11_total_label(code, mixed):
+    """"Total", with its currency named when the funds span several currencies or have none set."""
+    return Q11_TOTAL_LABEL + currency_suffix(code, mixed or not code)
+
+
+def q11_total(figures):
+    """The sum of a currency's funds' figures, None (a dash) when any fund has none: an unknown figure is not a zero."""
+    return None if any(v is None for v in figures) else sum(figures)
+
+
+def q11_total_note(code, figures_by_method):
+    """What q11_total_note_formula shows for the figures as built: the currency, then each column's sentence for a
+    column with a missing figure."""
+    notes = [currency_label(code)]
+    for method, figures in figures_by_method:
+        missing = sum(v is None for v in figures)
+        if missing:
+            notes.append(Q11_TOTAL_UNKNOWN_NOTE.format(column=Q11_COLUMN_LABELS[method], count=missing, funds=len(figures)))
+    return " ".join(notes)
+
+
+def q11_total_note_formula(code, cells_by_method):
+    """The Notes cell of a total row as a formula over the same cells as its totals: the currency, then for each column
+    (method, cells) with a missing figure Q11_TOTAL_UNKNOWN_NOTE, counting the missing cells as the sheet stands."""
+    before, rest = Q11_TOTAL_UNKNOWN_NOTE.split("{count}")
+    middle, after = rest.split("{funds}")
+    parts = [quote(currency_label(code))]
+    for column_method, cells in cells_by_method:
+        n, args = len(cells), ",".join(cells)
+        lead = quote(" " + before.format(column=Q11_COLUMN_LABELS[column_method]))
+        tail = quote(middle + str(n) + after)
+        parts.append(f'IF(COUNT({args})<{n},{lead}&({n}-COUNT({args}))&{tail},"")')
+    return "=" + "&".join(parts)
 
 
 # Amounts that sum across funds, rolled up within one currency.
@@ -429,6 +478,12 @@ def sum_formula(addresses):
     """The sum of cells, a dash when none holds a number (a missing figure is text, which SUM skips)."""
     args = ",".join(addresses)
     return f'=IF(COUNT({args})=0,"—",SUM({args}))'
+
+
+def complete_sum_formula(addresses):
+    """The sum of cells, a dash unless every one holds a number."""
+    args = ",".join(addresses)
+    return f'=IF(COUNT({args})<{len(addresses)},"—",SUM({args}))'
 
 
 def sum_of(values):
@@ -1053,11 +1108,30 @@ def q11_cell(ws, row, col, fund_cells, index, method, figure, currency):
 
 def build_q11_table(wb_sheet, row, funds, method, unconfirmed=False, fund_cells=None):
     """Registered adviser: the Q11 gross asset value of each fund, headline method first, the other beside it.
-    Each amount is in its own fund's currency and nothing is added across funds."""
+    Each amount is in its own fund's currency; the total rows under the header add one currency's funds each."""
     ws = wb_sheet
     headline, other = q11_columns(method)
     sect(ws, row, "Schedule D §7.B.(1) — " + Q11_TITLE + " per fund", 4); row += 1
     hdr(ws, row, ["Fund", q11_column_header(headline, unconfirmed=unconfirmed), q11_column_header(other, True), "Notes"]); row += 1
+    groups = q11_currency_groups(funds)
+    first_fund_row = row + len(groups)
+    for code, members in groups:
+        ws.cell(row=row, column=1, value=q11_total_label(code, len(groups) > 1)).font = BOLD
+        cells_by_method, figures_by_method = [], []
+        for col, q11_method in ((2, headline), (3, other)):
+            figures = [q11_figures(funds[i])[q11_method] for i in members]
+            total = q11_total(figures)
+            cells = [f"{get_column_letter(col)}{first_fund_row + i}" for i in members]
+            live(ws, row, col, complete_sum_formula(cells), total, total, money_format(code)).font = CALC_BOLD
+            cells_by_method.append((q11_method, cells))
+            figures_by_method.append((q11_method, figures))
+        # A formula cell is not sized from its text, so the row is sized for the note as built.
+        note = calc(ws, row, 4, q11_total_note_formula(code, cells_by_method))
+        note.font, note.alignment = CALC_ITALIC, Alignment(horizontal="left", vertical="top", wrap_text=True)
+        lines = _wrapped_lines(q11_total_note(code, figures_by_method), _col_width(ws, 4), False)
+        if lines > 1:
+            ws.row_dimensions[row].height = LINE_HEIGHT * lines
+        row += 1
     for i, f in enumerate(funds):
         cur = norm_currency(f.get("reporting_currency"))
         figures = q11_figures(f)

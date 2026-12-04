@@ -8,6 +8,7 @@ The agent saves each result exactly as the Carta MCP returned it (never retyped)
 script does the rest: it parses the rows, refuses a result the server cut short, joins the
 pages of a paged result, and writes the file both generators read.
 
+    build_form_adv_data.py run-dir --firm-name NAME --reporting-date YYYY-MM-DD
     build_form_adv_data.py clear --dir DIR
     build_form_adv_data.py forget-prior --dir DIR
     build_form_adv_data.py forget-query --dir DIR --query 7|8
@@ -113,10 +114,12 @@ and the `offset` of the first row not yet saved). Nothing is written unless ever
 import argparse
 import base64
 import binascii
+import hashlib
 import json
 import os
 import re
 import sys
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 import actions
@@ -158,6 +161,10 @@ FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-
 FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form_d_lookup.py search`, written by `domicile-names`
 FORM_D_READ_FILE = "form_d_read.json"  # where SKILL.md has `form_d_lookup.py search` write its result
 PRIOR_READ_FILE = "prior_read.json"  # where SKILL.md has `prior_filing.py read` write its result
+CACHE_ROOT = "~/.cache/carta-form-adv"  # one folder per firm and reporting date: `<firm-slug>-<digest>-YYYY-MM-DD`, the form the Form PF skill's lookup reads
+FALLBACK_SLUG = "firm"  # a firm name with no letter or digit in it
+MAX_SLUG = 40
+DIGEST_LEN = 8  # hex characters of the firm-name digest in a run folder's name
 PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
 # Where the adviser type came from, for the intake summary: all the firm's fund names matched an SEC filing; the user
 # confirmed an SEC filing (a partial match, or the status of the CRD they gave); the user said it; the user was not sure
@@ -1197,6 +1204,25 @@ _OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % "|".join(
                            FORM_D_READ_FILE, SEC_LOOKUP_FILE)))
 
 
+def run_slug(firm_name: str, reporting_date: str) -> str:
+    """The name of one run's folder, `<firm-slug>-<digest>-YYYY-MM-DD`: distinct firm names give distinct folders, one name always the same
+    one. The slug is the firm name in lowercase ASCII letters and digits with single hyphens (an accented letter keeps its base letter),
+    at most MAX_SLUG characters, and FALLBACK_SLUG when nothing is left; it is for the reader. The digest, DIGEST_LEN hex characters of the
+    exact name, is what keeps names that slugify alike (non-Latin names, a shared 40-character prefix, punctuation) apart."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", reporting_date or ""):
+        raise Unusable("The reporting date must be written YYYY-MM-DD.")
+    ascii_name = unicodedata.normalize("NFKD", firm_name or "").encode("ascii", "ignore").decode("ascii").lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_name).strip("-")[:MAX_SLUG].strip("-")
+    digest = hashlib.sha256((firm_name or "").encode("utf-8")).hexdigest()[:DIGEST_LEN]
+    return "%s-%s-%s" % (slug or FALLBACK_SLUG, digest, reporting_date)
+
+
+def run_dir(args: argparse.Namespace) -> int:
+    """Print the folder that holds this run's saved results (`clear` creates it)."""
+    print(os.path.join(os.path.expanduser(CACHE_ROOT), run_slug(args.firm_name, args.reporting_date)))
+    return 0
+
+
 def clear(args: argparse.Namespace) -> int:
     os.makedirs(args.dir, exist_ok=True)
     removed = [n for n in sorted(os.listdir(args.dir)) if _OWN_FILE.match(n)]
@@ -1237,6 +1263,10 @@ def check(args: argparse.Namespace) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("run-dir")
+    p.set_defaults(fn=run_dir)
+    p.add_argument("--firm-name", required=True, help="the firm's name, from list_contexts")
+    p.add_argument("--reporting-date", required=True, metavar="YYYY-MM-DD")
     for name, fn in (("clear", clear), ("forget-prior", forget_prior), ("forget-query", forget_query), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("intake", intake), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
@@ -1306,13 +1336,14 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
-    args.dir = os.path.expanduser(args.dir)
+    if args.command != "run-dir":
+        args.dir = os.path.expanduser(args.dir)
     for n in QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,):
         files = getattr(args, "q%d" % n, None)
         if files:
             setattr(args, "q%d" % n, [os.path.expanduser(f) for f in files])
     try:
-        if args.command != "clear" and not os.path.isdir(args.dir):
+        if args.command not in ("clear", "run-dir") and not os.path.isdir(args.dir):
             raise Unusable("folder not found: %s" % args.dir)
         return args.fn(args)
     except Incomplete as exc:

@@ -284,6 +284,9 @@ const GROSS_ONLY = 'gross_only';
 const GROSS_METHOD = String(DATA.gross_method || '').trim().toLowerCase() === GROSS_ONLY ? GROSS_ONLY : GROSS_PLUS_UNCALLED;
 const Q11_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + uncalled (unfunded) commitments', [GROSS_ONLY]: 'Gross assets only' };
 const Q11_TITLE = 'Q11 Gross asset value';
+// The total rows at the top of the per-fund Q11 table (form_adv_excel_generator.py holds the same wording).
+const Q11_TOTAL_LABEL = 'Total';
+const Q11_TOTAL_UNKNOWN_NOTE = '{column}: no total, {count} of {funds} funds have no figure.';
 const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
 function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
 const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
@@ -360,6 +363,28 @@ function q11ColumnHeader(method, label) {
 }
 function q11Cell(f, method) {
   return `<td class="num ${q11ColumnClass(method)}">${fmtMoney(q11Figures(f)[method], cardCurrency(f))}</td>`;
+}
+// The total rows: one per currency (codes A-Z, no currency last), each adding that currency's funds as the rows show them.
+// A column with a fund that has no figure shows a dash and says how many funds lack one.
+function q11TotalLabel(code, mixed) { return Q11_TOTAL_LABEL + currencySuffix(code, mixed || !code); }
+function q11TotalRows(funds) {
+  const groups = new Map();
+  funds.forEach(f => {
+    const code = normCurrency(cardCurrency(f));
+    if (!groups.has(code)) groups.set(code, []);
+    groups.get(code).push(f);
+  });
+  const sorted = [...groups].map(([currency, members]) => ({ currency, members })).sort(byCurrency);
+  return sorted.map(g => {
+    const notes = [esc(currencyLabel(g.currency))];
+    const cells = [GROSS_METHOD, Q11_OTHER_METHOD].map(method => {
+      const figures = g.members.map(f => q11Figures(f)[method]);
+      const missing = figures.filter(v => v == null).length;
+      if (missing) notes.push(esc(Q11_TOTAL_UNKNOWN_NOTE.replace('{column}', Q11_COLUMN_LABELS[method]).replace('{count}', missing).replace('{funds}', figures.length)));
+      return `<td class="num ${q11ColumnClass(method)}">${missing ? '—' : fmtMoney(figures.reduce((a, b) => a + b, 0), g.currency)}</td>`;
+    });
+    return `<tr class="total-row"><td>${esc(q11TotalLabel(g.currency, sorted.length > 1))}</td>${cells.join('')}<td></td><td class="src">${notes.join(' ')}</td></tr>`;
+  }).join('');
 }
 // The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
 function q11SectionBadges() {
@@ -2117,7 +2142,7 @@ function renderFirmTab() {
             ${drillPanel(panelId, 3, investors)}`;
   };
 
-  // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. Nothing is added across funds.
+  // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. The total rows add one currency's funds.
   const q11Rows = funds.map((f, i) => {
     return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
             <td class="src">${esc(currencyLabel(cardCurrency(f)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
@@ -2190,7 +2215,7 @@ function renderFirmTab() {
         <table class="q11-table">
           <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>${esc(Q11_BOX_HEADER)}</th><th>Currency and notes</th></tr></thead>
           <tbody>
-            ${q11Rows}
+            ${q11TotalRows(funds)}${q11Rows}
           </tbody>
         </table>
       </div>
