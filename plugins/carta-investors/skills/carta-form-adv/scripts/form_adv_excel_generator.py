@@ -26,13 +26,14 @@ from form_adv_excel_live import (
 )
 import actions
 import required_fields
+from form_adv_excel_stored_values import store_formula_values
 import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era, no_nav_note
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
-                                FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, SUGGESTION_LABEL,
+                                FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, Q14_ROW, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
 from prior_filing import (
@@ -437,16 +438,17 @@ AMOUNT_TOLERANCE = 0.01
 PERCENT_TOLERANCE = 0.051
 
 
-def calc(ws, row, col, formula, number_format=None):
+def calc(ws, row, col, formula, number_format=None, *, result):
     """A cell holding a formula, in the calculated style (black). Formulas are written only through here:
-    polish_sheet turns any other string starting with "=" back into text."""
+    polish_sheet turns any other string starting with "=" back into text. `result` is what the formula returns
+    (a number, or the text it shows): every formula carries one, and `main` stores it in the saved file."""
     c = ws.cell(row=row, column=col, value=formula)
     c.font = CALC_FONT
     c.border = THIN
     c.alignment = RIGHT
     if number_format:
         c.number_format = number_format
-    ws.__dict__.setdefault("live_formulas", set()).add(c.coordinate)
+    ws.__dict__.setdefault("live_formulas", {})[c.coordinate] = result
     return c
 
 
@@ -461,7 +463,8 @@ def live(ws, row, col, formula, expected, carta_value, number_format, percent=Fa
     same = (expected is None and given is None) or (
         expected is not None and given is not None and abs(expected - given) <= tolerance)
     if formula is not None and same:
-        return calc(ws, row, col, formula, number_format)
+        shown = "—" if expected is None else round(expected / 100, 6) if percent else expected
+        return calc(ws, row, col, formula, number_format, result=shown)
     if percent:
         return carta_pct(ws, row, col, carta_value)
     return carta_number(ws, row, col, carta_value, number_format, digits=0 if number_format == COUNT_FORMAT else 2)
@@ -693,8 +696,15 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         for col, _, _ in saved_marks:
             ws.cell(row=nd_row, column=col).fill = SAVED_FILL
         earlier = f'&"; {saved_answers.earlier_label(data)}"' if saved_marks else ""
+        # What the formula below returns: the over-the-total note appears when a box is outside 0..total (the same bounds
+        # as `within`, so a negative total warns here too).
+        out_of_range = not all(0 <= typed <= total for typed, total in
+                               ((typed_amount, r["regulatory_aum"]), (typed_accounts, r["fund_count"])))
+        shown = f"{VERIFY_LABEL}. {NON_DISCRETIONARY_OVER_NOTE}" if out_of_range else VERIFY_LABEL
+        if saved_marks:
+            shown += f"; {saved_answers.earlier_label(data)}"
         note = calc(ws, nd_row, 4, f'=IF(NOT(AND({within["B"]},{within["C"]})),'
-                                   f'"{VERIFY_LABEL}. {NON_DISCRETIONARY_OVER_NOTE}","{VERIFY_LABEL}"){earlier}')
+                                   f'"{VERIFY_LABEL}. {NON_DISCRETIONARY_OVER_NOTE}","{VERIFY_LABEL}"){earlier}', result=shown)
         note.alignment = Alignment(wrap_text=True, vertical="top")
         ws.cell(row=total_row, column=1, value="Total regulatory AUM").font = BOLD
         carta_money(ws, total_row, 2, r["regulatory_aum"], cur); carta_count(ws, total_row, 3, r["fund_count"])
@@ -861,7 +871,10 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
             only = nav_rows[0]
             source = f'{"G" if key == "pct_us" else "F"}{nav_table_rows[only["currency"]]}'
             if mixed:
-                calc(ws, count_row, 4, f'=IF(ISNUMBER({source}),TEXT({source},"0.0%"),"—")&{quote(currency_suffix(only["currency"], mixed))}')
+                suffix = currency_suffix(only["currency"], mixed)
+                share = to_number(only[key])
+                calc(ws, count_row, 4, f'=IF(ISNUMBER({source}),TEXT({source},"0.0%"),"—")&{quote(suffix)}',
+                     result=("—" if share is None else f"{share:.1f}%") + suffix)
             else:
                 live(ws, count_row, 4, f"={source}", only[key], only[key], PCT_FORMAT, percent=True)
         elif nav_rows:
@@ -963,9 +976,10 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
         owners = f.get("total_beneficial_owners")
         live(ws, row, 4, "=" + fund_ref(fund_cells, i, "total_beneficial_owners") if fund_cells else None,
              to_number(owners), owners, COUNT_FORMAT)
-        q14 = q14_for(data, f)
-        carta(ws, row, 5, q14.get("display", "—")).alignment = RIGHT
-        carta_pct(ws, row, 6, d.get("pct_non_us_lp_nav"))
+        # Q14 and Q16 are numbers shown as percentages, linked to the Per-Fund Detail cells that hold them.
+        for col, key, figure in ((5, "q14", q14_for(data, f).get("value")), (6, "q16", d.get("pct_non_us_lp_nav"))):
+            live(ws, row, col, "=" + fund_ref(fund_cells, i, key) if fund_cells and key in fund_cells[i] else None,
+                 to_number(figure), figure, PCT_FORMAT, percent=True)
         row += 1
     row += 1
     unknown = sum(1 for f in funds if q11_note(f))
@@ -1007,9 +1021,10 @@ def mark_saved(ws, row, col, data, fund, key):
     note.font = ITALIC
 
 
-def write_answers(ws, row, data, fund):
+def write_answers(ws, row, data, fund, refs=None):
     """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
-    Returns the next free row; nothing is written when the data file has none for the fund."""
+    Returns the next free row; nothing is written when the data file has none for the fund. When Q14 is written as a
+    number, its cell goes into `refs["q14"]` for the Firm Overview to link to."""
     block = data.get("schedule_d_answers") or {}
     rows = (block.get("by_fund") or {}).get(fund.get("fund_uuid"))
     if not rows:
@@ -1037,6 +1052,8 @@ def write_answers(ws, row, data, fund):
             manual(ws, row, 2, r["display"])
         elif r.get("percent") is not None:
             carta_pct(ws, row, 2, r["percent"])
+            if refs is not None and r["id"] == Q14_ROW:
+                refs["q14"] = f"$B${row}"
         else:
             carta(ws, row, 2, r["display"])
         ws.cell(row=row, column=3, value=answers_reviewed_label if (uuid, r["id"]) in reviewed else r["status"])
@@ -1095,9 +1112,10 @@ def build_q11_table(wb_sheet, row, funds, method, unconfirmed=False, fund_cells=
             cells_by_method.append((q11_method, cells))
             figures_by_method.append((q11_method, figures))
         # A formula cell is not sized from its text, so the row is sized for the note as built.
-        note = calc(ws, row, 4, q11_total_note_formula(code, cells_by_method))
+        note_text = q11_total_note(code, figures_by_method)
+        note = calc(ws, row, 4, q11_total_note_formula(code, cells_by_method), result=note_text)
         note.font, note.alignment = CALC_ITALIC, Alignment(horizontal="left", vertical="top", wrap_text=True)
-        lines = _wrapped_lines(q11_total_note(code, figures_by_method), _col_width(ws, 4), False)
+        lines = _wrapped_lines(note_text, _col_width(ws, 4), False)
         if lines > 1:
             ws.row_dimensions[row].height = LINE_HEIGHT * lines
         row += 1
@@ -1340,9 +1358,11 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                 ("Q16 % non-US (LP NAV)",                                "pct_non_us_lp_nav"),
             ]:
                 ws.cell(row=row, column=1, value=label).font = BOLD
-                carta_pct(ws, row, 2, d.get(key)); row += 1
+                carta_pct(ws, row, 2, d.get(key))
+                refs["q16"] = f"$B${row}"
+                row += 1
 
-        row = write_answers(ws, row, data or {}, f)
+        row = write_answers(ws, row, data or {}, f, refs)
 
         # Capital activity — annual
         sect(ws, row, "Capital Activity — Annual", 5); row += 1
@@ -1488,24 +1508,36 @@ def counts_once_formula(row, ranges):
             f'IF(COUNTIFS(${partner}$2:{partner}{row},{partner}{row},${own}$2:{own}{row},{quote("<>" + OWN_FUND_YES)})=1,1,0)))')
 
 
+def counts_once_results(rows):
+    """What counts_once_formula returns for each row: 1 on the first row of each investor ID that is not an own fund."""
+    counted, results = set(), []
+    for row in rows:
+        partner_id = fmt_val(row["partner"]).casefold()
+        results.append(int(not row["own"] and partner_id not in counted))
+        if not row["own"]:
+            counted.add(partner_id)
+    return results
+
+
 def build_investor_list(wb, rows, ranges):
     """One row per LP record, each figure a value from Carta except the two black formula columns (Residency, Counts once for the firm)."""
     ws = wb.create_sheet(INVESTOR_LIST_SHEET)
     hdr(ws, 1, [header for _, header, _ in LIST_COLUMNS], col_widths=[width for _, _, width in LIST_COLUMNS])
     column = {key: list_index(key) for key, _, _ in LIST_COLUMNS}
+    counts_once = counts_once_results(rows)
     for r, row in enumerate(rows, 2):
         cur = row["currency"]
         carta(ws, r, column["fund"], fmt_val(row["fund"]))
         carta(ws, r, column["currency"], currency_label(cur))
         carta(ws, r, column["investor"], fmt_val(row["investor"]))
         carta(ws, r, column["country"], fmt_val(row["country"]))
-        calc(ws, r, column["residency"], residency_formula(r, ranges)).alignment = LEFT
+        calc(ws, r, column["residency"], residency_formula(r, ranges), result=RESIDENCY_LABELS[row["residency"]]).alignment = LEFT
         carta(ws, r, column["type"], TYPE_LABELS.get(row["type"]) or "—")
         carta_money(ws, r, column["commitment"], row["commitment"], cur)
         carta_money(ws, r, column["nav"], row["nav"], cur)
         carta(ws, r, column["own"], OWN_FUND_YES if row["own"] else OWN_FUND_NO)
         carta(ws, r, column["partner"], fmt_val(row["partner"])).alignment = LEFT
-        calc(ws, r, column["counts_once"], counts_once_formula(r, ranges), COUNT_FORMAT)
+        calc(ws, r, column["counts_once"], counts_once_formula(r, ranges), COUNT_FORMAT, result=counts_once[r - 2])
         carta(ws, r, column["q16"], RESIDENCY_LABELS.get(row["q16"]) or "—")
         carta(ws, r, column["q16_basis"], SUGGESTION_LABEL if row["q16"] and row.get("q16_suggested") else "")
     # A user adds an investor by copying a row down: the type and own-fund cells are typed, the two black formula columns fill in.
@@ -1864,7 +1896,7 @@ def _store_formulas_as_text(ws):
     """The only formulas in the workbook are the ones `calc` wrote. openpyxl turns any string starting with "=" into
     a formula, and a label such as "= Regulatory AUM" then shows #NAME? in Excel; a fund name typed as "=..." would
     run. Every other such cell is stored as the text it holds."""
-    live_cells = ws.__dict__.get("live_formulas", set())
+    live_cells = ws.__dict__.get("live_formulas", {})
     for row in ws.iter_rows():
         for c in row:
             if c.data_type == "f" and c.coordinate not in live_cells:
@@ -2046,15 +2078,18 @@ def main():
         disclaimer_footer(ws)
         polish_sheet(ws)
 
-    # openpyxl cannot store a formula's result: Excel and LibreOffice work every formula out when the file opens.
+    # Excel and LibreOffice work every formula out when the file opens; the stored results are for a viewer that does not.
     wb.calculation.fullCalcOnLoad = True
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_path)
+    stored = {ws.title: dict(ws.__dict__.get("live_formulas", {})) for ws in wb.worksheets}
+    with_result, _ = store_formula_values(out_path, stored)
     print(f"Saved: {out_path.resolve()}")
     print(f"Actions sheet: {ACTIONS_SHEET} (sheet {wb.sheetnames.index(ACTIONS_SHEET) + 1} of {len(wb.sheetnames)}), "
           f"{n_actions} rows, Status in column {get_column_letter(ACTIONS_STATUS_COL)}")
+    print(f"Formula cells with a stored value: {with_result}")
 
 
 if __name__ == "__main__":

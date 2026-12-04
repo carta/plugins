@@ -325,6 +325,7 @@ def unconfirmed_domicile_funds(funds: List[Dict[str, Any]]) -> List[Dict[str, An
 
 # The id of the Schedule D Q2 row; saved_answers.py and the guide name the same row.
 Q2_ROW = "Q2"
+Q14_ROW = "Q14"  # the id of the Q14 row: the Excel file links the Firm Overview to its cell
 
 
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
@@ -503,7 +504,7 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
             _q8_a(fund, positions),
             q8b,
             *([q10] if q10 else []),
-            _row("Q14", "Q14", LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
+            _row("Q14", Q14_ROW, LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
                  q14["hint"], enter_from(FUND_DOCUMENTS), percent=q14["value"]),
             (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)
              if fof is not None else _manual("Q15", "Q15.(a)", label_q15_a, NOTE_Q15_A_NONE,

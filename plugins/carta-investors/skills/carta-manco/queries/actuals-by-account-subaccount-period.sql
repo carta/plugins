@@ -48,7 +48,7 @@
 --   2xxx           -> Liabilities
 --   3xxx           -> Partners' Capital
 --   4xxx           -> Income
---   5xxx/6xxx/7xxx -> Expenses
+--   5xxx-9xxx      -> Expenses
 -- Computed here so the skill doesn't have to re-derive it in JS/Python from a
 -- raw GL code; sort order below matches the family-band order this maps to.
 
@@ -72,7 +72,7 @@ SELECT
         WHEN TRY_TO_NUMBER(gl_code) >= 2000 AND TRY_TO_NUMBER(gl_code) < 3000 THEN 'Liabilities'
         WHEN TRY_TO_NUMBER(gl_code) >= 3000 AND TRY_TO_NUMBER(gl_code) < 4000 THEN 'Partners'' Capital'
         WHEN TRY_TO_NUMBER(gl_code) >= 4000 AND TRY_TO_NUMBER(gl_code) < 5000 THEN 'Income'
-        WHEN TRY_TO_NUMBER(gl_code) >= 5000 AND TRY_TO_NUMBER(gl_code) < 8000 THEN 'Expenses'
+        WHEN TRY_TO_NUMBER(gl_code) >= 5000 AND TRY_TO_NUMBER(gl_code) < 10000 THEN 'Expenses'
         ELSE 'Other'
     END                                                                    AS section,
     gl_code,

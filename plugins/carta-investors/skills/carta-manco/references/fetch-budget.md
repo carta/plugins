@@ -171,7 +171,7 @@ read_tool({"name": "fa__list__budgets", "arguments": {
 | Prefix | Section |
 |---|---|
 | `4xxx` | Income |
-| `5xxx` / `6xxx` / `7xxx` / `8xxx` | Expenses |
+| `5xxx` through `9xxx` | Expenses |
 | `1xxx` | Investments / Other |
 | anything else | Other |
 

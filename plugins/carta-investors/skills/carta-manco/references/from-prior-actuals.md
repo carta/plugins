@@ -19,7 +19,7 @@ Use the canonical SQL in [`../queries/chart-of-accounts.sql`](../queries/chart-o
 | Prefix | Section |
 |---|---|
 | `4xxx` | Income |
-| `5xxx` / `6xxx` / `7xxx` | Expenses |
+| `5xxx` through `9xxx` | Expenses |
 | `1xxx` | Investments / Other |
 
 Order: **Income → Expenses → Investments → Other → Net Operating Income**.

@@ -41,7 +41,7 @@ GL-account. This mirrors how sub-accounts are presented in Carta's own chart-of-
 Five section bands, in this fixed order — **Assets / Investments, Liabilities, Partners'
 Capital, Income, Expenses** — each ending in a section subtotal row (see `queries/actuals-by-
 account-subaccount-period.sql`'s `section` column, derived from the leading GL digit: `1xxx`,
-`2xxx`, `3xxx`, `4xxx`, `5xxx`/`6xxx`/`7xxx`). Skip a section band entirely if it has zero
+`2xxx`, `3xxx`, `4xxx`, `5xxx` through `9xxx`). Skip a section band entirely if it has zero
 accounts with activity in the period — don't render an empty band with just a subtotal of
 zero.
 
