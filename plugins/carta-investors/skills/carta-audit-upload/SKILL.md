@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.0</carta-plugin>
+<carta-plugin>carta-investors:7.95.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -144,7 +144,8 @@ Call `fa__list__open-audit-document-rows` with `firm_uuid`, then again with `aft
 previous `next`, until `next` is null. Collect every page's `funds` and `unreadable_funds`
 (each `{fund_name, fund_uuid, reason}`: a fund whose checklist Carta wouldn't show this
 account). Each fund carries `fund_name`, `fund_uuid`, `missing_document_snapshot_id`,
-`web_url` (the fund's audit task in Carta), `count` (the items its checklist still asks for) and
+`web_url` (the fund's audit task in Carta), `uploaded_url` (the same task's page opened on what's
+already uploaded; older Carta leaves it out), `count` (the items its checklist still asks for) and
 `issuers`. Each issuer carries `issuer_name` and its `documents` rows: `row_key`, `label` (the
 kind of document), `asset_name`, `effective_date`, `needs_signed_copy` and `unsigned_copies`.
 The stops below (a second error, no funds, every fund unreadable) apply only to this read, before
@@ -293,7 +294,8 @@ Only these differ here:
 call_tool({"name": "fa__create__missing-investment-document-match", "arguments": {"fund_uuid": "<fund_uuid>", "missing_document_snapshot_id": "<missing_document_snapshot_id>", "web_url": "<web_url>", "row_key": "<row_key>", "document_id": "<document_id>"}})
 ```
 
-The answer is `{row_key, status, document_id, reason, task_close_error}`.
+The answer is `{row_key, status, document_id, reason, task_close_error, uploaded_url}`. Keep
+`uploaded_url` for the fund's report in Step 6; older Carta leaves it out.
 
 - `status: "attached"` → `Filled`. When `task_close_error` is set, the row is filled and the
   fund's checklist is now empty, but Carta couldn't close its audit task: keep the line `Filled`,
@@ -318,7 +320,8 @@ then report once. The uploads already happened, so none of Step 2's stops applie
 **When the re-read fails twice**, report from Step 5's line results alone: the headline below, and
 for each fund the run touched its **Cleared this run** count and each line's result. Say Carta
 couldn't re-read the audit checklists, so this report can't show what each fund is still missing,
-and link each fund's task (`web_url`) to check there. Then go on to the files it couldn't place and
+and link each fund's task (`web_url`) to check there, and its **See what you uploaded** link (as
+below). Then go on to the files it couldn't place and
 the retry offer as below.
 
 > Uploaded **<filled> of <U>** documents for <firm_name>'s audits.
@@ -326,6 +329,10 @@ the retry offer as below.
 One block per fund the run touched, its name linked to its `web_url`:
 
 - **Cleared this run:** <n> — the items marked `Filled`.
+- When the fund has at least one `Filled` line, a [See what you uploaded](<uploaded_url>) link:
+  the fund's `uploaded_url` from a 5d answer, else from Step 2, else its `web_url` when neither
+  has it. A fund whose task closed and left the list still gets it from the 5d answer. The task
+  link on the fund's name stays for what's still missing.
 - **Still missing:** <count from the re-read>, or **✅ Audit documents task complete** when the
   fund is in neither `funds` nor `unreadable_funds`.
 - When a 5d answer for this fund carried `task_close_error` and the re-read still lists the fund
@@ -343,7 +350,7 @@ One block per fund the run touched, its name linked to its `web_url`:
   saving`, `Failed at filling: <reason>`, `Not sent`).
 
 A touched fund in `unreadable_funds` gets its **Cleared this run** and line results, with Carta
-couldn't re-read its checklist, and its task link.
+couldn't re-read its checklist, its task link and its **See what you uploaded** link (as above).
 
 Then the files it couldn't place, each with why, and where the GP can upload it by hand: the
 linked task of the fund it most likely belongs to, or, with no likely fund, every open fund's task
