@@ -765,7 +765,7 @@ def summary_text(block: Dict[str, Any]) -> str:
     c = block["counts"]
     parts = ["%d answer%s applied" % (c["applied"], "" if c["applied"] == 1 else "s")]
     if c["reviewed"]:
-        parts.append("%d ticked as reviewed" % c["reviewed"])
+        parts.append("%d confirmed as reviewed" % c["reviewed"])
     if c["actions"]:
         parts.append("%d action%s ticked" % (c["actions"], "" if c["actions"] == 1 else "s"))
     if c["conflicts"]:
@@ -865,7 +865,7 @@ def flipped_q2(fund: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def reviewed_rows(data: Dict[str, Any]) -> set:
-    """{(fund id, row id)} of the answers the user ticked as reviewed in the saved file."""
+    """{(fund id, row id)} of the answers the user confirmed as reviewed in the saved file."""
     return {(r["fund_uuid"], r["row_id"]) for r in (data.get("saved_answers") or {}).get("reviewed") or []}
 
 

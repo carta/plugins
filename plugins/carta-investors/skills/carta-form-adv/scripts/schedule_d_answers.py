@@ -82,18 +82,32 @@ PROGRESS_TEMPLATE = "{done} of {total} answers reviewed or entered"
 ANSWER_CARTA = "Carta's answer"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
-LOOKS_RIGHT_LABEL = "Looks right"
 COPY_ANSWERS_LABEL = "Copy my answers"
 APPLY_ALL_LABEL = "Apply to all funds"
-APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or ticked."
+APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or confirmed."
 APPLY_ALL_FILLED = "Filled {count} funds"
 APPLY_ALL_FILLED_ONE = "Filled 1 fund"
+# "Confirm all answers" confirms every answer that holds a value from a real source; the status next to it says what it did.
+CONFIRM_ALL_LABEL = "Confirm all answers"
+CONFIRM_ALL_FIRM = "all funds"
+CONFIRM_ALL_DONE = "Confirmed {count} answers"
+CONFIRM_ALL_DONE_ONE = "Confirmed 1 answer"
+CONFIRM_ALL_LEFT = ". {left} left: {reasons}."
+# In the order the status line lists them; the guide reads the keys from `confirm_reasons` in the data file.
+CONFIRM_ALL_REASONS = {"suggestion": "suggestions", "empty": "empty", "carried": "last year's answers to confirm",
+                       "choice": "answers waiting for your choice"}
+# A suggestion is not confirmed by "Confirm all answers"; its row has this button instead.
+CONFIRM_ROW_LABEL = "Confirm"
+CONFIRM_ALL_OR = " or "
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
 ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
-                 "looks_right": LOOKS_RIGHT_LABEL, "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE,
+                 "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE,
                  "domicile_user": SOURCE_LABELS[SOURCE_USER], "apply_all": APPLY_ALL_LABEL,
                  "apply_all_description": APPLY_ALL_DESCRIPTION, "apply_all_filled": APPLY_ALL_FILLED,
-                 "apply_all_filled_one": APPLY_ALL_FILLED_ONE}
+                 "apply_all_filled_one": APPLY_ALL_FILLED_ONE,
+                 "confirm_all": CONFIRM_ALL_LABEL, "confirm_all_firm": CONFIRM_ALL_FIRM, "confirm_all_done": CONFIRM_ALL_DONE,
+                 "confirm_all_done_one": CONFIRM_ALL_DONE_ONE, "confirm_all_left": CONFIRM_ALL_LEFT, "confirm_all_or": CONFIRM_ALL_OR, "confirm_row": CONFIRM_ROW_LABEL,
+                 **{"confirm_all_" + k: v for k, v in CONFIRM_ALL_REASONS.items()}}
 
 # The answers a firm gives the same for every fund: who the general partner or manager is, the auditor and the administrator.
 # The guide shows "Apply to all funds" beside these boxes only (`shared_answer_ids` in the data file). Every other answer is
@@ -587,7 +601,7 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "answer_labels": ANSWER_LABELS,
-             "shared_answer_ids": list(SHARED_ANSWER_IDS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
+             "shared_answer_ids": list(SHARED_ANSWER_IDS), "suggestion_source": SOURCE_HINT, "confirm_reasons": list(CONFIRM_ALL_REASONS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block

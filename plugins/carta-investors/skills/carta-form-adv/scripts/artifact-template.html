@@ -131,14 +131,17 @@
     .answers-table td:nth-child(2) { min-width: 230px; width: 38%; }
     .ans-input { display: block; width: 100%; min-width: 150px; font: inherit; font-size: 13px; padding: 6px 8px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); }
     .ans-input::placeholder { color: var(--text-subtle); opacity: 1; }
-    .ans-input:focus-visible, .ans-review input:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .ans-input:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
     .req-tag { margin-left: 4px; font-size: 12px; color: var(--text-subtle); }
     .ans-apply { margin-top: 6px; font-size: 12px; }
     .ans-hint, .ans-tag { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
     .ans-tag { font-weight: 600; color: var(--info-strong); }
-    .ans-review { display: block; margin-top: 6px; font-size: 12px; }
-    .ans-review[hidden] { display: none; }
-    .ans-review input { margin-right: 6px; vertical-align: middle; }
+    .ans-head, .ans-confirm, .ans-confirm-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .ans-head { justify-content: space-between; margin-top: 16px; }
+    .ans-confirm-all { justify-content: flex-end; margin-bottom: 12px; }
+    .ans-confirm-row { display: block; margin-top: 6px; font-size: 12px; }
+    .ans-confirm-row[hidden] { display: none; }
+    .ans-confirm-status { font-size: 12px; color: var(--text-subtle); }
     .ans-q { font-weight: 500; }
 
     /* ── Actions tab ────────────────────────────────────────────────── */
@@ -1214,7 +1217,8 @@ function cardNote(f, key) {
   else if (s.derive && cardIsChanged(f, key)) parts.push(`<span class="kv-tag">${esc(RECALCULATED_LABEL)}</span>`);
   const tag = key === 'organized_outside_us' ? domicileTag(f) : '';
   if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
-  if (savedConflictText(f.fund_uuid, key) && !isEdited(f.fund_uuid, key)) parts.push(`<span class="kv-tag">${esc(savedConflictText(f.fund_uuid, key))}</span>`);
+  const choiceText = savedChoiceText(f.fund_uuid, key);
+  if (choiceText) parts.push(`<span class="kv-tag">${esc(choiceText)}</span>`);
   if (key === 'regulatory_aum' || key === 'total_gross_assets') {
     const empty = clearedInputs(f, key === 'regulatory_aum' || IS_ERA ? RAUM_INPUT_KEYS : GROSS_INPUT_KEYS).map(k => specLabel(CARD_BY_KEY[k]));
     if (empty.length) parts.push(`<span class="kv-check">${esc(EMPTY_BOX_NOTE)} (${esc(empty.join(', '))})</span>`);
@@ -2260,7 +2264,9 @@ function renderFundsTab() {
     return;
   }
 
-  el.innerHTML = `
+  const confirmAll = fundsWithAnswers().length > 1
+    ? `<div class="ans-confirm-all"><span class="ans-confirm-status" id="${FIRM_CONFIRM_STATUS_ID}" role="status" aria-live="polite"></span>${answersConfirmButton(null)}</div>` : '';
+  el.innerHTML = `${confirmAll}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Pre-filled from Carta data</span>
       <span class="legend-item">${badge('manual','Manual')} Enter directly in IARD</span>
@@ -2364,7 +2370,7 @@ const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, 
 const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country when no record names it are empty boxes there, each saying where to find the answer";
 // ── The answers table: one editable box per question ─────────────────────
 // A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
-// the row's id; the reviewed tick is the only state kept apart from it.
+// the row's id; the confirmation (set by the Confirm all answers buttons) is the only state kept apart from it.
 const answersReviewed = Object.create(null);
 // A data file built before the answer boxes has rows without an id or a prefill: such a row gets no box.
 function answerRowsBuilt(fundId) {
@@ -2387,7 +2393,7 @@ function answerRows(fundId) {
 }
 function answerCartaValue(row) { return String(row.prefill); }
 function answerValue(fund, row) { return String(effectiveValue(fund, row.id, answerCartaValue(row))); }
-// 'manual' (nothing in the box), 'carta' (Carta's value, not yet ticked), 'reviewed' or 'entered'.
+// 'manual' (nothing in the box), 'carta' (Carta's value, not yet confirmed), 'reviewed' or 'entered'.
 function answerKind(fund, row) {
   const value = answerValue(fund, row).trim();
   if (value === '') return 'manual';
@@ -2398,17 +2404,19 @@ function answerStatusLabel(kind) { return ANSWER_LABELS[kind]; }
 // The Source cell: the user's own words replace where Carta's value came from.
 function answerSourceLabel(fund, row) {
   if (answerKind(fund, row) === 'entered') return enteredLabel(fund.fund_uuid, row.id, ANSWER_LABELS.entered);
-  return row.source_label + (savedConflictText(fund.fund_uuid, row.id) && !isEdited(fund.fund_uuid, row.id) ? '. ' + savedConflictText(fund.fund_uuid, row.id) : '');
+  const t = savedChoiceText(fund.fund_uuid, row.id);
+  return row.source_label + (t ? '. ' + t : '');
 }
-// Typing sets the box's value; typing Carta's value back clears the edit. Any edit also takes back the tick.
+// Typing sets the box's value; typing Carta's value back clears the edit. Any edit also takes back the confirmation.
 function answerSet(fund, row, text) {
   delete answersReviewed[fundKey(fund.fund_uuid, row.id)];
   if (text.trim() === answerCartaValue(row).trim()) clearOverride(fund.fund_uuid, row.id);
   else setOverride(fund.fund_uuid, row.id, text);
 }
-function answerReview(fund, row, ticked) {
+// Confirms the answer (only a box that holds Carta's value can be) or takes the confirmation back.
+function answerReview(fund, row, confirmed) {
   const key = fundKey(fund.fund_uuid, row.id);
-  if (ticked && answerKind(fund, row) === 'carta') answersReviewed[key] = true; else delete answersReviewed[key];
+  if (confirmed && answerKind(fund, row) === 'carta') answersReviewed[key] = true; else delete answersReviewed[key];
 }
 function answerProgress(fund) {
   const rows = answerRows(fund.fund_uuid);
@@ -2425,15 +2433,13 @@ function answerCopyText(fund) {
   return [fundLabel(fund), ...lines,
     ...(edited.length ? ['', 'Values changed on this fund card:', ...edited] : [])].join('\n');
 }
-// The id of an element of one fund's answers or fund card (`fundDomId`; an answer row's parts are "<row>", "<row>-status", "<row>-src", "<row>-check", ...;
-// the fund's own are "progress", "copy-status" and "copy-box"). The markup and the in-place refresh both build ids here.
+// The id of an element of one fund's answers or fund card (`fundDomId`; an answer row's parts are "<row>", "<row>-status", "<row>-src", ...;
+// the fund's own are "progress", "confirm-status", "copy-status" and "copy-box"). The markup and the in-place refresh both build ids here.
 // Key of a per-fund, per-field value in a map kept beside the edit store.
 function fundKey(fundId, key) { return fundId + '|' + key; }
 function fundDomId(prefix, fundId, part) { return prefix + '-' + String(fundId).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + part; }
 function answerDomId(fundId, part) { return fundDomId('ans', fundId, part); }
 function answerRowDomId(fundId, i, part) { return answerDomId(fundId, part ? i + '-' + part : i); }
-// The tick shows only on a row whose box holds Carta's value.
-function answerReviewHidden(kind) { return kind === 'manual' || kind === 'entered'; }
 // A fund card's id, so the Actions tab can open it.
 function fundCardId(fundId) { return answerDomId(fundId, 'card'); }
 function answerStatusBadge(fund, row) {
@@ -2481,30 +2487,43 @@ function answerApplyUpdate(f, r, i) {
 function requiredTag(tag, marker) {
   return tag ? `<span class="req-tag"><span aria-hidden="true">${esc(tag)}</span><span class="sr-only">${esc(marker)}</span></span>` : '';
 }
+// Confirm all answers leaves a suggestion and an answer waiting for the filer's choice, so their rows have their own Confirm button, drawn while the box still holds Carta's value. Pressing it is the filer accepting that value.
+function answerConfirmRowShown(f, r) { return answerKind(f, r) === 'carta' && ['suggestion', 'choice'].indexOf(answerConfirmState(f, r)) !== -1; }
+function answerConfirmRowHtml(f, r, i) {
+  const id = answerRowDomId(f.fund_uuid, i, 'confirm');
+  return `<button type="button" class="copy-btn ans-confirm-row" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(`${ANSWER_LABELS.confirm_row}: ${r.q} ${r.label} for ${fundLabel(f)}`)}" onclick="answerConfirmRow(this)"${answerConfirmRowShown(f, r) ? '' : ' hidden'}>${esc(ANSWER_LABELS.confirm_row)}</button>`;
+}
+function answerConfirmRow(button) {
+  const t = answerTarget(button);
+  if (!t || !t.r) return;
+  answerReview(t.f, t.r, true);
+  answerRefresh(t.f, t.r, Number(button.dataset.row));
+  // The button hides itself, so the focus moves to the answer's own box.
+  const box = document.getElementById(answerRowDomId(t.f.fund_uuid, Number(button.dataset.row), ''));
+  if (box) box.focus();
+}
 function answerRowHtml(f, r, i) {
   const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), kind = answerKind(f, r);
   const name = `${r.q} ${r.label}`;
-  const check = r.status_kind === 'manual' ? '' : `
-          <label class="ans-review" id="${id('review')}"${answerReviewHidden(kind) ? ' hidden' : ''}><input type="checkbox" id="${id('check')}" data-fund="${escRaw(fid)}" data-row="${i}"${kind === 'reviewed' ? ' checked' : ''} onchange="answerTick(this)">${esc(ANSWER_LABELS.looks_right)}</label>`;
   return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label>${requiredTag(r.required_tag, r.required)}</td>
         <td id="${id('box')}">${answerBoxHtml(f, r, i)}</td>
-        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
+        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${answerConfirmRowHtml(f, r, i)}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
 }
 // Which fund and row a box in the page belongs to.
 function answerTarget(el) {
   const f = fundOf(el);
   return f ? { f, r: answerRows(f.fund_uuid)[Number(el.dataset.row)] } : null;
 }
-// Update what a change affects around the box (status, source, the tick, the progress line) without redrawing
+// Update what a change affects around the box (status, source, the progress line, the confirm buttons' status) without redrawing
 // the table, so the box keeps the keyboard focus while the user types.
 function answerRefresh(f, r, i, redrawActions = true) {
   const id = part => answerRowDomId(f.fund_uuid, i, part), kind = answerKind(f, r);
   const set = (domId, html) => { const el = document.getElementById(domId); if (el) el.innerHTML = html; };
   set(id('status'), answerStatusBadge(f, r));
   set(id('src'), esc(answerSourceLabel(f, r)));
-  const review = document.getElementById(id('review')), check = document.getElementById(id('check'));
-  if (review) review.hidden = answerReviewHidden(kind);
-  if (check) check.checked = kind === 'reviewed';
+  const confirmRow = document.getElementById(id('confirm'));
+  if (confirmRow) confirmRow.hidden = !answerConfirmRowShown(f, r);
+  confirmStatusClear(f);
   if (answerIsShared(f, r)) answerApplyUpdate(f, r, i);
   const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
   if (progress) progress.textContent = answerProgress(f);
@@ -2530,13 +2549,68 @@ function answerInput(input) {
   answerSet(t.f, t.r, input.value);
   answerRefresh(t.f, t.r, Number(input.dataset.row));
 }
-function answerTick(box) {
-  const t = answerTarget(box);
-  if (!t || !t.r) return;
-  answerReview(t.f, t.r, box.checked);
-  answerRefresh(t.f, t.r, Number(box.dataset.row));
+// What the Confirm all answers buttons do, for one fund or (no fund id) every fund. A box that holds a value from a real source (Carta data, the
+// filing, Form D, or what the filer typed) is confirmed; a suggestion, an empty box and an answer carried from last year's file that still
+// waits for its Confirm row are left. The status line says how many were confirmed and how many are left, and why.
+function answerIsSuggestion(row) {
+  return row.source === ((DATA.schedule_d_answers || {}).suggestion_source) && row.source_label !== ANSWER_LABELS.domicile_user;
 }
-// Copy this fund's answer into the same answer of every other fund that has none typed or ticked, as if the user had typed it there.
+function answerCarriedPending(f, r) {
+  return !!(SAVED && SAVED.last_year) && answerKind(f, r) === 'entered' && isEarlier(f.fund_uuid, r.id) && !savedConflict(f.fund_uuid, r.id) && !carriedConfirmed(f.fund_uuid);
+}
+// 'confirmed' (the box stands as the filer's answer), 'confirm' (Carta's value, not yet confirmed) or the reason it stays (`CONFIRM_REASONS`).
+function answerConfirmState(f, r) {
+  const kind = answerKind(f, r);
+  if (kind === 'manual') return 'empty';
+  if (answerCarriedPending(f, r)) return 'carried';
+  if (savedChoicePending(f.fund_uuid, r.id)) return 'choice';
+  if (kind === 'carta') return answerIsSuggestion(r) ? 'suggestion' : 'confirm';
+  return 'confirmed';
+}
+// The reasons an answer is left, in the order the status line lists them (the build's `confirm_reasons`).
+const CONFIRM_REASONS = (DATA.schedule_d_answers || {}).confirm_reasons || [];
+function confirmLeftEmpty() { return Object.fromEntries(CONFIRM_REASONS.map(k => [k, 0])); }
+// The funds that have answer rows: the ones the firm-wide buttons act on.
+function fundsWithAnswers() { return (DATA.funds || []).filter(g => g.fund_uuid && answerRows(g.fund_uuid).length); }
+function confirmStatusText(confirmed, left) {
+  const reasons = CONFIRM_REASONS.filter(k => left[k]).map(k => ANSWER_LABELS['confirm_all_' + k]);
+  const why = reasons.length > 1 ? reasons.slice(0, -1).join(', ') + ANSWER_LABELS.confirm_all_or + reasons[reasons.length - 1] : reasons.join('');
+  const total = CONFIRM_REASONS.reduce((n, k) => n + left[k], 0);
+  return (confirmed === 1 ? ANSWER_LABELS.confirm_all_done_one : ANSWER_LABELS.confirm_all_done.replace('{count}', confirmed))
+    + (total ? ANSWER_LABELS.confirm_all_left.replace('{left}', total).replace('{reasons}', why) : '');
+}
+function confirmStatusSet(domId, text) { const el = document.getElementById(domId); if (el) el.textContent = text; }
+const FIRM_CONFIRM_STATUS_ID = 'answers-confirm-all-status';
+function confirmStatusClear(f) { confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), ''); confirmStatusSet(FIRM_CONFIRM_STATUS_ID, ''); }
+// Confirms one fund's eligible answers and returns { confirmed, left }.
+function answersConfirmFund(f) {
+  const left = confirmLeftEmpty();
+  let confirmed = 0;
+  answerRows(f.fund_uuid).forEach((r, i) => {
+    let state = answerConfirmState(f, r);
+    if (state === 'confirm') { answerReview(f, r, true); answerRefresh(f, r, i, false); state = 'confirmed'; }
+    if (state === 'confirmed') confirmed += 1; else left[state] += 1;
+  });
+  confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), confirmStatusText(confirmed, left));
+  return { confirmed, left };
+}
+// The button's data-fund is the fund to confirm; the firm-wide button has none.
+function answersConfirm(button) {
+  const funds = button.dataset.fund ? [fundById(button.dataset.fund)].filter(Boolean) : fundsWithAnswers();
+  const total = { confirmed: 0, left: confirmLeftEmpty() };
+  funds.forEach(g => {
+    const one = answersConfirmFund(g);
+    total.confirmed += one.confirmed;
+    Object.keys(total.left).forEach(k => { total.left[k] += one.left[k]; });
+  });
+  renderActionsTab();
+  if (!button.dataset.fund) confirmStatusSet(FIRM_CONFIRM_STATUS_ID, confirmStatusText(total.confirmed, total.left));
+}
+function answersConfirmButton(fund) {
+  const name = fund ? fundLabel(fund) : ANSWER_LABELS.confirm_all_firm;
+  return `<button type="button" class="copy-btn ans-confirm-btn"${fund ? ` data-fund="${escRaw(fund.fund_uuid)}"` : ''} aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + name)}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
+}
+// Copy this fund's answer into the same answer of every other fund that has none typed or confirmed, as if the user had typed it there.
 // Pressing it is the filer confirming the answer for every fund, this one included, so a value equal to a fund's Carta value counts as Reviewed.
 function answerApplyAll(button) {
   const t = answerTarget(button);
@@ -2573,7 +2647,8 @@ function answersSection(f) {
   if (!rows.length) return '';
   const body = rows.map((r, i) => answerRowHtml(f, r, i)).join('');
   return `
-        <div class="fund-section-title" style="margin-top:16px">${esc(block.title)}</div>
+        <div class="ans-head"><div class="fund-section-title" style="margin-top:0">${esc(block.title)}</div>
+          <div class="ans-confirm"><span class="ans-confirm-status" id="${answerDomId(f.fund_uuid, 'confirm-status')}" role="status" aria-live="polite"></span>${answersConfirmButton(f)}</div></div>
         <div class="section-sub" id="${answerDomId(f.fund_uuid, 'progress')}" role="status">${esc(answerProgress(f))}</div>
         ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
@@ -2862,7 +2937,8 @@ function actionAnswerRow(item) { return actionAnswerRowFor(item.fund_uuid, item.
 // share (`answer_funds`) is Done once every one of those funds has its answer.
 function actionAnswered(item) {
   if (item.closes_with === 'q11_method') return q11Choice !== null;
-  if (item.closes_with === 'saved_choice') return false;
+  // A Choose row for a Schedule D answer is closed by confirming Carta's new value in the answers table; a card or Q11 conflict key is never in answersReviewed.
+  if (item.closes_with === 'saved_choice') return !!answersReviewed[fundKey(item.fund_uuid, item.answer_id)];
   if (item.closes_with !== 'answer') return false;
   const funds = item.answer_funds || [item.fund_uuid];
   return funds.length > 0 && funds.every(uuid => {
@@ -2870,11 +2946,12 @@ function actionAnswered(item) {
     return !!t && ['reviewed', 'entered'].indexOf(answerKind(t.f, t.r)) !== -1;
   });
 }
-// A Choose row is Done while the user's earlier answer is the one in use, so its tick is the store, not a tick of its own.
+// A Choose row is Done once the user has settled it: by picking their earlier answer (it is the one in use), or, for a Schedule D answer, by
+// confirming Carta's new value in the answers table. Its tick is the store, not a tick of its own.
 function actionChoice(item) { return item.closes_with === 'saved_choice' ? ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === item.fund_uuid && c.key === item.answer_id) || null : null; }
 function actionDone(item) {
   const c = actionChoice(item);
-  if (c) return isEdited(c.fund_uuid, c.key);
+  if (c) return !savedChoicePending(c.fund_uuid, c.key);
   return !!actionsTicked[item.id] || actionAnswered(item);
 }
 function actionsOpen() { return actionItems().filter(i => !actionDone(i)); }
@@ -2983,6 +3060,8 @@ function applySavedAnswers() {
   if (SAVED.q11_method && !SAVED.last_year) { q11Choice = SAVED.q11_method; q11PickedEarlier = true; }
 }
 function savedConflict(fundId, key) { return ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === fundId && c.key === key) || null; }
+// A saved answer whose Carta value changed waits for the filer until they pick their earlier value or, for a Schedule D answer, confirm Carta's.
+function savedChoicePending(fundId, key) { return !!savedConflict(fundId, key) && !isEdited(fundId, key) && !answersReviewed[fundKey(fundId, key)]; }
 // "You had X; Carta now says Y." for a saved answer that Carta's new value did not allow to be applied. A card value is
 // written the way its box writes it (with the fund's currency); an answer box's text is shown as typed.
 function savedConflictText(fundId, key) {
@@ -2992,6 +3071,8 @@ function savedConflictText(fundId, key) {
   const show = (value, text) => spec ? cardText(spec, value, cardCurrency(f)) : key === Q11_KEY && typeof value === 'number' ? fmtMoney(value, cardCurrency(f)) : text;
   return SAVE_LABELS.conflict.replace('{earlier}', show(c.value, c.text)).replace('{now}', show(c.carta_now, c.carta_text));
 }
+// "You had X; Carta now says Y." while the choice is still open, else ''.
+function savedChoiceText(fundId, key) { return savedChoicePending(fundId, key) ? savedConflictText(fundId, key) : ''; }
 function savedBannerHtml() {
   if (!SAVED) return '';
   return infoBanner(esc((SAVE_LABELS.banner || '{file}: {summary}').replace('{file}', SAVED.file_name).replace('{summary}', SAVED.summary)), 12);
@@ -3016,7 +3097,7 @@ function savedOverrides(fundId, carta) {
   // picked Choose answer (a pick confirms that one answer); an undecided Choose answer is last year's and stays out.
   Object.keys(m || {}).filter(k => !(SAVED && SAVED.last_year && isEarlier(fundId, k) && !savedConflict(fundId, k) && !carriedConfirmed(fundId)))
     .forEach(k => { out[k] = savedEntry(m[k], carta(k)); });
-  ((SAVED && !SAVED.last_year && SAVED.conflicts) || []).filter(c => c.fund_uuid === fundId && !(m && Object.prototype.hasOwnProperty.call(m, c.key)))
+  ((SAVED && !SAVED.last_year && SAVED.conflicts) || []).filter(c => c.fund_uuid === fundId && savedChoicePending(fundId, c.key))
     .forEach(c => { out[c.key] = savedEntry(c.value, c.carta_then); });
   return out;
 }

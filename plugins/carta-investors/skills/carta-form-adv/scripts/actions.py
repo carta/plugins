@@ -30,7 +30,7 @@ Within a group the rows that name the whole firm (`fund_uuid` is None, the share
 in the order of the sources above (`_order_key`); both files and the guide's copied text read the list in that order.
 
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
-`answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use. A row names a fund and a Form ADV item, never an investor.
+`answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use, or (for a Schedule D answer) once the user confirms Carta's new value. A row names a fund and a Form ADV item, never an investor.
 """
 import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Tuple
