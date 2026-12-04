@@ -186,6 +186,7 @@
       "Spin up the **ManCo dashboard** for {{FIRM}}"
     ]
   },
+  "carta-credit-card-reconciliation": null,
   "carta-portfolio-analytics-app": {
     "category": "portfolio",
     "name": "Portfolio analytics",
