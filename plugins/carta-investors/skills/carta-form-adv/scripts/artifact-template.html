@@ -78,6 +78,10 @@
 
     /* ── Q11 table and its method picker ────────────────────────────── */
     .q11-table th { white-space: normal; vertical-align: bottom; }
+    .checks-table th { background: transparent; color: inherit; white-space: normal; padding: 4px 10px; }
+    .checks-table td { color: inherit; padding: 4px 10px; border-bottom-color: #FCD34D; }
+    .checks-table th:first-child, .checks-table td:first-child { width: 22%; }
+    .checks-table th:nth-child(2), .checks-table td:nth-child(2) { width: 20%; }
     .q11-table th:first-child, .q11-table td:first-child { min-width: 190px; width: 30%; }
     .q11-table .q11-col { min-width: 110px; }
     .q11-table .q11-alt { color: var(--text-subtle); }
@@ -550,27 +554,33 @@ function checkWarnings() {
 function fundWarnings(f) {
   return checkWarnings().filter(w => w.fund_uuid && w.fund_uuid === f.fund_uuid);
 }
+// The badge in a fund card's header when the build found a value below zero; its words are the check's label.
+function negativeValueBadge(f) {
+  const w = fundWarnings(f).find(x => x.code === 'negative_value');
+  return w ? ` ${badge('flag', w.label)}` : '';
+}
 // A warning is worked out from the figures as built (the wording and rules live in data_checks.py), so a fund the user
 // edited says so beside its warnings rather than showing a figure that no longer follows the card.
 function fundWarningBanner(f) {
   const ws = fundWarnings(f), typed = editNegativeWarning(f), domicile = domicileMismatchWarning(f);
   if (!ws.length && !typed && !domicile) return '';
-  const lines = ws.map(w => `<strong>${esc(w.headline)}</strong> ${esc(w.detail)}`);
+  const lines = ws.map(w => `<strong>${esc(w.label)}</strong> ${esc(w.cell)}`);
   if (ws.length && cardEditsOn(f)) lines.push(`<em>${esc(CHECKS_AS_BUILT_NOTE)}</em>`);
   if (typed) lines.push(`<strong>${esc(typed.headline)}</strong> ${esc(typed.detail)}`);
   if (domicile) lines.push(`<strong>${esc(domicile.headline)}</strong> ${esc(domicile.detail)}`);
   return warningBanner(lines.join('<br>'), 12);
 }
-// The one block listing every warning, on the Firm Overview tab.
+// The one block listing every warning, one table row each, on the Firm Overview tab.
 function dataChecksBlock() {
   const ws = checkWarnings();
   if (!ws.length) return '';
-  const items = ws.map(w => `<li style="margin-bottom:6px"><strong>${w.fund_name ? esc(w.fund_name) + ': ' : ''}${esc(w.headline)}</strong> ${esc(w.detail)}</li>`).join('');
+  const head = DATA.checks.head.map(h => `<th>${esc(h)}</th>`).join('');
+  const rows = ws.map(w => `<tr><td><strong>${esc(w.who)}</strong></td><td>${esc(w.label)}</td><td>${esc(w.cell)}</td></tr>`).join('');
   return `
     <div class="section">
       <div class="section-title">${esc(DATA.checks.title)} ${badge('flag','Verify')}</div>
-      <div class="section-sub">${esc(DATA.checks.sub)}${anyCardEdits() ? ' ' + esc(CHECKS_AS_BUILT_FIRM_NOTE) : ''}</div>
-      ${warningBanner(`<ul style="margin:0;padding-left:18px">${items}</ul>`, 0)}
+      ${anyCardEdits() ? `<div class="section-sub">${esc(CHECKS_AS_BUILT_FIRM_NOTE)}</div>` : ''}
+      ${warningBanner(`<table class="checks-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, 0)}
     </div>`;
 }
 // The filing's firm figures beside Carta's and the lists of funds, written by filing_checks.py and shown as they are; a data file
@@ -705,9 +715,10 @@ function noNavNote(funds) {
   if (empty === funds.length) empty = 0;
   const pick = (block, n) => block[n === 1 ? 'one' : 'many'];
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
-  const values = { missing, total: funds.length, empty };
+  const kind = IS_ERA ? 'era' : 'registered';
+  const values = { missing, total: funds.length, empty, where: T.where[kind] };
   return fill(pick(T.count, missing), values) + (empty ? fill(pick(T.empty, empty), values) : '') + '. '
-    + pick(T.tail[IS_ERA ? 'era' : 'registered'], missing);
+    + fill(pick(T.tail[kind], missing), values);
 }
 
 // A valid 3-letter currency code, upper-cased; null when missing or not a code.
@@ -1339,7 +1350,7 @@ function editNegativeWarning(f) {
   if (!rule) return null;
   const found = rule.fields.filter(x => (!IS_ERA || x.era) && CARD_BY_KEY[x.key] && cardIsChanged(f, x.key) && (cardValue(f, x.key) || 0) < 0)
     .map(x => `${x.label} ${buildMoney(normCurrency(cardCurrency(f)), cardValue(f, x.key))}`);
-  return found.length ? { headline: rule.headline.replace('{values}', found.join(', ')), detail: rule.note } : null;
+  return found.length ? { headline: rule.label, detail: found.join(rule.separator) } : null;
 }
 
 // What the user's edits moved of the LP NAV split, per currency: a fund's split leaves the currency it was built in
@@ -2299,7 +2310,7 @@ function renderFundsTab() {
     card.innerHTML = `
       <div class="fund-header" onclick="this.closest('.fund-card').classList.toggle('open')">
         <div>
-          <div class="fund-name">${esc(f.fund_name)}${fundWarnings(f).some(w => w.code === 'negative_value') ? ` ${badge('flag','Negative value')}` : ''}</div>
+          <div class="fund-name">${esc(f.fund_name)}${negativeValueBadge(f)}</div>
           <div class="fund-meta" id="${cardFieldId(f, 'meta')}">${head.meta}</div>
         </div>
         <div style="display:flex;align-items:center">

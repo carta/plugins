@@ -4,7 +4,7 @@
 # ///
 """Checks on the figures in the data file, written once and shown by both the guide and the Excel file.
 
-`attach` writes `checks` into the data file: a list of warnings (one block in each file, and a banner on the
+`attach` writes `checks` into the data file: a list of warnings (one table in each file, and a banner on the
 fund card a warning belongs to) and the asset composition reconciliation. The guide and the Excel file show the
 text as it is, so the wording lives here and nowhere else. Every amount is in its fund's own currency, labelled
 with it, and nothing is added across currencies.
@@ -20,53 +20,68 @@ from prior_filing import NO_CURRENCY_LABEL, currency_sort_key, format_amount, no
 from sec_adviser_lookup import distinctive_name, firm_core_name, normalize_fund
 
 TITLE = "Data checks"
-SUB = "Each amount is in its fund's own currency; Carta does not convert currencies, so nothing here is added across them."
+# The columns of the Data checks table in the guide and the Excel file.
+TABLE_HEAD = ["Fund", "Issue", "Detail"]
+ALL_FUNDS = "All funds"
 
 # Asset composition: the six categories a position falls in, and the ledger value they are measured against.
 ASSET_CATEGORY_KEYS = ("fmv_exchange_traded_equity", "fmv_private_equity", "fmv_pooled_investment_vehicles",
                        "fmv_digital_assets", "fmv_options_and_warrants", "fmv_other_alternatives")
 # Positions that add up to less than this share of the ledger value (cost plus unrealized gain or loss) are warned about.
 POSITIONS_VS_LEDGER_MIN = 0.90
-# Funds named in the warning, biggest gap first.
-WORST_GAP_FUNDS = 5
+# Funds named in the warning, biggest gap first; the Excel file lists every fund's positions against its ledger value.
+WORST_GAP_FUNDS = 3
 # The categories add up to more than the total by more than this many currency units: a position is counted twice.
 OVERLAP_TOLERANCE = 1.0
 # A fund's NAV within this many currency units of zero is "about zero".
 NAV_ABOUT_ZERO = 1.0
 CRYPTO_STRATEGY_CODE = "CRYPTO"
-# Affiliate-named LP records listed in the note.
+# LP records named like the firm, listed in the warning.
 AFFILIATE_NAMES_SHOWN = 5
 
-NEGATIVE_VALUE_NOTE = "A fund value below zero is probably a data error. Check it with your fund admin before filing."
-NEGATIVE_FMV_NOTE = "It is included in the asset composition totals as it stands."
-NAV_ZERO_NOTE = ("Check the fund's ledger and NAV for the reporting date with your fund admin; if the fund has been "
-                 "wound down, this is expected.")
-CRYPTO_NOTE = ("Carta types this fund's strategy as crypto, but no position is flagged as a digital asset, so the "
-               "digital assets line shows zero. Check how the fund's tokens are recorded before you rely on it.")
-OVERLAP_NOTE = ("The six categories add up to more than the total because a position is flagged in two categories. "
-                "Run Query 1 again to count each position once.")
-# One statement of how many funds have no NAV and how many of those have no data at all. The Data Checks warning, the
-# guide's and the Excel file's Firm Overview banner all build from these pieces; the guide's script gets them in the data
-# file (`no_nav_texts`) and counts with the same ledger keys, so no second copy of the words exists. The Actions row for
-# the funds with no data is the warning's detail (`NO_DATA_DETAIL_*`).
+# The Issue cell of each check, one label per check code. The comparison with a filing (`filing_checks.CODES`) is labelled
+# here too, so every row of the table reads the same way.
+CHECK_LABELS = {
+    "negative_value": "Negative value",
+    "nav_about_zero": "NAV about zero",
+    "crypto_no_digital_assets": "Crypto, no digital assets",
+    "categories_overlap": "Categories overlap",
+    "no_data": "No data",
+    "composition_gap": "Positions below %d%% of ledger" % round(POSITIONS_VS_LEDGER_MIN * 100),
+    "affiliate_lp": "LP named like the firm",
+    "filing_no_value": "No value, filing has one",
+    "filing_firm_gap": "Q11 total vs filing",
+    "filing_fund_gap": "Gross assets vs filing",
+    "filing_own_funds": "Q13 vs filing",
+    "filing_q14": "Q14 vs filing",
+    "filing_item5": "Item 5 vs filing",
+    "filing_other_adviser": "Funds under another adviser",
+}
+VALUES_SEP = "; "
+NEGATIVE_FMV_NOTE = "counted in the asset composition as it stands"
+CRYPTO_DETAIL = "Strategy is crypto, digital assets are zero; check how the fund's tokens are recorded"
+OVERLAP_DETAIL = "Categories exceed the total by {amount}: a position is flagged twice; run Query 1 again"
+GAP_DETAIL = "Positions {positions} vs ledger {ledger} (gap {gap}). Biggest gaps, share of ledger: {funds}"
+GAP_FUND = "{name} {share} (gap {gap})"
+# One statement of how many funds have no NAV and how many of those have no data at all. The guide's and the Excel file's
+# Firm Overview banner both build from these pieces; the guide's script gets them in the data file (`no_nav_texts`) and
+# counts with the same ledger keys, so no second copy of the words exists. The Data checks row for the funds with no data
+# names them (`NO_DATA_DETAIL`).
+# Where a fund with no NAV or no data still counts, for a registered adviser and for an exempt reporting adviser.
+COUNTS_IN = {"registered": "Items 5.D and 5.F", "era": "Schedule D 7.B.(1)"}
 NO_NAV_TEXTS = {
-    "count": {"one": "{missing} of {total} funds has no NAV for the reporting date",
-              "many": "{missing} of {total} funds have no NAV for the reporting date"},
-    "empty": {"one": ", of which {empty} has no data at all", "many": ", of which {empty} have no data at all"},
-    "tail": {"registered": {"one": "It still counts as an account in Item 5.F and a client in Item 5.D; remove any your firm does not advise.",
-                            "many": "They still count as accounts in Item 5.F and clients in Item 5.D; remove any your firm does not advise."},
-             "era": {"one": "It still needs a Schedule D 7.B.(1) section; remove any your firm does not advise.",
-                     "many": "They still need a Schedule D 7.B.(1) section; remove any your firm does not advise."}},
+    "count": {"one": "{missing} of {total} funds has no NAV", "many": "{missing} of {total} funds have no NAV"},
+    "empty": {"one": " ({empty} has no data at all)", "many": " ({empty} have no data at all)"},
+    "tail": {"registered": {"one": "It still counts in {where}; remove any your firm does not advise.",
+                            "many": "They still count in {where}; remove any your firm does not advise."},
+             "era": {"one": "It still needs a {where} section; remove any your firm does not advise.",
+                     "many": "They still need a {where} section; remove any your firm does not advise."}},
+    "where": COUNTS_IN,
     "ledger_keys": list(LEDGER_KEYS),
 }
-NO_DATA_DETAIL_ONE = ("Confirm this fund belongs in the filing (Carta has no data for it): {names}. It still counts in {where}. "
-                      "Check that it was onboarded to Carta Fund Administration with data for this date, and remove it if "
-                      "your firm does not advise it.")
-NO_DATA_DETAIL_MANY = ("Confirm these {count} funds belong in the filing (Carta has no data for them): {names}. They still "
-                       "count in {where}. Check that they were onboarded to Carta Fund Administration with data for this "
-                       "date, and remove any your firm does not advise.")
-AFFILIATE_NOTE = ("These LP records carry your firm's name. Carta does not flag related persons, so they are not "
-                  "flagged as related persons here; check whether each one is, for Item 5.D and Q14.")
+NO_DATA_DETAIL = "{names}. Counts in {where}; remove if not advised"
+AFFILIATE_CHECK = "check related persons: Item 5.D, Q14"
+AFFILIATE_DETAIL = "{names}; " + AFFILIATE_CHECK
 
 # Words that make an issuer's name read like a fund and not an operating company. Q8(a) answers yes only when
 # the pooled holdings' issuers look like funds; this is the one list.
@@ -116,9 +131,30 @@ def named(names: List[str], limit: int) -> str:
 NAME_WITH_STATUS = "{name} ({status})"
 
 
-def _warning(code: str, fund: Optional[Dict[str, Any]], currency: Optional[str], headline: str, detail: str) -> Dict[str, Any]:
-    return {"code": code, "fund_uuid": (fund or {}).get("fund_uuid"), "fund_name": (fund or {}).get("fund_name"),
-            "currency": currency, "headline": headline, "detail": detail}
+def plural(count: int) -> str:
+    """The "s" of a count: none for one."""
+    return "" if count == 1 else "s"
+
+
+def funds_count(n: int) -> str:
+    return "%d fund%s" % (n, plural(n))
+
+
+def _warning(code: str, fund: Optional[Dict[str, Any]], currency: Optional[str], headline: str, detail: str,
+             who: Optional[str] = None) -> Dict[str, Any]:
+    """One row of the Data checks table. `who` is the Fund cell: the fund's name, else `who`, else "All funds"; `label` is the
+    Issue cell (`CHECK_LABELS`) and `cell` the Detail cell, the headline and the detail in one line. A comparison with a
+    filing opens with a headline sentence; the other checks have none and give their figures as the detail."""
+    fund = fund or {}
+    return {"code": code, "fund_uuid": fund.get("fund_uuid"), "fund_name": fund.get("fund_name"), "currency": currency,
+            "who": fund.get("fund_name") or who or ALL_FUNDS, "label": CHECK_LABELS[code], "headline": headline,
+            "detail": detail, "cell": " ".join(t for t in (headline, detail) if t)}
+
+
+def warning_text(warning: Dict[str, Any]) -> str:
+    """A warning on one line, for the Actions sheet. A row names a fund and an item, never an investor, so the related-name
+    LP warning gives its instruction without the LP names."""
+    return "%s: %s" % (warning["label"], AFFILIATE_CHECK if warning["code"] == "affiliate_lp" else warning["cell"])
 
 
 def held_through_own_funds(row: Dict[str, Any]) -> float:
@@ -143,11 +179,10 @@ def is_era(data: Dict[str, Any]) -> bool:
     return str(data.get("adviser_type") or "").strip().lower() == "era"
 
 
-NEGATIVE_VALUE_HEADLINE = "Negative value: {values}."
 # The fund values the negative-value check reads: (label, key, shown for an exempt reporting adviser). The guide reads the
 # same list to run the check on a value typed into a fund card.
 NEGATIVE_VALUE_FIELDS = [("Regulatory AUM", "regulatory_aum", False), ("Total gross assets", "total_gross_assets", True),
-                         ("Net asset value (NAV)", "net_asset_value", True), ("LP NAV", "lp_nav", True),
+                         ("NAV", "net_asset_value", True), ("LP NAV", "lp_nav", True),
                          ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False)]
 
 
@@ -168,25 +203,24 @@ def _fund_warnings(fund: Dict[str, Any], era: bool) -> List[Dict[str, Any]]:
     out = []  # type: List[Dict[str, Any]]
     negative = _negative_values(fund, era)
     if negative:
-        detail = NEGATIVE_VALUE_NOTE
+        detail = VALUES_SEP.join("%s %s" % (label, money(code, n)) for label, n in negative)
         if any(label == "Total active FMV" for label, _ in negative):
-            detail += " " + NEGATIVE_FMV_NOTE
-        out.append(_warning("negative_value", fund, code, NEGATIVE_VALUE_HEADLINE.format(values=", ".join(
-            "%s %s" % (label, money(code, n)) for label, n in negative)), detail))
+            detail += VALUES_SEP + NEGATIVE_FMV_NOTE
+        out.append(_warning("negative_value", fund, code, "", detail))
     nav = _num(fund.get("net_asset_value"))
     investors = _num(fund.get("total_beneficial_owners")) or 0
     if nav is not None and abs(nav) <= NAV_ABOUT_ZERO and investors > 0:
-        out.append(_warning("nav_about_zero", fund, code, "NAV is about zero (%s) and the fund has %d investor%s." % (
-            money(code, nav), investors, "" if investors == 1 else "s"), NAV_ZERO_NOTE))
+        out.append(_warning("nav_about_zero", fund, code, "", "%s; %d investor%s" % (
+            money(code, nav), investors, plural(investors))))
     if not era and str(fund.get("investment_strategy_code") or "").strip().upper() == CRYPTO_STRATEGY_CODE:
         if not (_num(fund.get("fmv_digital_assets")) or 0):
-            out.append(_warning("crypto_no_digital_assets", fund, code, "Crypto fund with no digital assets.", CRYPTO_NOTE))
+            out.append(_warning("crypto_no_digital_assets", fund, code, "", CRYPTO_DETAIL))
     if not era:
         total = _num(fund.get("total_active_fmv"))
         categories = sum(_num(fund.get(k)) or 0.0 for k in ASSET_CATEGORY_KEYS)
         if total is not None and categories - total > OVERLAP_TOLERANCE:
-            out.append(_warning("categories_overlap", fund, code, "Asset categories add up to %s more than the total." % money(
-                code, categories - total), OVERLAP_NOTE))
+            out.append(_warning("categories_overlap", fund, code, "", OVERLAP_DETAIL.format(
+                amount=money(code, categories - total))))
     return out
 
 
@@ -219,7 +253,8 @@ def no_nav_note(funds: List[Dict[str, Any]], era: bool = False) -> Optional[str]
     if not sentence:
         return None
     missing, _ = _no_nav_parts(funds)
-    return "%s %s" % (sentence, NO_NAV_TEXTS["tail"]["era" if era else "registered"]["one" if missing == 1 else "many"])
+    kind = "era" if era else "registered"
+    return "%s %s" % (sentence, NO_NAV_TEXTS["tail"][kind]["one" if missing == 1 else "many"].format(where=COUNTS_IN[kind]))
 
 
 def _no_data_warning(funds: List[Dict[str, Any]], era: bool, listing: Dict[str, str]) -> List[Dict[str, Any]]:
@@ -229,9 +264,8 @@ def _no_data_warning(funds: List[Dict[str, Any]], era: bool, listing: Dict[str, 
         return []
     names = ", ".join(NAME_WITH_STATUS.format(name=f.get("fund_name") or f.get("fund_uuid"), status=listing[str(f.get("fund_uuid"))])
                       if str(f.get("fund_uuid")) in listing else str(f.get("fund_name") or f.get("fund_uuid")) for f in empty)
-    where = "Schedule D 7.B.(1)" if era else "Items 5.D and 5.F"
-    detail = (NO_DATA_DETAIL_ONE if len(empty) == 1 else NO_DATA_DETAIL_MANY).format(names=names, where=where, count=len(empty))
-    return [_warning("no_data", None, None, no_nav_count_sentence(funds), detail)]
+    where = COUNTS_IN["era" if era else "registered"]
+    return [_warning("no_data", None, None, "", NO_DATA_DETAIL.format(names=names, where=where), who=funds_count(len(empty)))]
 
 
 def _composition_funds(funds: List[Dict[str, Any]], held: Dict[str, float]) -> List[Dict[str, Any]]:
@@ -287,27 +321,18 @@ def _currency_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         out.append({"currency": cur, "fund_count": len(group), "positions_fmv": positions, "ledger_fmv": ledger,
                     "gap": ledger - positions, "ratio": positions / ledger if ledger > 0 else None,
                     "held_through_own_funds": sum(r["held_through_own_funds"] for r in group),
-                    "below_threshold": bool(low), "below_count": len(low), "biggest_gaps": [
-                        {"fund_name": r["fund_name"], "gap": r["gap"], "ratio": r["ratio"], "share": r["share"]} for r in low[:WORST_GAP_FUNDS]]})
+                    "below_threshold": bool(low), "below_count": len(low), "below_funds": [
+                        {"fund_name": r["fund_name"], "gap": r["gap"], "ratio": r["ratio"], "share": r["share"]} for r in low]})
     return out
 
 
 def _gap_warning(row: Dict[str, Any]) -> Dict[str, Any]:
     cur = row["currency"]
-    gaps = row["biggest_gaps"]
-    worst = "; ".join("%s (%s of its ledger value, gap %s)" % (g["fund_name"], _share_text(g["share"]), money(cur, g["gap"]))
-                      for g in gaps)
-    n = row["below_count"]
-    where = " (%s)" % cur if cur else ""
-    return _warning(
-        "composition_gap", None, cur,
-        "Asset composition is below the ledger value%s: positions %s, ledger %s, gap %s." % (
-            where, money(cur, row["positions_fmv"]), money(cur, row["ledger_fmv"]), money(cur, row["gap"])),
-        "The positions Carta lists are under %d%% of the ledger value (cost plus unrealized gain or loss) for %d fund%s. "
-        "\"Not in a category\" stays at zero and does not show this. %s with the biggest gap%s: %s. Ask your fund admin "
-        "which positions are missing before relying on the asset categories." % (
-            round(POSITIONS_VS_LEDGER_MIN * 100), n, "" if n == 1 else "s", "Fund" if n == 1 else "Funds",
-            "" if n == 1 else "s", worst))
+    funds = [GAP_FUND.format(name=g["fund_name"], share=_share_text(g["share"]), gap=money(cur, g["gap"]))
+             for g in row["below_funds"]]
+    return _warning("composition_gap", None, cur, "", GAP_DETAIL.format(
+        positions=money(cur, row["positions_fmv"]), ledger=money(cur, row["ledger_fmv"]), gap=money(cur, row["gap"]),
+        funds=named(funds, WORST_GAP_FUNDS)), who=funds_count(row["below_count"]))
 
 
 def _affiliate_warning(data: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -324,9 +349,7 @@ def _affiliate_warning(data: Dict[str, Any]) -> List[Dict[str, Any]]:
             found.append(name)
     if not found:
         return []
-    shown = named(found, AFFILIATE_NAMES_SHOWN)
-    return [_warning("affiliate_lp", None, None, "%d LP record%s named like your firm: %s." % (
-        len(found), "" if len(found) == 1 else "s", shown), AFFILIATE_NOTE)]
+    return [_warning("affiliate_lp", None, None, "", AFFILIATE_DETAIL.format(names=named(found, AFFILIATE_NAMES_SHOWN)))]
 
 
 def build(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -350,9 +373,9 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
                 warnings.append(_gap_warning(row))
         warnings.extend(_affiliate_warning(data))
     warnings.extend(filing.get("warnings") or [])  # written by `filing_checks.attach`, which runs first
-    return {"title": TITLE, "sub": SUB, "warnings": warnings, "composition": composition,
+    return {"title": TITLE, "head": TABLE_HEAD, "warnings": warnings, "composition": composition,
             # The negative-value rule, for the guide to run on a value typed into a fund card.
-            "negative_rule": {"headline": NEGATIVE_VALUE_HEADLINE, "note": NEGATIVE_VALUE_NOTE,
+            "negative_rule": {"label": CHECK_LABELS["negative_value"], "separator": VALUES_SEP,
                               "fields": [{"label": l, "key": k, "era": e} for l, k, e in NEGATIVE_VALUE_FIELDS]}}
 
 

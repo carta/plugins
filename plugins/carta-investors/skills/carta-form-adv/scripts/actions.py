@@ -35,7 +35,7 @@ Every row is Open when built. The guide marks a row Done when the user ticks it,
 import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from data_checks import funds_without_data, is_era
+from data_checks import funds_without_data, is_era, warning_text
 import filing_checks
 import own_funds
 import prior_filing
@@ -94,10 +94,9 @@ CONFIRM_RECORDS_TEXT = ("Confirm {count} LP record{s} left out of the counts as 
                         "fund documents.")
 LEFT_OUT_ITEM = "Funds in the filing"
 LEFT_OUT_AFTER_DATE = ("Left out of the filing: formed {vintage_date}, after {reporting_date}. If it was formed on or "
-                       "before {reporting_date}, ask your fund admin to correct its vintage date in Carta, then run the "
-                       "filing again.")
-LEFT_OUT_NO_STATUS = ("Left out of the filing: no onboarding status in Carta. If your firm advises it, ask your fund "
-                      "admin to confirm its status in Carta, then run the filing again.")
+                       "before {reporting_date}, correct its vintage date in Carta, then run the filing again.")
+LEFT_OUT_NO_STATUS = ("Left out of the filing: no onboarding status in Carta. If your firm advises it, confirm its status "
+                      "in Carta, then run the filing again.")
 LEFT_OUT_OTHER = "Left out of the filing ({reason}). Check whether your firm advises it."
 PRIOR_REVIEW_TEXT = "Review {count} item{s} that differ from last year's filing ({items}); the Last Year's Filing tab lists them."
 PRIOR_MISSING_TEXT = ("This fund is in last year's filing but not among Carta's funds for this date: check whether it "
@@ -154,11 +153,6 @@ FIRM_ENTRIES_REGISTERED = [
     ("Item 11",  "Disclosure information (regulatory / criminal history)",    "Compliance / legal"),
     ("Sched A/B","Direct and indirect ownership of the adviser",              "Cap table / ownership records"),
 ]  # type: List[Any]
-
-# A data check whose detail line stands alone (it names investors, or already carries the headline's facts) gives only the
-# detail; any other gives the headline, then the detail.
-CHECK_USES_DETAIL = ("affiliate_lp", "no_data")
-
 
 def _target(tab: str, fund_uuid: Optional[str] = None) -> Dict[str, Any]:
     return {"tab": tab, "fund_uuid": fund_uuid}
@@ -335,9 +329,8 @@ def _checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         if w.get("code") in filing_checks.CODES:  # these are Verify rows (`_filing_checks`), the same sentence
             continue
         fund = funds.get(w.get("fund_uuid"))
-        text = w.get("detail") if w.get("code") in CHECK_USES_DETAIL else "%s %s" % (w.get("headline"), w.get("detail"))
         out.append(_row("check|%s|%s|%d" % (w.get("fund_uuid") or "firm", w.get("code"), n), GROUP_CHECK,
-                        fund, "Data check", str(text or ""),
+                        fund, "Data check", warning_text(w),
                         _fund_where(fund) if fund else WHERE[TAB_FIRM], _target(TAB_FUNDS if fund else TAB_FIRM,
                                                                                   w.get("fund_uuid") if fund else None),
                         requirement=required_fields.of("check|%s" % w.get("code"), "check")))

@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import prior_filing as pf
 import data_checks as dc
-from data_checks import NAME_WITH_STATUS, _share_text, _warning, is_era, named
+from data_checks import NAME_WITH_STATUS, _share_text, _warning, is_era, named, plural
 from sec_adviser_lookup import normalize_fund
 
 TITLE = "Filing comparison"
@@ -113,17 +113,13 @@ def other_adviser_text(info: Dict[str, Any]) -> str:
     names = other_adviser_funds(info)
     many = len(names) != 1
     others = " and ".join("%s (CRD %s)" % (a["legal_name"], a["crd"]) for a in info["listed"])
-    return OTHER_ADVISER_TEXT.format(count=len(names), s=_plural(len(names)), is_are="are" if many else "is",
+    return OTHER_ADVISER_TEXT.format(count=len(names), s=plural(len(names)), is_are="are" if many else "is",
                                      matched=info["matched"]["legal_name"], them="them" if many else "it", others=others,
                                      they="they" if many else "it")
 
 
 def named_funds(names: List[str]) -> str:
     return named(names, NAMES_MAX)
-
-
-def _plural(count: int) -> str:
-    return "" if count == 1 else "s"
 
 
 def has_no_value(fund: Dict[str, Any]) -> bool:
@@ -206,7 +202,7 @@ def _q11_findings(pairs: List[Dict[str, Any]], method: str, detail: str, funds: 
     if empty:
         names = [str(p["fund"].get("fund_name")) for p in empty]
         text = NO_VALUE_TEXT.format(
-            count=len(empty), s=_plural(len(empty)), them="it" if len(empty) == 1 else "them",
+            count=len(empty), s=plural(len(empty)), them="it" if len(empty) == 1 else "them",
             amounts=_currency_totals([(pf.FILING_CURRENCY, p["filing"]["q11"]) for p in empty]),
             names=" Funds: %s." % ", ".join(names) if len(names) <= NAMES_MAX else "")
         out.append(_finding(NO_VALUE, None, text, detail))
@@ -222,7 +218,7 @@ def _q11_findings(pairs: List[Dict[str, Any]], method: str, detail: str, funds: 
            if not has_no_value(p["fund"]) and pf.in_filing_currency(p["fund"])
            and _differs(_carta_q11(p["fund"], method), p["filing"]["q11"], FUND_GAP_PCT)]
     if off:
-        out.append(_finding(FUND_GAP, None, FUND_GAP_TEXT.format(count=len(off), s=_plural(len(off)), pct=FUND_GAP_PCT,
+        out.append(_finding(FUND_GAP, None, FUND_GAP_TEXT.format(count=len(off), s=plural(len(off)), pct=FUND_GAP_PCT,
                                                                  names=named_funds(off)), detail))
     return out
 
@@ -259,7 +255,7 @@ def _own_fund_findings(data: Dict[str, Any], pairs: List[Dict[str, Any]], method
                                                                    num(r["filing"])) for r in rows]
         return [_finding(OWN_FUNDS, None, OWN_FUNDS_FIRM_TEXT.format(count=len(rows), names=named_funds(names)), detail)]
     return [_finding(OWN_FUNDS, r["fund"], OWN_FUNDS_TEXT.format(
-        count=r["count"], basis=r["basis"], s=_plural(r["count"]), before=num(r["before"]), after=num(r["after"]),
+        count=r["count"], basis=r["basis"], s=plural(r["count"]), before=num(r["before"]), after=num(r["after"]),
         filing=num(r["filing"])), detail) for r in rows]
 
 
@@ -380,4 +376,4 @@ def summary(block: Dict[str, Any]) -> str:
     """The build's one line: how the funds sorted and how many findings were raised."""
     b = block["buckets"]
     return ("filing checks: %d compared, %d in Carta with no value, %d in the filing not in Carta, %d cannot compare, %d finding%s"
-            % (b["compared"], b["no_value"], b["not_in_carta"], b["cannot_compare"], len(block["findings"]), _plural(len(block["findings"]))))
+            % (b["compared"], b["no_value"], b["not_in_carta"], b["cannot_compare"], len(block["findings"]), plural(len(block["findings"]))))

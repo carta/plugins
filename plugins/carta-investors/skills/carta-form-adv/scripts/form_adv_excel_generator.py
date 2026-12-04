@@ -1766,21 +1766,22 @@ def has_data_checks(checks):
 
 
 def build_data_checks(wb, checks):
-    """Every warning in one list, then each fund's positions against its ledger value. Amounts stay in their own currency."""
+    """Every warning in one table (Fund, Issue, Detail), then each fund's positions against its ledger value. Amounts stay in
+    their own currency."""
     ws = wb.create_sheet(DATA_CHECKS_SHEET)
-    hdr(ws, 1, [""], col_widths=[38, 16, 20, 20, 20, 24])
+    hdr(ws, 1, [""], col_widths=[38, 28, 20, 20, 20, 24])
     sect(ws, 1, checks["title"], 6)
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=6)
-    ws.cell(row=2, column=1, value=checks["sub"]).font = ITALIC
-    row = 4
+    row = 3
     warnings = checks.get("warnings") or []
     if warnings:
-        hdr(ws, row, ["Fund", "Currency", "Check"]); row += 1
+        hdr(ws, row, checks["head"] + ["", "", ""])
+        ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=6)
+        row += 1
         for w in warnings:
-            ws.cell(row=row, column=1, value=w.get("fund_name") or "All funds").font = BOLD
-            ws.cell(row=row, column=2, value=currency_label(norm_currency(w.get("currency"))) if w.get("fund_uuid") or w.get("currency") else "")
+            ws.cell(row=row, column=1, value=w["who"]).font = BOLD
+            ws.cell(row=row, column=2, value=w["label"]).alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, start_column=3, end_row=row, end_column=6)
-            c = ws.cell(row=row, column=3, value=f"{w['headline']} {w['detail']}")
+            c = ws.cell(row=row, column=3, value=w["cell"])
             c.alignment = Alignment(wrap_text=True, vertical="top")
             ws.row_dimensions[row].height = 15 * (1 + len(c.value) // 70)
             row += 1

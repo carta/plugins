@@ -17,5 +17,4 @@ def no_ledger_data_message(funds, reporting_date):
     n = len(funds)
     subject = "the 1 fund has no" if n == 1 else f"none of the {n} funds has a"
     return (f"Carta holds no fund-accounting data for {reporting_date or 'the reporting date'}: "
-            f"{subject} NAV or balance sheet at that date. Check the reporting date and that the funds "
-            "are onboarded to Carta Fund Administration with ledger data for it.")
+            f"{subject} NAV or balance sheet at that date. Check the reporting date.")
