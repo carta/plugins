@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.29</carta-plugin>
+<carta-plugin>carta-investors:7.94.31</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -66,7 +66,7 @@ allowed-tools:
 
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
-- **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, each tagged `*` when Required (`* if` and the condition when it depends on one), then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, one fund-by-fund table in which the filer can flip a fund's domicile or client type and the totals follow, the firm's own funds counted once, Schedule D §7.B.(1) per fund with an "Apply to all funds" button beside the answers a firm gives the same for every fund and a "Confirm all answers" button for each fund and for the whole firm, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
+- **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, each tagged `*` when Required (`* if` and the condition when it depends on one), then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it, one fund-by-fund table in which the filer can flip a fund's domicile or client type and the totals follow, the firm's own funds counted once, Schedule D §7.B.(1) per fund with an "Apply to all funds" button in the Action column for the answers a firm gives the same for every fund and a "Confirm all answers" button for each fund and for the whole firm, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
 - **Excel filing reference** (same data, with an Actions sheet: what to enter in IARD, verify or confirm, a `*` after each required item, with a Status to set to Done; an entry that is the same for several funds is one row naming them). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
@@ -137,6 +137,14 @@ read_tool({"name": "dwh__execute__query", "arguments": {"sql": "...", "limit": 1
 ```
 
 1. **Query 1** — per-fund AUM, fund detail, capital activity, point-in-time portfolio composition.
+
+**Active firm check — right after Query 1 is saved (before the hard gate below and before anything reads Query 1), and again right before the build (Step 4).** The Carta MCP's active firm is shared by every chat on the user's connection, so another chat can switch it while this run goes on, and Queries 3 to 9 carry no firm filter: they read whichever firm is active. Call `list_contexts` and compare the active firm with `<context_name>`, the firm you set at the start. Same firm: carry on; this is now the last check that found the firm unchanged. Changed, or `check`, `intake`, `funds` or `build` exits 2 with `holds N row(s) for funds that are not among Query 1's funds` (a page of Query 2, 7, 8 or 9 names a fund Query 1 did not return): call `set_context` for `<context_name>` once, then remove and rerun, in order, every query saved since the last check that found the firm unchanged (on that exit-2 message, since the check right after Query 1), and never edit a saved page:
+
+```bash
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/build_form_adv_data.py forget-query --dir <DATA_DIR> --query <N>
+```
+
+That is Query 1 alone at the first check and every query saved after it (Queries 2 to 9) at the check before the build. A second change, or a second exit 2 with that message, in the same run: stop and tell the user "Another Carta chat is switching your active firm, so I stopped rather than mix two firms' data. Close the other chat, then ask me to start again." Build nothing.
 
 **Hard gate — no fund-accounting data.** Right after Query 1, before any other query or the adviser-type question, look at it. If it returned funds but every one of them has `net_asset_value`, `fair_market_value`, `cash`, `other_assets` and `total_gross_assets` all null, Carta holds no ledger data for the firm at the reporting date. Stop here: do not build the data file, do not run either generator, do not offer a guide with $0 figures. Say this, with the fund count and date filled in, then record `skill_failed`:
 

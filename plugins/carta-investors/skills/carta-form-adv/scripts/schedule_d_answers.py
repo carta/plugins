@@ -110,7 +110,7 @@ ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": 
                  **{"confirm_all_" + k: v for k, v in CONFIRM_ALL_REASONS.items()}}
 
 # The answers a firm gives the same for every fund: who the general partner or manager is, the auditor and the administrator.
-# The guide shows "Apply to all funds" beside these boxes only (`shared_answer_ids` in the data file). Every other answer is
+# The guide shows "Apply to all funds" in the Action column of these rows only (`shared_answer_ids` in the data file). Every other answer is
 # computed from the fund's own data or differs by fund: state or country, master or feeder, Q8, the fund type, Q14 and Q15.
 # Q26.(a) is Carta's own mark of whether Carta administers this fund, so it stays a per-fund check.
 SHARED_ANSWER_IDS = ("Q3", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")

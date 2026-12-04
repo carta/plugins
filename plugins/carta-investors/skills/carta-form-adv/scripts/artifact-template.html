@@ -133,13 +133,15 @@
     .ans-input::placeholder { color: var(--text-subtle); opacity: 1; }
     .ans-input:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
     .req-tag { margin-left: 4px; font-size: 12px; color: var(--text-subtle); }
-    .ans-apply { margin-top: 6px; font-size: 12px; }
+    .ans-apply { font-size: 12px; }
+    .answers-table td:last-child { width: 1%; white-space: nowrap; }
+    .ans-action { display: flex; align-items: center; gap: 8px; }
     .ans-hint, .ans-tag { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
     .ans-tag { font-weight: 600; color: var(--info-strong); }
     .ans-head, .ans-confirm, .ans-confirm-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
     .ans-head { justify-content: space-between; margin-top: 16px; }
     .ans-confirm-all { justify-content: flex-end; margin-bottom: 12px; }
-    .ans-confirm-row { display: block; margin-top: 6px; font-size: 12px; }
+    .ans-confirm-row { font-size: 12px; }
     .ans-confirm-row[hidden] { display: none; }
     .ans-confirm-status { font-size: 12px; color: var(--text-subtle); }
     .ans-q { font-weight: 500; }
@@ -2451,8 +2453,12 @@ function answerBoxHtml(f, r, i) {
   const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), name = `${r.q} ${r.label}`;
   const hint = r.hint ? `<div class="ans-hint" id="${id('hint')}">${esc(r.hint)}</div>` : '';
   const describedBy = r.hint ? ` aria-describedby="${id('hint')}"` : '';
-  const apply = answerIsShared(f, r) ? answerApplyHtml(f, r, i) : '';
-  return `<input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}${apply}`;
+  return `<input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}`;
+}
+// The Action cell: a row's buttons (Confirm for a suggestion or a choice, Apply to all funds for an answer shared across funds). The Confirm button
+// is always drawn and hidden while the row has nothing to confirm (`answerRefresh` shows it), so a row with no button shows nothing in the cell.
+function answerActionHtml(f, r, i) {
+  return `<div class="ans-action">${answerConfirmRowHtml(f, r, i)}${answerIsShared(f, r) ? answerApplyHtml(f, r, i) : ''}</div>`;
 }
 // What the last press of the apply-to-all button filled, by fund and answer: { value, count }. The button shows it only while the box still holds that value.
 const answersApplied = Object.create(null);
@@ -2507,7 +2513,8 @@ function answerRowHtml(f, r, i) {
   const name = `${r.q} ${r.label}`;
   return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label>${requiredTag(r.required_tag, r.required)}</td>
         <td id="${id('box')}">${answerBoxHtml(f, r, i)}</td>
-        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${answerConfirmRowHtml(f, r, i)}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
+        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span></td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td>
+        <td id="${id('action')}">${answerActionHtml(f, r, i)}</td></tr>`;
 }
 // Which fund and row a box in the page belongs to.
 function answerTarget(el) {
@@ -2541,6 +2548,8 @@ function q2Refresh(f) {
   if (i < 0) return;
   const cell = document.getElementById(answerRowDomId(f.fund_uuid, i, 'box'));
   if (cell) cell.innerHTML = answerBoxHtml(f, rows[i], i);
+  const action = document.getElementById(answerRowDomId(f.fund_uuid, i, 'action'));
+  if (action) action.innerHTML = answerActionHtml(f, rows[i], i);
   answerRefresh(f, rows[i], i);
 }
 function answerInput(input) {
@@ -2653,7 +2662,7 @@ function answersSection(f) {
         ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
           <table class="coverage-table answers-table">
-            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th></tr></thead>
+            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th><th>Action</th></tr></thead>
             <tbody>${body}</tbody>
           </table>
         </div>`;

@@ -108,6 +108,9 @@ A saved file counts only if it carries the MCP's `total_rows` summary; error tex
 file or JSON in a shape this script does not know is refused, never read as zero rows. The one exception is the
 MCP's own `Query returned no results.`, which is a valid result of zero rows.
 
+Pages of the queries in `FIRM_FUND_QUERIES` are refused (exit 2) when they hold a fund Query 1 did not return: the
+active firm may have been switched by another chat. The reasons and the exemptions are beside that constant.
+
 Exit codes: 0 done, 2 unusable input, 3 a result is incomplete (the message names the query
 and the `offset` of the first row not yet saved). Nothing is written unless every query is complete.
 """
@@ -120,7 +123,7 @@ import os
 import re
 import sys
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import actions
 import data_checks
@@ -147,6 +150,8 @@ ERA_QUERIES = (1, 2)
 # Query 9 reads the two optional fund-country columns of FUND_ADMIN.FUNDS. It is run once and saved only when it
 # succeeds: a warehouse without the columns gives no file, and the build then works without it.
 WAREHOUSE_DOMICILE_QUERY = 9
+# Every query whose result is saved as pages in DIR.
+SAVED_QUERIES = QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY)
 # The one intake line that says Query 9 gave no fund country (no `q9.json`: the query failed or was skipped). A saved `q9.json`
 # with rows, or with no rows, prints nothing.
 NO_FUND_COUNTRY_LINE = ("Carta's fund country could not be read, so each fund's state or country comes from "
@@ -426,8 +431,34 @@ def _page_files(directory: str, n: int) -> List[str]:
     return ([one] if os.path.exists(one) else []) + [p for _, p in parts]
 
 
-def load_query(n: int, files: List[str]) -> List[Dict[str, Any]]:
-    """All rows of Query n from its page files, in order. Raises if any page is missing."""
+# Queries whose rows carry a `fund_uuid` and select funds by Query 1's own test (Fund/SPV, not onboarding, formed on
+# or before the reporting date). Not checked: Query 5, which lists exactly the funds Query 1 omits; Query 7's
+# `invested_fund_uuid`, a link target and not one of its funds; Queries 3, 4 and 6, whose rows carry no fund id; and any
+# row with a blank `fund_uuid` (an aggregate row).
+FIRM_FUND_QUERIES = (2, 7, 8, 9)
+# The one message for a page that holds another firm's funds. %s is the page, %d the rows.
+OTHER_FIRM_MESSAGE = ("%s holds %d row(s) for funds that are not among Query 1's funds, so another chat may have "
+                      "switched the active firm: confirm the firm with list_contexts, set it back, then rerun every "
+                      "query saved since the check right after Query 1 (never edit the saved pages)")
+
+
+def _fund_id(value: Any) -> str:
+    """A fund id as the build keeps it: trimmed and lower case; blank when it is not text."""
+    return value.strip().lower() if isinstance(value, str) else ""
+
+
+def _row_fund_id(row: Any) -> str:
+    return _fund_id(row.get("fund_uuid")) if isinstance(row, dict) else ""
+
+
+def foreign_fund_rows(rows: List[Dict[str, Any]], firm_funds: Set[str]) -> int:
+    """How many rows carry a fund id that is not one of Query 1's funds. A blank id (an aggregate row) never counts."""
+    return sum(1 for row in rows if _row_fund_id(row) and _row_fund_id(row) not in firm_funds)
+
+
+def load_query(n: int, files: List[str], firm_funds: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
+    """All rows of Query n from its page files, in order. Raises if any page is missing, or when `firm_funds`
+    (Query 1's fund ids) is given and a page of Query n holds rows for other funds."""
     if not files:
         raise Unusable("q%d: no result saved (expected q%d.json)" % (n, n))
     rows = []  # type: List[Dict[str, Any]]
@@ -440,6 +471,9 @@ def load_query(n: int, files: List[str]) -> List[Dict[str, Any]]:
             raise Unusable("%s: cannot read: %s" % (label, exc))
         except Unusable as exc:
             raise Unusable("%s: %s" % (label, exc))
+        foreign = foreign_fund_rows(page.rows, firm_funds) if firm_funds is not None else 0
+        if foreign:
+            raise Unusable(OTHER_FIRM_MESSAGE % (label, foreign))
         if page.offset != len(rows):
             raise Unusable("%s starts at offset %d but the rows before it end at %d; "
                            "a file is missing or left over from an earlier run (%s)"
@@ -473,8 +507,18 @@ FUND_ID_KEYS = ("fund_uuid", "invested_fund_uuid")
 
 
 def _lowercase_fund_ids(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [{k: (v.strip().lower() if k in FUND_ID_KEYS and isinstance(v, str) else v) for k, v in row.items()}
+    return [{k: (_fund_id(v) if k in FUND_ID_KEYS and isinstance(v, str) else v) for k, v in row.items()}
             if isinstance(row, dict) else row for row in rows]
+
+
+def _firm_funds(args: argparse.Namespace, loaded: Dict[int, List[Dict[str, Any]]]) -> Optional[Set[str]]:
+    """Query 1's fund ids, from this load or from its saved pages; None when Query 1 is not saved or not usable
+    (the commands that need it say so themselves)."""
+    try:
+        rows = loaded[1] if 1 in loaded else load_query(1, _files_for(args, 1))
+    except (Unusable, Incomplete):
+        return None
+    return {_row_fund_id(row) for row in rows if _row_fund_id(row)}
 
 
 def _load_all(args: argparse.Namespace, wanted) -> Dict[int, List[Dict[str, Any]]]:
@@ -483,7 +527,8 @@ def _load_all(args: argparse.Namespace, wanted) -> Dict[int, List[Dict[str, Any]
     incomplete = []  # type: List[str]
     for n in wanted:
         try:
-            loaded[n] = _lowercase_fund_ids(load_query(n, _files_for(args, n)))
+            firm_funds = _firm_funds(args, loaded) if n in FIRM_FUND_QUERIES else None
+            loaded[n] = _lowercase_fund_ids(load_query(n, _files_for(args, n), firm_funds))
         except Incomplete as exc:
             incomplete.append(str(exc))
         except Unusable as exc:
@@ -1244,7 +1289,8 @@ def forget_prior(args: argparse.Namespace) -> int:
 
 
 def forget_query(args: argparse.Namespace) -> int:
-    """Remove the saved pages of one own-fund query, so a build without it does not read them from the folder."""
+    """Remove the saved pages of one query, so a build without it does not read them from the folder, or so the query
+    can be run again and saved from its first page."""
     removed = [os.path.basename(f) for f in _page_files(args.dir, args.query)]
     for name in removed:
         os.remove(os.path.join(args.dir, name))
@@ -1274,9 +1320,9 @@ def _parser() -> argparse.ArgumentParser:
         if name in ("clear", "forget-prior"):
             continue
         if name == "forget-query":
-            p.add_argument("--query", type=int, required=True, choices=OWN_FUND_QUERIES, help="the own-fund query whose saved pages to remove")
+            p.add_argument("--query", type=int, required=True, choices=SAVED_QUERIES, help="the query whose saved pages to remove")
             continue
-        for n in QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY):
+        for n in SAVED_QUERIES:
             p.add_argument("--q%d" % n, nargs="+", metavar="FILE", help="page files of Query %d, in order" % n)
         if name == "names":
             continue
