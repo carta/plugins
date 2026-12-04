@@ -60,7 +60,9 @@ id:
 
 Make the calls silently, before the reply. A result that names several matches or none means
 the id or name didn't match: if you passed a name, resolve the company's `companyId` and call
-once more. Otherwise, or if a call fails, don't retry and don't mention it. Moving the view
+once more. Otherwise don't retry. A call that fails or never answers retires the widget id for
+the session (SKILL.md **Page navigation → App tools need the widget id**), so nothing moves the
+view after it. Moving the view
 changes nothing in Carta, so these calls never need a refresh.
 
 ## Refresh it after a change
@@ -92,8 +94,10 @@ It refreshes whichever page the user has open in the view, so don't open another
   or Backsolve run, or a Niagara poll that never reaches `SUCCESS` changed nothing and needs no refresh.
 - Call it silently, and say nothing about its result: an answer that the page is still loading
   or already refreshing means the page will show the change anyway.
-- One call per successful write or finished `compute:*` run. If the call fails, don't retry,
-  don't reopen the MCP App and don't mention it.
+- One call per successful write or finished `compute:*` run. If the call fails, don't retry and
+  don't reopen the MCP App: the first failure retires the widget id for the session and the user
+  is told once, there (SKILL.md **Page navigation → App tools need the widget id**). No later
+  write in the session calls this again.
 - **A write made before the session held the widget id** (the turn that opened the dashboard) is
   the one exception to "straight after": once `list_widget_tools` returns the id, make the first
   `call_widget_tool` one `refresh_page` (SKILL.md **Page navigation → App tools need the widget id**). With no widget tools at all, there is

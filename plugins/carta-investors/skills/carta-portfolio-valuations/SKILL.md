@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.31</carta-plugin>
+<carta-plugin>carta-investors:7.94.32</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -636,6 +636,23 @@ MCP App can't be used. Without the id:
   `list_widget_tools` returns the id, the first `call_widget_tool` is one
   `refresh_page` (`references/dashboard-view.md` **Refresh it after a
   change**).
+
+**A call that fails or never answers retires the id for the rest of the
+session.** The bridge to the panel either carries a call or it does not, so
+one that errors or hangs does the same on the next call — and a flow writes
+many times, so a skill that keeps trying spends the session waiting instead
+of working. From that first failure on, hold no id and follow the list
+above.
+
+Say this once when it happens, in that turn's reply, because the user is
+watching a panel that will now stop updating and nothing else tells them:
+
+> I can't refresh the dashboard panel from this chat, so it won't update on
+> its own — use its **Refresh** button after each change. A new chat usually
+> restores it.
+
+Once a session, not once a write. Never reopen the MCP App to work around
+it: that loads a copy the user is not looking at and loses their place.
 
 ### Which page to open
 
