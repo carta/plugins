@@ -53,7 +53,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.127.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.127.6</carta-plugin>
 
 # Manage securities
 
@@ -247,8 +247,8 @@ reads the rows itself, pages them, and opens a security's details from its label
 first. The one exception: the app takes only a numeric company id. With no id from the user or
 from an earlier read, first read with the `company` the user gave (or none):
 `cap_table__list__securities` with `type` and `size: 1` for a list, `cap_table__get__security`
-with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Acme Corp's option grants are open beside the chat. If you
-don't see them, select their card in the chat."*
+with `security` for one. Send its `meta.company.id` as `corporation_id`. Keep the chat to one line, such as *"Acme Corp's option grants are open beside the chat (if you
+don't see them, select their card in the chat)."*
 Render no app for a read that only finds an id for a preview. Never call the bootstrap to show
 securities: send it only the securities the user wants to change.
 
