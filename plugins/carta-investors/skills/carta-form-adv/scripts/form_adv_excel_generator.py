@@ -578,7 +578,7 @@ def build_legend(wb, firm_name, reporting_date, era=False):
         ]
     else:
         caveats = [
-            f"{NON_US_RAUM_TITLE}: for a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. The data access this filing uses cannot read fund domicile, so each fund's answer comes from you or is a suggestion marked unconfirmed. {CONFIRM_AGAINST_LAST_YEAR}",
+            f"{NON_US_RAUM_TITLE}: for a private fund adviser the clients are the funds, so this is the regulatory AUM of the funds organized outside the US. Carta's fund country is often empty or wrong, so each fund's answer comes from a record, from you, or is a suggestion marked unconfirmed. {CONFIRM_AGAINST_LAST_YEAR}",
             "Fund type classification is derived from investment_strategy_code — confirm legal classification with counsel.",
             "Each fund's amounts are in that fund's reporting currency. Carta does not convert currencies: firm-level amounts are subtotals per currency, never one cross-currency total.",
         ]

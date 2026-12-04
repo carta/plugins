@@ -5,7 +5,7 @@
 """Where each fund is organized (its state or country): what each source says and the one answer the filing uses.
 
 No network and no file access: `build_form_adv_data.py` hands this module what the other scripts read (the Form ADV
-`prior_filing.py` read, the EDGAR Form D read `form_d_lookup.py search` wrote, the optional Query 9 rows). A Form ADV read
+`prior_filing.py` read, the EDGAR Form D read `form_d_lookup.py search` wrote, the optional Query 9 and 10 rows). A Form ADV read
 settles a fund's domicile whichever filing it is (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`): `prior_filing.domicile_funds`), and each record names the filing's type and date.
 
 A fund's evidence is a list of records `{source, value, in_us, from}`:
@@ -325,10 +325,13 @@ def formd_evidence(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) 
 
 
 def warehouse_evidence(funds: List[Dict[str, Any]], rows: Optional[List[Dict[str, Any]]]) -> List[List[Dict[str, Any]]]:
-    """Per Carta fund, in order: the records Query 9 gives. The incorporation country is a record when it is not blank.
-    The domicile country is one only when it names a place outside the US: it defaults to the US, so a US or blank value
-    settles nothing."""
-    by_uuid = {str(r.get("fund_uuid")): r for r in rows or [] if r.get("fund_uuid")}
+    """Per Carta fund, in order: the records Queries 9 and 10 give. The two queries each return one country column, so a
+    fund's rows from both are joined. The incorporation country is a record when it is not blank. The domicile country
+    is one only when it names a place outside the US: it defaults to the US, so a US or blank value settles nothing."""
+    by_uuid = {}  # type: Dict[str, Dict[str, Any]]
+    for r in rows or []:
+        if r.get("fund_uuid"):
+            by_uuid.setdefault(str(r["fund_uuid"]), {}).update(r)
     out = []  # type: List[List[Dict[str, Any]]]
     for fund in funds:
         row = by_uuid.get(str(fund.get("fund_uuid"))) or {}

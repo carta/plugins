@@ -26,7 +26,7 @@ pages of a paged result, and writes the file both generators read.
 
 Where each fund is organized comes from records first, in the order of `schedule_d_answers.DOMICILE_PRECEDENCE` (the
 user's answer, Carta's incorporation address from the optional Query 9, the Form ADV's Schedule D Q2, the Form D filing, Carta's
-domicile country when it is outside the US, then the name, currency and structure hint); `fund_domicile.py` reads them.
+domicile country from the optional Query 10 when it is outside the US, then the name, currency and structure hint); `fund_domicile.py` reads them.
 The Form ADV comes from `--prior-read` (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`); `domicile-names`, `funds`, `intake` and `build` take it) or, in `build`, `--prior-filing-read`, and the Form D filing from `--form-d-read`. A fund whose records agree is settled and never asked about.
 `domicile-names` writes the funds no record has settled (the ones that look offshore first) to DIR/form_d_names.txt, the
 file `form_d_lookup.py search --funds` reads, and prints its path and count as JSON.
@@ -58,7 +58,7 @@ For an ERA, `own-funds` and `build` read Query 7 alone: only what the warehouse 
 assets (and so out of Section 2.B), no LP record is removed, and nothing is asked.
 
 `names` writes the firm's funds from Query 1 to DIR/fund_names.json (the file `sec_adviser_lookup.py search --funds`
-reads): a JSON list of `{name, formation_date, no_value}`, with the formation date per Carta (`vintage_date`) and
+reads): a JSON list of `{name, formation_date, no_value}`, with the formation date per Carta (Query 1's `formation_date` column) and
 `no_value` true for a fund with no NAV and no ledger data at all (`data_checks.funds_without_data`). It prints the firm name, the file
 and the fund count as JSON.
 
@@ -147,19 +147,24 @@ ERA_OWN_FUND_QUERIES = (7,)
 # 5.D, so an ERA run saves Queries 1 and 2 alone. `adviser_type` is written to the data file either way.
 ADVISER_TYPES = ("registered", "era")
 ERA_QUERIES = (1, 2)
-# Query 9 reads the two optional fund-country columns of FUND_ADMIN.FUNDS. It is run once and saved only when it
-# succeeds: a warehouse without the columns gives no file, and the build then works without it.
-WAREHOUSE_DOMICILE_QUERY = 9
+# Queries 9 and 10 each read one optional fund-country column of FUND_ADMIN.FUNDS (the incorporation country and the
+# domicile country). Each is run once, on its own, and saved only when it succeeds: a warehouse without a column gives
+# no file for it, and the other column is still read.
+WAREHOUSE_INCORPORATION_QUERY = 9
+WAREHOUSE_DOMICILE_QUERY = 10
+WAREHOUSE_QUERIES = (WAREHOUSE_INCORPORATION_QUERY, WAREHOUSE_DOMICILE_QUERY)
 # Every query whose result is saved as pages in DIR.
-SAVED_QUERIES = QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY)
-# The one intake line that says Query 9 gave no fund country (no `q9.json`: the query failed or was skipped). A saved `q9.json`
-# with rows, or with no rows, prints nothing.
+SAVED_QUERIES = QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY,) + WAREHOUSE_QUERIES
+# The one intake line that says no fund country was read (neither `q9.json` nor `q10.json`: both queries failed or were
+# skipped). Either one saved, with rows or with no rows, prints nothing.
 NO_FUND_COUNTRY_LINE = ("Carta's fund country could not be read, so each fund's state or country comes from "
                         "SEC filings, then fund names.")
 # How a fund's Q11 gross asset value is figured; a data file without `gross_method` is the default.
 GROSS_METHODS = (prior_read.GROSS_PLUS_UNCALLED, prior_read.GROSS_ONLY)
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
+# The column of Query 1 that holds a fund's formation date (`vintage_date AS formation_date` in references/queries.md).
+FORMATION_DATE_COLUMN = "formation_date"
 FUND_NAMES_FILE = "fund_names.json"
 SEC_LOOKUP_FILE = "sec_lookup.json"  # where SKILL.md has `sec_adviser_lookup.py search --out` write its result
 FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
@@ -435,7 +440,7 @@ def _page_files(directory: str, n: int) -> List[str]:
 # or before the reporting date). Not checked: Query 5, which lists exactly the funds Query 1 omits; Query 7's
 # `invested_fund_uuid`, a link target and not one of its funds; Queries 3, 4 and 6, whose rows carry no fund id; and any
 # row with a blank `fund_uuid` (an aggregate row).
-FIRM_FUND_QUERIES = (2, 7, 8, 9)
+FIRM_FUND_QUERIES = (2, 7, 8, 9, 10)
 # The one message for a page that holds another firm's funds. %s is the page, %d the rows.
 OTHER_FIRM_MESSAGE = ("%s holds %d row(s) for funds that are not among Query 1's funds, so another chat may have "
                       "switched the active firm: confirm the firm with list_contexts, set it back, then rerun every "
@@ -600,7 +605,7 @@ def domicile_plan(funds: List[Dict[str, Any]], prior: Optional[Dict[str, Any]] =
                   warehouse: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """Per fund, in Query 1 order, what every source says and the state it leaves the fund in (`fund_domicile.decide`).
     `prior` is the `prior_filing.py read` result (used when its status is ok), `form_d` the `form_d_lookup.py search`
-    result, `warehouse` the rows of Query 9. With none of them every fund is `hint` or `unmatched`."""
+    result, `warehouse` the rows of Queries 9 and 10. With none of them every fund is `hint` or `unmatched`."""
     reasons = [domicile_reasons(f) for f in funds]
     return [fund_domicile.decide(r) for r in fund_domicile.collect(funds, reasons, prior, form_d, warehouse)]
 
@@ -677,10 +682,13 @@ def _read_json(path: str, flag: str) -> Dict[str, Any]:
 
 
 def _warehouse_rows(args: argparse.Namespace) -> Optional[List[Dict[str, Any]]]:
-    """Query 9's rows, or None when it is not saved (the warehouse had no such column, or it was not run)."""
-    if not _files_for(args, WAREHOUSE_DOMICILE_QUERY):
+    """The rows of the saved country queries (9 and 10), or None when neither is saved (the warehouse had no such
+    column, or they were not run). `fund_domicile.warehouse_evidence` joins the two by fund."""
+    saved = tuple(n for n in WAREHOUSE_QUERIES if _files_for(args, n))
+    if not saved:
         return None
-    return _load_all(args, (WAREHOUSE_DOMICILE_QUERY,))[WAREHOUSE_DOMICILE_QUERY]
+    loaded = _load_all(args, saved)
+    return [row for n in saved for row in loaded[n]]
 
 
 def _domicile_inputs(args: argparse.Namespace, funds: List[Dict[str, Any]], prior: Optional[Dict[str, Any]],
@@ -707,7 +715,7 @@ class _Domicile:
     def __init__(self, args: argparse.Namespace):
         self.era = args.adviser_type == "era"
         self.funds, self.plan = _plan_inputs(args)
-        self.country_unread = not _files_for(args, WAREHOUSE_DOMICILE_QUERY)
+        self.country_unread = not any(_files_for(args, n) for n in WAREHOUSE_QUERIES)
         demographics = {}  # type: Dict[str, Dict[str, Any]]
         if _files_for(args, 2):
             demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
@@ -822,7 +830,7 @@ def domicile_names(args: argparse.Namespace) -> int:
 def write_fund_names(args: argparse.Namespace) -> int:
     funds = _load_all(args, (1,))[1]
     empty = {f.get("fund_uuid") for f in data_checks.funds_without_data(funds)}
-    records = sec.fund_records([{"name": f.get("fund_name"), "formation_date": f.get("vintage_date"),
+    records = sec.fund_records([{"name": f.get("fund_name"), "formation_date": f.get(FORMATION_DATE_COLUMN),
                                  "no_value": f.get("fund_uuid") in empty} for f in funds])
     firm = next((str(f["firm_name"]).strip() for f in funds if str(f.get("firm_name") or "").strip()), "")
     path = os.path.abspath(os.path.join(args.dir, FUND_NAMES_FILE))
@@ -1363,7 +1371,7 @@ def _parser() -> argparse.ArgumentParser:
             continue
         if name == "check":
             p.add_argument("--query", type=int, action="append",
-                           choices=QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY, WAREHOUSE_DOMICILE_QUERY))
+                           choices=SAVED_QUERIES)
         else:
             p.add_argument("--firm-name", required=True)
             p.add_argument("--reporting-date", required=True)
@@ -1395,7 +1403,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     if args.command != "run-dir":
         args.dir = os.path.expanduser(args.dir)
-    for n in QUERIES + OWN_FUND_QUERIES + (WAREHOUSE_DOMICILE_QUERY,):
+    for n in SAVED_QUERIES:
         files = getattr(args, "q%d" % n, None)
         if files:
             setattr(args, "q%d" % n, [os.path.expanduser(f) for f in files])
