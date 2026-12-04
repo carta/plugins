@@ -610,11 +610,11 @@ set in the app and issue it there with **<Issue button>** at the bottom of the p
 issue it from the chat there.
 
 **Once you told them to issue in the app**, call `cap_table:get:draft_set_companion` once with
-`wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the
-**What happens next** list of [issue-and-close.md § On success](issue-and-close.md#on-success),
-from the `issue_summary` of your last read before you told them to issue, then
-[§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app is
-still issuing. Null: if `status` is `issued`, `partially_issued` or `pending_board_approval`,
+`wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the **What
+happens next** list of [issue-and-close.md § On success](issue-and-close.md#on-success), from the
+read's `next_steps`, or with none from the `issue_summary` of your last read before you told them
+to issue, then [§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app
+is still issuing. Null: if `status` is `issued`, `partially_issued` or `pending_board_approval`,
 close on it with § 10; otherwise say Issue is not pressed yet.
 
 **Elsewhere**, read `cap_table:get:draft_set_companion`, then preview the issue as
@@ -643,11 +643,13 @@ goes out to sign or accept until a company admin sends or skips it. Where the is
 app shows each step; elsewhere link its `url`. With no `issue_result`, say the `status` only.
 
 **Each turn on this set**, before any write, read `cap_table:get:draft_set_companion`. Its
-`status`: `issued` or `partially_issued`, close; `pending_board_approval`, say the set is held
-for board approval; `draft`, carry on. For each `edited_in_drafts` value, say once "I saw you
-changed <title> for <holder> in Carta", and keep it. When it is Documents, attach the signed
-agreements again as [§ 5](#5-build-the-draft-set) step 4 says. Ask its `open_inputs` as § 6
-[Asked again](#asked-again) says, and save the answers by `payload_key`.
+`status`: `issued` or `partially_issued`, say what is still to do from its `next_steps`, as [What
+happens next](issue-and-close.md#on-success) items 1 and 2 and its line for both counts at 0 say,
+and close; `pending_board_approval`, say the set is held for board approval; `draft`, carry on. For
+each `edited_in_drafts` value, say once "I saw you changed <title> for <holder> in Carta", and keep
+it. When it is Documents, attach the signed agreements again as [§ 5](#5-build-the-draft-set) step
+4 says. Ask its `open_inputs` as § 6 [Asked again](#asked-again) says, and save the answers by
+`payload_key`.
 
 ## 9. Several types in one run
 
@@ -693,8 +695,9 @@ with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: sugg
 3 of the `items` ({id, title}) below. Elsewhere, one line naming them. A tap is only a chat
 message; act on it:
 
-- **Remind <signer> to sign**: `cap_table:mutate:signatory_reminder` for this set. `sent`: "Sent
-  <signatory_names> a reminder in Carta." Otherwise follow
+- **Remind <signer> to sign**, when [issue-and-close.md § On
+  success](issue-and-close.md#on-success) step 4 offers it: `cap_table:mutate:signatory_reminder`
+  for this set. `sent`: "Sent <signatory_names> a reminder in Carta." Otherwise follow
   [issue-and-close.md § On success](issue-and-close.md#on-success) step 4.
 - **Show the updated cap table**: `cap_table_chart` with `corporation_id`.
 - **Draft emails**: one draft per new holder with the user's own email draft tool. Never send.
@@ -703,10 +706,11 @@ message; act on it:
 While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
 only one line offering to show the updated cap table.
 
-On later turns, `cap_table:list:securities` with the type's `type` and the set's holders shows
-status, not acceptance. To remind holders, preview
-`cap_table:compute:acceptance_reminders_preview` with the set's issued security ids, drop each blocked
-id, say why, preview again, then `cap_table:mutate:apply_plan` once confirmed.
+On later turns, the read's `next_steps` says who still signs and how many holders still accept;
+`cap_table:list:securities` with the type's `type` and the set's holders shows each status. To
+remind holders, preview `cap_table:compute:acceptance_reminders_preview` with the set's issued
+security ids, drop each blocked id, say why, preview again, then `cap_table:mutate:apply_plan` once
+confirmed.
 
 ## 11. When a command is refused
 

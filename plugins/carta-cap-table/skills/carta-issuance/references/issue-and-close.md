@@ -85,25 +85,37 @@ Keep `draft_set_id` and each `draft_pk` for any later save (SKILL.md hard rule 3
 Read `cap_table:get:draft_set_companion` one time with `issue_id`, the job's `task_id`. Start
 with that read's [What issued](companion-surface.md#what-issued), then go on as below.
 
-Then **What happens next**, a numbered list built from the `issue_summary` you kept at the review
+Then **What happens next**, a numbered list. Items 1 and 2 come from the read's `next_steps`,
+what is still to do as Carta has it after the issue. When `next_steps` is null (an older Carta),
+they come from the `issue_summary` you kept at the review
 ([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue.
-With no `issue_summary` kept, write no list and name no gap, such as a signatory you could not
-read: say only who Carta notified, as the issue result says, then link the ledger.
+With neither, write no list and name no gap, such as a signatory you could not read: say only
+who Carta notified, as the issue result says, then link the ledger.
 With `issue_result.rule_701_disclosure` ([What issued](companion-surface.md#what-issued)),
 items 1 and 2 happen only after the disclosure, and item 4 offers no signatory reminder.
 
-1. **Who signs:** each of `signatory_names`, by name. When the signed-in user
-   (`get_current_user`) is one of them, they sign from their own Carta tasks. When another
-   signatory is named too, the status stays "Awaiting officer signature" after the user signs
-   until that person signs, and that wait never shows in the user's own tasks: name who it waits on.
-2. **Then the holders:** `holders_to_email` holders get an email to accept, and each security
-   shows accepted once its holder does. With no email, quote the reason the `sentence` gives.
+1. **Who signs:** with `next_steps`, only when its `awaiting_signature` is above 0: the user
+   when `user_signs`, and each of its `signatory_names`, by name. With `issue_summary`, each of
+   its `signatory_names`, by name. The user signs from their own Carta tasks only when they are
+   a signer (`user_signs`, or with `issue_summary` the signed-in user from `get_current_user` is
+   one of its `signatory_names`). When the user signs and another signatory is named too, the
+   status stays "Awaiting officer signature" after the user signs until that person signs, and
+   that wait never shows in the user's own tasks: name who it waits on.
+2. **Then the holders:** with `next_steps`, only when its `holders_to_accept` is above 0: that
+   many holders still accept, with its `no_email_reason` when set. With `issue_summary`,
+   `holders_to_email` holders get an email to accept; with no email, quote the reason the
+   `sentence` gives. Each security shows accepted once its holder does.
 3. **Board approval:** when `held_for_board_rows` is above 0, those rows are drafts held for a
    board consent, not issued: say so, and say Carta sent the consent to the board only when you
    sent `publish_board_consent: true`.
 4. **Reminder and ledger:** offer `cap_table:mutate:signatory_reminder` to email the signatories
-   who have not signed. It answers `not_issued_from_page` when the set was not issued from its
-   page: then point to the remind action on the type's ledger. Link the ledger, as below.
+   who have not signed; with `next_steps`, only when its `signatory_names` is not empty. It answers
+   `not_issued_from_page` when the set was not issued from its page: then point to the remind
+   action on the type's ledger. Link the ledger, as below.
+
+With `next_steps` and both its counts at 0, say nothing is left to sign or accept, unless
+`issue_result.rule_701_disclosure` holds both, or the set is RSUs with no `issue_result`: then say
+the signature requests and holder emails go out once any Rule 701 disclosure is sent or skipped.
 
 Prefer the apply's `meta.web_url` over the ledger link built below.
 
@@ -185,8 +197,9 @@ After each save or issue, tell the user in plain words:
 - **What is still a draft.** A draft is not on the cap table. After a save only, say "Nothing is
   issued yet.", except in the reply of [companion-surface.md § 6](companion-surface.md#the-reply):
   there its part 3 says where.
-- **Who Carta notified, after an issue only.** Name only the people in the issue result
-  ([§ On success](#on-success)) or in the `issue_summary` kept from the read before the issue.
+- **Who Carta notified, after an issue only.** Name only the people in the issue result, in the
+  read's `next_steps` ([§ On success](#on-success)), or in the `issue_summary` kept from the read
+  before the issue.
   After a save, Carta has notified nobody: say nothing about notifications, except the *When you
   issue* line of [companion-surface.md § The reply](companion-surface.md#the-reply), which says
   who Issue will notify.
