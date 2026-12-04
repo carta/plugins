@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.3</carta-plugin>
+<carta-plugin>carta-investors:7.94.11</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -341,7 +341,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 **The guide-and-Excel line.** Put the `guide_excel_note:` line `generate_form_adv_artifact.py` printed (it prints just before the `client_responsibility:` line) before the client-responsibility line, word for word: edits in the guide are not copied into the Excel file or the other way round, and the user carries guide edits into the Excel file by saving their answers and asking for a rebuild (a typed Q11 amount stays in the guide only), which replaces the Excel file (edits made there are not kept). Do not reword it, add sync promises or offer to sync the two files.
 
-**The client-responsibility line.** End the message with the `client_responsibility:` line `generate_form_adv_artifact.py` printed (after the HTML path), **word for word, including its `[DRAFT - Legal review pending]` marker**. Do not write your own disclaimer, shorten it or reword it: the text is held in `schedule_d_answers.py` and Legal edits it there. The guide and the Excel file already show the same text, and the guide opens with a "Before you file" box. Say the line again whenever the user says they are about to file. Never say a file is correct, complete or ready to file.
+**The client-responsibility line.** End the message with the `client_responsibility:` line `generate_form_adv_artifact.py` printed (after the HTML path), **word for word**. Do not write your own disclaimer, shorten it or reword it: the text is held in `schedule_d_answers.py` and Legal edits it there. The guide and the Excel file already show the same text, and the guide opens with a "Before you file" box. Say the line again whenever the user says they are about to file. Never say a file is correct, complete or ready to file.
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, a fund with no data, or a difference from the SEC filing the build read. When the build printed a `filing checks:` line, say it in one sentence (how many funds were compared and how many findings); the guide's "Filing comparison" block and the Excel Firm Overview hold the lists. Do not list them all in chat.
 

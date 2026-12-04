@@ -62,8 +62,7 @@ Q8_NAMES_SHOWN = 3
 # Said at the top of the guide's and the workbook's Firm Overview (BEFORE_YOU_FILE) and at the foot of the guide and of
 # every workbook sheet (CLIENT_RESPONSIBILITY). The guide reads them from the data file `generate_form_adv_artifact.py`
 # writes into it, the workbook imports them, and SKILL.md has the model say CLIENT_RESPONSIBILITY word for word.
-# TODO: Legal reviews this text before the skill is published; the DRAFT marker comes out with their final wording.
-CLIENT_RESPONSIBILITY = ("[DRAFT - Legal review pending] You are responsible for verifying all data before filing. "
+CLIENT_RESPONSIBILITY = ("You are responsible for verifying all data before filing. "
                          "Carta provides this guide and workbook as a convenience from data in Carta; it is not legal, compliance "
                          "or filing advice, and you are responsible for the accuracy of your filing.")
 BEFORE_YOU_FILE = ("Check every figure against your own records and the Form ADV instructions before you submit. "
