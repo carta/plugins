@@ -75,6 +75,7 @@ CLIENT_TYPES = [
 EARLIER_LABEL = "You entered earlier"
 EARLIER_LAST_YEAR_LABEL = "You entered earlier (last year's file)"
 SAVE_LABEL = "Save my answers"
+SHOW_LABEL = "Show the answers file"
 # Said in the chat acknowledgement right after the two file lines (SKILL.md Step 5 has the model repeat the line
 # `generate_form_adv_artifact.py` prints).
 FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work through the interactive guide, or use the Excel "
@@ -85,12 +86,11 @@ GUIDE_EXCEL_NOTE = ("Edits made in the guide are not copied into the Excel file,
                     "to rebuild with your saved answers (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel "
                     "file, so edits made there are not kept."
                     ).format(save=SAVE_LABEL)
-COPY_LABEL = "Copy the answers file"
 SAVE_EXPLAIN = ("The file is saved on your own computer and holds the answers you typed or ticked in this guide, with the "
                 "fund names. Keep it somewhere private. Give it to the next run to start from your answers.")
 SAVED_STATUS = "Saved. Look for the file in your downloads."
-SAVE_BLOCKED = ("Saving a file was blocked here. The text below is selected: copy it into a file named {name} on your own "
-                "computer.")
+SHOWN_STATUS = "The text below is selected: copy it into a file named {name} on your own computer."
+SAVE_BLOCKED = "Saving a file was blocked here. " + SHOWN_STATUS
 BANNER_TEMPLATE = "Saved answers from {file}: {summary}"
 # The sentence for a saved answer whose Carta value changed: the guide shows it under the value, the Choose row repeats it.
 CONFLICT_TEXT = "You had {earlier}; Carta now says {now}."
@@ -445,7 +445,7 @@ def spec() -> Dict[str, Any]:
     """What the guide needs of this module: the file's format, key names and words."""
     return {"kind": FILE_KIND, "format_version": FORMAT_VERSION, "keys": KEYS, "file_name": FILE_NAME,
             "firm_edits_id": FIRM_EDITS_ID, "firm_keys": list(FIRM_KEYS), "q11_key": Q11_KEY,
-            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "copy": COPY_LABEL, "explain": SAVE_EXPLAIN, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED}}
+            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "show": SHOW_LABEL, "explain": SAVE_EXPLAIN, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED, "shown": SHOWN_STATUS}}
 
 
 def earlier_label(data: Dict[str, Any]) -> str:

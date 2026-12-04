@@ -98,12 +98,12 @@
     .q11-opt:focus-within { outline: 2px solid var(--info-strong); outline-offset: 2px; }
     .save-bar { margin: 0 0 12px; }
     .save-bar .save-progress { font-size: 13px; font-weight: 600; margin-right: 12px; }
-    .copy-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-    .copy-btn { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
-    .copy-btn:hover { background: var(--info-subtle); }
-    .copy-btn:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
-    .copy-status { font-size: 12px; color: var(--positive-strong); font-weight: 600; }
-    .copy-box { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; margin-bottom: 8px; }
+    .btn-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .btn { font: inherit; font-size: 13px; padding: 7px 14px; border: 1px solid var(--info-strong); background: var(--surface-bg); color: var(--info-strong); cursor: pointer; }
+    .btn:hover { background: var(--info-subtle); }
+    .btn:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .btn-status { font-size: 12px; color: var(--positive-strong); font-weight: 600; }
+    .file-box { width: 100%; box-sizing: border-box; font: 12px/1.4 monospace; margin-bottom: 8px; }
 
     /* ── Answer boxes: the Schedule D answers table and the Q11 amounts ─ */
     .q11-table th, .q11-table td { padding-left: 10px; padding-right: 10px; }
@@ -312,9 +312,7 @@ const Q11_PICKER_LEGEND = 'Q11 method';
 const Q11_ANSWER_TAG = 'Your Q11 answer';
 const Q11_ALTERNATIVE_TAG = 'alternative';
 const Q11_KEY = 'Q11';
-const Q11_COPY_STATUS_ID = 'q11-copy-status';
-const Q11_COPY_BOX_ID = 'q11-copy-box';
-// The words for an answer box (reviewed, you entered, the progress line) come from schedule_d_answers.py through the
+// The words for an answer box (reviewed, you entered) come from schedule_d_answers.py through the
 // data file; an older file without them shows no status words.
 const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
 // The answers whose box has the apply-to-all button: the build decides which (`SHARED_ANSWER_IDS`).
@@ -332,14 +330,13 @@ const Q11_YOU_CHOSE = 'You chose';
 // The saved answers file's format, key names and words come from saved_answers.py through the data file. Without them
 // (a data file from an older build) the page shows no save button and no saved answers.
 const SAVE_SPEC = DATA.saved_answers_spec || null;
+// The ids of the save bar's status line and file box (the Actions tab refreshes the box too).
+const SAVE_STATUS_ID = 'save-status', SAVE_BOX_ID = 'save-box';
 const SAVE_LABELS = (SAVE_SPEC || {}).labels || {};
 const SAVED = DATA.saved_answers || null;
 const EARLIER_LABEL = (SAVED && SAVED.last_year ? SAVE_LABELS.earlier_last_year : SAVE_LABELS.earlier) || YOU_ENTERED_LABEL;
-const Q11_COPY_LABEL = 'Copy Q11 answers';
 const Q11_BOX_HEADER = 'Q11 amount to enter';
 const Q11_BOX_PLACEHOLDER = 'Enter the amount';
-const COPIED = 'Copied';
-const COPY_BLOCKED = 'Copying was blocked here. The text below is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.';
 // Shown beside the chosen method when the user did not confirm it and some fund's two methods differ: the rule
 // `has_unfunded_commitments` and `method_not_confirmed` in prior_filing.py hold, which this mirrors.
 const METHOD_NOT_CONFIRMED = 'default method, verify';
@@ -421,14 +418,6 @@ function q11DefaultText(f) {
   return amount == null ? '' : `${fmtMoney(amount, null)}${code ? ' ' + code : ''}`;
 }
 function q11AnswerText(f) { return String(effectiveValue(f, Q11_KEY, q11DefaultText(f))); }
-// One line per fund: "<fund name>: <the answer in the box>". Each amount keeps its own fund's currency and nothing is
-// added across funds; a fund with no answer shows a dash.
-function q11CopyText() {
-  return (DATA.funds || []).map(f => {
-    const answer = q11AnswerText(f).trim();
-    return `${fundLabel(f)}: ${answer === '' ? '—' : answer}`;
-  }).join('\n');
-}
 // One fund's Q11 box, with the tag under it that says the user entered it once the box no longer holds the chosen method's amount.
 function q11BoxTagId(i) { return 'q11-box-tag-' + i; }
 function q11BoxCell(f, i) {
@@ -444,7 +433,7 @@ function q11BoxInput(input) {
   const tag = document.getElementById(q11BoxTagId(input.dataset.index));
   if (tag) tag.textContent = editedTag(f.fund_uuid, Q11_KEY);
 }
-// The picker, the copy button and the note about the Excel file. The radio buttons are real inputs so the keyboard
+// The picker and the note about the Excel file. The radio buttons are real inputs so the keyboard
 // and screen readers work without extra code; `checked` follows the answer now in force.
 function q11Controls() {
   const options = [GROSS_METHOD, Q11_OTHER_METHOD].map(m => `
@@ -453,35 +442,9 @@ function q11Controls() {
       <div class="q11-controls">
         <fieldset class="q11-picker"><legend>${esc(Q11_PICKER_LEGEND)}</legend>${options}
         </fieldset>
-        ${copyControl(Q11_COPY_LABEL, 'onclick="q11Copy()"', Q11_COPY_STATUS_ID, Q11_COPY_BOX_ID, Math.max(2, (DATA.funds || []).length))}
         <div class="section-sub" id="q11-excel-note">${escRaw(q11ExcelNote())}</div>
       </div>`;
 }
-// A copy button with its polite status line and the hidden box that shows the text selected when the clipboard is
-// refused; `buttonAttrs` is the button's onclick (and any data attributes). Every copy button uses it.
-function copyControl(label, buttonAttrs, statusId, boxId, rows) {
-  return `<div class="copy-actions">
-          <button type="button" class="copy-btn" ${buttonAttrs}>${esc(label)}</button>
-          <span class="copy-status" id="${statusId}" role="status" aria-live="polite"></span>
-        </div>
-        <textarea class="copy-box" id="${boxId}" rows="${rows}" readonly hidden aria-label="${escRaw(label)}"></textarea>`;
-}
-// Put `text` on the clipboard and say so in the status element; when the clipboard is refused (or missing) in a
-// sandboxed view, show the text selected in the box instead. Every copy button uses it.
-function copyWithFallback(text, statusId, boxId) {
-  const status = msg => { const el = document.getElementById(statusId); if (el) el.textContent = msg; };
-  const refused = () => {
-    const box = document.getElementById(boxId);
-    if (box) { box.hidden = false; box.value = text; if (box.focus) box.focus(); if (box.select) box.select(); }
-    status(COPY_BLOCKED);
-  };
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => status(COPIED), refused);
-    } else refused();
-  } catch (e) { refused(); }
-}
-function q11Copy() { copyWithFallback(q11CopyText(), Q11_COPY_STATUS_ID, Q11_COPY_BOX_ID); }
 
 // ── What the user changes on this page ───────────────────────────────────
 // One store for every edit: pageEdits[fundId][key] = the user's value, where `key` is a question id such as "Q14" or
@@ -502,11 +465,17 @@ function isEdited(fundId, key) {
   const m = overrideMap(fundId, false);
   return !!m && Object.prototype.hasOwnProperty.call(m, key);
 }
-function setOverride(fundId, key, value) { delete pageEarlier[fundKey(fundId, key)]; overrideMap(fundId, true)[key] = value; }
+// An open file box follows the answers, so text copied from it is the file the page would write now.
+function saveBoxRefresh() {
+  const box = document.getElementById(SAVE_BOX_ID);
+  if (SAVE_SPEC && box && !box.hidden) box.value = JSON.stringify(savedAnswersFile(), null, 1);
+}
+function setOverride(fundId, key, value) { delete pageEarlier[fundKey(fundId, key)]; overrideMap(fundId, true)[key] = value; saveBoxRefresh(); }
 function clearOverride(fundId, key) {
   delete pageEarlier[fundKey(fundId, key)];
   const m = overrideMap(fundId, false);
   if (m) delete m[key];
+  saveBoxRefresh();
 }
 // The user's value for the key, else `base` when the caller has one (a question's answer is not a field of the
 // fund), else the fund's own field of that name.
@@ -681,9 +650,6 @@ const ITEM_5C2 = 'Item 5.C.(2)';
 const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
 const TOTAL_CLIENTS_LABEL = 'Total clients';
 const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; save your answers and ask me to rebuild from that file to carry a fund's domicile into it.";
-const CLIENTS_COPY_LABEL = 'Copy 5.D, 5.C.(2) and 5.F.(3) answers';
-const CLIENTS_COPY_STATUS_ID = 'clients-copy-status';
-const CLIENTS_COPY_BOX_ID = 'clients-copy-box';
 // The store's id for what belongs to the firm and not to one fund, and the answer row Q2 holds a fund's state or country.
 const FIRM_EDITS_ID = '__firm__';
 const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
@@ -1325,13 +1291,6 @@ function cardResetAll(button) {
   cardAfterChange(f, null);
   const first = document.getElementById(cardFieldId(f, cardKeysShown()[0]));
   if (first && first.focus) first.focus();
-}
-// The copy button for a fund also hands over the card values the user changed, each marked.
-function cardEditedLines(f) {
-  return cardKeysShown().filter(k => isEdited(f.fund_uuid, k)).map(k => {
-    const s = CARD_BY_KEY[k], text = cardText(s, cardValue(f, k), cardCurrency(f));
-    return `${specLabel(s)}${s.section ? ' (' + s.section + ')' : ''}: ${text === '' ? '—' : text} (${EDITED_LABEL.toLowerCase()})`;
-  });
 }
 // Said on the firm tabs once any card value was changed.
 function editsBanner() { return anyCardEdits() ? infoBanner(esc(EDITS_IN_FIRM_NOTE), 12) + editWarningsBanner() : ''; }
@@ -2176,24 +2135,6 @@ function clientsOtherInput(input) {
   otherClientsEnter(input.dataset.key, input.value);
   clientsRefresh();
 }
-// What the user has for Items 5.D, 5.F.(3) and 5.C.(2), then each fund's row.
-function clientsCopyText() {
-  const funds = effectiveFunds(), b = clientBreakdown(funds, otherClients()), dom = domicileSummary();
-  const rollups = computeFirmRollups(), mixed = rollups.length > 1;
-  const lines = ['Item 5.D — Client type'];
-  b.rows.forEach(r => lines.push(`${r.type}: ${clientsText(r.count)} (${fmtPct(r.pct)}); ${CLIENT_RAUM_HEADER} ${r.raum.length ? r.raum.join(', ') : '—'}`));
-  if (b.other) lines.push(`${OTHER_CLIENTS_ROW_LABEL}: ${clientsText(b.other)} (${fmtPct(b.otherPct)})`);
-  lines.push('', NON_US_RAUM_TITLE);
-  rollups.forEach(r => lines.push(`${NON_US_RAUM_LABEL}${currencySuffix(r.currency, mixed)}: ${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}`));
-  lines.push('', ITEM_5C2_TITLE, `${NON_US_CLIENTS_LABEL}: ${dom.complete ? `${fmtNum(dom.nonUs)} of ${clientsText(dom.clients)} (${fmtPct(dom.pct)})` : '—'}`);
-  lines.push('', 'By fund:');
-  (DATA.funds || []).forEach(f => {
-    const outside = cardValue(f, 'organized_outside_us'), place = domicileText(f).trim();
-    lines.push(`${fundLabel(f)}: organized outside the US ${yesNoText(outside) || '—'}; state or country ${place === '' ? '—' : place}; client type ${cardValue(f, 'client_type')}`);
-  });
-  return lines.join('\n');
-}
-function clientsCopy() { copyWithFallback(clientsCopyText(), CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID); }
 function clientTypeChecklistText() {
   const b = clientBreakdown(effectiveFunds(), otherClients());
   const raum = lines => lines.length ? `; ${CLIENT_RAUM_INLINE} <strong>${lines.map(esc).join(', ')}</strong>` : '';
@@ -2345,7 +2286,6 @@ function renderFirmTab() {
     <div class="section">
       <div class="section-title">${CLIENTS_OUTSIDE_US_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="section-sub">${CLIENTS_OUTSIDE_US_SUB} ${CONFIRM_AGAINST_LAST_YEAR}</div>
-      ${copyControl(CLIENTS_COPY_LABEL, 'onclick="clientsCopy()"', CLIENTS_COPY_STATUS_ID, CLIENTS_COPY_BOX_ID, Math.max(8, funds.length + 10))}
       ${clientsTableHtml()}
       ${otherClientsHtml()}
       <div class="cl-check" id="clients-check" role="status">${clientsCheckHtml()}</div>
@@ -2487,10 +2427,10 @@ function renderFundsTab() {
 // Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 for one fund, exactly as build_form_adv_data.py wrote them
 // (schedule_d_answers.py holds the rules and the wording). Absent from an older data file: nothing is shown.
 const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, JOURNAL_ENTRIES, AGGREGATE_INVESTMENTS_HISTORY';
-const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, Q6, 8.(b), 15.(b), Q23, 26.(c)–(f) and Q2's state or country when no record names it are empty boxes there, each saying where to find the answer";
+const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, 8.(b), 15.(b), Q23, 26.(c)–(f), Q6 unless Carta shows a link, or no link for a fund it checked, and Q2's state or country when no record names it are empty boxes there, each saying where to find the answer";
 // ── The answers table: one editable box per question ─────────────────────
 // A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
-// the row's id; the confirmation (set by the Confirm all answers buttons) is the only state kept apart from it.
+// the row's id; the confirmation (set by the Confirm Carta-sourced data buttons) is the only state kept apart from it.
 const answersReviewed = Object.create(null);
 // A data file built before the answer boxes has rows without an id or a prefill: such a row gets no box.
 function answerRowsBuilt(fundId) {
@@ -2538,23 +2478,8 @@ function answerReview(fund, row, confirmed) {
   const key = fundKey(fund.fund_uuid, row.id);
   if (confirmed && answerKind(fund, row) === 'carta') answersReviewed[key] = true; else delete answersReviewed[key];
 }
-function answerProgress(fund) {
-  const rows = answerRows(fund.fund_uuid);
-  const done = rows.filter(r => ['reviewed', 'entered'].indexOf(answerKind(fund, r)) !== -1).length;
-  return (ANSWER_LABELS.progress || '').replace('{done}', done).replace('{total}', rows.length);
-}
-// One line per question with the user's answer: "Q14: 12.5%". A question with two parts is told apart by its id.
-function answerCopyText(fund) {
-  const lines = answerRows(fund.fund_uuid).map(r => {
-    const value = answerValue(fund, r).trim();
-    return `${r.id}: ${value === '' ? '—' : value}`;
-  });
-  const edited = cardEditedLines(fund);
-  return [fundLabel(fund), ...lines,
-    ...(edited.length ? ['', 'Values changed on this fund card:', ...edited] : [])].join('\n');
-}
 // The id of an element of one fund's answers or fund card (`fundDomId`; an answer row's parts are "<row>", "<row>-status", "<row>-src", ...;
-// the fund's own are "progress", "confirm-status", "copy-status" and "copy-box"). The markup and the in-place refresh both build ids here.
+// the fund's own are "confirm-status" and "card"). The markup and the in-place refresh both build ids here.
 // Key of a per-fund, per-field value in a map kept beside the edit store.
 function fundKey(fundId, key) { return fundId + '|' + key; }
 function fundDomId(prefix, fundId, part) { return prefix + '-' + String(fundId).replace(/[^A-Za-z0-9_-]/g, '_') + '-' + part; }
@@ -2585,7 +2510,7 @@ function answerOtherFunds(fundId, rowId) {
   return (SHARED_ANSWER_FUNDS[rowId] || []).filter(u => u !== fundId).map(fundById).filter(Boolean);
 }
 function answerIsShared(f, r) { return (SHARED_ANSWER_FUNDS[r.id] || []).some(u => u !== f.fund_uuid); }
-// What the button says and whether it is off (while the box is empty there is nothing to copy).
+// What the button says and whether it is off (while the box is empty there is nothing to apply).
 function answerApplyState(f, r) {
   const value = answerValue(f, r).trim(), memo = answersApplied[fundKey(f.fund_uuid, r.id)];
   const count = memo && memo.value === value ? memo.count : null;
@@ -2597,7 +2522,7 @@ function answerApplyState(f, r) {
 // span is written only when the button is pressed, so a screen reader hears the result once.
 function answerApplyHtml(f, r, i) {
   const id = part => answerRowDomId(f.fund_uuid, i, part), st = answerApplyState(f, r);
-  return `<button type="button" class="copy-btn ans-apply" id="${id('applyall')}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(st.label)}" aria-describedby="${id('applyall-note')}"${st.off ? ' disabled' : ''} onclick="answerApplyAll(this)">${esc(st.text)}</button><span class="sr-only" id="${id('applyall-note')}">${esc(ANSWER_LABELS.apply_all_description)}</span><span class="sr-only" id="${id('applyall-status')}" role="status"></span>`;
+  return `<button type="button" class="btn ans-apply" id="${id('applyall')}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(st.label)}" aria-describedby="${id('applyall-note')}"${st.off ? ' disabled' : ''} onclick="answerApplyAll(this)">${esc(st.text)}</button><span class="sr-only" id="${id('applyall-note')}">${esc(ANSWER_LABELS.apply_all_description)}</span><span class="sr-only" id="${id('applyall-status')}" role="status"></span>`;
 }
 function answerApplyUpdate(f, r, i) {
   const button = document.getElementById(answerRowDomId(f.fund_uuid, i, 'applyall'));
@@ -2611,11 +2536,11 @@ function answerApplyUpdate(f, r, i) {
 function requiredTag(tag, marker) {
   return tag ? `<span class="req-tag"><span aria-hidden="true">${esc(tag)}</span><span class="sr-only">${esc(marker)}</span></span>` : '';
 }
-// Confirm all answers leaves a suggestion and an answer waiting for the filer's choice, so their rows have their own Confirm button, drawn while the box still holds Carta's value. Pressing it is the filer accepting that value.
+// Confirm Carta-sourced data leaves a suggestion and an answer waiting for the filer's choice, so their rows have their own Confirm button, drawn while the box still holds Carta's value. Pressing it is the filer accepting that value.
 function answerConfirmRowShown(f, r) { return answerKind(f, r) === 'carta' && ['suggestion', 'choice'].indexOf(answerConfirmState(f, r)) !== -1; }
 function answerConfirmRowHtml(f, r, i) {
   const id = answerRowDomId(f.fund_uuid, i, 'confirm');
-  return `<button type="button" class="copy-btn ans-confirm-row" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(`${ANSWER_LABELS.confirm_row}: ${r.q} ${r.label} for ${fundLabel(f)}`)}" onclick="answerConfirmRow(this)"${answerConfirmRowShown(f, r) ? '' : ' hidden'}>${esc(ANSWER_LABELS.confirm_row)}</button>`;
+  return `<button type="button" class="btn ans-confirm-row" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(`${ANSWER_LABELS.confirm_row}: ${r.q} ${r.label} for ${fundLabel(f)}`)}" onclick="answerConfirmRow(this)"${answerConfirmRowShown(f, r) ? '' : ' hidden'}>${esc(ANSWER_LABELS.confirm_row)}</button>`;
 }
 function answerConfirmRow(button) {
   const t = answerTarget(button);
@@ -2639,7 +2564,7 @@ function answerTarget(el) {
   const f = fundOf(el);
   return f ? { f, r: answerRows(f.fund_uuid)[Number(el.dataset.row)] } : null;
 }
-// Update what a change affects around the box (status, source, the progress line, the confirm buttons' status) without redrawing
+// Update what a change affects around the box (status, source, the confirm buttons' status) without redrawing
 // the table, so the box keeps the keyboard focus while the user types.
 function answerRefresh(f, r, i, redrawActions = true) {
   const id = part => answerRowDomId(f.fund_uuid, i, part), kind = answerKind(f, r);
@@ -2650,8 +2575,6 @@ function answerRefresh(f, r, i, redrawActions = true) {
   if (confirmRow) confirmRow.hidden = !answerConfirmRowShown(f, r);
   confirmStatusClear(f);
   if (answerIsShared(f, r)) answerApplyUpdate(f, r, i);
-  const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
-  if (progress) progress.textContent = answerProgress(f);
   if (r.id === Q2_KEY) {
     set(cardFieldId(f, 'warnings'), fundWarningBanner(f));
     set('clients-warnings', clientsWarningsHtml());
@@ -2659,7 +2582,7 @@ function answerRefresh(f, r, i, redrawActions = true) {
   if (redrawActions) renderActionsTab();
 }
 // Draw a fund's Q2 box from the rows as the page has them (`answerRows`): its value, placeholder and hint, then its status,
-// source, progress and the Actions tab (`answerRefresh`). A change to the fund's yes or no (typing it on the card, a reset)
+// source and the Actions tab (`answerRefresh`). A change to the fund's yes or no (typing it on the card, a reset)
 // reaches Q2 this way, since the state or country the record gave stops fitting once the user has answered.
 function q2Refresh(f) {
   const rows = answerRows(f.fund_uuid), i = rows.findIndex(r => r.id === Q2_KEY);
@@ -2676,9 +2599,10 @@ function answerInput(input) {
   answerSet(t.f, t.r, input.value);
   answerRefresh(t.f, t.r, Number(input.dataset.row));
 }
-// What the Confirm all answers buttons do, for one fund or (no fund id) every fund. A box that holds a value from a real source (Carta data, the
-// filing, Form D, or what the filer typed) is confirmed; a suggestion, an empty box and an answer carried from last year's file that still
-// waits for its Confirm row are left. The status line says how many were confirmed and how many are left, and why.
+// What the Confirm Carta-sourced data buttons do, for one fund or (no fund id) every fund. A box that holds a value from a real source (Carta data, the
+// filing, Form D) is confirmed; a suggestion, an empty box and an answer carried from last year's file that still waits for its
+// Confirm row are left; an answer the filer typed stays as it is and is not counted. The status line says how many were confirmed and
+// how many are left, and why.
 function answerIsSuggestion(row) {
   return row.source === ((DATA.schedule_d_answers || {}).suggestion_source) && row.source_label !== ANSWER_LABELS.domicile_user;
 }
@@ -2716,7 +2640,7 @@ function answersConfirmFund(f) {
   answerRows(f.fund_uuid).forEach((r, i) => {
     let state = answerConfirmState(f, r);
     if (state === 'confirm') { answerReview(f, r, true); answerRefresh(f, r, i, false); state = 'confirmed'; }
-    if (state === 'confirmed') confirmed += 1; else left[state] += 1;
+    if (state === 'confirmed') { if (answerKind(f, r) === 'reviewed') confirmed += 1; } else left[state] += 1;
   });
   confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), confirmStatusText(confirmed, left));
   return { confirmed, left };
@@ -2735,7 +2659,7 @@ function answersConfirm(button) {
 }
 function answersConfirmButton(fund) {
   const name = fund ? fundLabel(fund) : ANSWER_LABELS.confirm_all_firm;
-  return `<button type="button" class="copy-btn ans-confirm-btn"${fund ? ` data-fund="${escRaw(fund.fund_uuid)}"` : ''} aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + name)}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
+  return `<button type="button" class="btn ans-confirm-btn"${fund ? ` data-fund="${escRaw(fund.fund_uuid)}"` : ''} aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + name)}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
 }
 // Copy this fund's answer into the same answer of every other fund that has none typed or confirmed, as if the user had typed it there.
 // Pressing it is the filer confirming the answer for every fund, this one included, so a value equal to a fund's Carta value counts as Reviewed.
@@ -2763,11 +2687,6 @@ function answerApplyAll(button) {
   const status = document.getElementById(answerRowDomId(t.f.fund_uuid, Number(button.dataset.row), 'applyall-status'));
   if (status) status.textContent = answerApplyState(t.f, t.r).text;
 }
-function answerCopy(fundId) {
-  const f = fundById(fundId);
-  if (!f) return;
-  copyWithFallback(answerCopyText(f), answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'));
-}
 function answersSection(f) {
   const block = DATA.schedule_d_answers || {};
   const rows = answerRows(f.fund_uuid);
@@ -2776,8 +2695,6 @@ function answersSection(f) {
   return `
         <div class="ans-head"><div class="fund-section-title" style="margin-top:0">${esc(block.title)}</div>
           <div class="ans-confirm"><span class="ans-confirm-status" id="${answerDomId(f.fund_uuid, 'confirm-status')}" role="status" aria-live="polite"></span>${answersConfirmButton(f)}</div></div>
-        <div class="section-sub" id="${answerDomId(f.fund_uuid, 'progress')}" role="status">${esc(answerProgress(f))}</div>
-        ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
           <table class="coverage-table answers-table">
             <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th><th>Action</th></tr></thead>
@@ -3092,12 +3009,6 @@ function actionsProgressText() {
   const total = actionItems().length;
   return ((ACTIONS || {}).progress || '').replace('{done}', total - actionsOpenCount()).replace('{total}', total);
 }
-// One line per open action: its group, the fund and the Form ADV item. The text of a row can carry a figure or a name
-// from the data, so it is not copied.
-function actionsCopyText() {
-  return actionsOpen().map(i => `${i.group_label}: ${i.fund}, ${i.item}`).join('\n');
-}
-function actionsCopy() { copyWithFallback(actionsCopyText(), 'actions-copy-status', 'actions-copy-box'); }
 function actionTick(box) {
   const id = box.dataset.id, choice = actionChoice(actionItems().find(i => i.id === id) || {});
   if (choice) {
@@ -3165,13 +3076,13 @@ function renderActionsTab() {
       <div class="section-title">${esc(ACTIONS_TITLE)}</div>
       <div class="section-sub" id="actions-progress" role="status">${esc(actionsProgressText())}</div>
       <div class="section-sub" id="actions-required">${esc(actionsRequiredText())}</div>
-      ${copyControl(ACTIONS.copy_label, 'onclick="actionsCopy()"', 'actions-copy-status', 'actions-copy-box', Math.max(2, Math.min(items.length, 12)))}
       ${items.length ? sections : `<div class="section-sub">${esc(ACTIONS.none_text)}</div>`}
     </div>`;
   const btn = tabButtons['tab-actions'];
   if (btn) btn.textContent = actionsTabLabel();
   const bar = document.getElementById('save-progress');
   if (bar) bar.textContent = actionsProgressText();
+  saveBoxRefresh();
 }
 
 // ── Saving the user's answers, and starting from a saved file ────────────────────────────────────────────────────
@@ -3258,7 +3169,6 @@ function savedAnswersFileName() {
   const safe = v => String(v == null || v === '' ? 'firm' : v).replace(/[^A-Za-z0-9_-]/g, '_');
   return SAVE_SPEC.file_name.replace('{firm}', safe(DATA.firm_id)).replace('{date}', safe(DATA.reporting_date));
 }
-const SAVE_STATUS_ID = 'save-status', SAVE_BOX_ID = 'save-box';
 function saveStatus(msg) { const el = document.getElementById(SAVE_STATUS_ID); if (el) el.textContent = msg; }
 // Download the file; when the page may not download (a sandboxed view), show the same text selected in a box.
 function saveAnswers() {
@@ -3271,29 +3181,28 @@ function saveAnswers() {
     if (URL.revokeObjectURL) setTimeout(() => URL.revokeObjectURL(url), 1000);
     saveStatus(SAVE_LABELS.saved);
   } catch (e) {
-    copyAnswersFile(true);
+    showAnswersFile(SAVE_LABELS.blocked);
   }
 }
-// Copy the file's text, or (when the clipboard is refused, or `blocked`) show it selected, with the file name to give it.
-function copyAnswersFile(blocked) {
+// Show the file's text selected in the box, with the file name to give it; `status` says why (it may hold {name}).
+function showAnswersFile(status) {
   const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
-  if (!blocked) { copyWithFallback(text, SAVE_STATUS_ID, SAVE_BOX_ID); return; }
   const box = document.getElementById(SAVE_BOX_ID);
   if (box) { box.hidden = false; box.value = text; if (box.focus) box.focus(); if (box.select) box.select(); }
-  saveStatus((SAVE_LABELS.blocked || '').replace('{name}', name));
+  saveStatus((status || '').replace('{name}', name));
 }
 function renderSaveBar() {
   const el = document.getElementById('save-bar');
   if (!el) return;
   const buttons = SAVE_SPEC ? `
-      <div class="copy-actions">
+      <div class="btn-row">
         <span class="save-progress" id="save-progress" role="status">${esc(actionsProgressText())}</span>
-        <button type="button" class="copy-btn" onclick="saveAnswers()">${esc(SAVE_LABELS.save)}</button>
-        <button type="button" class="copy-btn" onclick="copyAnswersFile(false)">${esc(SAVE_LABELS.copy)}</button>
-        <span class="copy-status" id="${SAVE_STATUS_ID}" role="status" aria-live="polite"></span>
+        <button type="button" class="btn" onclick="saveAnswers()">${esc(SAVE_LABELS.save)}</button>
+        <button type="button" class="btn" onclick="showAnswersFile(SAVE_LABELS.shown)">${esc(SAVE_LABELS.show)}</button>
+        <span class="btn-status" id="${SAVE_STATUS_ID}" role="status" aria-live="polite"></span>
       </div>
       <div class="section-sub">${esc(SAVE_LABELS.explain)}</div>
-      <textarea class="copy-box" id="${SAVE_BOX_ID}" rows="8" readonly hidden aria-label="${escRaw(SAVE_LABELS.save)}"></textarea>` : '';
+      <textarea class="file-box" id="${SAVE_BOX_ID}" rows="8" readonly hidden aria-label="${escRaw(SAVE_LABELS.save)}"></textarea>` : '';
   el.innerHTML = `<div class="save-bar">${savedBannerHtml()}${buttons}</div>`;
 }
 

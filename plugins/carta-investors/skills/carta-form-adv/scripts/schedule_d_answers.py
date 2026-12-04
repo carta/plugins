@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from data_checks import is_era, looks_like_fund, money, share_pct
 import required_fields
-from own_funds import ROLE_HELD, ROLE_HOLDS, merge_source
+from own_funds import ROLE_HOLDS, merge_source, name_role_words
 from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q10_type, q11_figures, q14_figure, to_number)
 
@@ -95,32 +95,28 @@ LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several fun
                    "Carta does not match investors across funds.")
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
-# What the user's progress through the table says; {done} and {total} are counts of answers.
-PROGRESS_TEMPLATE = "{done} of {total} answers reviewed or entered"
 # The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).
 ANSWER_CARTA = "Carta's answer"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
-COPY_ANSWERS_LABEL = "Copy my answers"
 APPLY_ALL_LABEL = "Apply to all funds"
 APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or confirmed."
 APPLY_ALL_FILLED = "Filled {count} funds"
 APPLY_ALL_FILLED_ONE = "Filled 1 fund"
-# "Confirm all answers" confirms every answer that holds a value from a real source; the status next to it says what it did.
-CONFIRM_ALL_LABEL = "Confirm all answers"
+# "Confirm Carta-sourced data" confirms every answer that holds a value from a real source; the status next to it says what it did.
+CONFIRM_ALL_LABEL = "Confirm Carta-sourced data"
 CONFIRM_ALL_FIRM = "all funds"
-CONFIRM_ALL_DONE = "Confirmed {count} answers"
-CONFIRM_ALL_DONE_ONE = "Confirmed 1 answer"
+CONFIRM_ALL_DONE = "Confirmed {count}"
+CONFIRM_ALL_DONE_ONE = "Confirmed 1"
 CONFIRM_ALL_LEFT = ". {left} left: {reasons}."
 # In the order the status line lists them; the guide reads the keys from `confirm_reasons` in the data file.
 CONFIRM_ALL_REASONS = {"suggestion": "suggestions", "empty": "empty", "carried": "last year's answers to confirm",
                        "choice": "answers waiting for your choice"}
-# A suggestion is not confirmed by "Confirm all answers"; its row has this button instead.
+# A suggestion is not confirmed by "Confirm Carta-sourced data"; its row has this button instead.
 CONFIRM_ROW_LABEL = "Confirm"
 CONFIRM_ALL_OR = " or "
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
 ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
-                 "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE,
                  "domicile_user": SOURCE_LABELS[SOURCE_USER], "apply_all": APPLY_ALL_LABEL,
                  "apply_all_description": APPLY_ALL_DESCRIPTION, "apply_all_filled": APPLY_ALL_FILLED,
                  "apply_all_filled_one": APPLY_ALL_FILLED_ONE,
@@ -181,6 +177,14 @@ NOTE_Q10_CARTA = "\"{type}\""
 NOTE_Q10_CARTA_NONE = "no type"
 NOTE_Q3 = "Carta does not mark which GP partner record is the fund's general partner or manager."
 NOTE_Q6 = "Carta holds no master or feeder field. Answer 6.(a) to 6.(c) from the fund documents."
+# Q6 answers. A fund no link ties to another fund of the firm is neither a feeder nor a master; the first two are the
+# words the form's answer starts with when a link or a name says otherwise.
+Q6_FEEDER = "Feeder"
+Q6_MASTER = "Master"
+Q6_NO = "No"
+NOTE_Q6_NONE = "No other fund of yours holds this fund or is held by it in Carta."
+NOTE_Q6_NAME = "The fund's name says {words}, but no link in Carta ties it to another fund of yours. Answer from the fund documents."
+Q6_NAME_QUESTION = "{role}? (name suggests it)"
 NOTE_Q6_LINK = ("Carta's link between this fund and other funds of yours shows this. Carta holds no master or feeder "
                 "field, so confirm 6.(a) to 6.(c) and the fund IDs from the fund documents.")
 NOTE_Q8_B = "Carta does not say whether the funds this fund invests in are managed by you or a related person."
@@ -488,24 +492,52 @@ def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any], era: bool = False) ->
     return answer
 
 
-def _q6_q8b(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Q6 and Q8.(b), filled from the firm's own-fund check: the link between this fund and other funds of the firm.
-    Manual when Carta has no link for the fund."""
+def _q6(fund: Dict[str, Any], demo: Dict[str, Any], link_checked: bool) -> Dict[str, Any]:
+    """Q6 from the firm's own-fund check, the link between this fund and its other funds, in this order:
+
+    1. a link: a fund that holds at least `HELD_THROUGH_OWN_FUNDS_SHARE` of its gross assets through another fund is a
+       "Feeder" (`_held_mostly_through_other_funds`), one that holds less is shown as holding other funds, and a fund
+       another fund holds, or whose LP records include one of the firm's funds, is a "Master". A link found by name or
+       amount only is a suggestion;
+    2. a name that says feeder, blocker or master with no link: a suggestion, never an answer, whether or not the queries ran;
+    3. "No" only when the check ran for this fund and `detect` found no link of any kind for it, applied or not.
+       `link_checked` is false without Query 7 and for an exempt reporting adviser (no LP records are read);
+       `own_fund_unsettled` marks a fund the check ties to another fund without applying it (a mutual pair, a link that
+       removes nothing, a name match, an ambiguous finding, the fund an own-fund LP record names), and a parallel fund
+       is not known to be free of links either;
+    4. otherwise Manual: with no link data there is no guess."""
     holds, held_by = fund.get("own_fund_holds") or [], fund.get("own_fund_held_by") or []
-    if not holds and not held_by:
-        return [_manual("Q6", "Q6", LABEL_Q6, NOTE_Q6, enter_from(FUND_DOCUMENTS)),
-                _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))]
-    parts = []
+    parts, sources = [], []  # type: List[str], List[Optional[str]]
     if holds:
-        parts.append(ROLE_HOLDS + ": " + ", ".join(str(h["fund_name"]) for h in holds))
-    if held_by:
-        parts.append(ROLE_HELD + ": " + ", ".join(str(h["fund_name"]) for h in held_by))
-    q6 = _row("Q6", "Q6", LABEL_Q6, "; ".join(parts), VERIFY, merge_source([x.get("source") for x in holds + held_by]) or SOURCE_DATA, NOTE_Q6_LINK)
+        word = Q6_FEEDER if _held_mostly_through_other_funds(fund, to_number(fund.get("total_gross_assets"))) else ROLE_HOLDS
+        parts.append("%s: %s" % (word, ", ".join(str(h["fund_name"]) for h in holds)))
+        sources += [h.get("source") for h in holds]
+    lp_master = (to_number(fund.get("own_fund_lp_removed")) or 0) > 0
+    if held_by or lp_master:
+        parts.append(Q6_MASTER + (": " + ", ".join(str(h["fund_name"]) for h in held_by) if held_by else ""))
+        sources += [h.get("source") for h in held_by]
+        if lp_master:
+            sources.append(SOURCE_DATA if demo.get("own_fund_source") == SOURCE_DATA else SOURCE_HINT)
+    if parts:
+        return _row("Q6", "Q6", LABEL_Q6, "; ".join(parts), VERIFY, merge_source(sources) or SOURCE_DATA, NOTE_Q6_LINK)
+    words = [w for w in name_role_words(fund.get("fund_name")) if w != "parallel"]
+    if words:
+        role = " or ".join(w.capitalize() for w in words)
+        return _row("Q6", "Q6", LABEL_Q6, Q6_NAME_QUESTION.format(role=role), VERIFY, SOURCE_HINT,
+                    NOTE_Q6_NAME.format(words=" and ".join(words)), prefill="",
+                    placeholder="%s? %s" % (role, enter_from(FUND_DOCUMENTS)))
+    if link_checked and not fund.get("own_fund_unsettled") and fund.get("role") != "parallel":
+        return _row("Q6", "Q6", LABEL_Q6, Q6_NO, VERIFY, SOURCE_DATA, NOTE_Q6_NONE, hint="")
+    return _manual("Q6", "Q6", LABEL_Q6, NOTE_Q6, enter_from(FUND_DOCUMENTS))
+
+
+def _q8_b(fund: Dict[str, Any]) -> Dict[str, Any]:
+    """Q8.(b), Yes when the own-fund check shows this fund holding other funds of the firm, else Manual."""
+    holds = fund.get("own_fund_holds") or []
     if not holds:
-        return [q6, _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))]
-    q8 = _row("Q8", "Q8.(b)", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA,
-              NOTE_Q8_B_LINK % ", ".join(str(h["fund_name"]) for h in holds))
-    return [q6, q8]
+        return _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))
+    return _row("Q8", "Q8.(b)", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA,
+                NOTE_Q8_B_LINK % ", ".join(str(h["fund_name"]) for h in holds))
 
 
 def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
@@ -513,7 +545,8 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
     """The 7.B.(1) questions for one fund, in question order. `positions` are the fund's pooled positions (Query 7)."""
     demo = demo or {}
     q14 = q14_answer(fund, demo, era)
-    q6, q8b = _q6_q8b(fund)
+    link_checked = positions is not None and not era
+    q6, q8b = _q6(fund, demo, link_checked), _q8_b(fund)
     q10 = _q10(fund)
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
     label_q15_a = "% owned by funds of funds (15.(a))"

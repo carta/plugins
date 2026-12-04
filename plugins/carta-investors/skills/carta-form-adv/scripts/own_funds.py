@@ -72,6 +72,13 @@ _FEEDER_WORD = re.compile(r"\b(feeder|blocker)\b", re.I)
 _MASTER_WORD = re.compile(r"\bmaster\b", re.I)
 _PARALLEL_WORD = re.compile(r"\bparallel\b", re.I)
 
+
+def name_role_words(name: Any) -> List[str]:
+    """The role words (`feeder`, `master`, `parallel`, in that order) a fund's name carries; a blocker reads as a feeder."""
+    text = str(name or "")
+    return [w for w, pat in (("feeder", _FEEDER_WORD), ("master", _MASTER_WORD), ("parallel", _PARALLEL_WORD))
+            if pat.search(text)]
+
 # The one rule for an own-fund LP record's NAV in Q16 (the non-US share of LP NAV), read by the guide, the Excel file and
 # the chat summary: every text that says where an own-fund NAV counts in Q16 prints `Q16_RULE` (the data file's
 # `own_funds.q16_rule`). The record leaves the investor counts and Q13; its commitment stays in Q14. The holding fund
@@ -165,8 +172,8 @@ def _fund_name(by_uuid: Dict[str, Dict[str, Any]], uuid: Any) -> str:
 
 def _links(funds_by_uuid: Dict[str, Dict[str, Any]], positions: List[Dict[str, Any]],
            index: _OwnFunds, include_hints: bool = True):
-    """`({investing fund: {fund it holds: {value, source}}}, circular fund names, ambiguous findings)`, with a pair
-    that hold each other dropped. `include_hints=False` keeps only the links the warehouse itself shows. An issuer
+    """`({investing fund: {fund it holds: {value, source}}}, circular fund names, ambiguous findings, circular fund
+    uuids)`, with a pair that hold each other dropped. `include_hints=False` keeps only the links the warehouse itself shows. An issuer
     name that fits two of the firm's funds is never guessed: it is returned in the ambiguous findings."""
     links = {}  # type: Dict[str, Dict[str, Dict[str, Any]]]
     ambiguous = {}  # type: Dict[Tuple[str, str], Dict[str, Any]]
@@ -194,10 +201,11 @@ def _links(funds_by_uuid: Dict[str, Dict[str, Any]], positions: List[Dict[str, A
             entry["source"] = SOURCE_HINT
     mutual = [(a, b) for a in links for b in links[a] if a in links.get(b, {})]
     circular = sorted({funds_by_uuid[a].get("fund_name") or a for a, _ in mutual})
+    circular_funds = sorted({u for pair in mutual for u in pair})
     for a, b in mutual:
         links[a].pop(b, None)
     links = {a: held for a, held in links.items() if held}
-    return links, circular, list(ambiguous.values())
+    return links, circular, list(ambiguous.values()), circular_funds
 
 
 def _amount_match(records: List[Dict[str, Any]], value: float) -> Tuple[List[Dict[str, Any]], bool]:
@@ -215,7 +223,7 @@ def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
     a name that fits two funds, and a linked position whose investor record was not found."""
     by_uuid = {f["fund_uuid"]: f for f in funds if f.get("fund_uuid")}
     index = _OwnFunds(funds)
-    links, circular, ambiguous = _links(by_uuid, positions, index, include_hints)
+    links, circular, ambiguous, circular_funds = _links(by_uuid, positions, index, include_hints)
     held_by = {}  # type: Dict[str, List[str]]
     detected = {}  # type: Dict[str, Dict[str, Any]]
     for src, held in links.items():
@@ -277,13 +285,27 @@ def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
                                  "position_value": entry["value"], "text": text})
     hints = {}  # type: Dict[str, List[str]]
     for uuid, fund in by_uuid.items():
-        name = str(fund.get("fund_name") or "")
-        words = [w for w, pat in (("feeder", _FEEDER_WORD), ("master", _MASTER_WORD), ("parallel", _PARALLEL_WORD))
-                 if pat.search(name)]
+        words = name_role_words(fund.get("fund_name"))
         if words:
             hints[uuid] = words
     return {"funds": detected, "held_by": held_by, "lp_records": own_lps, "name_hints": hints,
-            "circular": circular, "findings": findings}
+            "circular": circular, "circular_funds": circular_funds, "findings": findings}
+
+
+def unsettled_funds(found: Dict[str, Any]) -> Set[str]:
+    """Every fund `detect` ties to another fund of the firm in either direction, applied or not: a link that removes
+    nothing (zero or negative regulatory AUM), a name match, a mutual pair, a finding that settles no fund, and a fund
+    an own-fund LP record names or sits in. None of them is known to have no link, so no answer may rest on there
+    being none."""
+    out = set(found.get("circular_funds") or [])
+    for src, d in found["funds"].items():
+        out.add(src)
+        out.update(h["fund_uuid"] for h in d["held"])
+    for f in found["findings"]:
+        out.update(u for u in [f.get("fund_uuid"), f.get("held_fund_uuid"), *(f.get("candidates") or [])] if u)
+    for r in found["lp_records"]:
+        out.update(u for u in (r.get("fund_uuid"), r.get("matched_fund_uuid")) if u)
+    return out
 
 
 def _removable(fund: Dict[str, Any], linked: float) -> float:
@@ -446,6 +468,7 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
     # Unclipped, so a fund with negative regulatory AUM counts here exactly as the firm figure counts it.
     before = {u: _num(f.get("regulatory_aum")) for u, f in by_uuid.items()}
 
+    unsettled = unsettled_funds(found)
     masters = {}  # type: Dict[str, List[str]]
     for src, ap in applied.items():
         for h in ap["held"]:
@@ -472,6 +495,8 @@ def apply(data: Dict[str, Any], positions: List[Dict[str, Any]], lps: List[Dict[
             role, source = "stand-alone", None
         if fund_answer not in (None, "suggested") and not ap and uuid in found["funds"]:
             role, source = "stand-alone", SOURCE_USER
+        if uuid in unsettled:
+            fund["own_fund_unsettled"] = True
         excluded = round(ap["excluded"], 2) if ap else 0.0
         confirmed = source in (None, SOURCE_DATA, SOURCE_USER)
         interesting = bool(ap or uuid in masters or role != "stand-alone" or words or source == SOURCE_USER)

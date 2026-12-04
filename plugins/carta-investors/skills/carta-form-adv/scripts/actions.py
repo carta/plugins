@@ -27,7 +27,7 @@ Every row says whether the filer must fill it (`requirement`, from `required_fie
 the tab opens with a line counting the open rows that are required.
 
 Within a group the rows that name the whole firm (`fund_uuid` is None, the shared rows included) come first, then the per-fund rows
-in the order of the sources above (`_order_key`); both files and the guide's copied text read the list in that order.
+in the order of the sources above (`_order_key`); both files read the list in that order.
 
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
 `answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use, or (for a Schedule D answer) once the user confirms Carta's new value. A row names a fund and a Form ADV item, never an investor.
@@ -56,7 +56,6 @@ GROUP_HELP = {
 STATUS_OPEN, STATUS_DONE = "Open", "Done"
 TITLE = "Actions"
 PROGRESS_TEMPLATE = "{done} of {total} actions done"
-COPY_LABEL = "Copy open actions"
 NONE_TEXT = "Nothing to do: no action is open."
 WHOLE_FIRM = "Whole firm"
 
@@ -468,7 +467,7 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
                    + _prior(data), key=_order_key)
     counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
     return {"title": TITLE, "status_open": STATUS_OPEN, "status_done": STATUS_DONE,
-            "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
+            "progress": PROGRESS_TEMPLATE, "none_text": NONE_TEXT,
             "groups": [{"key": g, "label": label, "help": GROUP_HELP.get(g, ""), "count": counts[g]} for g, label in GROUPS],
             "where": WHERE, "total": len(items), "items": items,
             # The guide fills the count line from the rows still open as the user ticks; the Excel file prints it as built.
