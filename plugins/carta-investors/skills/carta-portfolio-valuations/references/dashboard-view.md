@@ -34,16 +34,21 @@ lists. A firm's whole portfolio stays inside the view.
 
 ## Open a page in it
 
-Open a page in it only when the user directly asks to see it: SKILL.md
-**Page navigation → Which page to open** says which. Never move it unasked. Without the
+Open a page in it only when the user directly asks to see it, or to keep it on the
+valuation it is already showing: SKILL.md
+**Page navigation → Which page to open** says which, and names that one exception.
+Never move it unasked otherwise. Without the
 dashboard's widget id, open nothing (SKILL.md **Page navigation → App tools need the widget id**). Call these app tools through `call_widget_tool` with the dashboard's widget
 id:
 
 - **A company** — the user asks to see a specific company: call `open_company` with
   `company` set to its `companyId` (`references/deep-link.md` **The ids the MCP App takes**). Use the company's
   name only when `companyId` isn't known yet.
-- **A valuation** — the user asks to see a specific valuation, or says yes to the offer to open
-  the updated valuation (SKILL.md **Writes**): call `open_company`
+- **A valuation** — the user asks to see a specific valuation, says yes to the offer to open
+  the updated valuation (SKILL.md **Writes**), or a new version of the valuation the view
+  already shows has just been created (SKILL.md **Page navigation → Which page to open →
+  Keep the view on the valuation it is showing**, the exception above, where a
+  `get_open_page` read decides it and the user is not asked): call `open_company`
   for its company first, then `open_valuation` with `valuation` set to its `valuation_id`.
   `open_valuation` only finds valuations of the company that is open, so make both calls, in
   that order, even when the company might already be open.

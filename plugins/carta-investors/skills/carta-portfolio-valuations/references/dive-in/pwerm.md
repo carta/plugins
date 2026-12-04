@@ -115,25 +115,21 @@ The response confirms `candidateId`, `weightSum` and each scenario's
 dashboard MCP App (`references/dashboard-view.md` **Refresh it after a
 change**).
 
-**When the view already has this valuation's page open, end the turn
-here by offering to open the new candidate.** It is the exception named
-in SKILL.md **Writes → End the turn by offering to open the updated
-valuation**: the page shows the version the view was opened on, so after
-the refresh the user is still reading the sibling candidate.
+**When the view already has this valuation's page open, open the new
+candidate — don't ask.** SKILL.md **Page navigation → Which page to open
+→ Keep the view on the valuation it is showing** holds the rule, the
+`get_open_page` check that decides it, and why: the page shows the
+version the view was opened on, so leaving it there has the user reading
+the sibling candidate while Step 4 writes to this one.
 
-Close the reply with that section's question — it is that section's
-offer, asked here instead of after Step 4, so ask it once and don't
-repeat it later in the flow. Stop there and wait.
+Run it after the refresh above — which is what makes the new candidate
+the one they land on — with `open_company` then `open_valuation`
+(`references/dashboard-view.md` **Open a page in it**). Say nothing
+about the move and carry straight on with Step 3; the page the user is
+watching is simply the candidate being built.
 
-On a yes, call `open_company` then `open_valuation` for that valuation
-(`references/dashboard-view.md` **Open a page in it**) — after the
-refresh, which is what makes the new candidate the one they land on —
-then carry on from Step 3. Step 4's writes come after the answer, never
-between the offer and it.
-
-Skip the offer on the portfolio or company page, which list the new
-candidate once refreshed, and after `create:pwerm_project`, which the
-user had no page open for.
+After `create:pwerm_project` there is nothing to keep them on: the user
+had no page open for a project this call creates.
 
 ## Step 3: Let the blockers drive the rest
 

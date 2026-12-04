@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.1</carta-plugin>
+<carta-plugin>carta-investors:7.94.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -559,24 +559,9 @@ is and handle the reply.
   page is open once `refresh_page` runs, and a deleted one has no page. A
   finished allocation run gets the same offer (**Page navigation → After an
   allocation**).
-  - **Except a new version of the valuation the user already has open**,
-    which also overrides **Skip it when the valuation's page is already
-    open**. A valuation page shows one version, addressed by the one the
-    view was opened on, so `get_open_page` names this valuation while
-    the page shows the version from before the create, and every later
-    write goes to the new one. Opening it again is what moves them to
-    it, so ask rather than leaving them reading a version this turn has
-    stopped writing to. Every flow that creates a sibling candidate on an
-    open valuation ends that turn with this offer, where the candidate is
-    created: `references/dive-in/pwerm.md` Step 2 and
-    `references/dive-in/add-candidate.md` Step 5. The new candidate shares
-    the company and the label with the page already open, so name it
-    instead of asking the question above:
-
-    > Would you like me to take you to **{candidate name}** on the **{company} {valuation label}** valuation page?
-
-    That question **is** this offer: once it has been asked, don't ask
-    again for the same candidate when the writes that follow land.
+  - **A new version of the valuation the user already has open is opened,
+    not offered** (**Page navigation → Which page to open**). Nothing is
+    asked for it, here or when the writes that follow land.
 
 **Numbers in that saved-values summary are the full value — `130,107,041.24`,
 never `130.1M`** — because rounding hides the extra zero or misplaced
@@ -657,7 +642,8 @@ MCP App can't be used. Without the id:
 **Move the view only when the user directly asks to see a page.** Nothing
 else moves it: not an action on a valuation (adding financials, setting an
 approach, running allocation, finalizing), not resolving or diving into a
-valuation, not a create, a bulk run or a delete. While the MCP App is open,
+valuation, not a create, a bulk run or a delete — with one exception, below:
+keeping the view on the valuation it is already showing. While the MCP App is open,
 open the page the user asks for through its app tools, per
 `references/dashboard-view.md` **Open a page in it**: the firm dashboard with
 `open_portfolio`, a company page with `open_company`, and a valuation page
@@ -671,6 +657,24 @@ with `open_company` then `open_valuation`.
 
 Open the most specific page the request names: "show me Meetly's Q2
 valuation" opens that valuation's page, not the company page first.
+
+**Keep the view on the valuation it is showing.** A valuation page is
+addressed by the version the view opened on, so creating a new version of
+that valuation leaves the page on a version the flow has stopped writing to
+— the user watches figures go stale while the writes land elsewhere.
+Opening that valuation again is what keeps them on what they were already
+watching, so as soon as the create's `refresh_page` returns, call
+`get_open_page` once; if it names this valuation, call `open_company`, then
+`open_valuation`, without asking. The user moves about inside the view, so
+that read is the only thing that says which page they are on. The flows that
+create a version this way say so where they create it
+(`references/dive-in/pwerm.md` Step 2,
+`references/dive-in/add-candidate.md` Step 5). It needs the widget id like
+any app tool; without one, move nothing (**App tools need the widget id**).
+
+No other page the user has not asked for is opened: it is offered, as below.
+On the company or portfolio page a new version needs nothing — those pages
+list it once refreshed.
 
 **After an action, offer instead of moving.** When the user asked for an
 action on a specific valuation and it succeeded, the turn ends by asking

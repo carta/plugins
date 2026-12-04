@@ -118,11 +118,12 @@ name and the parent valuation so the user knows where it landed:
 
 Step 4's refresh updated the dashboard MCP App, but a valuation page
 shows one version, so the user is still reading the sibling it was
-copied from. **When the view already has this valuation's page open, end
-the turn here by offering to open the new candidate** —
-the new-version exception in SKILL.md **Writes → End the turn by
-offering to open the updated valuation**, which holds its wording. Step
-6 returns control, so the offer closes the turn.
+copied from. **When the view already has this valuation's page open,
+open the new candidate — don't ask**: `open_company` then
+`open_valuation` for that valuation, per SKILL.md **Page navigation →
+Which page to open → Keep the view on the valuation it is showing**,
+which holds the `get_open_page` check that decides it. Say nothing about
+the move; Step 6 confirms what was created.
 
 ## Step 6: Continue with the new candidate
 
