@@ -21,7 +21,7 @@ import actions
 import saved_answers
 from data_checks import NO_NAV_TEXTS
 from form_adv_ledger_gate import no_ledger_data_message
-from schedule_d_answers import BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY
+from schedule_d_answers import ANSWER_CARTA, BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY
 
 
 def _lowercase_keys(obj):
@@ -60,10 +60,11 @@ def main() -> None:
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
 
-    # The guide shows these two texts, held in schedule_d_answers.py, the no-NAV sentence's pieces, held in data_checks.py, and the saved answers file's format and words,
+    # The guide shows these texts (the two sentences and the Carta tag), held in schedule_d_answers.py, the no-NAV sentence's pieces, held in data_checks.py, and the saved answers file's format and words,
     # held in saved_answers.py, so a data file never carries an older copy.
     data["client_responsibility"] = CLIENT_RESPONSIBILITY
     data["before_you_file"] = BEFORE_YOU_FILE
+    data["carta_tag"] = ANSWER_CARTA
     data["no_nav_texts"] = NO_NAV_TEXTS
     actions.ensure(data)
     saved_answers.attach_spec(data)

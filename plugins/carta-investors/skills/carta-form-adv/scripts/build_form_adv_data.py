@@ -130,6 +130,7 @@ import data_checks
 import filing_checks
 import sec_adviser_lookup as sec
 import fund_domicile
+import left_out_records
 import own_funds
 import prior_filing as prior_read
 import saved_answers
@@ -999,12 +1000,17 @@ def intake(args: argparse.Namespace) -> int:
     lines.append(_agent_line("Fund count", len(funds)))
     lines += _fund_name_lines([str(f.get("fund_name") or "") for f in funds])
     lines += _domicile_lines(dom, era)
+    if not era and _files_for(args, 6):
+        left_out_line = left_out_records.intake_line(left_out_records.investors_left_out(
+            *left_out_records.split(_load_all(args, (6,))[6])))
+        if left_out_line:
+            lines.append(left_out_line)
     own_ask = False
     own_inputs = _own_fund_inputs(args, era)
     if own_inputs is None:
         lines.append("Own funds: not checked, because %s not saved." % ("Query 7 was" if era else "Queries 7 and 8 were"))
     else:
-        own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], own_inputs[1], era=era)
+        own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], left_out_records.split(own_inputs[1])[0], era=era)
         lines += own_lines
     prior_line, offer_last_year = _prior_line(args)
     lines.extend(_sec_match_lines(args))
@@ -1196,17 +1202,19 @@ def build(args: argparse.Namespace) -> int:
     if not era:
         data["firm_aggregates"] = loaded[3][0] if loaded[3] else {}
         data["lp_nav_by_currency"] = loaded[4]
-        data["lp_detail"] = loaded[6]
+        data["lp_detail"], data["lp_detail_left_out"] = left_out_records.split(loaded[6])
+        data["lp_left_out_investors"] = left_out_records.investors_left_out(data["lp_detail"], data["lp_detail_left_out"])
         if extra is None:
             print("own-fund check not run: no q7 or q8 saved; assets held through other funds of yours and own-fund LP records are counted")
         else:
+            lp_records, data["lp_records_left_out"] = left_out_records.split(extra[1])
             try:
-                data["own_funds"] = own_funds.apply(data, extra[0], extra[1], feeders=args.feeders,
+                data["own_funds"] = own_funds.apply(data, extra[0], lp_records, feeders=args.feeders,
                                                     own_fund_lps=args.own_fund_lps)
             except own_funds.BadOverride as exc:
                 raise Unusable(str(exc))
             data["pooled_positions"] = _pooled_positions(extra[0])
-            data["lp_records"] = own_funds.tag_lp_records(extra[1], data["own_funds"])
+            data["lp_records"] = own_funds.tag_lp_records(lp_records, data["own_funds"])
     if era:
         extra = _own_fund_inputs(args, era=True)
         if extra is None:
@@ -1259,7 +1267,7 @@ def build(args: argparse.Namespace) -> int:
         print("adviser_type=era funds=%d investor_demographics=%d" % (len(funds), len(demographics)))
     else:
         print("funds=%d investor_demographics=%d lp_nav_by_currency=%d lp_detail=%d"
-              % (len(funds), len(demographics), len(loaded[4]), len(loaded[6])))
+              % (len(funds), len(demographics), len(loaded[4]), len(data["lp_detail"])))
     return 0
 
 

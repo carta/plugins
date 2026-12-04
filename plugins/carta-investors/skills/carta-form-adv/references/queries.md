@@ -74,6 +74,18 @@ For any filing-date Form ADV value (investor counts, US/non-US %, asset composit
 
 ---
 
+### LP Records Left Out of the Counts
+
+An LP record with no commitment and no NAV is not an investor in any real sense, so it is left out of every count. A record with a commitment but no NAV (committed, not yet funded) and a record with NAV but no commitment are counted. GP records are never left out. Queries 1 to 4, 6 and 8 each read this one condition, written the same way in each (`pd` is `PARTNER_DATA`, `pmn` is `PARTNER_MONTHLY_NAV_CALCULATIONS`; a missing commitment or NAV is zero):
+
+```text
+LEFT_OUT_LP_RECORD: COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0
+```
+
+Queries 1 to 4 drop these records from their counts (Query 1 also returns how many as `lp_records_left_out`, per fund). Queries 6 and 8 still return them, with `is_counted` false, so the guide and the workbook can list them; the build keeps them out of every count. The filer adds them back by typing a higher Q13 number, or by switching a row's Counted cell on the workbook's Investor List to Yes; the guide lists the LP records Query 3 does not count (each `partner_id` once) in the last group of its investor look-through. A record counted in one currency and left out in another is counted and not listed there. A fund with no partner calculation at the reporting month-end falls back to Carta's current investor counts, which cannot leave records out.
+
+---
+
 ### Query 1 — Regulatory AUM, Fund Detail, and Capital Activity
 
 Produces per-fund Schedule D §7.B.(1) rows. Substitute `{reporting_date}` with the user's reporting date (YYYY-MM-DD) before executing.
@@ -170,7 +182,8 @@ annual_activity AS (
 investor_counts_pit AS (
     SELECT
         pmn.fund_id AS fund_uuid,
-        COUNT(DISTINCT CASE WHEN pd.is_limited_partner THEN pmn.partner_id END) AS count_lps,
+        COUNT(DISTINCT CASE WHEN pd.is_limited_partner AND NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0) THEN pmn.partner_id END) AS count_lps,
+        COUNT(DISTINCT CASE WHEN COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0 THEN pmn.partner_id END) AS count_lps_left_out,
         COUNT(DISTINCT CASE WHEN pd.is_general_partner THEN pmn.partner_id END) AS count_gps,
         TRUE                                                                 AS is_point_in_time
     FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
@@ -186,6 +199,7 @@ investor_counts_snapshot AS (
     SELECT
         m.fund_uuid,
         m.count_lps,
+        0 AS count_lps_left_out,
         m.count_gps,
         FALSE AS is_point_in_time
     FROM FUND_ADMIN.AGGREGATE_FUND_METRICS m
@@ -199,6 +213,7 @@ investor_counts AS (
     SELECT
         f.fund_uuid,
         COALESCE(pit.count_lps,  snap.count_lps,  0) AS count_lps,
+        COALESCE(pit.count_lps_left_out, 0)            AS count_lps_left_out,
         COALESCE(pit.count_gps,  snap.count_gps,  0) AS count_gps,
         (pit.fund_uuid IS NOT NULL)                    AS is_point_in_time
     FROM funds f
@@ -344,6 +359,7 @@ fund_detail AS (
         -- Investor counts (Sched D §7.B.(1) Q.13: # beneficial owners)
         -- is_point_in_time = TRUE means count is as of reporting_date; FALSE = current snapshot fallback
         COALESCE(lp.count_lps, 0)                                                       AS beneficial_owners_lp,
+        COALESCE(lp.count_lps_left_out, 0)                                              AS lp_records_left_out,
         COALESCE(lp.count_gps, 0)                                                       AS beneficial_owners_gp,
         COALESCE(lp.count_lps, 0) + COALESCE(lp.count_gps, 0)                          AS total_beneficial_owners,
         COALESCE(lp.is_point_in_time, FALSE)                                            AS investor_count_is_point_in_time,
@@ -406,8 +422,12 @@ partner_pit AS (
         pmn.ending_total_nav
     FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
     INNER JOIN funds f ON pmn.fund_id = f.fund_uuid
+    LEFT JOIN FUND_ADMIN.PARTNER_DATA pd
+           ON pmn.fund_id    = pd.fund_uuid
+          AND pmn.partner_id = pd.partner_id
     CROSS JOIN constants c
     WHERE pmn.month_end_date = c.reporting_date
+      AND NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0)
 ),
 
 -- Join classification (LP/GP, country, entity type) from PARTNER_DATA.
@@ -638,6 +658,7 @@ firm_lp_universe AS (
           AND pmn.partner_id = pd.partner_id
     CROSS JOIN constants c
     WHERE pmn.month_end_date = c.reporting_date
+      AND NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0)
     GROUP BY pmn.partner_id
 )
 
@@ -734,6 +755,7 @@ currency_lp_universe AS (
           AND pmn.partner_id = pd.partner_id
     CROSS JOIN constants c
     WHERE pmn.month_end_date = c.reporting_date
+      AND NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0)
     GROUP BY f.reporting_currency, pmn.partner_id
 )
 
@@ -803,7 +825,7 @@ ORDER BY reason, f.vintage_date, f.fund_name
 
 ### Query 6 — LP Detail (Who Is Behind the US, Non-US and No-Country Figures)
 
-Returns **one row per LP per fund reporting currency**: the investor's name, the country on file, its Item 5.F.(3) group in that currency (`residency`, which matches Query 4) and across the whole firm (`firm_residency`, which matches Query 3), and its LP NAV in that currency. The filing guide lists these rows under the Item 5.F.(3) count and NAV tables so the filer can see which investors make up each figure. Run after Query 4. The generators read the rows from `lp_detail` in the JSON data file.
+Returns **one row per LP per fund reporting currency**: the investor's name, the country on file, its Item 5.F.(3) group in that currency (`residency`, which matches Query 4) and across the whole firm (`firm_residency`, which matches Query 3), its LP NAV in that currency, and `is_counted` (false when every record behind the row is left out). `partner_country` is the country of the counted records, so `residency` matches Query 4 even when a left-out record names another country. The filing guide lists these rows under the Item 5.F.(3) count and NAV tables so the filer can see which investors make up each figure. Run after Query 4. The generators read the rows from `lp_detail` in the JSON data file.
 
 > **Shares Query 3's and Query 4's logic.** Same fund set, point-in-time membership, `MAX(partner_country)` collapse, US country list and `is_limited_partner` filter. `residency` settles the country within one currency, so for each currency the rows add up to Query 4's `us_lp_nav`, `non_us_lp_nav` and `no_country_lp_nav`. `firm_residency` settles it once across every fund in scope, like Query 3, so counting each investor once by `firm_residency` gives Query 3's `us_lp_investors`, `non_us_lp_investors` and `lp_investors_no_country_on_file`. An investor whose country on file differs between funds in different currencies can have a different `residency` in each currency but has one `firm_residency`.
 >
@@ -829,8 +851,9 @@ currency_lp_universe AS (
         f.reporting_currency,
         pmn.partner_id,
         MAX(pd.partner_name)                                 AS partner_name,
-        MAX(pd.partner_country)                              AS partner_country,
-        COALESCE(UPPER(TRIM(MAX(pd.partner_country))) NOT IN (
+        -- The country of the counted records, as Query 4 settles it; an investor with none counted shows its left-out records' country.
+        CASE WHEN BOOLOR_AGG(NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0)) THEN MAX(CASE WHEN NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0) THEN pd.partner_country END) ELSE MAX(pd.partner_country) END AS partner_country,
+        COALESCE(UPPER(TRIM(CASE WHEN BOOLOR_AGG(NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0)) THEN MAX(CASE WHEN NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0) THEN pd.partner_country END) ELSE MAX(pd.partner_country) END)) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
             'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
             'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
@@ -839,9 +862,9 @@ currency_lp_universe AS (
                                                              AS is_non_us,
         -- The country across every fund in scope, as Query 3 settles it. The window runs
         -- before the outer WHERE, so it covers the same rows as Query 3's MAX.
-        MAX(MAX(pd.partner_country)) OVER (PARTITION BY pmn.partner_id)
+        MAX(MAX(CASE WHEN NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0) THEN pd.partner_country END)) OVER (PARTITION BY pmn.partner_id)
                                                              AS firm_partner_country,
-        COALESCE(UPPER(TRIM(MAX(MAX(pd.partner_country)) OVER (PARTITION BY pmn.partner_id))) NOT IN (
+        COALESCE(UPPER(TRIM(MAX(MAX(CASE WHEN NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0) THEN pd.partner_country END)) OVER (PARTITION BY pmn.partner_id))) NOT IN (
             'US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA',
             'U.S.', 'U.S.A.', 'UNITED STATES OF AMERICA (USA)',
             'PR', 'PUERTO RICO', 'GU', 'GUAM', 'AS', 'AMERICAN SAMOA', 'MP', 'NORTHERN MARIANA ISLANDS',
@@ -849,7 +872,8 @@ currency_lp_universe AS (
             'VIRGIN ISLANDS (U.S.)', 'VIRGIN ISLANDS (US)'), FALSE)
                                                              AS firm_is_non_us,
         SUM(pmn.ending_total_nav)                            AS partner_total_nav,
-        BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner
+        BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner,
+        BOOLOR_AGG(NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0))   AS is_counted
     FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
     INNER JOIN funds f
            ON pmn.fund_id = f.fund_uuid
@@ -877,7 +901,8 @@ SELECT
         WHEN firm_is_non_us               THEN 'non_us'
         ELSE 'us'
     END                                                      AS firm_residency,
-    ROUND(partner_total_nav, 2)                              AS lp_nav
+    ROUND(partner_total_nav, 2)                              AS lp_nav,
+    is_counted
 FROM currency_lp_universe
 WHERE is_limited_partner
 ORDER BY reporting_currency, residency, lp_nav DESC, partner_name, partner_id
@@ -1023,7 +1048,8 @@ lp_records AS (
         END)                                                 AS entity_bucket,
         SUM(pmn.ending_total_nav)                            AS lp_nav,
         SUM(pd.total_capital_commitment_amount_current)      AS lp_committed,
-        BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner
+        BOOLOR_AGG(COALESCE(pd.is_limited_partner, FALSE))   AS is_limited_partner,
+        BOOLOR_AGG(NOT (COALESCE(pd.is_limited_partner, FALSE) AND COALESCE(pd.total_capital_commitment_amount_current, 0) = 0 AND COALESCE(pmn.ending_total_nav, 0) = 0))   AS is_counted
     FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
     INNER JOIN funds f ON pmn.fund_id = f.fund_uuid
     LEFT JOIN FUND_ADMIN.PARTNER_DATA pd
@@ -1051,7 +1077,8 @@ SELECT
     END                                                      AS residency,
     entity_bucket,
     ROUND(lp_nav, 2)                                         AS lp_nav,
-    ROUND(lp_committed, 2)                                   AS lp_committed
+    ROUND(lp_committed, 2)                                   AS lp_committed,
+    is_counted
 FROM lp_records
 WHERE is_limited_partner
 ORDER BY fund_uuid, partner_name, partner_id

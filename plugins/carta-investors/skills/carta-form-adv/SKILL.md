@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.38</carta-plugin>
+<carta-plugin>carta-investors:7.94.40</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -250,14 +250,16 @@ For `registered`, also:
 
 3. **Query 3** — firm-level LP aggregates (Item 5.D, and the Item 5.F.(3) investor look-through). This block is **required**: the generators read the firm-wide LP record count from `firm_aggregates` instead of summing per-fund counts. Either way it is a count of LP records, one per investor per fund: Carta does not match an investor across funds, so an investor in several funds counts once in each. Call it "LP records", never "investors".
 4. **Query 4** — LP NAV by fund reporting currency (the Item 5.F.(3) investor look-through). This block is **required**: funds can report in different currencies and Carta does not convert them, so partner NAV is summed only within one currency. The generators read it from `lp_nav_by_currency`.
-6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The guide reads it from `lp_detail`; without it the guide has no investor lists. The Excel file's Investor List tab uses these rows only when Query 8 was not saved (no `lp_records`); with Query 6 alone the per-fund figures stay Carta's values and only LP NAV by currency and the firm's LP counts follow the list.
+6. **Query 6** — LP detail: one row per LP and fund reporting currency, with the investor's name, country on file, US / non-US / no-country group (per currency, and across the firm) and LP NAV. The filing guide lists these investors under the Item 5.F.(3) investor look-through tables and the Excel file gets an Investor List tab. The build keeps the counted rows as `lp_detail` and the left-out rows as `lp_detail_left_out`, with `lp_left_out_investors` naming each left-out investor once. The guide reads them; without them the guide has no investor lists. The Excel file's Investor List tab uses these rows only when Query 8 was not saved (no `lp_records`); with Query 6 alone the per-fund figures stay Carta's values and only LP NAV by currency and the firm's LP counts follow the list.
 
 7. **Query 7** — positions that may be an investment in another fund of the firm, with the warehouse's own link (`invested_fund_uuid`) when it is one, and every position whose issuer name looks like one of the firm's funds. Registered advisers and ERAs both run it.
-8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment. Registered advisers only. The build keeps them as `lp_records`, each marked `own_fund`, and the Excel file's Investor List tab lists them: the investor counts and LP NAV in the file are formulas over that tab.
+8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment. Registered advisers only. The build keeps the counted ones as `lp_records`, each marked `own_fund`, and the left-out ones as `lp_records_left_out`; the Excel file's Investor List tab lists both (a Counted Yes/No column marks the left-out ones No): the investor counts and LP NAV in the file are formulas over that tab.
 9. **Query 9** — the optional incorporation country (`fund_incorporation_country`), the country of the fund's Tax page incorporation address.
 10. **Query 10** — the optional domicile country (`fund_domicile_country`), the domicile country from the fund's terms. Carta defaults it to the US, so the build uses it only when it names a place outside the US.
 
 Registered advisers and ERAs both run Queries 9 and 10, each once and on its own, after the own-funds step and before the domicile step. **One attempt each, never a variation:** if one fails for any reason (above all an error saying the column does not exist), do not run it again, do not save a file for it, and still run the other: a failure of one does not stop the other. Save Query 9 as `q9.json` and Query 10 as `q10.json`, each only when it succeeds. The intake says once that Carta's fund country could not be read only when neither was saved.
+
+LP records with no commitment and no NAV are not counted (`LEFT_OUT_LP_RECORD` in `references/queries.md` is the rule and says how the filer adds them back).
 
 **Count the firm's own funds once.** A position a fund holds in another of the firm's funds is counted in that fund, and an LP record named like another of the firm's funds is the firm's own fund, not an investor. Adding them up double counts Item 5.F.(2), 5.F.(3), 5.D, Q13 and Q16 (and, for an ERA, Section 2.B). Save Query 7 (and Query 8 for a registered adviser) like the others. Nothing is asked here: the intake step below prints what the build will take out and whether any of it rests on a name or amount match alone.
 

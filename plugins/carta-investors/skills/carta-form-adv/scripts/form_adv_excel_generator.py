@@ -20,7 +20,7 @@ from openpyxl.cell.cell import MergedCell
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from form_adv_excel_live import (
-    INVESTOR_LIST_SHEET, LIST_COLUMNS, NO_COUNTRY_MARKS, OWN_FUND_NO, OWN_FUND_YES,
+    COUNTED_NO, COUNTED_YES, INVESTOR_LIST_SHEET, LIST_COLUMNS, NO_COUNTRY_MARKS, OWN_FUND_NO, OWN_FUND_YES,
     RESIDENCY_COUNT_FIELDS, TYPE_FIELDS, TYPE_LABELS, US_COUNTRY_NAMES, US_NAMES_COLUMN, US_NAMES_HEADER, ListRanges, Tally, key_is_usable,
     list_column, list_index, quote, residency_key, sheet_ref,
 )
@@ -36,6 +36,7 @@ from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EX
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, Q14_ROW, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label, FIRM_TOTALS_ORDER
+from schedule_d_answers import ANSWER_CARTA as answers_carta_label
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, counted_raum, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
@@ -1041,7 +1042,7 @@ def write_answers(ws, row, data, fund, refs=None):
         # The user's saved yes or no differs from the record's, so Q2 starts empty, as in the guide.
         rows = [saved_answers.flipped_q2(fund) if r["id"] == saved_answers.Q2_ROW else r for r in rows]
     sect(ws, row, block.get("title", ""), NOTES_COL); row += 1
-    hdr(ws, row, ["Question", "Carta's answer", "Status", "Source", "Notes"]); row += 1
+    hdr(ws, row, ["Question", answers_carta_label, "Status", "Source", "Notes"]); row += 1
     uuid = fund.get("fund_uuid")
     saved = saved_answers.overrides_of(data, uuid)
     reviewed = saved_answers.reviewed_rows(data)
@@ -1167,8 +1168,13 @@ FUND_SUMS = {
 }
 
 
+def _counted_criterion(ranges):
+    """Every COUNTIFS / SUMIFS over the Investor List skips the rows whose Counted cell says No."""
+    return f'{ranges.col("counted")},{quote("<>" + COUNTED_NO)}'
+
+
 def _list_criteria(ranges, key, own_funds, extra):
-    parts = [f'{ranges.col("fund")},"="&{key}']
+    parts = [f'{ranges.col("fund")},"="&{key}', _counted_criterion(ranges)]
     if not own_funds:
         parts.append(f'{ranges.col("own")},{quote("<>" + OWN_FUND_YES)}')
     parts += [f"{ranges.col(column)},{criterion}" for column, criterion in extra]
@@ -1187,7 +1193,7 @@ def count_formula(ranges, key, *extra):
 
 def _own_fund_q16_term(ranges, residency_criterion_, fund_key=None, currency=None):
     """The NAV of own-fund records placed in this residency group by the Q16 column (own_funds.Q16_RULE), as `+SUMIFS(...)`."""
-    parts = [f'{ranges.col("own")},{quote(OWN_FUND_YES)}', f'{ranges.col("q16")},{residency_criterion_}']
+    parts = [f'{ranges.col("own")},{quote(OWN_FUND_YES)}', f'{ranges.col("q16")},{residency_criterion_}', _counted_criterion(ranges)]
     if fund_key is not None:
         parts.insert(0, f'{ranges.col("fund")},"="&{fund_key}')
     if currency is not None:
@@ -1209,7 +1215,7 @@ def currency_nav_formula(ranges, currency, residency):
     """The LP NAV of the records in `currency` (a quoted code: the firm's funds in that currency), not own funds."""
     label = quote(RESIDENCY_LABELS[residency])
     return (f'=SUMIFS({ranges.col("nav")},{ranges.col("currency")},"="&{currency},'
-            f'{ranges.col("own")},{quote("<>" + OWN_FUND_YES)},{ranges.col("residency")},{label})'
+            f'{ranges.col("own")},{quote("<>" + OWN_FUND_YES)},{ranges.col("residency")},{label},{_counted_criterion(ranges)})'
             + _own_fund_q16_term(ranges, label, currency=currency))
 
 
@@ -1476,16 +1482,19 @@ def investor_records(data, funds):
     rows = []
     from_query_8 = isinstance(records, list)
     if from_query_8:
-        for r in records:
-            fund = by_uuid.get(r.get("fund_uuid"))
-            if fund is None:
-                continue
-            rows.append({"fund": fund.get("fund_name") or "", "currency": norm_currency(fund.get("reporting_currency")),
-                         "type": r.get("entity_bucket"), "commitment": r.get("lp_committed"),
-                         "own": bool(r.get("own_fund")), "r": r})
+        # The records left out of the counts are listed too, marked not counted, so the filer can switch one back on.
+        for counted, group in ((True, records), (False, data.get("lp_records_left_out") or [])):
+            for r in group:
+                fund = by_uuid.get(r.get("fund_uuid"))
+                if fund is None:
+                    continue
+                rows.append({"fund": fund.get("fund_name") or "", "currency": norm_currency(fund.get("reporting_currency")),
+                             "type": r.get("entity_bucket"), "commitment": r.get("lp_committed"),
+                             "own": bool(r.get("own_fund")), "counted": counted, "r": r})
     elif isinstance(detail, list):
         rows = [{"fund": "", "currency": norm_currency(r.get("reporting_currency")), "type": None, "commitment": None,
-                 "own": False, "r": r} for r in detail]
+                 "own": False, "counted": counted, "r": r}
+                for counted, group in ((True, detail), (False, data.get("lp_detail_left_out") or [])) for r in group]
     else:
         return None, False
     for row in rows:
@@ -1512,17 +1521,21 @@ def counts_once_formula(row, ranges):
     """1 on the first row of each investor ID that is not an own fund, else 0: an investor in several funds
     counts once for the firm."""
     own, partner = list_column("own"), list_column("partner")
-    return (f'=IF({own}{row}={quote(OWN_FUND_YES)},0,IF({partner}{row}="",1,'
-            f'IF(COUNTIFS(${partner}$2:{partner}{row},{partner}{row},${own}$2:{own}{row},{quote("<>" + OWN_FUND_YES)})=1,1,0)))')
+    counted = list_column("counted")
+    return (f'=IF(OR({own}{row}={quote(OWN_FUND_YES)},{counted}{row}={quote(COUNTED_NO)}),0,IF({partner}{row}="",1,'
+            f'IF(COUNTIFS(${partner}$2:{partner}{row},{partner}{row},${own}$2:{own}{row},{quote("<>" + OWN_FUND_YES)},'
+            f'${counted}$2:{counted}{row},{quote("<>" + COUNTED_NO)})=1,1,0)))')
 
 
 def counts_once_results(rows):
-    """What counts_once_formula returns for each row: 1 on the first row of each investor ID that is not an own fund."""
+    """What counts_once_formula returns for each row: 1 on the first row of each investor ID that is neither an own
+    fund nor left out of the counts."""
     counted, results = set(), []
     for row in rows:
         partner_id = fmt_val(row["partner"]).casefold()
-        results.append(int(not row["own"] and partner_id not in counted))
-        if not row["own"]:
+        counts = not row["own"] and row.get("counted", True)
+        results.append(int(counts and partner_id not in counted))
+        if counts:
             counted.add(partner_id)
     return results
 
@@ -1548,11 +1561,16 @@ def build_investor_list(wb, rows, ranges):
         calc(ws, r, column["counts_once"], counts_once_formula(r, ranges), COUNT_FORMAT, result=counts_once[r - 2])
         carta(ws, r, column["q16"], RESIDENCY_LABELS.get(row["q16"]) or "—")
         carta(ws, r, column["q16_basis"], SUGGESTION_LABEL if row["q16"] and row.get("q16_suggested") else "")
+        carta(ws, r, column["counted"], COUNTED_YES if row.get("counted", True) else COUNTED_NO)
     # A user adds an investor by copying a row down: the type and own-fund cells are typed, the two black formula columns fill in.
     own_column = list_column("own")
     validation = DataValidation(type="list", formula1=f'"{OWN_FUND_YES},{OWN_FUND_NO}"', allow_blank=False)
     validation.add(f"{own_column}2:{own_column}{ranges.last}")
     ws.add_data_validation(validation)
+    counted_column = list_column("counted")
+    counted_validation = DataValidation(type="list", formula1=f'"{COUNTED_YES},{COUNTED_NO}"', allow_blank=False)
+    counted_validation.add(f"{counted_column}2:{counted_column}{ranges.last}")
+    ws.add_data_validation(counted_validation)
     hdr_cell = ws.cell(row=1, column=US_NAMES_COLUMN, value=US_NAMES_HEADER)
     hdr_cell.fill, hdr_cell.font, hdr_cell.border = HDR_FILL, HDR_FONT, THIN
     hdr_cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)

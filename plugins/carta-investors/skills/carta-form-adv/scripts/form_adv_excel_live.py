@@ -41,6 +41,9 @@ TYPE_FIELDS = {
     "pension_plan": "pension_plan_investors", "other_fund": "fund_investors", "uncategorized": "uncategorized_investors"}
 OWN_FUND_YES = "Yes"
 OWN_FUND_NO = "No"
+# The Investor List's Counted column: "No" marks an LP record left out of every count (left_out_records.py).
+COUNTED_YES = "Yes"
+COUNTED_NO = "No"
 
 # (key, header, width) of the Investor List, in column order.
 LIST_COLUMNS = [
@@ -49,6 +52,7 @@ LIST_COLUMNS = [
     ("commitment", "LP commitment", 20), ("nav", "LP NAV", 20), ("own", "Own fund? (Yes/No)", 18),
     ("partner", "Carta investor ID", 18), ("counts_once", "Counts once for the firm", 18),
     ("q16", "Own fund: counts in Q16 as", 22), ("q16_basis", "Own fund: Q16 place is", 22),
+    ("counted", "Counted (Yes/No)", 16),
 ]
 US_NAMES_COLUMN = len(LIST_COLUMNS) + 2
 
@@ -110,8 +114,8 @@ def key_is_usable(name: Any, names: List[str]) -> bool:
 class Tally:
     """The counts the formulas return, worked out in Python from the same rows.
 
-    `rows` are the list's records as dicts with fund, currency, residency (a key), type (a bucket key), nav, own (bool)
-    and partner."""
+    `rows` are the list's records as dicts with fund, currency, residency (a key), type (a bucket key), nav, own (bool),
+    partner and counted (bool; a record that is not counted adds to nothing)."""
 
     def __init__(self, rows: List[Dict[str, Any]]):
         self.fund_count = defaultdict(Counter)    # fund -> residency key -> LP records
@@ -122,6 +126,8 @@ class Tally:
         self.firm_count = Counter()               # residency key -> distinct investors
         seen = set()
         for r in rows:
+            if not r.get("counted", True):
+                continue
             nav = r["nav"] or 0
             self.fund_all_nav[r["fund"]] += nav
             if r["own"]:

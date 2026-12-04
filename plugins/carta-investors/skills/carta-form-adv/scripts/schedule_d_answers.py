@@ -44,7 +44,7 @@ DOMICILE_PRECEDENCE = (SOURCE_USER, SOURCE_WAREHOUSE_INCORPORATION, SOURCE_ADV, 
 DOMICILE_CONFIRMED_SOURCES = tuple(s for s in DOMICILE_PRECEDENCE if s != SOURCE_HINT)
 # A fund's domicile the user accepted as suggested is a SOURCE_HINT, and every place that shows it says this.
 SUGGESTION_LABEL = "Suggestion, not confirmed"
-# The dash is also what the "Carta's answer" column shows when Carta has no value, so the Source column matches it.
+# The dash is also what the Excel answers table's Carta column shows when Carta has no value, so the Source column matches it.
 DASH = "—"
 SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
                  SOURCE_NONE: DASH, SOURCE_ADV: "From the Form ADV filing", SOURCE_FORMD: "From the SEC Form D filing",
@@ -96,7 +96,8 @@ LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several fun
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 # The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).
-ANSWER_CARTA = "Carta's answer"
+# The one tag every place that shows a value Carta read from a record wears (an unedited answer's status, section titles, legends).
+ANSWER_CARTA = "Carta"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
 APPLY_ALL_LABEL = "Apply to all funds"
@@ -116,7 +117,7 @@ CONFIRM_ALL_REASONS = {"suggestion": "suggestions", "empty": "empty", "carried":
 CONFIRM_ROW_LABEL = "Confirm"
 CONFIRM_ALL_OR = " or "
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
-ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
+ANSWER_LABELS = {"reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
                  "domicile_user": SOURCE_LABELS[SOURCE_USER], "apply_all": APPLY_ALL_LABEL,
                  "apply_all_description": APPLY_ALL_DESCRIPTION, "apply_all_filled": APPLY_ALL_FILLED,
                  "apply_all_filled_one": APPLY_ALL_FILLED_ONE,
