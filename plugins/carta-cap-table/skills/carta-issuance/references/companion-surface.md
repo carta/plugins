@@ -385,8 +385,8 @@ answers, the reply is these parts, in this order, and no other text:
    *When you issue* heading over a list and never one line for two sets, since each type has its
    own signers. It tells the user who signs and who gets an email before they reach Issue. Only
    in this reply.
-2. "N things need you, in the card above.", with N the number of items, and no other words but
-   part 3's. The text names no item,
+2. "N things need you, in the card above.", with N the items over every set, and no other words
+   but part 3's. The text names no item,
    no field of an item and no value an item asks about, also in a sentence after the count line:
    the card holds them, once.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
@@ -417,11 +417,16 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 
 ### The card
 
-On a card host, one `view_remote_inline` with `name: cap_table:view:draft_set_card` and params
-`corporation_id`, `security_type`, `draft_set_id`, `revision`, `card: need_input` and `items`,
-one per item: `{id, set_label, kind, title, body, row_key, field, input, options, documents, term}`.
+On a card host, one `view_remote_inline` with `name: cap_table:view:draft_set_card`. With items on
+one set, the params are `corporation_id`,
+`security_type`, `draft_set_id`, `revision`, `card: need_input` and `items`, one per item:
+`{id, set_label, kind, title, body, row_key, field, input, options, documents, term}`.
 `options`: `[{value, label, recommended, detail}]`, every candidate; company columns are matched
 to the company's. Each `body` says why the item needs the user and what Carta needs it for.
+
+With items on two or more sets, one card for all of them, after the last set is saved and sourced:
+params `corporation_id`, `card: need_input` and `sets`, one `{security_type, draft_set_id, revision,
+set_label, items}` per set with items, in build order, each with its latest `revision`.
 
 | Item | `kind` and `options` |
 |---|---|
@@ -488,16 +493,19 @@ When you issue: Dana Cole signs each grant, then 1 holder gets an email to accep
 
 ### Asked again
 
-The card above stays open: the build draws it once and a card save draws none. On a later turn on
-this set, draw it again only when the message turns to its open questions ("I already answered
-them", what's left, what you need, review, issue or carry on), or the set's last read this turn
-(after any save or check it makes, else § 8's) has an `open_inputs` entry no card on this set has
-asked. Then:
+The card above stays open: the build draws it once and a card save draws none. On a later turn of
+this run, draw it again only when the message turns to its open questions ("I already answered
+them", what's left, what you need, review, issue or carry on), or a set's last read this turn
+(after any save or check it makes, else § 8's) has an `open_inputs` entry no card has asked.
+Then:
 
 1. Save each answer the message gives ([§ 7](#7-answers)).
-2. Read `cap_table:get:draft_set_companion`. With no `open_inputs`, go on to [§ 8](#8-issue).
-3. One `need_input` card ([The card](#the-card)) with that read's `revision`, one item per
-   `open_inputs` entry and no other. Then reply with only: the answer if the message asked about
+2. With one set, read `cap_table:get:draft_set_companion`. With several, read
+   `cap_table:get:issuance_companion` once (each set's `open_inputs` count and `revision`), then
+   `cap_table:get:draft_set_companion` for each set whose count is above zero. With no
+   `open_inputs`, go on to [§ 8](#8-issue).
+3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no
+   other, each set's items with that set's read's `revision`, in The card's form. Then reply with only: the answer if the message asked about
    something else, "We still need these N answers before we can continue.", word for word with N
    the number of items in the card, and the close if the turn wrote
    ([§ 12](#12-end-every-turn-that-wrote)), naming no item, field or value.
@@ -507,7 +515,7 @@ A message about something else, such as a value you used, the vesting or the pag
 answer and no card, and the answer names no open item: the card above still stands. A `Saved in
 the card` context is never a reason on its own.
 
-After the turn's last save or check, read the set again before you reply. For an unasked
+After the turn's last save or check, read each set of the run again before you reply. For an unasked
 `open_inputs` entry, such as one a change in Carta made, answer the message as the paragraph above
 says, then draw the card and add its line as step 3 says.
 
@@ -524,19 +532,23 @@ for it.
 
 ## 7. Answers
 
-**Saved in the card.** Card context that starts `Saved in the card (draft set N, revision R):`
-comes with the user's next message. It lists values the card already saved, with their
+**Saved in the card.** Card context that starts `Saved in the card (<type> draft set N, revision
+R):` comes with the user's next message, one block per set. Each lists values the card saved on
+the set of that `security_type` and `draft_set_id` (two types can share an id), with their
 sources. Don't save those values and don't call `draft_set_sources` for them: make one
-`cap_table:mutate:validate_drafts` call and keep the revision it returns. When the card saved a
-document set, attach the signed agreements again as [§ 5](#5-build-the-draft-set) step 4 says.
-Then read the set and answer as [Asked again](#asked-again) says: the answer names none of the
-open items.
+`cap_table:mutate:validate_drafts` call per block, on its set, and keep the revision each returns.
+When the card saved a document set, attach its signed agreements again as
+[§ 5](#5-build-the-draft-set) step 4 says. Then read the sets and answer as
+[Asked again](#asked-again) says: the answer names none of the open items.
 
-**Any other answer re-saves the same set**: an answer in the chat, or a card message that lists
-values the card did not save, one line per value with its row, column key and save key. Card
-items post one by one, so the revision such a message names can be older than your last save:
-apply it anyway. An answer that brings a document (a file, an upload or text pasted in the chat)
-gets the company check of [§ 5](#5-build-the-draft-set) first. Then:
+**Any other answer re-saves the set it is on**: an answer in the chat, or a card message that lists
+values the card did not save, one line per value with its row, column key and save key. Card items
+post one by one, so the revision such a message names can be older than your last save: apply it
+anyway. A card message's first line, `Sent from the Carta card (<type> draft set N, revision R):`,
+names its set (`security_type` and `draft_set_id`). A chat answer goes on the set of its row. With
+several sets, steps 1 to 4 run once per set. An answer that brings a document (a file, an
+upload or text pasted in the chat) gets the company check of [§ 5](#5-build-the-draft-set)
+first. Then:
 
 1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk`. A save
    that sets a row's `vesting_template` or `issue_date` also sets each field that depends on
@@ -646,10 +658,9 @@ this run, not one type with the others as follow-ups.
    one type. The company check of § 5 covers the documents of every type: the documents on hand
    are checked together before the first type's save, and a later document before the save that
    uses it.
-3. One card per set that has items, one after the other with no text between them, then one
-   reply for every set, as § 6 says: one *What I drafted* block, its lines for each set
-   starting with the set's `set_label`, then each set's own *When you issue* line, N counting
-   the items of every set, then the close.
+3. One card for all the sets with items ([The card](#the-card)), then one reply for every set, as
+   § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
+   then each set's own *When you issue* line, N counting the items of every set, then the close.
    With no card host, each question starts with its `set_label`.
 
 Each save's render names every set of the run, so the app shows an Overview and one tab per set.
