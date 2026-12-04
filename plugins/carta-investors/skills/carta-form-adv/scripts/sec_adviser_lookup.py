@@ -4,19 +4,30 @@
 # ///
 """Find an investment adviser's own SEC Form ADV filing and read its registration status.
 
-    sec_adviser_lookup.py search --name "<firm name>" --funds <file of Carta fund names> [--reporting-date YYYY-MM-DD]
+    sec_adviser_lookup.py search --name "<firm name>" --funds <file of Carta funds> [--reporting-date YYYY-MM-DD] [--out FILE] [--other-advisers]
     sec_adviser_lookup.py status --crd <crd number>
 
-`search` sends only the firm name to the SEC's public adviser search (api.adviserinfo.sec.gov),
+`search` sends the firm name to the SEC's public adviser search (api.adviserinfo.sec.gov),
 then downloads each active candidate's public Form ADV PDF (reports.adviserinfo.sec.gov) into
 memory and reads the private fund names in Schedule D 7.B.(1). It reports a candidate as the
 firm only when enough of those names match the firm's own fund names, which stay on this machine.
 The SEC site shows only an adviser's latest Form ADV, so the PDF cover also gives that filing's
 type (annual or other-than-annual amendment) and date, and `filing_use` says whether it can stand
 in for last year's filing relative to `--reporting-date`.
+
+A confirmed firm is counted against the Carta funds that existed at its filing's date (a fund the filing does not
+list and whose Carta formation date is later is `funds_formed_after_filing`, neither matched nor missing).
+`settled_without_asking` is `settled_without_asking()`'s answer, the one rule for taking the match without asking the
+filer. Each Carta fund is in one list: matched, `funds_not_found`, `funds_wound_down` (`no_value`: no NAV and no ledger
+data at all), `listed_elsewhere` or `funds_formed_after_filing`.
+Only with `--other-advisers` (Form ADV's call; Form PF does not pass it, so only the firm name leaves this machine for
+it): when more than OTHER_MIN_MISSING of the funds of that date are missing and not wound down, and they are at least
+OTHER_MIN_SHARE of them, the search sends the sponsor-brand words of those fund names (never a whole fund name) to the
+SEC's adviser search, reads the other advisers it returns, and reports in `listed_elsewhere` each one whose latest Form
+ADV lists them, with the Carta fund names it lists. The SEC's search matches firm names, not Schedule D fund names.
 `status` reads one adviser's live status by CRD number.
 
-The JSON result goes to stdout and nothing is written to disk. Every failure is a plain message
+The JSON result goes to stdout, and to `--out` when given. Every failure is a plain message
 on stderr: no retry, and no attempt to get around a block.
 
 Exit codes: 0 done (a firm that does not verify is a normal result), 1 the SEC could not be
@@ -55,6 +66,14 @@ MAX_PDF_BYTES = 80 * 1024 * 1024
 MIN_SEC_NAME_CHARS = 4  # a shorter fund name matches too much to count
 FUNDS_NEEDED = 2  # matched fund names that confirm a firm
 SMALL_FIRM_FUNDS = 3  # a firm with fewer funds needs one distinctive match instead
+SETTLE_MIN_FUNDS = 2  # matched Carta funds that settle the match without asking the filer ...
+SETTLE_MIN_SHARE = 0.5  # ... or this share of the Carta funds that existed at the filing's date
+OTHER_MIN_MISSING = 2  # more funds than this missing from the filing (and not wound down) start the other-adviser search
+OTHER_MIN_SHARE = 0.2  # ... when they are also at least this share of the funds that existed at the filing's date
+OTHER_HANDFUL = 4  # with this many or fewer missing, one listed fund is enough to name another adviser
+OTHER_MAX_BRANDS = 3  # sponsor-brand searches
+OTHER_MAX_CANDIDATES = 6  # advisers read in that search
+OTHER_MAX_REQUESTS = 24  # requests that search may add to the run
 
 
 class LookupFailed(Exception):
@@ -478,11 +497,11 @@ def candidate_filing(client: SecClient, crd: str) -> Optional[Tuple[List[str], D
     return fund_names_from_text(pages), parse_cover(pages[0] if pages else "")
 
 
-def collect_candidates(client: SecClient, name: str) -> List[Dict[str, Any]]:
-    """Active candidates from every name variant, deduplicated by CRD, at most MAX_CANDIDATES."""
+def _collect(client: "SecClient", queries: List[str]) -> List[Dict[str, Any]]:
+    """Active candidates from each search string, deduplicated by CRD, at most MAX_CANDIDATES."""
     found = []  # type: List[Dict[str, Any]]
-    for variant in name_variants(name):
-        payload = client.get_json(SEARCH_URL % urllib.parse.quote(variant))
+    for query in queries:
+        payload = client.get_json(SEARCH_URL % urllib.parse.quote(query))
         if payload is None:
             continue
         for hit in parse_search(payload):
@@ -491,18 +510,21 @@ def collect_candidates(client: SecClient, name: str) -> List[Dict[str, Any]]:
     return found[:MAX_CANDIDATES]
 
 
+def collect_candidates(client: "SecClient", name: str) -> List[Dict[str, Any]]:
+    """Active candidates from every variant of the firm name."""
+    return _collect(client, name_variants(name))
+
+
 def _unconfirmed(cand: Dict[str, Any], matched: List[str]) -> Dict[str, Any]:
     return {"crd": cand["crd"], "name": cand["name"], "matched_fund_names": len(matched)}
 
 
-def search(client: SecClient, name: str, carta_names: List[str], reporting_date: Optional[str] = None) -> Dict[str, Any]:
-    result = {"confirmed": False, "carta_fund_count": len(carta_names)}  # type: Dict[str, Any]
-    notes = []  # type: List[str]
-    candidates = []  # type: List[Dict[str, Any]]
-    try:
-        candidates = collect_candidates(client, name)
-    except CapReached:
-        notes.append("request_cap_reached")
+def read_candidates(client: "SecClient", candidates: List[Dict[str, Any]], carta_names: List[str], confirms, notes: List[str]):
+    """Read each candidate's status and latest Form ADV and sort it: `(verified, unverified)`.
+
+    `verified` holds `(candidate, detail, matched fund names, cover)` for each one whose matched names satisfy
+    `confirms(matched)`; `unverified` holds the rest. A cap reached is noted in `notes` and leaves the remaining
+    candidates unverified; a block raises; one failing candidate does not end the run."""
     verified = []  # type: List[Tuple[Dict[str, Any], Dict[str, Any], List[str], Dict[str, Optional[str]]]]
     unverified = []  # type: List[Dict[str, Any]]
     for cand in candidates:
@@ -528,16 +550,135 @@ def search(client: SecClient, name: str, carta_names: List[str], reporting_date:
             unverified.append(listed)
             continue
         matched = match_funds(filing[0], carta_names)
-        if is_confirmed(matched, len(carta_names)):
+        if confirms(matched):
             verified.append((cand, detail, matched, filing[1]))
         else:
             unverified.append(_unconfirmed(cand, matched))
+    return verified, unverified
+
+
+# -- the firm's funds: which count against a filing ---------------------------
+
+def fund_records(items: List[Any]) -> List[Dict[str, Any]]:
+    """The firm's funds as `{name, formation_date, no_value}`. An item is a fund name, or an object with those keys:
+    `formation_date` is Carta's (YYYY-MM-DD or None) and `no_value` says the fund is wound down: no NAV and no ledger data at all."""
+    out = []  # type: List[Dict[str, Any]]
+    for item in items:
+        raw = item if isinstance(item, dict) else {"name": item}
+        name = str(raw.get("name") or "").strip()
+        if name and name not in [f["name"] for f in out]:
+            out.append({"name": name, "formation_date": (_clean(raw.get("formation_date")) or "")[:10] or None,
+                        "no_value": bool(raw.get("no_value"))})
+    return out
+
+
+def formed_after(fund: Dict[str, Any], filing_date: Optional[str]) -> bool:
+    """The fund's formation date per Carta is after the filing's date. A fund with no formation date, or a filing
+    with no date, is never formed after it: Carta cannot say."""
+    return bool(fund["formation_date"] and filing_date and fund["formation_date"] > filing_date)
+
+
+def settled_without_asking(verified_count: int, status: str, matched_funds: int, funds_at_filing: int) -> bool:
+    """The one rule for taking the SEC match without asking the filer: exactly one adviser verified, it is SEC-registered
+    or an ERA, and at least SETTLE_MIN_FUNDS of the Carta funds that existed at the filing date match its filing, or at
+    least SETTLE_MIN_SHARE of them."""
+    if verified_count != 1 or status not in ("registered", "era") or matched_funds < 1 or funds_at_filing < 1:
+        return False
+    return matched_funds >= SETTLE_MIN_FUNDS or matched_funds >= funds_at_filing * SETTLE_MIN_SHARE
+
+
+def other_adviser_wanted(missing: int, funds_at_filing: int) -> bool:
+    """Whether enough funds that are not wound down are missing from the matched filing to look for another adviser."""
+    return missing > OTHER_MIN_MISSING and missing >= funds_at_filing * OTHER_MIN_SHARE
+
+
+def other_adviser_lists(matched: List[str], missing: int) -> bool:
+    """An adviser lists the missing funds when it lists at least FUNDS_NEEDED of them, or one distinctive one when
+    OTHER_HANDFUL or fewer are missing."""
+    if len(matched) >= FUNDS_NEEDED:
+        return True
+    return missing <= OTHER_HANDFUL and any(_distinctive(m) for m in matched)
+
+
+def fund_brand(name: str) -> str:
+    """The sponsor-brand words a fund name starts with, up to its first generic word or number: "Oakmere Fund I" is
+    "oakmere". The SEC's search matches firm names, so this is what it can find. "" when nothing distinctive leads."""
+    words = []  # type: List[str]
+    for token in normalize_fund(name).split():
+        if token in _FUND_GENERIC or token.isdigit():
+            break
+        words.append(token)
+    brand = " ".join(words)
+    return brand if len(brand) >= MIN_SEC_NAME_CHARS else ""
+
+
+def _search_other_advisers(client: "SecClient", matched_crd: str, missing: List[Dict[str, Any]], funds_at_filing: int,
+                           notes: List[str]) -> List[Dict[str, Any]]:
+    """Advisers other than the matched one whose latest Form ADV lists the missing funds, each with the Carta fund
+    names it lists (a fund goes to the adviser that lists the most). Searches the SEC by the sponsor brand of the
+    missing funds, never by a fund name, on its own request budget."""
+    brands = {}  # type: Dict[str, int]
+    for fund in missing:
+        brand = fund_brand(fund["name"])
+        if brand:
+            brands[brand] = brands.get(brand, 0) + 1
+    ranked = [b for b, _ in sorted(brands.items(), key=lambda kv: (-kv[1], kv[0]))][:OTHER_MAX_BRANDS]
+    if not ranked:
+        return []
+    names = [f["name"] for f in missing]
+    limit = client.max_requests
+    client.max_requests = client.count + OTHER_MAX_REQUESTS
+    try:
+        try:
+            found = [c for c in _collect(client, ranked) if c["crd"] != matched_crd][:OTHER_MAX_CANDIDATES]
+        except CapReached:
+            notes.append("other_adviser_search_incomplete")
+            return []
+        except LookupFailed as exc:
+            if exc.blocked:
+                raise
+            notes.append("other_adviser_search_incomplete")
+            return []
+        verified, _ = read_candidates(client, found, names, lambda m: other_adviser_lists(m, len(missing)), notes)
+    finally:
+        client.max_requests = limit
+    out = []  # type: List[Dict[str, Any]]
+    assigned = set()  # type: set
+    for cand, detail, matched, _ in sorted(verified, key=lambda v: len(v[2]), reverse=True)[:MAX_OTHER_ADVISERS]:
+        listed = [n for n in names if n not in assigned and carta_funds_matched(matched, [n])]
+        assigned.update(listed)
+        if listed:
+            out.append({"crd": cand["crd"], "legal_name": detail["legal_name"] or cand["name"], "status": detail["status"],
+                        "funds": listed})
+    return out
+
+
+def search(client: SecClient, name: str, carta_funds: List[Any], reporting_date: Optional[str] = None,
+           other_advisers: bool = False) -> Dict[str, Any]:
+    """`carta_funds` are the firm's funds: names, or objects `fund_records` reads. `other_advisers` allows the search for
+    another adviser listing the missing funds, which sends sponsor-brand words to the SEC; without it only the firm's name goes."""
+    funds = fund_records(carta_funds)
+    carta_names = [f["name"] for f in funds]
+    result = {"confirmed": False, "carta_fund_count": len(carta_names)}  # type: Dict[str, Any]
+    notes = []  # type: List[str]
+    candidates = []  # type: List[Dict[str, Any]]
+    try:
+        candidates = collect_candidates(client, name)
+    except CapReached:
+        notes.append("request_cap_reached")
+    verified, unverified = read_candidates(client, candidates, carta_names, lambda m: is_confirmed(m, len(carta_names)), notes)
     verified.sort(key=lambda v: len(v[2]), reverse=True)
     # confirm only an adviser strictly ahead of every other verified one
     if len(verified) == 1 or (len(verified) > 1 and len(verified[0][2]) > len(verified[1][2])):
         cand, detail, matched, cover = verified[0]
         filed = cover["date"] or detail["latest_filing_date"]
-        carta_hit = carta_funds_matched(matched, carta_names)
+        # A fund the filing does not list and Carta formed after the filing's date cannot be in it: neither matched nor
+        # missing. A fund the filing lists is matched whatever Carta's date says.
+        later = [f for f in funds if formed_after(f, filed) and not carta_funds_matched(matched, [f["name"]])]
+        existing = [f for f in funds if f not in later]
+        # Counted per Carta fund: a main vehicle and its feeder can both match one Carta fund, and that is one fund.
+        carta_hit = carta_funds_matched(matched, [f["name"] for f in existing])
+        missing = [f for f in existing if not carta_funds_matched(matched, [f["name"]])]
         result.update({
             "confirmed": True,
             "crd": cand["crd"],
@@ -548,13 +689,22 @@ def search(client: SecClient, name: str, carta_names: List[str], reporting_date:
             "latest_filing_type": cover["type"],
             "filing_use": filing_use(cover["type"], filed, reporting_date),
             "evidence": {"matched_fund_names": len(matched), "matched_carta_funds": carta_hit},
-            # Every one of the firm's fund names is in this adviser's filing and no other adviser was verified:
-            # the skill proceeds with the match without asking the user to confirm the firm. Counted per Carta
-            # fund: a main vehicle and its feeder can both match one Carta fund, and that is still one fund.
-            "all_funds_matched": len(verified) == 1 and carta_hit == len(carta_names),
+            "funds_at_filing": len(existing),
+            "funds_not_found": [],
+            "funds_formed_after_filing": [{"name": f["name"], "formation_date": f["formation_date"]} for f in later],
+            "all_funds_matched": len(verified) == 1 and carta_hit == len(existing),
+            "settled_without_asking": settled_without_asking(len(verified), detail["status"], carta_hit, len(existing)),
         })
         for other, _, other_matched, _ in verified[1:]:
             unverified.append(_unconfirmed(other, other_matched))
+        active = [f for f in missing if not f["no_value"]]
+        result["funds_wound_down"] = [f["name"] for f in missing if f["no_value"]]
+        result["other_adviser_search"] = other_advisers and other_adviser_wanted(len(active), len(existing))
+        result["listed_elsewhere"] = (_search_other_advisers(client, cand["crd"], active, len(existing), notes)
+                                      if result["other_adviser_search"] else [])
+        elsewhere = {n for a in result["listed_elsewhere"] for n in a["funds"]}
+        result["funds_not_found"] = [{"name": f["name"], "formation_date": f["formation_date"]} for f in active
+                                     if f["name"] not in elsewhere]
     else:
         if len(verified) > 1:
             notes.append("several_advisers_match_equally")
@@ -586,8 +736,8 @@ def status(client: SecClient, crd: str) -> Dict[str, Any]:
 
 # -- command line -------------------------------------------------------------
 
-def read_fund_names(path: str) -> List[str]:
-    """Fund names from a JSON list or a text file with one name per line, without blanks or repeats."""
+def read_funds(path: str) -> List[Dict[str, Any]]:
+    """The firm's funds (`fund_records`) from a JSON list of names or objects, or a text file with one name per line."""
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -598,27 +748,30 @@ def read_fund_names(path: str) -> List[str]:
             raw = json.loads(text)
         except ValueError:
             raise BadInput("the fund names file is not valid JSON")
-        if not isinstance(raw, list) or not all(isinstance(x, str) for x in raw):
-            raise BadInput("the fund names file must be a JSON list of strings")
+        if not isinstance(raw, list) or not all(isinstance(x, (str, dict)) for x in raw):
+            raise BadInput("the fund names file must be a JSON list of names or objects")
     else:
         raw = text.splitlines()
-    names = []  # type: List[str]
-    for item in raw:
-        item = item.strip()
-        if item and item not in names:
-            names.append(item)
-    if not names:
+    funds = fund_records(raw)
+    if not funds:
         raise BadInput("the fund names file holds no fund names")
-    return names
+    return funds
+
+
+def read_fund_names(path: str) -> List[str]:
+    return [f["name"] for f in read_funds(path)]
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("search", help="find the firm's SEC filing and verify it against its fund names")
-    s.add_argument("--name", required=True, help="the firm's name; the only thing sent to the SEC search")
+    s.add_argument("--name", required=True, help="the firm's name, sent to the SEC search")
     s.add_argument("--reporting-date", help="YYYY-MM-DD; says whether the latest filing can stand in for last year's")
-    s.add_argument("--funds", required=True, help="file of the firm's Carta fund names (one per line, or a JSON list)")
+    s.add_argument("--funds", required=True, help="file of the firm's Carta funds: names one per line, or a JSON list of names or {name, formation_date, no_value} objects")
+    s.add_argument("--out", help="also write the JSON result to this file")
+    s.add_argument("--other-advisers", action="store_true",
+                   help="when funds are missing from the matched filing, also search the SEC by their sponsor-brand words for another adviser that lists them")
     t = sub.add_parser("status", help="read one adviser's live status by CRD number")
     t.add_argument("--crd", required=True, help="the adviser's CRD number")
     return parser
@@ -634,7 +787,14 @@ def run(argv: Optional[List[str]] = None, client: Optional[SecClient] = None) ->
                 raise BadInput("--name is empty")
             if args.reporting_date and not _DATE.match(args.reporting_date):
                 raise BadInput("--reporting-date must be YYYY-MM-DD, got %r" % args.reporting_date)
-            return 0, search(client, args.name, read_fund_names(args.funds), args.reporting_date), ""
+            result = search(client, args.name, read_funds(args.funds), args.reporting_date, args.other_advisers)
+            if args.out:
+                try:
+                    with open(args.out, "w", encoding="utf-8") as fh:
+                        json.dump(result, fh, indent=1)
+                except OSError as exc:
+                    raise BadInput("cannot write %s: %s" % (args.out, exc))
+            return 0, result, ""
         crd = args.crd.strip()
         if not _CRD.match(crd):
             raise BadInput("--crd must be the numeric CRD number, got %r" % args.crd)

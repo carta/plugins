@@ -56,8 +56,14 @@ except `none`, which takes nothing out. Without an answer those findings are app
 For an ERA, `own-funds` and `build` read Query 7 alone: only what the warehouse link shows is taken out of a fund's
 assets (and so out of Section 2.B), no LP record is removed, and nothing is asked.
 
-`names` writes the firm's fund names from Query 1, one per line, to DIR/fund_names.txt (the file
-`sec_adviser_lookup.py search --funds` reads) and prints the firm name, the file and the fund count as JSON.
+`names` writes the firm's funds from Query 1 to DIR/fund_names.json (the file `sec_adviser_lookup.py search --funds`
+reads): a JSON list of `{name, formation_date, no_value}`, with the formation date per Carta (`vintage_date`) and
+`no_value` true for a wound-down fund: no NAV and no ledger data at all (`data_checks.funds_without_data`). It prints the firm name, the file
+and the fund count as JSON.
+
+`--sec-lookup` is the file the lookup's `--out` wrote (DIR/sec_lookup.json). `intake` states from it how many of the
+funds that existed at the filing's date are in the filing, which are not, and the funds the SEC lists under another
+adviser; `build` keeps that last part as `other_adviser` for the filing comparison (`filing_checks.py`).
 
 `--crd`, `--prior-filing-source`, `--prior-filing-date` and `--prior-filing-type` record `prior_filing` in the data file.
 `--prior-filing-read` names the result of `prior_filing.py read` (last year's Form ADV, from the SEC or a client PDF). It
@@ -89,8 +95,8 @@ The data file also carries `checks`: the warnings both files show (a negative fu
 against the ledger value, funds with no data and more) and the composition reconciliation. `data_checks.py` holds the rules and
 the wording.
 
-`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.txt`, `fund_numbers.txt`,
-`form_adv_data.json`, `prior_read.json`) and
+`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.json`, `fund_numbers.txt`,
+`form_adv_data.json`, `prior_read.json`, `sec_lookup.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
 
 Files in DIR: `qN.json` for a one-page result, then `qN.part2.json`, `qN.part3.json`, ... for
@@ -116,6 +122,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import actions
 import data_checks
 import filing_checks
+import sec_adviser_lookup as sec
 import fund_domicile
 import own_funds
 import prior_filing as prior_read
@@ -141,7 +148,8 @@ WAREHOUSE_DOMICILE_QUERY = 9
 GROSS_METHODS = (prior_read.GROSS_PLUS_UNCALLED, prior_read.GROSS_ONLY)
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
 DEFAULT_NAME_FILE = "form_adv_data.json"
-FUND_NAMES_FILE = "fund_names.txt"
+FUND_NAMES_FILE = "fund_names.json"
+SEC_LOOKUP_FILE = "sec_lookup.json"  # where SKILL.md has `sec_adviser_lookup.py search --out` write its result
 FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
 FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form_d_lookup.py search`, written by `domicile-names`
 FORM_D_READ_FILE = "form_d_read.json"  # where SKILL.md has `form_d_lookup.py search` write its result
@@ -756,16 +764,14 @@ def domicile_names(args: argparse.Namespace) -> int:
 
 def write_fund_names(args: argparse.Namespace) -> int:
     funds = _load_all(args, (1,))[1]
-    names = []  # type: List[str]
-    for f in funds:
-        name = str(f.get("fund_name") or "").strip()
-        if name and name not in names:
-            names.append(name)
+    empty = {f.get("fund_uuid") for f in data_checks.funds_without_data(funds)}
+    records = sec.fund_records([{"name": f.get("fund_name"), "formation_date": f.get("vintage_date"),
+                                 "no_value": f.get("fund_uuid") in empty} for f in funds])
     firm = next((str(f["firm_name"]).strip() for f in funds if str(f.get("firm_name") or "").strip()), "")
     path = os.path.abspath(os.path.join(args.dir, FUND_NAMES_FILE))
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(names) + "\n")
-    print(json.dumps({"firm_name": firm, "fund_names_file": path, "fund_count": len(names)}))
+        json.dump(records, fh, indent=1)
+    print(json.dumps({"firm_name": firm, "fund_names_file": path, "fund_count": len(records)}))
     return 0
 
 
@@ -935,6 +941,7 @@ def intake(args: argparse.Namespace) -> int:
         own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], own_inputs[1], era=era)
         lines += own_lines
     prior_line, offer_last_year = _prior_line(args)
+    lines.extend(_sec_match_lines(args))
     lines.append(prior_line)
     domicile_ask = dom.question != "none"
     flags = []  # type: List[str]
@@ -959,7 +966,7 @@ def _adviser_line(args: argparse.Namespace) -> str:
     kind = ADVISER_LABELS[args.adviser_type]
     who = "%s (CRD %s)" % (args.legal_name, args.crd) if args.legal_name and args.crd else (args.legal_name or "your firm")
     if args.adviser_source == "sec_full":
-        why = "from the SEC's records: all of your Carta fund names are in %s's Form ADV" % who
+        why = "from the SEC's records: %s, %s" % (who, _sec_lookup(args)["matched_text"])
     elif args.adviser_source == "sec_confirmed":
         why = "from the SEC's records: you confirmed %s is your firm" % who
     elif args.adviser_source == "you":
@@ -967,6 +974,48 @@ def _adviser_line(args: argparse.Namespace) -> str:
     else:
         why = "set to registered because you were not sure which you are"
     return "Adviser type: %s, %s." % (kind, why)
+
+
+def _sec_lookup(args: argparse.Namespace) -> Dict[str, Any]:
+    """The lookup result `--sec-lookup` names, with `matched_text`: how many of the funds that existed at the filing's date
+    are in the filing. Required with `--adviser-source sec_full`, which is only used for a match the filer was not asked about."""
+    if not args.sec_lookup:
+        raise Unusable("--adviser-source sec_full needs --sec-lookup, the result of sec_adviser_lookup.py search --out")
+    found = _read_json(args.sec_lookup, "--sec-lookup")
+    if not found.get("confirmed"):
+        raise Unusable("--sec-lookup: %s holds no confirmed adviser" % args.sec_lookup)
+    matched, total = found["evidence"]["matched_carta_funds"], found["funds_at_filing"]
+    found["matched_text"] = "%d of %d of your fund names are in its Form ADV filing%s" % (
+        matched, total, "" if matched == total else "; the others are not found in it")
+    return found
+
+
+def _fund_with_date(fund: Dict[str, Any]) -> str:
+    return "%s (formed %s per Carta)" % (fund["name"], fund["formation_date"]) if fund.get("formation_date") else fund["name"]
+
+
+def _sec_match_lines(args: argparse.Namespace) -> List[str]:
+    """What the SEC match leaves out, from `--sec-lookup`: the funds not in the filing, the funds formed after it, and the funds
+    the SEC lists under another adviser."""
+    if not args.sec_lookup:
+        return []
+    found = _sec_lookup(args)
+    out = []  # type: List[str]
+    missing = [_fund_with_date(f) for f in found["funds_not_found"]]
+    if missing:
+        out.append("Not found in the Form ADV filing (%d): %s." % (len(missing), filing_checks.named_funds(missing)))
+    later = [_fund_with_date(f) for f in found["funds_formed_after_filing"]]
+    if later:
+        out.append("Formed after the filing date (%s), so not counted as missing (%d): %s."
+                   % (found["latest_filing_date"], len(later), filing_checks.named_funds(later)))
+    wound_down = found.get("funds_wound_down") or []
+    if wound_down:
+        out.append("Not found in the filing and with no NAV and no data, so treated as wound down (%d): %s."
+                   % (len(wound_down), filing_checks.named_funds(wound_down)))
+    info = filing_checks.other_adviser_from_lookup(found)
+    if info:
+        out.append(filing_checks.other_adviser_text(info))
+    return out
 
 
 def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
@@ -1096,6 +1145,8 @@ def build(args: argparse.Namespace) -> int:
     schedule_d_answers.attach(data)
     if args.answers:
         apply_saved_answers(args, data)
+    if getattr(args, "sec_lookup", None):
+        data["other_adviser"] = filing_checks.other_adviser_from_lookup(_read_json(args.sec_lookup, "--sec-lookup"))
     filing_checks.attach(data, filing_read)
     data_checks.attach(data)
     if _files_for(args, NOT_PLACED_QUERY):
@@ -1136,7 +1187,7 @@ def build(args: argparse.Namespace) -> int:
 
 _OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % "|".join(
     re.escape(n) for n in (DEFAULT_NAME_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE, FORM_D_NAMES_FILE,
-                           FORM_D_READ_FILE)))
+                           FORM_D_READ_FILE, SEC_LOOKUP_FILE)))
 
 
 def clear(args: argparse.Namespace) -> int:
@@ -1202,6 +1253,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--adviser-source", required=True, choices=ADVISER_SOURCES,
                            help="where the adviser type came from")
             p.add_argument("--legal-name", help="the adviser's legal name from the SEC match")
+            p.add_argument("--sec-lookup", metavar="FILE", help="the result file of sec_adviser_lookup.py search --out; required with sec_full")
             p.add_argument("--crd", help="the adviser's CRD number from the SEC match")
             p.add_argument("--offer-prior-filing", action="store_true",
                            help="offer last year's filing when a file was wanted and there is no read to judge (the SEC lists no PDF, the "
@@ -1230,6 +1282,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--prior-filing-read", metavar="FILE", help="the result of prior_filing.py read, to compare with Carta's figures")
             p.add_argument("--prior-read", metavar="FILE", help="the result of prior_filing.py read (an ok read, or a filing dated after the reporting date): it supplies fund domicile (Q2), the Q10 fund type and the comparison checks")
             p.add_argument("--form-d-read", metavar="FILE", help="the result of form_d_lookup.py search, which settles the funds no other record did")
+            p.add_argument("--sec-lookup", metavar="FILE", help="the result file of sec_adviser_lookup.py search --out: the funds the SEC lists under another adviser leave the filing comparison")
             p.add_argument("--gross-method", choices=GROSS_METHODS, default=DEFAULT_GROSS_METHOD,
                            help="how the firm files Q11 gross asset value; default: %s" % DEFAULT_GROSS_METHOD)
             p.add_argument("--gross-method-confirmed", action="store_true",

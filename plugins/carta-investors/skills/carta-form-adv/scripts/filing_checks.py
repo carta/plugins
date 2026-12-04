@@ -47,7 +47,8 @@ FUND_GAP = "filing_fund_gap"
 OWN_FUNDS = "filing_own_funds"
 Q14 = "filing_q14"
 ITEM5 = "filing_item5"
-CODES = (NO_VALUE, FIRM_GAP, FUND_GAP, OWN_FUNDS, Q14, ITEM5)
+OTHER_ADVISER = "filing_other_adviser"
+CODES = (NO_VALUE, FIRM_GAP, FUND_GAP, OWN_FUNDS, Q14, ITEM5, OTHER_ADVISER)
 
 LISTED, NOT_LISTED = "listed in the filing", "not listed in the filing"
 BASIS_ID = "same private fund ID"
@@ -72,12 +73,15 @@ OWN_FUNDS_FIRM_TEXT = ("Taking out name- or amount-matched LP records moves Q13 
 Q14_TEXT = "Q14: Carta {carta}, latest filing {filing}."
 Q14_FIRM_TEXT = "Q14 differs from the latest filing by more than {points} points for {count} funds: {names}."
 ITEM5_TEXT = ("Item 5 differs from the latest filing by more than {pct}% for {rows}.")
+OTHER_ADVISER_TEXT = ("{count} fund{s} {is_are} not in {matched}'s filing; the SEC lists {them} under {others}: confirm whether "
+                      "{they} {is_are} filed there (for example a sub-adviser or an affiliated adviser) before filing.")
 ITEM5_NOTE_NOT_SERVED = "the filing's firm total includes funds Carta does not serve"
 ITEM5_NOTE_CURRENCY = "the filing is in US dollars and Carta's funds report in more than US dollars"
 ITEM5_NOTE_SUSPECT = "the filing's Item 5 figures could not be read consistently"
 
 LIST_NO_VALUE = "In Carta with no NAV or zero gross assets ({count}): {names}."
 LIST_NOT_IN_CARTA = "In the filing, not in Carta ({count}): {names}. They are left out of every total, percentage and gap."
+LIST_ELSEWHERE = "In another adviser's filing ({count}): {names}. They are left out of every total, percentage and gap."
 LIST_CANNOT = "Cannot compare ({count}): {names}. The filing repeats another fund's answers for them."
 LIST_UNPAIRED = "In Carta with data, with no single matching fund in the filing ({count}): {names}."
 LIST_LOOSE = "Matched by a looser name ({count}): {names}."
@@ -87,7 +91,31 @@ ITEM_LABELS = {"raum": "Item 5.F.(2)(c) Regulatory AUM", "accounts": "Item 5.F.(
 SUB = "{label}. Only the funds Carta knows about are compared."
 # The Actions rows of a finding
 VERIFY_ITEMS = {NO_VALUE: pf.Q11_ITEM, FIRM_GAP: pf.Q11_ITEM, FUND_GAP: pf.Q11_ITEM,
-                OWN_FUNDS: "Item 5.D, Q13", Q14: "Schedule D 7.B.(1) Q14", ITEM5: "Item 5.F"}
+                OWN_FUNDS: "Item 5.D, Q13", Q14: "Schedule D 7.B.(1) Q14", ITEM5: "Item 5.F",
+                OTHER_ADVISER: "Schedule D 7.B.(1)"}
+
+
+def other_adviser_from_lookup(lookup: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """What the SEC lookup found under other advisers (`sec_adviser_lookup.search`'s `listed_elsewhere`), in the form the data
+    file keeps as `other_adviser`; None when it found none."""
+    listed = [a for a in lookup.get("listed_elsewhere") or [] if a.get("funds")]
+    if not lookup.get("confirmed") or not listed:
+        return None
+    return {"matched": {"crd": lookup.get("crd"), "legal_name": lookup.get("legal_name")}, "listed": listed}
+
+
+def other_adviser_funds(info: Optional[Dict[str, Any]]) -> List[str]:
+    return [n for a in (info or {}).get("listed") or [] for n in a["funds"]]
+
+
+def other_adviser_text(info: Dict[str, Any]) -> str:
+    """The one sentence about funds the SEC lists under another adviser: the Verify row and the intake line."""
+    names = other_adviser_funds(info)
+    many = len(names) != 1
+    others = " and ".join("%s (CRD %s)" % (a["legal_name"], a["crd"]) for a in info["listed"])
+    return OTHER_ADVISER_TEXT.format(count=len(names), s=_plural(len(names)), is_are="are" if many else "is",
+                                     matched=info["matched"]["legal_name"], them="them" if many else "it", others=others,
+                                     they="they" if many else "it")
 
 
 def named_funds(names: List[str]) -> str:
@@ -258,13 +286,12 @@ def _carta_by_currency(funds: List[Dict[str, Any]], amount) -> str:
     return _currency_totals([(pf.norm_currency(f.get("reporting_currency")), amount(f)) for f in funds])
 
 
-def _firm_table(data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[str], detail: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+def _firm_table(funds: List[Dict[str, Any]], data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[str], detail: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
     """(the Firm Overview table, the findings) for the filing's firm-level Item 5 and 7.B.(1) figures; no table for an
     exempt reporting adviser (no Item 5) or a filing whose figures were not read."""
     firm = read.get("firm")
     if is_era(data) or not isinstance(firm, dict) or all(firm.get(k) is None for k in pf.FIRM_KEYS):
         return None, []
-    funds = data.get("funds") or []
     suspect = bool(firm.get(pf.SUSPECT))
     values = {k: None if suspect and k != "private_fund_count" else firm.get(k) for k in pf.FIRM_KEYS}
     in_usd = all(pf.in_filing_currency(f) for f in funds)
@@ -298,7 +325,9 @@ def _firm_table(data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[s
 def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The `filing_checks` block for the data file's funds against a filing read, or None when there is no filing to compare."""
     filing_funds = pf.read_funds(read)
-    funds = data.get("funds") or []
+    elsewhere = other_adviser_funds(data.get("other_adviser"))
+    # Funds the SEC lists under another adviser are not in this filing: out of every comparison and total.
+    funds = [f for f in data.get("funds") or [] if f.get("fund_name") not in elsewhere]
     if not filing_funds or not funds:
         return None
     method = pf.gross_method(data)
@@ -312,12 +341,15 @@ def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict
     unpaired = [p for p in pairs if not p["filing"] and not has_no_value(p["fund"])]
     findings = (_q11_findings(pairs, method, detail, funds) + _own_fund_findings(data, pairs, method, detail)
                 + _q14_findings(data, pairs, detail))
-    table, firm_findings = _firm_table(data, read, not_in_carta, detail)
+    table, firm_findings = _firm_table(funds, data, read, not_in_carta, detail)
     findings += firm_findings
+    if elsewhere:
+        findings.append(_finding(OTHER_ADVISER, None, other_adviser_text(data["other_adviser"]), detail))
     listing = {str(p["fund"].get("fund_uuid")): LISTED if p["filing"] else NOT_LISTED for p in pairs}
     lists = []  # type: List[str]
     for template, names in ((LIST_NO_VALUE, [NAME_WITH_STATUS.format(name=p["fund"].get("fund_name"), status=listing[str(p["fund"].get("fund_uuid"))])
                                              for p in no_value]),
+                            (LIST_ELSEWHERE, elsewhere),
                             (LIST_NOT_IN_CARTA, not_in_carta),
                             (LIST_CANNOT, [str(p["fund"].get("fund_name")) for p in cannot]),
                             (LIST_UNPAIRED, [str(p["fund"].get("fund_name")) for p in unpaired]),
