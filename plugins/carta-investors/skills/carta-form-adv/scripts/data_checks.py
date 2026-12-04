@@ -128,7 +128,31 @@ def named(names: List[str], limit: int) -> str:
     return ", ".join(names[:limit]) + (" and %d more" % (len(names) - limit) if len(names) > limit else "")
 
 
-NAME_WITH_STATUS = "{name} ({status})"
+# Whether a filing read lists a fund (`filing_checks.pair_funds` decides). The words are said once for a list of funds, not
+# beside each name.
+IN_FILING = " in the filing"
+LISTED, NOT_LISTED = "listed" + IN_FILING, "not listed" + IN_FILING
+NOT_COMPARED = "Not compared with the filing"
+NAMES_MAX = 8  # more funds than this are counted, not named
+
+
+def names_by_listing(entries: List[Any], limit: int) -> str:
+    """Fund names grouped by whether the filing lists them, the status said once per group: "Not listed in the filing: a, b.
+    Listed: c, d". `entries` are (name, status) pairs. A fund with no status (no filing read, or a fund the filing was not
+    compared with) is a plain list when no fund has one, otherwise it sits under "Not compared with the filing: e", so every
+    name has a heading once any is shown. Each group stops after `limit` names with "and N more"."""
+    groups = [(status, [n for n, st in entries if st == status]) for status in (NOT_LISTED, LISTED)]
+    groups = [(status, names) for status, names in groups if names]
+    plain = [n for n, st in entries if st not in (LISTED, NOT_LISTED)]
+    if not groups:
+        return named(plain, limit)
+    parts = []
+    for i, (status, names) in enumerate(groups):
+        head = status.capitalize() if i == 0 else status[:-len(IN_FILING)].capitalize()
+        parts.append("%s: %s" % (head, named(names, limit)))
+    if plain:
+        parts.append("%s: %s" % (NOT_COMPARED, named(plain, limit)))
+    return ". ".join(parts)
 
 
 def plural(count: int) -> str:
@@ -262,8 +286,8 @@ def _no_data_warning(funds: List[Dict[str, Any]], era: bool, listing: Dict[str, 
     empty = funds_without_data(funds)
     if not empty:
         return []
-    names = ", ".join(NAME_WITH_STATUS.format(name=f.get("fund_name") or f.get("fund_uuid"), status=listing[str(f.get("fund_uuid"))])
-                      if str(f.get("fund_uuid")) in listing else str(f.get("fund_name") or f.get("fund_uuid")) for f in empty)
+    names = names_by_listing([(str(f.get("fund_name") or f.get("fund_uuid")), listing.get(str(f.get("fund_uuid")))) for f in empty],
+                            limit=len(empty))
     where = COUNTS_IN["era" if era else "registered"]
     return [_warning("no_data", None, None, "", NO_DATA_DETAIL.format(names=names, where=where), who=funds_count(len(empty)))]
 

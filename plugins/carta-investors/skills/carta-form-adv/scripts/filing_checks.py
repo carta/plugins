@@ -37,13 +37,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import prior_filing as pf
 import data_checks as dc
-from data_checks import NAME_WITH_STATUS, _share_text, _warning, is_era, named, plural
+from data_checks import LISTED, NAMES_MAX, NOT_LISTED, _share_text, _warning, is_era, named, names_by_listing, plural
 from sec_adviser_lookup import normalize_fund
 
 TITLE = "Filing comparison"
 FUND_GAP_PCT = 10        # a fund's gross assets differ from the filing's by more than this share
 FIRM_GAP_PCT = 20        # the firm total differs by more than this share
-NAMES_MAX = 8            # more funds than this are counted, not named
 # The intake line for funds the filing does not list that have no NAV and no data in Carta; states the observation, never a cause.
 NO_DATA_NOT_IN_FILING = ("In Carta with no NAV and no data, and not in the filing ({count}): {names}. "
                          "They stay in the no-data check for you to confirm.")
@@ -60,7 +59,6 @@ ITEM5 = "filing_item5"
 OTHER_ADVISER = "filing_other_adviser"
 CODES = (NO_VALUE, FIRM_GAP, FUND_GAP, OWN_FUNDS, Q14, ITEM5, OTHER_ADVISER)
 
-LISTED, NOT_LISTED = "listed in the filing", "not listed in the filing"
 BASIS_ID = "same private fund ID"
 BASIS_NAME = "same name"
 BASIS_LOOSE = "same name apart from legal form or numeral"
@@ -368,13 +366,13 @@ def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict
                     + _q14_findings(data, pairs, detail))
         table, firm_findings = _firm_table(funds, data, read, not_in_carta, detail)
         findings += firm_findings
-        lines = [template.format(count=len(names), names=named_funds(names)) for template, names in (
-            (LIST_NO_VALUE, [NAME_WITH_STATUS.format(name=p["fund"].get("fund_name"), status=listing[str(p["fund"].get("fund_uuid"))])
-                             for p in no_value]),
-            (LIST_NOT_IN_FILING, [str(p["fund"].get("fund_name")) for p in unpaired]),
-            (LIST_NOT_IN_CARTA, not_in_carta),
-            (LIST_ELSEWHERE, elsewhere),
-            (LIST_CANNOT, [str(p["fund"].get("fund_name")) for p in cannot])) if names]
+        no_value_names = names_by_listing([(str(p["fund"].get("fund_name")), listing[str(p["fund"].get("fund_uuid"))]) for p in no_value], NAMES_MAX)
+        lines = [template.format(count=count, names=text) for template, count, text in [(LIST_NO_VALUE, len(no_value), no_value_names)] + [
+            (template, len(names), named_funds(names)) for template, names in (
+                (LIST_NOT_IN_FILING, [str(p["fund"].get("fund_name")) for p in unpaired]),
+                (LIST_NOT_IN_CARTA, not_in_carta),
+                (LIST_ELSEWHERE, elsewhere),
+                (LIST_CANNOT, [str(p["fund"].get("fund_name")) for p in cannot]))] if count]
         comparison = {
             "title": TITLE, "source": line, "findings": [f["text"] for f in findings], "table": table,
             "funds": _fund_table(pairs, method), "lines": lines,

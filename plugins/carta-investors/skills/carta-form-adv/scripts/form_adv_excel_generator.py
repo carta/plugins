@@ -47,6 +47,7 @@ HDR_FILL     = PatternFill("solid", fgColor="F1F5F9")   # pale grey   — column
 SECT_FILL    = PatternFill("solid", fgColor="E2E8F0")   # light grey  — section dividers
 FUND_FILL    = PatternFill("solid", fgColor="1E40AF")   # dark blue   — fund name banner
 WARN_FILL    = PatternFill("solid", fgColor="FEF3C7")   # light amber — warning banner
+INFO_FILL    = PatternFill("solid", fgColor="EAF0F8")   # light blue  — info box: Before you file and the no-NAV banners (the guide's --info-subtle)
 SAVED_FILL   = PatternFill("solid", fgColor="DCFCE7")   # light green — an answer you saved in an earlier run
 
 # The spreadsheet convention: blue for a typed-in value, black for a formula.
@@ -57,6 +58,7 @@ CALC_ITALIC  = Font(color="000000", italic=True)
 MANUAL_FONT  = Font(color="7C2D12", italic=True)
 HDR_FONT     = Font(color="1E293B", bold=True)
 WARN_FONT    = Font(bold=True, color="78350F")
+INFO_FONT    = Font(bold=True, color="1A1A1A")                     # the guide's --text-default
 BOLD         = Font(bold=True)
 ITALIC       = Font(italic=True, color="6B7280")
 # Every table cell, in every block of every sheet, carries this one border.
@@ -525,9 +527,12 @@ def sect(ws, row, title, ncols):
 def warn_banner(ws, row, text, cols=4):
     return banner(ws, row, cols, "⚠ " + text, WARN_FILL, WARN_FONT)
 
+def info_banner(ws, row, text, cols=4):
+    return banner(ws, row, cols, text, INFO_FILL, INFO_FONT)
+
 def before_you_file(ws, row, cols):
     """The "Before you file" box at the top of a Firm Overview; returns the row below it."""
-    banner(ws, row, cols, f"Before you file: {BEFORE_YOU_FILE}", WARN_FILL, WARN_FONT)
+    info_banner(ws, row, f"Before you file: {BEFORE_YOU_FILE}", cols)
     return row + 2
 
 def disclaimer_footer(ws):
@@ -650,7 +655,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
 
     no_nav = no_nav_note(funds)
     if no_nav:
-        warn_banner(ws, row, no_nav)
+        info_banner(ws, row, no_nav)
         row += 2
 
     lp_agg = _firm_lp_aggregates(firm_aggregates, demos)
@@ -954,7 +959,7 @@ def build_era_firm_overview(wb, rollups, funds, demos, method=GROSS_PLUS_UNCALLE
 
     no_nav = no_nav_note(funds, era=True)
     if no_nav:
-        warn_banner(ws, row, no_nav, 6)
+        info_banner(ws, row, no_nav, 6)
         row += 2
     if len(rollups) > 1:
         warn_banner(ws, row, MIXED_CURRENCY_NOTE, 6)

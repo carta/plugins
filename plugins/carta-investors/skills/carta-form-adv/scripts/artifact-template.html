@@ -78,8 +78,9 @@
 
     /* ── Q11 table and its method picker ────────────────────────────── */
     .q11-table th { white-space: normal; vertical-align: bottom; }
+    .info-box { background: var(--info-subtle); border: 1px solid var(--info-strong); border-radius: 8px; padding: 12px 14px; color: var(--text-default); font-size: 13px; }
     .checks-table th { background: transparent; color: inherit; white-space: normal; padding: 4px 10px; }
-    .checks-table td { color: inherit; padding: 4px 10px; border-bottom-color: #FCD34D; }
+    .checks-table td { color: inherit; padding: 4px 10px; border-bottom-color: var(--info-strong); }
     .checks-table th:first-child, .checks-table td:first-child { width: 22%; }
     .checks-table th:nth-child(2), .checks-table td:nth-child(2) { width: 20%; }
     .q11-table th:first-child, .q11-table td:first-child { min-width: 190px; width: 30%; }
@@ -574,7 +575,7 @@ function fundWarningBanner(f) {
   if (ws.length && cardEditsOn(f)) lines.push(`<em>${esc(CHECKS_AS_BUILT_NOTE)}</em>`);
   if (typed) lines.push(`<strong>${esc(typed.headline)}</strong> ${esc(typed.detail)}`);
   if (domicile) lines.push(`<strong>${esc(domicile.headline)}</strong> ${esc(domicile.detail)}`);
-  return warningBanner(lines.join('<br>'), 12);
+  return infoBanner(lines.join('<br>'), 12);
 }
 // The one block listing every warning, one table row each, on the Firm Overview tab.
 function dataChecksBlock() {
@@ -584,9 +585,9 @@ function dataChecksBlock() {
   const rows = ws.map(w => `<tr><td><strong>${esc(w.who)}</strong></td><td>${esc(w.label)}</td><td>${esc(w.cell)}</td></tr>`).join('');
   return `
     <div class="section">
-      <div class="section-title">${esc(DATA.checks.title)} ${badge('flag','Verify')}</div>
+      <div class="section-title">${esc(DATA.checks.title)}</div>
       ${anyCardEdits() ? `<div class="section-sub">${esc(CHECKS_AS_BUILT_FIRM_NOTE)}</div>` : ''}
-      ${warningBanner(`<table class="checks-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, 0)}
+      ${infoBanner(`<table class="checks-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, 0)}
     </div>`;
 }
 // One fund's asset composition measured against its ledger value, or null.
@@ -1330,7 +1331,7 @@ function editWarningsBanner() {
   const names = [].concat(...[...incompleteByCurrency().values()].map(e => e.raum));
   if (names.length) lines.push(`<strong>${esc(EMPTY_BOX_NOTE)}</strong> ${esc([...new Set(names)].join(', '))}.`);
   (DATA.funds || []).forEach(f => { const w = editNegativeWarning(f); if (w) lines.push(`<strong>${fundLabel(f) === '—' ? '' : esc(fundLabel(f)) + ': '}${esc(w.headline)}</strong> ${esc(w.detail)}`); });
-  return lines.length ? warningBanner(lines.join('<br>'), 12) : '';
+  return lines.length ? infoBanner(lines.join('<br>'), 12) : '';
 }
 // The build's negative-value check (data_checks.py) on the values the user typed or changed on a card.
 function editNegativeWarning(f) {
@@ -1773,11 +1774,9 @@ function investorsByNav(detail, residency, currency) {
     .map(r => ({ name: r.name, country: r.country, nav: fmtMoney(r.nav, r.currency) }));
 }
 
-// A blue note box; `html` is the message.
+// The blue box (`.info-box`) for notes and for the data checks; `html` is the message.
 function infoBanner(html, marginBottom) {
-  return `<div style="background:#DBEAFE;border:1px solid #93C5FD;border-radius:8px;padding:12px 14px;margin-bottom:${marginBottom}px;color:#1E3A5F;font-size:13px;">
-         ${html}
-       </div>`;
+  return `<div class="info-box" style="margin-bottom:${marginBottom}px;">${html}</div>`;
 }
 
 // ── Tab 1 for an exempt reporting adviser: Schedule D 7.B.(1) per fund, no Item 5 ──
@@ -1804,7 +1803,7 @@ function renderEraFirmTab() {
     ${beforeYouFileBox()}
     ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
     ${editsBanner()}
-    ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
+    ${noNav ? infoBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
     <div class="legend">
@@ -2171,7 +2170,7 @@ function renderFirmTab() {
     : '';
 
   const noNav = noNavNote(effectiveFunds());
-  const noNavWarning = noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : '';
+  const noNavWarning = noNav ? infoBanner(`<strong>${noNav}</strong>`, 18) : '';
 
   document.getElementById('tab-firm').innerHTML = `
     ${beforeYouFileBox()}

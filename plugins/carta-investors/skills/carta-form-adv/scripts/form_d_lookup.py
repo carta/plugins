@@ -7,13 +7,13 @@
     form_d_lookup.py search --funds <file of fund names> --out FILE
 
 Asks EDGAR's public full-text search (efts.sec.gov) once per fund name, in the file's order and at most
-FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name, and keeps each filing
+FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name (without the company tag Carta adds in parentheses), and keeps each filing
 entity's EDGAR code for its state or country of incorporation. The fund names in the file are the only thing sent, and
 every one is sent, including a fund that has filed no Form D. A name made only of generic words and numbers ("Growth
 Fund II") is not sent: any unrelated issuer can carry it, so it settles nothing. It uses the same client as `sec_adviser_lookup.py`: one request at a
 time, spaced out, the same generic User-Agent, never retried, and no attempt to get around a block. A block (HTTP 403 or
-429) ends the run, and so do FORMD_FAILURE_STREAK failures in a row; the cap ends the search with the funds not reached
-marked `skipped`. The result goes to `--out` and stdout only when the search finished or reached the cap.
+429) ends the run, and so do FORMD_FAILURE_STREAK failures in a row; the cap, or FORMD_TIME_BUDGET seconds, ends the search with the funds not reached
+marked `skipped`. The result goes to `--out` and stdout only when the search finished or reached the cap or the time budget.
 `build_form_adv_data.py funds --form-d-read FILE` and `build --form-d-read FILE` read the result.
 
 Exit codes: 0 done, 1 EDGAR could not be reached or failed FORMD_FAILURE_STREAK times in a row, 2 unusable input,
@@ -32,7 +32,8 @@ import sec_adviser_lookup as sec
 
 # EDGAR full-text search for Form D filings under an exact name (public, no key); `%s` is the quoted name.
 FORMD_URL = "https://efts.sec.gov/LATEST/search-index?q=%s&forms=D&size=100"
-FORMD_MAX_REQUESTS = 20  # per run, one per fund name: the funds beyond it are left to the user's answer
+FORMD_MAX_REQUESTS = 150  # per run, one per distinct fund name: the funds beyond it are left to the user's answer
+FORMD_TIME_BUDGET = 240  # seconds per run, below the 5-minute timeout SKILL.md gives the command: the funds beyond it are skipped
 FORMD_FAILURE_STREAK = 2  # failures in a row (not a block) that end the run
 SOURCE = "edgar_form_d"
 
@@ -73,23 +74,34 @@ def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
 
 
 def quoted_query(fund_name: str) -> str:
-    """The exact-phrase search text for a fund name: quotes inside the name are dropped so they cannot end the phrase."""
-    return urllib.parse.quote('"%s"' % " ".join(fund_name.replace('"', " ").split()), safe="")
+    """The exact-phrase search text for a fund name, without its company tag (`sec.drop_company_tag`; the filings carry
+    the name without it): quotes inside the name are dropped so they cannot end the phrase."""
+    return urllib.parse.quote('"%s"' % " ".join(sec.drop_company_tag(fund_name).replace('"', " ").split()), safe="")
 
 
 def search(client: sec.SecClient, fund_names: List[str]) -> Dict[str, Any]:
     """One EDGAR search per fund name, in order, until the cap, a block, or FORMD_FAILURE_STREAK failures in a row.
 
-    A block is raised as it came. A name that is not `sec.distinctive_name` after normalising (too short, or no word
-    that is neither generic nor a number) is not searched. A fund not reached is
+    A block is raised as it came. Funds whose names read the same once the company tag is dropped share one request and
+    one answer, a failure included, so no name is asked twice. A name that is not `sec.distinctive_name` after normalising (too short, or no word
+    that is neither generic nor a number) is not searched. A fund not reached (the cap, or FORMD_TIME_BUDGET seconds of the client's clock) is
     `skipped`; one EDGAR answered for is `found` or `not_found`; one whose request failed is `failed`."""
     funds = []  # type: List[Dict[str, Any]]
     notes = []  # type: List[str]
     streak = 0
+    answered = {}  # type: Dict[str, Dict[str, Any]]
+    started = client._clock()
     for name in fund_names:
         item = {"name": name, "status": "skipped", "entities": []}  # type: Dict[str, Any]
         funds.append(item)
-        if not sec.distinctive_name(sec.normalize_fund(name)) or "request_cap_reached" in notes:
+        key = sec.normalize_fund(name, strict=True)
+        if key in answered:
+            item.update(status=answered[key]["status"], entities=answered[key]["entities"])
+            continue
+        if not sec.distinctive_name(sec.normalize_fund(name)) or notes:
+            continue
+        if client._clock() - started >= FORMD_TIME_BUDGET:
+            notes.append("time_budget_reached")
             continue
         try:
             payload = client.get_json(FORMD_URL % quoted_query(name))
@@ -101,6 +113,7 @@ def search(client: sec.SecClient, fund_names: List[str]) -> Dict[str, Any]:
             if exc.blocked:
                 raise
             item["status"] = "failed"
+            answered[key] = item
             streak += 1
             if streak >= FORMD_FAILURE_STREAK:
                 raise sec.LookupFailed("EDGAR failed %d times in a row; stopped (last: %s)" % (streak, exc))
@@ -108,6 +121,7 @@ def search(client: sec.SecClient, fund_names: List[str]) -> Dict[str, Any]:
         streak = 0
         item["entities"] = entities
         item["status"] = "found" if entities else "not_found"
+        answered[key] = item
     return {"source": SOURCE, "funds": funds, "notes": notes, "requests_made": client.count}
 
 

@@ -989,6 +989,7 @@ def intake(args: argparse.Namespace) -> int:
         lines.append("Item 5 applies only to registered advisers, so check last year's Form ADV cover page; "
                      "if you are an exempt reporting adviser, tell me and I will run it again.")
     lines.append(_agent_line("Fund count", len(funds)))
+    lines += _fund_name_lines([str(f.get("fund_name") or "") for f in funds])
     lines += _domicile_lines(dom, era)
     own_ask = False
     own_inputs = _own_fund_inputs(args, era)
@@ -1072,6 +1073,16 @@ def _sec_match_lines(args: argparse.Namespace) -> List[str]:
     if info:
         out.append(filing_checks.other_adviser_text(info))
     return out
+
+
+def _fund_name_lines(names: List[str]) -> List[str]:
+    """One line when fund names end in a company tag or ", a series of <Parent>": matching to the filing, to the SEC's
+    records and to Form D leaves it out (`sec.drop_company_tag`), and the guide keeps Carta's full name."""
+    tagged = sec.count_company_tags(names)
+    if not tagged:
+        return []
+    return ["Fund names: %d of %d end in a company tag or \"a series of ...\"; it is left out when matching them to the "
+            "Form ADV filing, the SEC's records and Form D, and your guide keeps the full name." % (tagged, len(names))]
 
 
 def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:

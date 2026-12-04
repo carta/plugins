@@ -199,6 +199,158 @@ def name_variants(name: str) -> List[str]:
     return out
 
 
+# -- places -------------------------------------------------------------------
+
+# USPS code -> name: the 50 states, the District of Columbia and the territories, all "in the US" (Regulation S's
+# meaning of the United States, which Form ADV follows).
+US_PLACES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
+    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky",
+    "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
+    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire",
+    "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina", "ND": "North Dakota",
+    "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
+    "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia",
+    "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+    "PR": "Puerto Rico", "GU": "Guam", "VI": "U.S. Virgin Islands", "AS": "American Samoa",
+    "MP": "Northern Mariana Islands",
+}
+
+# Any spelling of the United States in a country field.
+US_COUNTRY_NAMES = {"us", "u s", "usa", "u s a", "united states", "united states of america", "america",
+                     "united states of america usa", "the united states", "the united states of america"}
+
+# ISO 3166-1: alpha-2 | alpha-3 | name | aliases (separated by ;). A country this table lacks is unknown, which is asked
+# about and never read as the US.
+COUNTRY_TABLE = """
+KY|CYM|Cayman Islands|Cayman;Grand Cayman
+VG|VGB|British Virgin Islands|BVI;Virgin Islands (British);Virgin Islands, British;British Virgin Is
+BM|BMU|Bermuda|
+LU|LUX|Luxembourg|Grand Duchy of Luxembourg
+IE|IRL|Ireland|Republic of Ireland;Eire
+GB|GBR|United Kingdom|UK;Great Britain;England;Scotland;Wales;Northern Ireland;England and Wales;United Kingdom of Great Britain and Northern Ireland
+JE|JEY|Jersey|Jersey Channel Islands
+GG|GGY|Guernsey|
+IM|IMN|Isle of Man|
+MT|MLT|Malta|
+CY|CYP|Cyprus|
+NL|NLD|Netherlands|The Netherlands;Holland
+BE|BEL|Belgium|
+FR|FRA|France|
+DE|DEU|Germany|Deutschland
+CH|CHE|Switzerland|
+LI|LIE|Liechtenstein|
+AT|AUT|Austria|
+IT|ITA|Italy|
+ES|ESP|Spain|
+PT|PRT|Portugal|
+SE|SWE|Sweden|
+NO|NOR|Norway|
+DK|DNK|Denmark|
+FI|FIN|Finland|
+IS|ISL|Iceland|
+PL|POL|Poland|
+CZ|CZE|Czech Republic|Czechia
+HU|HUN|Hungary|
+GR|GRC|Greece|
+RO|ROU|Romania|
+BG|BGR|Bulgaria|
+EE|EST|Estonia|
+LV|LVA|Latvia|
+LT|LTU|Lithuania|
+HR|HRV|Croatia|
+SI|SVN|Slovenia|
+SK|SVK|Slovakia|
+RU|RUS|Russia|Russian Federation
+UA|UKR|Ukraine|
+TR|TUR|Turkey|Turkiye
+MC|MCO|Monaco|
+SM|SMR|San Marino|
+AD|AND|Andorra|
+GI|GIB|Gibraltar|
+RS|SRB|Serbia|
+ME|MNE|Montenegro|
+BA|BIH|Bosnia and Herzegovina|
+MK|MKD|North Macedonia|
+AL|ALB|Albania|
+MD|MDA|Moldova|
+BY|BLR|Belarus|
+CA|CAN|Canada|
+MX|MEX|Mexico|
+BR|BRA|Brazil|
+AR|ARG|Argentina|
+CL|CHL|Chile|
+CO|COL|Colombia|
+PE|PER|Peru|
+UY|URY|Uruguay|
+PA|PAN|Panama|
+CR|CRI|Costa Rica|
+BS|BHS|Bahamas|The Bahamas
+BB|BRB|Barbados|
+AG|ATG|Antigua and Barbuda|
+CW|CUW|Curacao|
+AW|ABW|Aruba|
+TC|TCA|Turks and Caicos Islands|Turks and Caicos
+AI|AIA|Anguilla|
+LC|LCA|Saint Lucia|St Lucia
+VC|VCT|Saint Vincent and the Grenadines|
+JM|JAM|Jamaica|
+DO|DOM|Dominican Republic|
+BZ|BLZ|Belize|
+AE|ARE|United Arab Emirates|UAE
+SA|SAU|Saudi Arabia|
+QA|QAT|Qatar|
+BH|BHR|Bahrain|
+KW|KWT|Kuwait|
+OM|OMN|Oman|
+IL|ISR|Israel|
+EG|EGY|Egypt|
+ZA|ZAF|South Africa|
+NG|NGA|Nigeria|
+KE|KEN|Kenya|
+MA|MAR|Morocco|
+MU|MUS|Mauritius|
+SC|SYC|Seychelles|
+GH|GHA|Ghana|
+IN|IND|India|
+CN|CHN|China|People's Republic of China;PRC
+HK|HKG|Hong Kong|Hong Kong SAR
+MO|MAC|Macau|Macao
+TW|TWN|Taiwan|
+JP|JPN|Japan|
+KR|KOR|South Korea|Korea;Republic of Korea
+SG|SGP|Singapore|
+MY|MYS|Malaysia|
+TH|THA|Thailand|
+ID|IDN|Indonesia|
+PH|PHL|Philippines|
+VN|VNM|Vietnam|Viet Nam
+PK|PAK|Pakistan|
+BD|BGD|Bangladesh|
+LK|LKA|Sri Lanka|
+KZ|KAZ|Kazakhstan|
+GE|GEO|Georgia|
+AM|ARM|Armenia|
+AZ|AZE|Azerbaijan|
+AU|AUS|Australia|
+NZ|NZL|New Zealand|
+MH|MHL|Marshall Islands|
+WS|WSM|Samoa|
+FJ|FJI|Fiji|
+"""
+# The table parsed once: (alpha-2, alpha-3, name, aliases).
+COUNTRY_ROWS = [(a2, a3, name, [x for x in aliases.split(";") if x])
+                for a2, a3, name, aliases in (line.split("|") for line in COUNTRY_TABLE.strip().splitlines())]
+# Words a fund name adds to say which region, currency or investor class a vehicle is for. A parenthetical that holds one is
+# never a company tag.
+REGION_WORDS = frozenset({"europe", "european", "asia", "apac", "emea", "latam", "africa", "americas", "global", "international"})
+CURRENCY_CODES = frozenset("""USD EUR GBP CAD AUD NZD JPY CHF SEK NOK DKK ISK CNY CNH HKD SGD INR KRW TWD THB MYR IDR PHP VND
+    ILS AED SAR QAR KWD BHD OMR TRY ZAR BRL MXN ARS CLP COP PEN UYU PLN CZK HUF RON BGN HRK RUB UAH EGP NGN KES GHS MAD
+    TND PKR BDT LKR KZT""".split())
+INVESTOR_CLASSES = frozenset({"qp", "te", "erisa", "ti", "qib", "ria"})
+
+
 # -- fund name matching -------------------------------------------------------
 
 _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9",
@@ -222,6 +374,95 @@ _FUND_GENERIC = {"fund", "funds", "capital", "partners", "ventures", "venture", 
 _VEHICLE_WORDS = {"feeder", "parallel", "offshore", "onshore", "master", "blocker", "co", "invest", "aiv"}
 
 
+def _fold_words(text: str) -> List[str]:
+    """A text as lower-case words: accents, case, "&", dotted legal forms ("L.P.") and punctuation folded."""
+    text = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode("ascii").replace("&", " and ")
+    text = _DOTTED_LEGAL.sub(lambda m: " %s " % re.sub(r"[^a-z]", "", m.group(1)), text)
+    return re.sub(r"[^a-z0-9]+", " ", text).split()
+
+
+def _place_tables() -> Tuple[frozenset, frozenset]:
+    """(phrases, codes) read from the place tables. `phrases` holds every state, country and alias longer than three
+    letters as a tuple of words; it keeps a parenthetical wherever it appears. `codes` holds every state and country
+    code and every name or alias of three letters or fewer ("us", "usa", "uk"); a code keeps a parenthetical only
+    when it is the whole parenthetical ("(TX)")."""
+    phrases, codes = set(), set()
+    for name in list(US_PLACES.values()) + sorted(US_COUNTRY_NAMES):
+        phrases.add(tuple(_fold_words(name)))
+    codes.update(c.lower() for c in US_PLACES)
+    for alpha2, alpha3, name, aliases in COUNTRY_ROWS:
+        codes.update((alpha2.lower(), alpha3.lower()))
+        phrases.update(tuple(_fold_words(t)) for t in [name] + aliases)
+    short = {p for p in phrases if len(p) == 1 and len(p[0]) <= 3}
+    return frozenset(p for p in phrases if p and p not in short), frozenset(codes | {p[0] for p in short})
+
+
+_PLACE_PHRASES, _PLACE_CODES = _place_tables()
+# Codes of three letters or fewer: places, ISO currencies and investor classes. Each keeps a parenthetical only when it is
+# the whole parenthetical or written in capitals, so "(Ron Lee)" and "(Acme of Us)" are tags and "(RON)", "(TE)" and
+# "(Non-US)" are not.
+_SHORT_CODES = _PLACE_CODES | {c.lower() for c in CURRENCY_CODES} | {c for c in INVESTOR_CLASSES if len(c) <= 3}
+# A parenthetical at the end of a fund name is a company tag ("Oakmere SPV I, LLC (Acme)") unless it says what the fund
+# is: a legal form, a class or series, a vehicle word, a place, a region, a currency, an investor class, a number or a
+# single letter.
+_TAG_KEEPS = (LEGAL_FORMS | _FUND_LEGAL | _VEHICLE_WORDS | REGION_WORDS | {c for c in INVESTOR_CLASSES if len(c) > 3}
+              | {"class", "series"})
+_TRAILING_PAREN = re.compile(r"\s*\(([^()]*)\)\s*$")
+# ", a series of Oakmere Master LLC": a series is named by what comes before it only when that names one fund.
+_SERIES_OF_PARENT = re.compile(r"[\s,]+an?\s+series\s+of\s+[^()]+$", re.I)
+
+
+def _names_place(tokens: List[str]) -> bool:
+    if len(tokens) == 1 and tokens[0] in _SHORT_CODES:
+        return True
+    return any(tuple(tokens[i:i + len(p)]) == p for p in _PLACE_PHRASES for i in range(len(tokens) - len(p) + 1))
+
+
+def _writes_short_code_in_capitals(inner: str) -> bool:
+    return any(len(w) >= 2 and w.isupper() and w.lower() in _SHORT_CODES for w in re.findall(r"[A-Za-z]+", inner))
+
+
+def _is_company_tag(inner: str) -> bool:
+    tokens = _fold_words(inner)
+    if not tokens or _names_place(tokens) or _writes_short_code_in_capitals(inner):
+        return False
+    return not any(t in _TAG_KEEPS or t in _ROMAN or t.isdigit() or len(t) == 1 for t in tokens)
+
+
+def _names_one_fund(text: str) -> bool:
+    """The text, read loosely, has a word that is neither generic nor a number (so "Series 1" and "III" do not)."""
+    return distinctive_name(" ".join(_ROMAN.get(t, t) for t in _fold_words(text) if t not in _FUND_LEGAL))
+
+
+def drop_company_tag(name: str) -> str:
+    """The fund name without the company tag Carta appends in parentheses ("Oakmere SPV I, LLC (Acme)" reads
+    "Oakmere SPV I, LLC"), which neither the filings nor EDGAR carry. A parenthetical that names a place, a region, a
+    currency or an investor class, or holds a legal form, a class or series, a vehicle word, a number or a single letter
+    ("(Parallel)", "(Singapore)", "(EUR)", "(QP)", "(Class A)", "(Series 2)") names a different entity and stays: the
+    places are the tables above. A code of three letters or fewer (a state or country code, a currency, TE, QP) keeps
+    a parenthetical only when it is the whole parenthetical or the name writes it in capitals, so "(Ron Lee)" and "(Acme
+    of Us)" are tags and "(TX)", "(Non-US)" and "(USD Hedged)" are not. No list names every variant: when two Carta funds
+    read the same once a tag is dropped, `fund_domicile._formd_pass` gives neither a Form D record. A trailing ", a series of <Parent>" is dropped only when the name before it names one
+    fund by itself ("Oakmere Fund III, a series of ..." reads "Oakmere Fund III"; "Series 1, a series of ..." keeps its
+    parent, so series of different parents stay apart). Every name comparison in the skill and the name sent to EDGAR
+    go through this."""
+    text = name.strip()
+    while True:
+        match = _TRAILING_PAREN.search(text)
+        if match and match.start() > 0 and _is_company_tag(match.group(1)):
+            text = text[:match.start()].rstrip(" ,;-")
+            continue
+        match = _SERIES_OF_PARENT.search(text)
+        if not match or match.start() == 0 or not _names_one_fund(text[:match.start()]):
+            return text
+        text = text[:match.start()].rstrip(" ,;-")
+
+
+def count_company_tags(names: List[str]) -> int:
+    """How many fund names carry a company tag or a ", a series of <Parent>" that `drop_company_tag` leaves out."""
+    return sum(1 for n in names if drop_company_tag(n) != n.strip())
+
+
 def normalize_fund(name: str, strict: bool = False) -> str:
     """Case, punctuation, legal forms and roman numerals normalised, so two spellings compare equal.
 
@@ -229,12 +470,10 @@ def normalize_fund(name: str, strict: bool = False) -> str:
     "Oakmere Fund I LP", "Oakmere Fund I Ltd" and "Oakmere Fund I-A" all read "oakmere fund 1": enough to tell which
     adviser a fund belongs to, never enough to say where a fund is organized. It keeps SCSp, SCS, SARL and SICAV, so a
     parallel fund in one of those forms stays apart from its LP. The `strict` form keeps every legal form and a class
-    or series letter, and drops only "the"; compare strict names with `same_fund_strict`."""
-    text = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode("ascii").replace("&", " and ")
-    text = _DOTTED_LEGAL.sub(lambda m: " %s " % re.sub(r"[^a-z]", "", m.group(1)), text)
-    text = re.sub(r"[^a-z0-9]+", " ", text)
+    or series letter, and drops only "the"; compare strict names with `same_fund_strict`. Both forms drop a trailing
+    company tag first (`drop_company_tag`)."""
     dropped = {"the"} if strict else _FUND_LEGAL
-    return " ".join(_ROMAN.get(t, t) for t in text.split() if t not in dropped)
+    return " ".join(_ROMAN.get(t, t) for t in _fold_words(drop_company_tag(name)) if t not in dropped)
 
 
 def _split_legal(strict_name: str) -> Tuple[str, frozenset]:

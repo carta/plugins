@@ -39,149 +39,18 @@ UNMATCHED = "unmatched"
 
 # -- places ----------------------------------------------------------------------
 
-# USPS code -> name: the 50 states, the District of Columbia and the territories, all "in the US" (Regulation S's
-# meaning of the United States, which Form ADV follows).
-US_PLACES = {
-    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
-    "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
-    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky",
-    "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota",
-    "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire",
-    "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina", "ND": "North Dakota",
-    "OH": "Ohio", "OK": "Oklahoma", "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
-    "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia",
-    "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
-    "PR": "Puerto Rico", "GU": "Guam", "VI": "U.S. Virgin Islands", "AS": "American Samoa",
-    "MP": "Northern Mariana Islands",
-}
+# The place tables (US_PLACES, COUNTRY_ROWS) live in `sec_adviser_lookup`, which also reads them to tell a place from a
+# company tag in a fund name.
+US_PLACES = sec.US_PLACES
 # The territories' ISO codes are also read in a country field (PR, GU, VI, AS, MP and the three-letter forms).
 _US_TERRITORY_CODES = {"PR": "PR", "PRI": "PR", "GU": "GU", "GUM": "GU", "VI": "VI", "VIR": "VI", "AS": "AS",
                        "ASM": "AS", "MP": "MP", "MNP": "MP"}
 UNITED_STATES = "United States"
-_US_COUNTRY_NAMES = {"us", "u s", "usa", "u s a", "united states", "united states of america", "america",
-                     "united states of america usa", "the united states", "the united states of america"}
+_US_COUNTRY_NAMES = sec.US_COUNTRY_NAMES
 # A name that is both a US state and a country (or a bare "Virgin Islands", which can be the British islands): in a
 # country field it says nothing, so it is unknown rather than guessed. In a state field it is the state.
 _AMBIGUOUS_COUNTRY_TEXT = {"georgia", "virgin islands"}
 
-# ISO 3166-1: alpha-2 | alpha-3 | name | aliases (separated by ;). A country this table lacks is unknown, which is asked
-# about and never read as the US.
-_COUNTRY_TABLE = """
-KY|CYM|Cayman Islands|Cayman;Grand Cayman
-VG|VGB|British Virgin Islands|BVI;Virgin Islands (British);Virgin Islands, British;British Virgin Is
-BM|BMU|Bermuda|
-LU|LUX|Luxembourg|Grand Duchy of Luxembourg
-IE|IRL|Ireland|Republic of Ireland;Eire
-GB|GBR|United Kingdom|UK;Great Britain;England;Scotland;Wales;Northern Ireland;England and Wales;United Kingdom of Great Britain and Northern Ireland
-JE|JEY|Jersey|Jersey Channel Islands
-GG|GGY|Guernsey|
-IM|IMN|Isle of Man|
-MT|MLT|Malta|
-CY|CYP|Cyprus|
-NL|NLD|Netherlands|The Netherlands;Holland
-BE|BEL|Belgium|
-FR|FRA|France|
-DE|DEU|Germany|Deutschland
-CH|CHE|Switzerland|
-LI|LIE|Liechtenstein|
-AT|AUT|Austria|
-IT|ITA|Italy|
-ES|ESP|Spain|
-PT|PRT|Portugal|
-SE|SWE|Sweden|
-NO|NOR|Norway|
-DK|DNK|Denmark|
-FI|FIN|Finland|
-IS|ISL|Iceland|
-PL|POL|Poland|
-CZ|CZE|Czech Republic|Czechia
-HU|HUN|Hungary|
-GR|GRC|Greece|
-RO|ROU|Romania|
-BG|BGR|Bulgaria|
-EE|EST|Estonia|
-LV|LVA|Latvia|
-LT|LTU|Lithuania|
-HR|HRV|Croatia|
-SI|SVN|Slovenia|
-SK|SVK|Slovakia|
-RU|RUS|Russia|Russian Federation
-UA|UKR|Ukraine|
-TR|TUR|Turkey|Turkiye
-MC|MCO|Monaco|
-SM|SMR|San Marino|
-AD|AND|Andorra|
-GI|GIB|Gibraltar|
-RS|SRB|Serbia|
-ME|MNE|Montenegro|
-BA|BIH|Bosnia and Herzegovina|
-MK|MKD|North Macedonia|
-AL|ALB|Albania|
-MD|MDA|Moldova|
-BY|BLR|Belarus|
-CA|CAN|Canada|
-MX|MEX|Mexico|
-BR|BRA|Brazil|
-AR|ARG|Argentina|
-CL|CHL|Chile|
-CO|COL|Colombia|
-PE|PER|Peru|
-UY|URY|Uruguay|
-PA|PAN|Panama|
-CR|CRI|Costa Rica|
-BS|BHS|Bahamas|The Bahamas
-BB|BRB|Barbados|
-AG|ATG|Antigua and Barbuda|
-CW|CUW|Curacao|
-AW|ABW|Aruba|
-TC|TCA|Turks and Caicos Islands|Turks and Caicos
-AI|AIA|Anguilla|
-LC|LCA|Saint Lucia|St Lucia
-VC|VCT|Saint Vincent and the Grenadines|
-JM|JAM|Jamaica|
-DO|DOM|Dominican Republic|
-BZ|BLZ|Belize|
-AE|ARE|United Arab Emirates|UAE
-SA|SAU|Saudi Arabia|
-QA|QAT|Qatar|
-BH|BHR|Bahrain|
-KW|KWT|Kuwait|
-OM|OMN|Oman|
-IL|ISR|Israel|
-EG|EGY|Egypt|
-ZA|ZAF|South Africa|
-NG|NGA|Nigeria|
-KE|KEN|Kenya|
-MA|MAR|Morocco|
-MU|MUS|Mauritius|
-SC|SYC|Seychelles|
-GH|GHA|Ghana|
-IN|IND|India|
-CN|CHN|China|People's Republic of China;PRC
-HK|HKG|Hong Kong|Hong Kong SAR
-MO|MAC|Macau|Macao
-TW|TWN|Taiwan|
-JP|JPN|Japan|
-KR|KOR|South Korea|Korea;Republic of Korea
-SG|SGP|Singapore|
-MY|MYS|Malaysia|
-TH|THA|Thailand|
-ID|IDN|Indonesia|
-PH|PHL|Philippines|
-VN|VNM|Vietnam|Viet Nam
-PK|PAK|Pakistan|
-BD|BGD|Bangladesh|
-LK|LKA|Sri Lanka|
-KZ|KAZ|Kazakhstan|
-GE|GEO|Georgia|
-AM|ARM|Armenia|
-AZ|AZE|Azerbaijan|
-AU|AUS|Australia|
-NZ|NZL|New Zealand|
-MH|MHL|Marshall Islands|
-WS|WSM|Samoa|
-FJ|FJI|Fiji|
-"""
 # A bare "Georgia" is left to `_AMBIGUOUS_COUNTRY_TEXT`; the table's Georgia answers to its codes (GE, GEO) only.
 _COUNTRY_NAME_ONLY_BY_CODE = {"Georgia"}
 
@@ -203,9 +72,8 @@ def _key(raw: Any) -> str:
 def _build_country_index() -> Dict[str, Tuple[str, str]]:
     """key -> (country name, alpha-2) for every code, name and alias of the table."""
     index = {}  # type: Dict[str, Tuple[str, str]]
-    for line in _COUNTRY_TABLE.strip().splitlines():
-        alpha2, alpha3, name, aliases = line.split("|")
-        names = [name] + [a for a in aliases.split(";") if a]
+    for alpha2, alpha3, name, aliases in sec.COUNTRY_ROWS:
+        names = [name] + aliases
         for text in (alpha2, alpha3):
             index[_key(text)] = (name, alpha2)
         for text in names:
@@ -423,9 +291,22 @@ def _formd_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
     (`sec.same_fund_strict`; never a part of a name), and only when that name is `sec.distinctive_name`. The newest
     filing of each entity is used, and a name that belongs to entities with different answers gives None. `lookalikes`
     holds a look-alike record (`_lookalike`) for each EDGAR entity whose name matches only once the legal form and
-    series letter are ignored; a fund with an entity of its own name has none."""
+    series letter are ignored; a fund with an entity of its own name has none. Dropping a company tag
+    (`sec.drop_company_tag`) never lets one Carta fund take a record another Carta fund could take too: funds that read
+    the same loosely (`sec.normalize_fund` without `strict`) while one of them carries a tag are None and empty, however
+    the tag was told from a word that names a vehicle."""
     own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[List[Dict[str, Any]]]
-    for strict_name, entities in _formd_entities(funds, read):
+    pairs = _formd_entities(funds, read)
+    spelled = {}  # type: Dict[str, set]
+    for fund in funds:
+        name = str(fund.get("fund_name") or "")
+        spelled.setdefault(sec.normalize_fund(name), set()).add(name)
+    for fund, (strict_name, entities) in zip(funds, pairs):
+        names = spelled[sec.normalize_fund(str(fund.get("fund_name") or ""))]
+        if len(names) > 1 and any(sec.drop_company_tag(n) != n.strip() for n in names):  # alike once a company tag is dropped
+            own.append(None)
+            looks.append([])
+            continue
         same = [e for e in entities if _same_entity_name(e, strict_name)]
         found = [(r, e) for e in same for r in [_formd_record(e)] if r is not None]
         answers = {(r["value"], r["in_us"]) for r, _ in found}
