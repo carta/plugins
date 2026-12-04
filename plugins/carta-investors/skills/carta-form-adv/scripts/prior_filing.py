@@ -666,13 +666,25 @@ def gross_method(data: Optional[Dict[str, Any]]) -> str:
     return GROSS_ONLY if value == GROSS_ONLY else GROSS_PLUS_UNCALLED
 
 
-def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
-    """One fund's two Q11 candidates in its own currency: `gross_only`, and `gross_plus_uncalled`, which is
-    None (shown as a dash) when gross assets or uncalled commitments are unknown. A real 0 is a figure."""
+# The fund-row keys that hold a user's own Q11 figure for a method (the saved answers write them; the guide's fund card
+# calls them the same).
+Q11_FIGURE_KEY = {GROSS_ONLY: "q11_gross_only", GROSS_PLUS_UNCALLED: "q11_gross_plus_uncalled"}
+
+
+def q11_computed(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
+    """One fund's two Q11 candidates worked out from its gross assets and uncalled commitments: `gross_only`, and
+    `gross_plus_uncalled`, which is None (shown as a dash) when either is unknown. A real 0 is a figure."""
     gross = to_number(fund.get("total_gross_assets"))
     uncalled = to_number(fund.get("unfunded_commitments"))
     both = gross is not None and uncalled is not None
     return {GROSS_ONLY: gross, GROSS_PLUS_UNCALLED: gross + uncalled if both else None}
+
+
+def q11_figures(fund: Dict[str, Any]) -> Dict[str, Optional[float]]:
+    """One fund's two Q11 candidates in its own currency: the figure the user typed for a method (`Q11_FIGURE_KEY`,
+    None when they emptied it), else the one `q11_computed` works out."""
+    figures = q11_computed(fund)
+    return {m: to_number(fund[Q11_FIGURE_KEY[m]]) if Q11_FIGURE_KEY[m] in fund else v for m, v in figures.items()}
 
 
 def has_unfunded_commitments(funds: Optional[List[Dict[str, Any]]]) -> bool:

@@ -108,6 +108,10 @@
     /* ── Answer boxes: the Schedule D answers table and the Q11 amounts ─ */
     .q11-table th, .q11-table td { padding-left: 10px; padding-right: 10px; }
     .q11-table .q11-box { min-width: 130px; }
+    .q11-table th:not(:first-child), .q11-table td:not(:first-child) { text-align: center; }
+    .q11-table .ans-input { text-align: center; }
+    .q11-table .q11-fig { min-width: 130px; }
+    .q11-table .q11-fig .ans-input { min-width: 120px; }
     .q11-table .q11-box .ans-input { min-width: 120px; }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .clients-table { table-layout: fixed; width: 100%; }
@@ -300,9 +304,9 @@ const GROSS_ONLY = 'gross_only';
 const GROSS_METHOD = String(DATA.gross_method || '').trim().toLowerCase() === GROSS_ONLY ? GROSS_ONLY : GROSS_PLUS_UNCALLED;
 const Q11_LABELS = { [GROSS_PLUS_UNCALLED]: 'Gross assets + uncalled (unfunded) commitments', [GROSS_ONLY]: 'Gross assets only' };
 const Q11_TITLE = 'Q11 Gross asset value';
-// The total rows at the top of the per-fund Q11 table (form_adv_excel_generator.py holds the same wording).
+// The total rows at the top of the per-fund Q11 table (form_adv_excel_generator.py holds the same wording); the last cell of a
+// total row is the currency's code.
 const Q11_TOTAL_LABEL = 'Total';
-const Q11_TOTAL_UNKNOWN_NOTE = '{column}: no total, {count} of {funds} funds have no figure.';
 const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
 function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
 const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
@@ -374,11 +378,35 @@ function q11ColumnHeader(method, label) {
   else if (q11IsUnconfirmed()) tag = METHOD_NOT_CONFIRMED;
   return `<th class="num ${q11ColumnClass(method)}">${esc(label)}${tag ? `<span class="q11-tag">(${esc(tag)})</span>` : ''}</th>`;
 }
-function q11Cell(f, method) {
-  return `<td class="num ${q11ColumnClass(method)}">${fmtMoney(q11Figures(f)[method], cardCurrency(f))}</td>`;
+// One method figure of one fund as a box: it takes a typed amount (the fund card's rules) and the totals follow. A text that
+// cannot be read stays in the box with its reason and the figure stays what it was.
+function q11FigureId(i, method) { return `q11-fig-${method}-${i}`; }
+// What the line under a Q11 box says: the reason a text was refused, else that the user entered it. `key` is the box's store
+// key: a method's card key for a method column, Q11_KEY for the answer box.
+function q11Note(f, key) {
+  const problem = cardProblems[fundKey(f.fund_uuid, key)];
+  return problem ? `<span class="kv-problem">${esc(problem.message)}</span>` : escRaw(editedTag(f.fund_uuid, key));
+}
+function q11Cell(f, i, method) {
+  const key = Q11_CARD_KEY[method], id = q11FigureId(i, method), problem = cardProblems[fundKey(f.fund_uuid, key)];
+  return `<td class="num q11-fig ${q11ColumnClass(method)}"><input type="text" class="ans-input" id="${id}" data-fund="${escRaw(f.fund_uuid)}" data-index="${i}" data-method="${method}" value="${escRaw(cardBoxText(f, key))}" placeholder="—" inputmode="decimal" aria-label="${escRaw(Q11_COLUMN_LABELS[method] + ' for ' + fundLabel(f))}" aria-describedby="${id}-note"${problem ? ' aria-invalid="true"' : ''} oninput="q11FigureInput(this)">
+            <div class="ans-tag" id="${id}-note">${q11Note(f, key)}</div></td>`;
+}
+function q11FigureInput(input) {
+  const f = (DATA.funds || [])[Number(input.dataset.index)], method = input.dataset.method;
+  if (!f || !Q11_CARD_KEY[method]) return;
+  const typed = input.value, caret = input.selectionStart;
+  cardEnter(f, Q11_CARD_KEY[method], typed);
+  cardAfterChange(f, null);
+  // The table was drawn again: put the typed text and the cursor back in the box being typed in.
+  const again = document.getElementById(input.id || q11FigureId(input.dataset.index, method));
+  if (!again) return;
+  again.value = typed;
+  if (again.focus) again.focus();
+  if (again.setSelectionRange && caret != null) again.setSelectionRange(caret, caret);
 }
 // The total rows: one per currency (codes A-Z, no currency last), each adding that currency's funds as the rows show them.
-// A column with a fund that has no figure shows a dash and says how many funds lack one.
+// A column with a fund that has no figure shows a dash.
 function q11TotalLabel(code, mixed) { return Q11_TOTAL_LABEL + currencySuffix(code, mixed || !code); }
 function q11TotalRows(funds) {
   const groups = new Map();
@@ -389,14 +417,12 @@ function q11TotalRows(funds) {
   });
   const sorted = [...groups].map(([currency, members]) => ({ currency, members })).sort(byCurrency);
   return sorted.map(g => {
-    const notes = [esc(currencyLabel(g.currency))];
     const cells = [GROSS_METHOD, Q11_OTHER_METHOD].map(method => {
       const figures = g.members.map(f => q11Figures(f)[method]);
-      const missing = figures.filter(v => v == null).length;
-      if (missing) notes.push(esc(Q11_TOTAL_UNKNOWN_NOTE.replace('{column}', Q11_COLUMN_LABELS[method]).replace('{count}', missing).replace('{funds}', figures.length)));
+      const missing = figures.some(v => v == null);
       return `<td class="num ${q11ColumnClass(method)}">${missing ? '—' : fmtMoney(figures.reduce((a, b) => a + b, 0), g.currency)}</td>`;
     });
-    return `<tr class="total-row"><td>${esc(q11TotalLabel(g.currency, sorted.length > 1))}</td>${cells.join('')}<td></td><td class="src">${notes.join(' ')}</td></tr>`;
+    return `<tr class="total-row"><td>${esc(q11TotalLabel(g.currency, sorted.length > 1))}</td>${cells.join('')}<td></td><td class="src">${esc(currencyLabel(g.currency))}</td></tr>`;
   }).join('');
 }
 // The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
@@ -421,17 +447,23 @@ function q11AnswerText(f) { return String(effectiveValue(f, Q11_KEY, q11DefaultT
 // One fund's Q11 box, with the tag under it that says the user entered it once the box no longer holds the chosen method's amount.
 function q11BoxTagId(i) { return 'q11-box-tag-' + i; }
 function q11BoxCell(f, i) {
-  const fid = f.fund_uuid;
-  return `<td class="q11-box"><input type="text" class="ans-input" id="q11-box-${i}" data-fund="${escRaw(fid)}" data-index="${i}" value="${escRaw(q11AnswerText(f))}" placeholder="${escRaw(Q11_BOX_PLACEHOLDER)}" aria-label="${escRaw(Q11_TITLE + ' for ' + fundLabel(f))}" oninput="q11BoxInput(this)">
-            <div class="ans-tag" id="${q11BoxTagId(i)}">${escRaw(editedTag(fid, Q11_KEY))}</div></td>`;
+  const fid = f.fund_uuid, problem = cardProblems[fundKey(fid, Q11_KEY)];
+  return `<td class="q11-box"><input type="text" class="ans-input" id="q11-box-${i}" data-fund="${escRaw(fid)}" data-index="${i}" value="${escRaw(editBoxText(fid, Q11_KEY, q11AnswerText(f)))}" placeholder="${escRaw(Q11_BOX_PLACEHOLDER)}" aria-label="${escRaw(Q11_TITLE + ' for ' + fundLabel(f))}" aria-describedby="${q11BoxTagId(i)}"${problem ? ' aria-invalid="true"' : ''} oninput="q11BoxInput(this)">
+            <div class="ans-tag" id="${q11BoxTagId(i)}">${q11Note(f, Q11_KEY)}</div></td>`;
 }
+// The box is the Q11 answer. An amount typed in it stays as typed and wins over the chosen method; an empty box, or the
+// text the method gives, goes back to following the method. A text that is not an amount stays in the box with its reason
+// and the answer stays what it was.
 function q11BoxInput(input) {
   const f = (DATA.funds || [])[Number(input.dataset.index)];
   if (!f) return;
-  const own = q11DefaultText(f);
-  if (input.value.trim() === own.trim()) clearOverride(f.fund_uuid, Q11_KEY); else setOverride(f.fund_uuid, Q11_KEY, input.value);
+  const r = editRead(f.fund_uuid, Q11_KEY, input.value, parseMoney);
+  if (r.ok) {
+    if (input.value.trim() === '' || input.value.trim() === q11DefaultText(f).trim()) clearOverride(f.fund_uuid, Q11_KEY); else setOverride(f.fund_uuid, Q11_KEY, input.value);
+  }
   const tag = document.getElementById(q11BoxTagId(input.dataset.index));
-  if (tag) tag.textContent = editedTag(f.fund_uuid, Q11_KEY);
+  if (tag) tag.innerHTML = q11Note(f, Q11_KEY);
+  if (input.setAttribute) input.setAttribute('aria-invalid', r.ok ? 'false' : 'true');
 }
 // The picker and the note about the Excel file. The radio buttons are real inputs so the keyboard
 // and screen readers work without extra code; `checked` follows the answer now in force.
@@ -524,6 +556,8 @@ function numOrNull(v) {
 // One fund's two Q11 candidates in its own currency. Gross + uncalled is null (a dash) when either part is unknown;
 // a real 0 is a figure.
 const Q11_CARD_KEY = { [GROSS_ONLY]: 'q11_gross_only', [GROSS_PLUS_UNCALLED]: 'q11_gross_plus_uncalled' };
+// A negative Q11 figure is warned about when the user typed it; one that follows a negative gross-assets figure is already named there.
+const Q11_METHOD_KEYS = new Set(Object.values(Q11_CARD_KEY));
 function q11Figures(f) {
   return { [GROSS_ONLY]: cardValue(f, Q11_CARD_KEY[GROSS_ONLY]), [GROSS_PLUS_UNCALLED]: cardValue(f, Q11_CARD_KEY[GROSS_PLUS_UNCALLED]) };
 }
@@ -953,10 +987,10 @@ const CARD_SPECS = [
   ...inGroup('q11', [
     // The two Q11 candidates; the label says which one is the answer now and which the alternative.
     { key: Q11_CARD_KEY[GROSS_ONLY], label: () => q11Header(GROSS_ONLY, GROSS_ONLY !== q11Answer()), kind: MONEY,
-      read: f => numOrNull(f.total_gross_assets), write: null,
+      read: f => numOrNull(f.total_gross_assets), write: (ef, ed, v) => { ef[Q11_CARD_KEY[GROSS_ONLY]] = v; },
       inputs: ['total_gross_assets'], derive: g => g('total_gross_assets') },
     { key: Q11_CARD_KEY[GROSS_PLUS_UNCALLED], label: () => q11Header(GROSS_PLUS_UNCALLED, GROSS_PLUS_UNCALLED !== q11Answer()), kind: MONEY,
-      read: f => q11GrossPlusUncalled(numOrNull(f.total_gross_assets), numOrNull(f.unfunded_commitments)), write: null,
+      read: f => q11GrossPlusUncalled(numOrNull(f.total_gross_assets), numOrNull(f.unfunded_commitments)), write: (ef, ed, v) => { ef[Q11_CARD_KEY[GROSS_PLUS_UNCALLED]] = v; },
       inputs: ['total_gross_assets', 'unfunded_commitments'], derive: g => q11GrossPlusUncalled(g('total_gross_assets'), g('unfunded_commitments')) },
   ]),
 
@@ -1309,7 +1343,7 @@ function editWarningsBanner() {
 function editNegativeWarning(f) {
   const rule = (DATA.checks || {}).negative_rule;
   if (!rule) return null;
-  const found = rule.fields.filter(x => (!IS_ERA || x.era) && CARD_BY_KEY[x.key] && cardIsChanged(f, x.key) && (cardValue(f, x.key) || 0) < 0)
+  const found = rule.fields.filter(x => (!IS_ERA || x.era) && CARD_BY_KEY[x.key] && (Q11_METHOD_KEYS.has(x.key) ? isEdited(f.fund_uuid, x.key) : cardIsChanged(f, x.key)) && (cardValue(f, x.key) || 0) < 0)
     .map(x => `${x.label} ${buildMoney(normCurrency(cardCurrency(f)), cardValue(f, x.key))}`);
   return found.length ? { headline: rule.label, detail: found.join(rule.separator) } : null;
 }
@@ -1897,8 +1931,8 @@ function renderEraFirmTab() {
   const rows = (DATA.funds || []).map((f, i) => {
     const d = effectiveDemo(f), total = effectiveFund(f).total_beneficial_owners;
     return `<tr><td>${esc(f.fund_name)}</td>
-            ${q11Cell(f, GROSS_METHOD)}
-            ${q11Cell(f, Q11_OTHER_METHOD)}
+            ${q11Cell(f, i, GROSS_METHOD)}
+            ${q11Cell(f, i, Q11_OTHER_METHOD)}
             ${q11BoxCell(f, i)}
             <td class="num">${fmtNum(total)}</td>
             <td class="num">${esc(q14For(f).display || '—')}</td>
@@ -2226,7 +2260,7 @@ function renderFirmTab() {
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. The total rows add one currency's funds.
   const q11Rows = funds.map((f, i) => {
-    return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, GROSS_METHOD)}${q11Cell(f, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
+    return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, i, GROSS_METHOD)}${q11Cell(f, i, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
             <td class="src">${esc(currencyLabel(cardCurrency(f)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
   }).join('');
 

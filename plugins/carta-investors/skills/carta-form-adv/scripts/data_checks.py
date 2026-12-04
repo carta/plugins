@@ -16,7 +16,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from form_adv_ledger_gate import LEDGER_KEYS
-from prior_filing import NO_CURRENCY_LABEL, currency_sort_key, format_amount, norm_currency, to_number
+from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, NO_CURRENCY_LABEL, Q11_FIGURE_KEY, currency_sort_key, format_amount, norm_currency, to_number)
 from sec_adviser_lookup import distinctive_name, firm_core_name, normalize_fund
 
 TITLE = "Data checks"
@@ -207,7 +207,9 @@ def is_era(data: Dict[str, Any]) -> bool:
 # same list to run the check on a value typed into a fund card.
 NEGATIVE_VALUE_FIELDS = [("Regulatory AUM", "regulatory_aum", False), ("Total gross assets", "total_gross_assets", True),
                          ("NAV", "net_asset_value", True), ("LP NAV", "lp_nav", True),
-                         ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False)]
+                         ("GP NAV", "gp_nav", True), ("Total active FMV", "total_active_fmv", False),
+                         ("Q11 gross assets only", Q11_FIGURE_KEY[GROSS_ONLY], True),
+                         ("Q11 gross assets + uncalled (unfunded) commitments", Q11_FIGURE_KEY[GROSS_PLUS_UNCALLED], True)]
 
 
 def _negative_values(fund: Dict[str, Any], era: bool) -> List[List[Any]]:

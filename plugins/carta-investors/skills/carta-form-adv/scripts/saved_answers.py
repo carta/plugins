@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import prior_filing
 import schedule_d_answers as answers
-from prior_filing import to_number
+from prior_filing import Q11_FIGURE_KEY as Q11_CARD_KEY, to_number
 
 FORMAT_VERSION = 1
 FILE_KIND = "carta-form-adv-answers"
@@ -287,7 +287,6 @@ def _pct_non_us_investors(non_us: Optional[float], us: Optional[float]) -> Optio
 
 NAMED_ENTITY_KEYS = ["individual_investors", "trust_foundation_investors", "corporate_investors", "pension_plan_investors",
                      "fund_investors"]
-Q11_CARD_KEY = {prior_filing.GROSS_ONLY: "q11_gross_only", prior_filing.GROSS_PLUS_UNCALLED: "q11_gross_plus_uncalled"}
 
 CARD = [
     _fund("fund_type_classification", TEXT), _fund("investment_strategy_code", TEXT), _fund("legal_structure", TEXT),
@@ -301,10 +300,10 @@ CARD = [
     _fund("regulatory_aum", MONEY, inputs=["total_gross_assets", "unfunded_commitments"],
           derive=lambda g, f, d: None if g("total_gross_assets") is None
           else g("total_gross_assets") + (g("unfunded_commitments") or 0)),
-    Card(Q11_CARD_KEY[prior_filing.GROSS_ONLY], MONEY, read=lambda f, d: to_number(f.get("total_gross_assets")), writes=[],
+    Card(Q11_CARD_KEY[prior_filing.GROSS_ONLY], MONEY, read=lambda f, d: prior_filing.q11_computed(f)[prior_filing.GROSS_ONLY],
          inputs=["total_gross_assets"], derive=lambda g, f, d: g("total_gross_assets")),
     Card(Q11_CARD_KEY[prior_filing.GROSS_PLUS_UNCALLED], MONEY,
-         read=lambda f, d: prior_filing.q11_figures(f)[prior_filing.GROSS_PLUS_UNCALLED], writes=[],
+         read=lambda f, d: prior_filing.q11_computed(f)[prior_filing.GROSS_PLUS_UNCALLED],
          inputs=["total_gross_assets", "unfunded_commitments"],
          derive=lambda g, f, d: None if g("total_gross_assets") is None or g("unfunded_commitments") is None
          else g("total_gross_assets") + g("unfunded_commitments")),
