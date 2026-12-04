@@ -349,7 +349,7 @@ answers, the reply is these parts, in this order, and no other text:
 1. **What I drafted**: that heading, then 4 short lines or fewer: the files read and how many
    values they gave, each with its page ("Read 9 values from Option agreement – Ana.pdf, each
    with its page"), the holders matched ("2 existing, 5 new"), what you drafted and the board
-   consent that covers it ("no board consent covers it yet" when none does), the type's summary
+   consent that covers it ("no [board consent](<article>) covers it yet" when none does), the type's summary
    items. A value read from a document is never asked only to confirm it: it is on the page
    with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
    possible duplicate stakeholder, a file you could not read, no live valuation with the link
@@ -395,12 +395,15 @@ answers, the reply is these parts, in this order, and no other text:
    the issuance app shows, end the line before the close with " Nothing is issued yet.": that
    close does not say it, and the `issue them` close does.
 
+At a US company (outside the US, the price line names the FMV, with the FMV sentence and no
+link):
+
 ```
 **What I drafted**
 - Read 6 files: 5 offer letters and an Exhibit A.
 - 100 holders: 2 existing, 98 new.
-- 100 option grants on the 2024 plan, under the board consent of 10/02/2026.
-- Exercise price $1.50 from the 409A of 06/30/2026; 412,000 options left in the pool.
+- 100 option grants on the 2024 plan, under the [board consent](https://support.carta.com/s/article/issuing-option-grants-through-board-consent) of 10/02/2026. A board consent is a written approval that your directors sign, in place of a vote at a meeting.
+- Exercise price $1.50 from the [409A](https://support.carta.com/s/article/need-409a-valuation) of 06/30/2026; 412,000 options left in the pool. A 409A is an independent appraisal of the fair market value (FMV) of one common share. An exercise price below it can cause tax penalties.
 
 **I assumed**
 - Issue date 11/30/2026 — today in Carta
@@ -475,11 +478,13 @@ these parts, in this order, and no other text:
 Outside § 8's review, the reply names no item, field, value or check message, and lists no item
 after the part 3 line: the user just saw them in the questions, and "Say when" asks them again.
 
+At a US company:
+
 ```
 **What I drafted**
 - 1 holder: Alex Rivera, an existing stakeholder.
-- 1 option grant on the 2024 plan; no board consent covers it yet.
-- Exercise price $1.50 from the 409A of 06/30/2026; 500,000 options left in the pool.
+- 1 option grant on the 2024 plan; no [board consent](https://support.carta.com/s/article/issuing-option-grants-through-board-consent) covers it yet. A board consent is a written approval that your directors sign, in place of a vote at a meeting.
+- Exercise price $1.50 from the [409A](https://support.carta.com/s/article/need-409a-valuation) of 06/30/2026; 500,000 options left in the pool. A 409A is an independent appraisal of the fair market value (FMV) of one common share. An exercise price below it can cause tax penalties.
 
 **I assumed**
 - Issue date 11/30/2026 — today in Carta

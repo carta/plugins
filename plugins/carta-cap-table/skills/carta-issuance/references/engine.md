@@ -86,22 +86,29 @@ The incidents behind these rules are in
   [payload-reference.md](payload-reference.md). Never quote a draft set's Carta name (such as
   `Drafts 2026-11-12 06:18`): say "the draft set".
 - **Explain jargon on first use** (Rule 144 date, Section 4(a)(2), INDIVIDUAL, legend). The
-  first time a question, a card item's `body` or a *What I drafted* line names a term of the
-  table below, add its sentence there. In *What I drafted*, the sentence goes at the end of the
-  line that names the term, and the line limit still holds.
+  first time a question, a card item's `body`, a *What I drafted* line, a stop or an after-issue
+  note names a term of the table below, add its sentence there. In *What I drafted*, the sentence
+  goes at the end of the line that names the term, and the line limit still holds. In chat, link
+  that mention to the term's help article, as `[409A](<article>)` in a template or an example. A
+  card's `body` gets no link. Outside the US, a 409A is the FMV: give the FMV sentence and no link.
 - **No raw ids or payload field names in customer-facing text — ever**
   ([SKILL.md hard rule 8](../SKILL.md#hard-rules)).
 
-| Term | Sentence |
-|---|---|
-| ISO and NSO (US companies only) | Employees can get ISOs, which can have tax benefits. Consultants, advisors and non-employee directors get NSOs. |
-| Cliff | Nothing vests before the cliff. |
-| RSA Purchased and Not purchased | Purchased: the holder paid, or got the shares for services. Not purchased: the holder pays later. The issue date stays empty until then. |
-| PIU threshold | The value on the issue date, per unit or for the whole company. The holder gets only the growth above it. |
-| PIU threshold type | Per unit: a value for each unit. Total company value: one value for the whole company. |
-| SAR | A SAR gives the holder the rise in share value above the base price, in cash or in shares. The holder pays nothing to exercise. |
-| CBU Dilutive | Yes: the units use shares from an equity plan or a share class. No: the units use no shares, for example cash-only units. |
-| CBU base value | The unit value on the grant date. The payout is the growth in value above it. |
+| Term | Sentence | Help article |
+|---|---|---|
+| ISO and NSO (US companies only) | Employees can get ISOs, which can have tax benefits. Consultants, advisors and non-employee directors get NSOs. | |
+| Cliff | Nothing vests before the cliff. | |
+| RSA Purchased and Not purchased | Purchased: the holder paid, or got the shares for services. Not purchased: the holder pays later. The issue date stays empty until then. | |
+| PIU threshold | The value on the issue date, per unit or for the whole company. The holder gets only the growth above it. | |
+| PIU threshold type | Per unit: a value for each unit. Total company value: one value for the whole company. | |
+| SAR | A SAR gives the holder the rise in share value above the base price, in cash or in shares. The holder pays nothing to exercise. | |
+| CBU Dilutive | Yes: the units use shares from an equity plan or a share class. No: the units use no shares, for example cash-only units. | |
+| CBU base value | The unit value on the grant date. The payout is the growth in value above it. | |
+| 409A (US companies only; elsewhere use FMV) | A 409A is an independent appraisal of the fair market value (FMV) of one common share. An exercise price below it can cause tax penalties. | https://support.carta.com/s/article/need-409a-valuation |
+| FMV (outside the US) | The FMV is the fair market value of one common share. The exercise price is usually the FMV on the grant date. | |
+| Equity plan and its pool (say units for PIUs and CBUs) | The plan your board approved to give equity awards. Its pool is the number of shares you can grant from it. | https://support.carta.com/s/article/setup-an-equity-plan |
+| Board consent | A board consent is a written approval that your directors sign, in place of a vote at a meeting. | https://support.carta.com/s/article/issuing-option-grants-through-board-consent |
+| 83(b) election (US companies only) | An 83(b) election lets the holder pay tax on the value at issue, not as it vests. | https://support.carta.com/s/article/form-83b-option-exercises |
 
 ---
 
@@ -502,7 +509,7 @@ answers every field, and the run dies at `save_drafts` after that.
 available shares. For an expired plan, stop with its message, naming the plan and its date so
 the admin knows what to fix:
 
-> *"\<Company\>'s only equity plan, \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an
+> *"\<Company\>'s only [equity plan](<article>), \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an
 > option grant without a live plan — adopt a new one or extend that one in the Carta app, then
 > come back."*
 
@@ -535,13 +542,13 @@ When `issuance_defaults.is_409a_required` is true, check the 409A once per set, 
 first save, and say it in one line of *What I drafted*:
 
 - **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after
-  your 409A of <effective_date>. A grant priced from this 409A can cause tax penalties. Update
-  your 409A before you issue."* Else `is_stale` true → *"Your 409A of <effective_date> is more
+  your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update
+  your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more
   than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update
   your 409A before you issue."* A price below the 409A needs no line here: the save's check
   warns, and § 6 asks it.
 - **RSU**: an RSU has no price, so only a missing 409A matters, never its age. `latest_409a`
-  null → *"I can't find a 409A in Carta for <grant date>. An RSU needs one on its grant date."*,
+  null → *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs one on its grant date."*,
   and ask whether the company has one. Only when the user says it has none, make the 409A offer
   [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) gives: a
   null can also mean the user may not see valuations.

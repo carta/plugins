@@ -151,5 +151,5 @@ another date.` A row waiting for the board gets no start date from this rule.
 ### Tax note
 
 A US grant with `early_exercise` true: say in one line of *What I drafted* and again after the
-issue, *"If <holder> exercises early, they may file an 83(b) election with the IRS within 30 days
+issue, *"If <holder> exercises early, they may file an [83(b) election](<article>) with the IRS within 30 days
 after the exercise. The holder files it, not Carta. Ask your counsel."* It is optional.

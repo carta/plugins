@@ -174,8 +174,8 @@ the exemption is a `needs_input` cell.
 
 ### Tax note
 
-After the issue, for a US company, say in one line: *"Holders often file a protective 83(b)
-election within 30 days after the issue date. The holder files it, not Carta. Ask your
+After the issue, for a US company, say in one line: *"Holders often file a protective [83(b)
+election](<article>) within 30 days after the issue date. The holder files it, not Carta. Ask your
 counsel."* It is optional.
 
 ### Board approval

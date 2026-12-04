@@ -190,7 +190,7 @@ The payment columns (`cash_paid`, `value_of_ip_transferred`, `other_consideratio
 
 For a US company, say each in one line, in *What I drafted* and again after the issue:
 
-- A row with a vesting schedule: *"<Holder> may file an 83(b) election with the IRS within 30
+- A row with a vesting schedule: *"<Holder> may file an [83(b) election](<article>) with the IRS within 30
   days after the issue date. The holder files it, not Carta. Ask your counsel."* It is optional.
 
 For a UK company, after the issue: *"File form SH01 at Companies House within one month after the
