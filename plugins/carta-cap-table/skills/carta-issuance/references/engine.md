@@ -319,8 +319,12 @@ says; this section owns what has to be true before the first save.
 mcp__carta__read_tool({"name": "cap_table__get__issuance_init", "arguments": {
   "corporation_id": <corporation_id>, "security_type": "<security_type>",
   "stakeholder_names": ["<each person the prompt named>"],
-  "include_bootstrap": true, "issue_date": "<YYYY-MM-DD the user named, else omit>"}})
+  "include_bootstrap": true, "issue_date": "<YYYY-MM-DD the user named, else omit>",
+  "include_instructions": false}})
 ```
+
+- **`include_instructions: false`** leaves out Carta's copy of the issuance run:
+  [companion-surface.md](companion-surface.md) is the run.
 
 - **`stakeholder_names`** resolves the people the prompt named alongside the reference data, in
   one round trip. They come back as the payload's `stakeholders` section, at `detail=full`,

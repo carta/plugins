@@ -75,9 +75,13 @@ For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 
 1. `list_accounts(search="<company name>")`.
 2. `cap_table:get:issuance_init` with `corporation_id`, `security_type`, `stakeholder_names`,
-   `include_bootstrap: true` and `issue_date` only when the user named a date other than today
+   `include_bootstrap: true`, `include_instructions: false` (this file is the run) and
+   `issue_date` only when the user named a date other than today
    ([engine.md § Voice & defaults](engine.md#voice--defaults)). In the same message, once per run,
-   `cap_table:get:company_profile` with `corporation_id`: its `country` and `legal_name`.
+   `cap_table:get:company_profile` with `corporation_id`: its `country` and `legal_name`; and,
+   when the user gave document files (not an image or a message) with no `file_id`, one
+   `cap_table:mutate:upload_url` with their names in `filenames` (8 a call), for
+   [§ 5](#5-build-the-draft-set) step 3. A file you then do not file changes nothing.
 3. A result with no `companion`: the type goes to the Drafts UI, as
    [SKILL.md](../SKILL.md)'s out-of-scope rule says. Save nothing, and stop.
 4. Apply the type's account gate.
@@ -204,9 +208,12 @@ Once each:
    is `{name, document_type, …}`: its file name, its type (one of the type's
    [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
    - A file with a `file_id`: `file_id`.
-   - Every other file, before the rows: one `cap_table:mutate:upload_url` with every such
-     file's name in `filenames` (8 a call), then one Bash command that sends each file to its `uploads`
-     entry's `url`, `fields` first, and prints each status:
+   - Every other file, before the rows: take [§ 3](#3-start)'s `upload_url` result (else one
+     `cap_table:mutate:upload_url` now, with every such file's name in `filenames`, 8 a call). In
+     the same message as the step 2 save, one Bash command that runs each `uploads` entry's
+     `upload_command`, with the file's path in place of `<path>`, and prints each status. A file
+     with no `upload_command`, or whose status is not `204`, goes to its entry's `url`, `fields`
+     first:
      `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
      The first rows call sends each file S3 answered `204` for, with `file_key`, its `uploads`
      entry's `key`: every such file, even one no row cites. Its result's `filed` gives the
