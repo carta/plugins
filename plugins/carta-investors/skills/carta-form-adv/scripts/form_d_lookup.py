@@ -7,7 +7,7 @@
     form_d_lookup.py search --funds <file of fund names> --out FILE
 
 Asks EDGAR's public full-text search (efts.sec.gov) once per fund name, in the file's order and at most
-FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name (without the company tag Carta adds in parentheses), and keeps each filing
+FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name (as `sec.drop_company_tag` reads it), and keeps each filing
 entity's EDGAR code for its state or country of incorporation. The fund names in the file are the only thing sent, and
 every one is sent, including a fund that has filed no Form D. A name made only of generic words and numbers ("Growth
 Fund II") is not sent: any unrelated issuer can carry it, so it settles nothing. It uses the same client as `sec_adviser_lookup.py`: one request at a
@@ -74,7 +74,7 @@ def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
 
 
 def quoted_query(fund_name: str) -> str:
-    """The exact-phrase search text for a fund name, without its company tag (`sec.drop_company_tag`; the filings carry
+    """The exact-phrase search text for a fund name, without what `sec.drop_company_tag` leaves out (the filings carry
     the name without it): quotes inside the name are dropped so they cannot end the phrase."""
     return urllib.parse.quote('"%s"' % " ".join(sec.drop_company_tag(fund_name).replace('"', " ").split()), safe="")
 
@@ -82,7 +82,7 @@ def quoted_query(fund_name: str) -> str:
 def search(client: sec.SecClient, fund_names: List[str]) -> Dict[str, Any]:
     """One EDGAR search per fund name, in order, until the cap, a block, or FORMD_FAILURE_STREAK failures in a row.
 
-    A block is raised as it came. Funds whose names read the same once the company tag is dropped share one request and
+    A block is raised as it came. Funds whose names read the same once those are dropped share one request and
     one answer, a failure included, so no name is asked twice. A name that is not `sec.distinctive_name` after normalising (too short, or no word
     that is neither generic nor a number) is not searched. A fund not reached (the cap, or FORMD_TIME_BUDGET seconds of the client's clock) is
     `skipped`; one EDGAR answered for is `found` or `not_found`; one whose request failed is `failed`."""

@@ -372,12 +372,12 @@ def _confirms(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def _left_out(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []  # type: List[Dict[str, Any]]
-    for n, r in enumerate(data.get("funds_not_placed") or []):
+    for n, r in enumerate(filing_checks.left_out_funds(data)):
         reason = r.get("reason")
-        if reason == "formed_after_reporting_date":
+        if reason == filing_checks.REASON_AFTER_DATE:
             text = LEFT_OUT_AFTER_DATE.format(vintage_date=str(r.get("vintage_date") or "—")[:10],
                                               reporting_date=data.get("reporting_date"))
-        elif reason == "onboarding_status_unknown":
+        elif reason == filing_checks.REASON_NO_STATUS:
             text = LEFT_OUT_NO_STATUS
         else:
             text = LEFT_OUT_OTHER.format(reason=reason)

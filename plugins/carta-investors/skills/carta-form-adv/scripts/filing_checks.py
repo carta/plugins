@@ -13,12 +13,15 @@ the read is the Annual Amendment for the same reporting period as the run (`prio
 `build` writes `comparison` and the six findings below only then; otherwise nothing about the comparison is written, so no tab,
 no Verify row and no Data check appear.
 
-Only the funds Carta knows about are compared. `pair_funds` matches each filing fund to a Carta fund in two passes (`prior_filing.match_prior_funds`, the ID first in each):
+Only the funds Carta serves are compared; a finding is raised when a fund's gap is over both `FUND_GAP_PCT` and `FUND_GAP_MIN`. `pair_funds` matches each filing fund to a Carta fund in two passes (`prior_filing.match_prior_funds`, the ID first in each):
 the same normalised name, then the loose rule (a vehicle word may differ) among the funds the first pass left unclaimed. Every
 fund then falls in one bucket:
 
 * compared: in Carta with data and matched to one filing fund (a row of the fund table);
 * in Carta with no value: Carta shows no NAV, or gross assets missing or zero (`has_no_value`); never summed into a match;
+* in Carta without an onboarding status, or otherwise left out of the build (`left_out_funds`, the Query 5 rows the Actions list
+  names too): paired against the filing before any filing fund counts as unknown to Carta, each reason with its own line, never
+  in a total, percentage or gap, and a note on the firm-level Item 5 rows instead of a gap;
 * in the filing, not in Carta: listed once and left out of every total, percentage and gap;
 * cannot compare: the read flagged the filing fund `suspect` (its answers repeat another fund's);
 * no single matching fund in the filing for a Carta fund that has data: no filing fund fits, or the match is ambiguous (a Carta fund fits
@@ -41,7 +44,8 @@ from data_checks import LISTED, NAMES_MAX, NOT_LISTED, _share_text, _warning, is
 from sec_adviser_lookup import normalize_fund
 
 TITLE = "Filing comparison"
-FUND_GAP_PCT = 10        # a fund's gross assets differ from the filing's by more than this share
+FUND_GAP_PCT = 2         # a fund's gross assets differ from the filing's by more than this share ...
+FUND_GAP_MIN = 1000000   # ... and by more than this amount, in the filing's currency
 FIRM_GAP_PCT = 20        # the firm total differs by more than this share
 # The intake line for funds the filing does not list that have no NAV and no data in Carta; states the observation, never a cause.
 NO_DATA_NOT_IN_FILING = ("In Carta with no NAV and no data, and not in the filing ({count}): {names}. "
@@ -72,7 +76,8 @@ NO_VALUE_TEXT = ("Carta's gross assets for {count} fund{s} are zero or have no N
                  "{them}; the firm total here is probably understated.{names}")
 FIRM_GAP_TEXT = ("Carta's Q11 total for the funds it knows, {carta}, is {share} below the filing's {filing} for the same "
                  "funds.")
-FUND_GAP_TEXT = ("For {count} fund{s} with data, Carta's gross assets differ from the filing's by more than {pct}%: {names}.")
+FUND_GAP_TEXT = ("For {count} fund{s} with data, Carta's gross assets differ from the filing's by more than {pct}% and {floor}: "
+                 "{names}.")
 OWN_FUNDS_TEXT = ("Taking out {count} {basis} LP record{s} moves Q13 from {before} to {after}; the filing says "
                   "{filing}.")
 OWN_FUNDS_FIRM_TEXT = ("Taking out name- or amount-matched LP records moves Q13 away from the filing for {count} funds: "
@@ -83,12 +88,21 @@ ITEM5_TEXT = ("Item 5 differs from the filing by more than {pct}% for {rows}.")
 OTHER_ADVISER_TEXT = ("{count} fund{s} {is_are} not in {matched}'s filing; the SEC lists {them} under {others}: confirm whether "
                       "{they} {is_are} filed there (for example a sub-adviser or an affiliated adviser) before filing.")
 ITEM5_NOTE_NOT_SERVED = "the filing's firm total includes funds Carta does not serve"
+ITEM5_NOTE_LEFT_OUT = "the filing's firm total includes funds Carta holds but leaves out of the build"
 ITEM5_NOTE_CURRENCY = "the filing is in US dollars and Carta's funds report in more than US dollars"
 ITEM5_NOTE_SUSPECT = "the filing's Item 5 figures could not be read consistently"
 
 LIST_NO_VALUE = "No NAV or zero gross assets in Carta ({count}): {names}."
 LIST_NOT_IN_FILING = "In Carta, with no single matching fund in the filing ({count}): {names}."
 LIST_NOT_IN_CARTA = "In the filing, not in Carta ({count}): {names}."
+# The funds Carta holds but leaves out of the build (Query 5 rows) that the filing lists, one line per reason.
+REASON_AFTER_DATE = "formed_after_reporting_date"   # the `reason` values Query 5 returns (references/queries.md)
+REASON_NO_STATUS = "onboarding_status_unknown"
+LIST_LEFT_OUT = {REASON_NO_STATUS: "In Carta without an onboarding status ({count}): {names}.",
+                 REASON_AFTER_DATE: "In Carta, formed after the reporting date ({count}): {names}."}
+LIST_LEFT_OUT_OTHER = "In Carta, left out of the build ({count}): {names}."
+SUMMARY = "filing comparison: {compared} compared, {cannot} cannot compare, {count} finding{s}"
+SUMMARY_MOST = "; most funds cannot be compared"
 LIST_ELSEWHERE = "In another adviser's filing ({count}): {names}."
 LIST_CANNOT = "Cannot compare ({count}): {names}."
 TABLE_HEAD = ["Item", "Carta", "Filing", "Note"]
@@ -122,6 +136,11 @@ def other_adviser_text(info: Dict[str, Any]) -> str:
     return OTHER_ADVISER_TEXT.format(count=len(names), s=plural(len(names)), is_are="are" if many else "is",
                                      matched=info["matched"]["legal_name"], them="them" if many else "it", others=others,
                                      they="they" if many else "it")
+
+
+def left_out_funds(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The funds Carta holds but leaves out of the build (Query 5 rows): the one list the Actions rows and the comparison read."""
+    return list(data.get("funds_not_placed") or [])
 
 
 def named_funds(names: List[str]) -> str:
@@ -197,6 +216,11 @@ def _differs(carta: float, filing: float, pct: float) -> bool:
     return share > pct if share is not None else carta > 0
 
 
+def _fund_gap(carta: float, filing: float) -> bool:
+    """Carta is over `FUND_GAP_PCT` percent and over `FUND_GAP_MIN` away from the filing's figure (both in the filing's currency)."""
+    return abs(carta - filing) > FUND_GAP_MIN and _differs(carta, filing, FUND_GAP_PCT)
+
+
 def _q11_findings(pairs: List[Dict[str, Any]], method: str, detail: str, funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The Q11 findings. Funds with no value in Carta are one finding, which stands in for the firm-total gap (the total is
     understated because of them); the gap of each fund with data is always checked."""
@@ -220,12 +244,14 @@ def _q11_findings(pairs: List[Dict[str, Any]], method: str, detail: str, funds: 
             out.append(_finding(FIRM_GAP, None, FIRM_GAP_TEXT.format(
                 carta=pf.format_amount(pf.FILING_CURRENCY, carta_total), filing=pf.format_amount(pf.FILING_CURRENCY, filing_total),
                 share=_share_text(share)), detail))
-    off = [str(p["fund"].get("fund_name")) for p in usable
+    off = ["%s (Carta %s, filing %s)" % (p["fund"].get("fund_name"), pf.format_amount(pf.FILING_CURRENCY, _carta_q11(p["fund"], method)),
+                                         pf.format_amount(pf.FILING_CURRENCY, p["filing"]["q11"])) for p in usable
            if not has_no_value(p["fund"]) and pf.in_filing_currency(p["fund"])
-           and _differs(_carta_q11(p["fund"], method), p["filing"]["q11"], FUND_GAP_PCT)]
+           and _fund_gap(_carta_q11(p["fund"], method), p["filing"]["q11"])]
     if off:
-        out.append(_finding(FUND_GAP, None, FUND_GAP_TEXT.format(count=len(off), s=plural(len(off)), pct=FUND_GAP_PCT,
-                                                                 names=named_funds(off)), detail))
+        out.append(_finding(FUND_GAP, None, FUND_GAP_TEXT.format(
+            count=len(off), s=plural(len(off)), pct=FUND_GAP_PCT, floor=pf.format_amount(pf.FILING_CURRENCY, FUND_GAP_MIN),
+            names=named_funds(off)), detail))
     return out
 
 
@@ -288,7 +314,7 @@ def _carta_by_currency(funds: List[Dict[str, Any]], amount) -> str:
     return _currency_totals([(pf.norm_currency(f.get("reporting_currency")), amount(f)) for f in funds])
 
 
-def _firm_table(funds: List[Dict[str, Any]], data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[str], detail: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
+def _firm_table(funds: List[Dict[str, Any]], data: Dict[str, Any], read: Dict[str, Any], not_in_carta: List[str], left_out: List[str], detail: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[str, Any]]]:
     """(the comparison's firm table, the findings) for the filing's firm-level Item 5 and 7.B.(1) figures; no table for an
     exempt reporting adviser (no Item 5) or a filing none of whose figures was read."""
     firm = read.get("firm")
@@ -302,7 +328,7 @@ def _firm_table(funds: List[Dict[str, Any]], data: Dict[str, Any], read: Dict[st
     carta = {"raum": _carta_by_currency(funds, pf.counted_raum), "accounts": str(len(funds)),
              "non_us_raum": _carta_by_currency(funds, lambda f: pf.counted_raum(f) if f in outside else 0.0) if domicile_known else "—",
              "funds": str(len(funds))}
-    comparable = in_usd and not not_in_carta and not suspect
+    comparable = in_usd and not not_in_carta and not left_out and not suspect
     sums = {"raum": sum(pf.counted_raum(f) for f in funds), "non_us_raum": sum(pf.counted_raum(f) for f in outside)}
     rows, off = [], []  # type: List[List[str]], List[str]
     for key, filing_key in (("raum", "raum"), ("accounts", "raum_accounts"), ("non_us_raum", "non_us_raum"), ("funds", "private_fund_count")):
@@ -313,8 +339,8 @@ def _firm_table(funds: List[Dict[str, Any]], data: Dict[str, Any], read: Dict[st
         note = ""
         if suspect and key != "funds":
             note = ITEM5_NOTE_SUSPECT
-        elif not_in_carta:
-            note = ITEM5_NOTE_NOT_SERVED
+        elif not_in_carta or left_out:
+            note = "; ".join(n for n, names in ((ITEM5_NOTE_NOT_SERVED, not_in_carta), (ITEM5_NOTE_LEFT_OUT, left_out)) if names)
         elif key in sums and not in_usd:
             note = ITEM5_NOTE_CURRENCY
         elif key in sums and comparable and (domicile_known or key == "raum") and _differs(sums[key], said, FIRM_GAP_PCT):
@@ -341,6 +367,15 @@ def _fund_table(pairs: List[Dict[str, Any]], method: str) -> Optional[Dict[str, 
     return {"head": list(FUND_TABLE_HEAD), "rows": rows} if rows else None
 
 
+def _reasons(pairs: List[Dict[str, Any]]) -> List[Any]:
+    """The reasons Query 5 gave for the paired left-out funds, once each, in order."""
+    out = []  # type: List[Any]
+    for p in pairs:
+        if p["fund"].get("reason") not in out:
+            out.append(p["fund"].get("reason"))
+    return out
+
+
 def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The `filing_checks` block for the data file's funds against a filing read, or None when there is no filing to compare."""
     filing_funds = pf.read_funds(read)
@@ -354,6 +389,10 @@ def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict
     detail = SOURCE.format(line=line)
     pairs = pair_funds(funds, filing_funds)
     paired = {id(p["filing"]) for p in pairs if p["filing"]}
+    # A fund Carta holds but leaves out of the build pairs against the filing before a filing fund counts as unknown to Carta.
+    left_out = left_out_funds(data)
+    left_out_pairs = [p for p in pair_funds(left_out, [f for f in filing_funds if id(f) not in paired]) if p["filing"]]
+    paired |= {id(p["filing"]) for p in left_out_pairs}
     not_in_carta = [str(f.get("name")) for f in filing_funds if id(f) not in paired]
     no_value = [p for p in pairs if has_no_value(p["fund"]) and not (p["filing"] or {}).get(pf.SUSPECT)]
     cannot = [p for p in pairs if (p["filing"] or {}).get(pf.SUSPECT)]
@@ -364,13 +403,16 @@ def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict
     if pf.same_period_annual(read, data.get("reporting_date")):
         findings = (_q11_findings(pairs, method, detail, funds) + _own_fund_findings(data, pairs, method, detail)
                     + _q14_findings(data, pairs, detail))
-        table, firm_findings = _firm_table(funds, data, read, not_in_carta, detail)
+        table, firm_findings = _firm_table(funds, data, read, not_in_carta, [str(p["fund"].get("fund_name")) for p in left_out_pairs], detail)
         findings += firm_findings
         no_value_names = names_by_listing([(str(p["fund"].get("fund_name")), listing[str(p["fund"].get("fund_uuid"))]) for p in no_value], NAMES_MAX)
         lines = [template.format(count=count, names=text) for template, count, text in [(LIST_NO_VALUE, len(no_value), no_value_names)] + [
             (template, len(names), named_funds(names)) for template, names in (
                 (LIST_NOT_IN_FILING, [str(p["fund"].get("fund_name")) for p in unpaired]),
                 (LIST_NOT_IN_CARTA, not_in_carta),
+                *[(LIST_LEFT_OUT.get(reason, LIST_LEFT_OUT_OTHER), [str(p["fund"].get("fund_name")) for p in left_out_pairs
+                                                                    if p["fund"].get("reason") == reason])
+                  for reason in _reasons(left_out_pairs)],
                 (LIST_ELSEWHERE, elsewhere),
                 (LIST_CANNOT, [str(p["fund"].get("fund_name")) for p in cannot]))] if count]
         comparison = {
@@ -378,7 +420,8 @@ def build(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> Optional[Dict
             "funds": _fund_table(pairs, method), "lines": lines,
             "buckets": {"compared": sum(1 for p in pairs if p["filing"] and not has_no_value(p["fund"]) and not p["filing"].get(pf.SUSPECT)),
                         "no_value": len(no_value), "not_in_carta": len(not_in_carta), "cannot_compare": len(cannot),
-                        "unpaired": len(unpaired)}}
+                        "unpaired": len(unpaired), "left_out": len(left_out_pairs),
+                        "not_compared": len(no_value) + len(unpaired) + len(cannot)}}
     if elsewhere:
         findings.append(_finding(OTHER_ADVISER, None, other_adviser_text(data["other_adviser"]), detail))
     return {"listing": listing, "findings": findings,
@@ -393,12 +436,13 @@ def attach(data: Dict[str, Any], read: Optional[Dict[str, Any]]) -> None:
 
 
 def summary(block: Dict[str, Any]) -> Optional[str]:
-    """The build's one line about the comparison tab: how the funds sorted and how many findings were raised; None when the
-    run has no comparison."""
+    """The build's one line about the comparison tab: how many funds were compared, how many cannot be (no value, no single match
+    in the filing, or the filing's figures flagged), how many findings were raised, and a warning when most cannot be compared;
+    None when the run has no comparison."""
     comparison = block.get("comparison")
     if not comparison:
         return None
     b = comparison["buckets"]
     count = len(comparison["findings"])
-    return ("filing comparison: %d compared, %d in Carta with no value, %d in the filing not in Carta, %d cannot compare, %d finding%s"
-            % (b["compared"], b["no_value"], b["not_in_carta"], b["cannot_compare"], count, plural(count)))
+    line = SUMMARY.format(compared=b["compared"], cannot=b["not_compared"], count=count, s=plural(count))
+    return line + SUMMARY_MOST if b["not_compared"] > b["compared"] else line

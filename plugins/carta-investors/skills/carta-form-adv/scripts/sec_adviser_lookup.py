@@ -410,6 +410,12 @@ _TAG_KEEPS = (LEGAL_FORMS | _FUND_LEGAL | _VEHICLE_WORDS | REGION_WORDS | {c for
 _TRAILING_PAREN = re.compile(r"\s*\(([^()]*)\)\s*$")
 # ", a series of Oakmere Master LLC": a series is named by what comes before it only when that names one fund.
 _SERIES_OF_PARENT = re.compile(r"[\s,]+an?\s+series\s+of\s+[^()]+$", re.I)
+# "(FKA Willow SPV II, LLC)", ", f/k/a Birch Fund III, L.P." and " and Subsidiary" name a former name or an affiliate, never
+# a different fund, so what they hold (a legal form, a letter, a place) is no reason to keep them.
+_FORMER = r"(?:f[./]?k[./]?a\.?|formerly(?:\s+known\s+as)?)"
+_FORMER_PAREN = re.compile(r"\s*\(\s*%s\s(?:[^()]|\([^()]*\))*\)\s*$" % _FORMER, re.I)
+_FORMER_CLAUSE = re.compile(r"[\s,;]+%s\s[^()]*$" % _FORMER, re.I)
+_AND_SUBSIDIARY = re.compile(r"[\s,;]+(?:and|&)\s+subsidiar(?:y|ies)\s*$", re.I)
 
 
 def _names_place(tokens: List[str]) -> bool:
@@ -434,32 +440,50 @@ def _names_one_fund(text: str) -> bool:
     return distinctive_name(" ".join(_ROMAN.get(t, t) for t in _fold_words(text) if t not in _FUND_LEGAL))
 
 
+def _trailing_extra(text: str) -> Optional[int]:
+    """Where the last thing `drop_company_tag` leaves out starts in `text`, or None when the name ends in none."""
+    for clause in (_FORMER_PAREN, _FORMER_CLAUSE, _AND_SUBSIDIARY):
+        match = clause.search(text)
+        if match and match.start() > 0:
+            return match.start()
+    match = _TRAILING_PAREN.search(text)
+    if match and match.start() > 0 and _is_company_tag(match.group(1)):
+        return match.start()
+    match = _SERIES_OF_PARENT.search(text)
+    if match and match.start() > 0 and _names_one_fund(text[:match.start()]):
+        return match.start()
+    return None
+
+
 def drop_company_tag(name: str) -> str:
-    """The fund name without the company tag Carta appends in parentheses ("Oakmere SPV I, LLC (Acme)" reads
-    "Oakmere SPV I, LLC"), which neither the filings nor EDGAR carry. A parenthetical that names a place, a region, a
-    currency or an investor class, or holds a legal form, a class or series, a vehicle word, a number or a single letter
-    ("(Parallel)", "(Singapore)", "(EUR)", "(QP)", "(Class A)", "(Series 2)") names a different entity and stays: the
-    places are the tables above. A code of three letters or fewer (a state or country code, a currency, TE, QP) keeps
-    a parenthetical only when it is the whole parenthetical or the name writes it in capitals, so "(Ron Lee)" and "(Acme
-    of Us)" are tags and "(TX)", "(Non-US)" and "(USD Hedged)" are not. No list names every variant: when two Carta funds
-    read the same once a tag is dropped, `fund_domicile._formd_pass` gives neither a Form D record. A trailing ", a series of <Parent>" is dropped only when the name before it names one
-    fund by itself ("Oakmere Fund III, a series of ..." reads "Oakmere Fund III"; "Series 1, a series of ..." keeps its
-    parent, so series of different parents stay apart). Every name comparison in the skill and the name sent to EDGAR
-    go through this."""
+    """The fund name without what Carta or the filing adds after it that is not part of the fund's name: a company tag
+    in parentheses ("Oakmere SPV I, LLC (Acme)" reads "Oakmere SPV I, LLC"), a former name ("(FKA Willow SPV II, LLC)",
+    ", f/k/a Birch Fund III, L.P.", "formerly ..."), an "and Subsidiary" / "& Subsidiaries" clause ("Oakmere Fund I,
+    Ltd. and Subsidiary"), or a ", a series of <Parent>". The filings and EDGAR carry none of these on the name Carta
+    holds, or carry them where Carta does not. A former-name or "and Subsidiary" clause is dropped whatever it holds
+    (it never names another fund) only when it ends the name once every later dropped part (a company tag, "and
+    Subsidiary") is gone: a parenthetical after it that stays ("Oakmere Fund I (FKA Willow Fund I) (Cayman)") keeps the
+    name whole, as does a bare clause inside a parenthesis, and a name that is only that clause is left as it is. A tag that names a place, a
+    region, a currency or an investor class, or holds a legal form, a class or series, a vehicle word, a number or a
+    single letter ("(Parallel)", "(Singapore)", "(EUR)", "(QP)", "(Class A)", "(Series 2)") names a different entity
+    and stays: the places are the tables above. A code of three letters or fewer (a state or country code, a currency,
+    TE, QP) keeps a parenthetical only when it is the whole parenthetical or the name writes it in capitals, so "(Ron
+    Lee)" and "(Acme of Us)" are tags and "(TX)", "(Non-US)" and "(USD Hedged)" are not. No list names every variant:
+    when two Carta funds read the same once these are dropped, `fund_domicile._formd_pass` gives neither a Form D
+    record and `prior_filing.match_prior_funds` matches neither. A trailing ", a series of <Parent>" is dropped only
+    when the name before it names one fund by itself ("Oakmere Fund III, a series of ..." reads "Oakmere Fund III";
+    "Series 1, a series of ..." keeps its parent, so series of different parents stay apart). Every name comparison in
+    the skill and the name sent to EDGAR go through this."""
     text = name.strip()
     while True:
-        match = _TRAILING_PAREN.search(text)
-        if match and match.start() > 0 and _is_company_tag(match.group(1)):
-            text = text[:match.start()].rstrip(" ,;-")
-            continue
-        match = _SERIES_OF_PARENT.search(text)
-        if not match or match.start() == 0 or not _names_one_fund(text[:match.start()]):
+        cut = _trailing_extra(text)
+        if cut is None:
             return text
-        text = text[:match.start()].rstrip(" ,;-")
+        text = text[:cut].rstrip(" ,;-")
 
 
 def count_company_tags(names: List[str]) -> int:
-    """How many fund names carry a company tag or a ", a series of <Parent>" that `drop_company_tag` leaves out."""
+    """How many fund names carry something `drop_company_tag` leaves out."""
     return sum(1 for n in names if drop_company_tag(n) != n.strip())
 
 

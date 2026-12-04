@@ -1076,12 +1076,12 @@ def _sec_match_lines(args: argparse.Namespace) -> List[str]:
 
 
 def _fund_name_lines(names: List[str]) -> List[str]:
-    """One line when fund names end in a company tag or ", a series of <Parent>": matching to the filing, to the SEC's
-    records and to Form D leaves it out (`sec.drop_company_tag`), and the guide keeps Carta's full name."""
+    """One line when fund names carry something `sec.drop_company_tag` leaves out of every name match, and the guide keeps
+    Carta's full name."""
     tagged = sec.count_company_tags(names)
     if not tagged:
         return []
-    return ["Fund names: %d of %d end in a company tag or \"a series of ...\"; it is left out when matching them to the "
+    return ["Fund names: %d of %d carry a company tag, a former name, \"and Subsidiary\" or \"a series of ...\"; it is left out when matching them to the "
             "Form ADV filing, the SEC's records and Form D, and your guide keeps the full name." % (tagged, len(names))]
 
 
@@ -1216,10 +1216,10 @@ def build(args: argparse.Namespace) -> int:
         apply_saved_answers(args, data)
     if getattr(args, "sec_lookup", None):
         data["other_adviser"] = filing_checks.other_adviser_from_lookup(_read_json(args.sec_lookup, "--sec-lookup"))
-    filing_checks.attach(data, filing_read)
-    data_checks.attach(data)
     if _files_for(args, NOT_PLACED_QUERY):
         data["funds_not_placed"] = _load_all(args, (NOT_PLACED_QUERY,))[NOT_PLACED_QUERY]
+    filing_checks.attach(data, filing_read)
+    data_checks.attach(data)
     if prior is not None:
         data["prior_filing"] = prior
         # The comparison is rebuilt from the read each time, so it always matches this run's figures.
