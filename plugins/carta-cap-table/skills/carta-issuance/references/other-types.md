@@ -60,7 +60,7 @@ term`. A row waiting for the board (no `issue_date`), a phantom CBU (no plan), o
 no `expiration_years` gets no date: the field is a `needs_input` cell only when `field_spec`
 requires it.
 
-An RSU or warrant row with a vesting schedule that is not milestone-based takes the vesting
+An RSA, warrant, RSU, SAR, CBU or PIU row with a vesting schedule that is not milestone-based takes the vesting
 start or vesting commencement date a file or the prompt gives, else its `issue_date`, as `vesting_start_date`
 (MM/DD/YYYY), as an option grant does. A start date from the `issue_date` has the source `company_setup` (`default_used` when the set
 is built from documents) with `label` `The grant date`, and its *I assumed* line is `- Vesting

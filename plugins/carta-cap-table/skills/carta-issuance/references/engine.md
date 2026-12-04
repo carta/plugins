@@ -362,7 +362,8 @@ standalone command, except `valuations_409a`, which is `{count, current_409a, hi
 - *Option grant* — `vesting_templates`, `acceleration_templates`, `document_sets`,
   `valuations_409a`, `international_valuations`, `option_plans`.
 - *Certificate* — `certificate_share_classes`, `legends`, `vesting_templates`,
-  `acceleration_templates` (cert vesting is opt-in but needs the same two lists once opted in).
+  `acceleration_templates` (a cert takes the company default schedule when one is set, else
+  vesting is opt-in; it needs the same two lists once it has a schedule).
 - *PIU* — `certificate_share_classes` (**read as the unit classes**: same endpoint and shape, so
   the section keeps that name and its fallback command), `option_plans`, `vesting_templates`,
   `acceleration_templates`, `document_sets`, `draft_set_init`. **No `legends`, no valuations** —
@@ -370,7 +371,7 @@ standalone command, except `valuations_409a`, which is `{count, current_409a, hi
   the fixed pair `Unit` / `Overall`. `draft_set_init` carries the issuer's `thresholdNoun`
   (`"hurdle"` on the growth-shares preset), `isLLC` and `lastThresholds`, the threshold of the
   newest PIU per unit class: the threshold type default and the value hint read it.
-- *Option grant, RSU, SAR, RSA, certificate* — also `issuance_defaults`, when Carta sends it:
+- *Option grant, RSU, SAR, CBU, RSA, PIU, certificate* — also `issuance_defaults`, when Carta sends it:
   `is_409a_required` (true only for option grants, RSUs and SARs), `latest_409a` (`price`
   `{amount, currency}`, `effective_date`, `is_stale`: expired or over 12 months old,
   `has_financing_after`: a priced round, SAFE or note after it; null when there is none or the
@@ -720,7 +721,7 @@ Loading a set by id or name, of any of the nine types, and entering the run on i
 The picklist source, default posture and what gets stamped for each field that picks among the
 company's records. Each one the files and prompt leave open is an item in the one ask
 ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)), never a question of
-its own, except the option-grant schedule below.
+its own, except the default schedule below.
 
 ### Vesting resolution
 
@@ -732,11 +733,12 @@ match: it completes the terms, matches them, or creates the schedule that none m
 
 | Flow | Default posture | "No vesting" |
 |---|---|---|
-| Certificate | Opt-in (only if the user volunteers) | Normal |
-| PIU | Opt-in (only if the user volunteers) | Normal |
+| Certificate | The default below, else opt-in | Normal |
+| PIU | The default below, else opt-in | Normal |
 | Option grant | Required server-side | Accepted, but warn — atypical |
+| RSA, RSU, SAR, CBU | The default below, else an item in the ask | Normal |
 
-On an option grant whose `issuance_defaults.default_vesting_template` is set, that template is the
+When `issuance_defaults.default_vesting_template` is set, that template is the
 pick when no file or the prompt gives a schedule, as
 [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 1 says; it is not an
 item in the ask.

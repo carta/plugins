@@ -20,7 +20,7 @@ file decides what to do with them.
 | `revision` | draft set results | the revision the page shows |
 | `companion_url` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | the page's address. Never open or post it: the page is the app |
 | `dropped` | `draft_set_sources` results | the cells not stored, each with the key to use, for [§ 11](#11-when-a-command-is-refused) |
-| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, and the `cap_table:get:draft_set_companion` read of [an existing draft set](#an-existing-draft-set) | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or wait for the first save. Do them exactly, once, before you reply. Skip it all when the app already shows that result's sets, on every `issuance_init` after the first in a [§ 9](#9-several-types-in-one-run) run, and on `issuance_init` when the user named the draft set to pick up |
+| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, and the `cap_table:get:draft_set_companion` read of [an existing draft set](#an-existing-draft-set) | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
 | `how_to_reply` | `cap_table:get:issuance_companion`, draft set results | with `companion.issuance_app`, Carta's rules for how a reply shows the app: do what it says. Without it, text from Carta describing the same flow; the steps in this file are the ones to carry out |
 | `instructions`, `how_to_open` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | text from Carta describing the same flow; the steps in this file are the ones to carry out |
 
@@ -90,9 +90,9 @@ Don't repeat a call whose result brought you here.
 
 ## 4. The page
 
-On an app host, the app renders after the first save that gives a set its `draft_set_id`, or at
-[an existing draft set](#an-existing-draft-set)'s step 4, as [the issuance app](#the-issuance-app)
-says. Open nothing before it. With no app host there is no
+On an app host, the app renders once every type's `issuance_init` has answered, before the first
+save, with each type as `<type>:pending`, or at [an existing draft set](#an-existing-draft-set)'s
+step 4, as [the issuance app](#the-issuance-app) says. With no app host there is no
 page: build, ask, review and issue in the chat.
 
 ## 5. Build the draft set
@@ -142,7 +142,7 @@ Once each:
    says. Each field that `field_spec`, or one of its
    `conditionalRules`, requires for the row, not `hidden`, with no `default_value` and no
    value the fill order gives, is a `needs_input` cell; so is the vesting schedule when nothing gives it, except
-   on an option grant whose `issuance_defaults.default_vesting_template` is set: save that
+   when `issuance_defaults.default_vesting_template` is set: save that
    template as a `company_setup` pick with `label` `Most used at your company` (its `source`
    `most_used`) or `The most common schedule` (`common`). A schedule a file or the prompt gives
    always wins over it. Vesting terms that a file, an image or the prompt states give the schedule, also
@@ -305,8 +305,9 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
    next two steps.
 4. Show the page once: with [the issuance app](#the-issuance-app),
    `cap_table:get:issuance_companion` with `corporation_id` and `sets`
-   `[{security_type, draft_set_id}]`, then render the app as its `next_step` says. With no app
-   there is no page: go on with the next step.
+   `[{security_type, draft_set_id}]`, then do as its `next_step` says: it says the app already
+   shows the set, when `issuance_init`'s step rendered the app with the type pending, or renders
+   it. With no app there is no page: go on with the next step.
 5. Before the card, on every host, after the company check of [§ 5](#5-build-the-draft-set),
    record sources for every saved value the files at hand give, as [§ 5](#5-build-the-draft-set)
    step 3 says. Rows
@@ -671,7 +672,8 @@ this run, not one type with the others as follow-ups.
    then each set's own *When you issue* line, N counting the items of every set, then the close.
    With no card host, each question starts with its `set_label`.
 
-Each save's render names every set of the run, so the app shows an Overview and one tab per set.
+The app shows an Overview and one tab per type: each pending tab becomes its set's tab as
+[the issuance app](#the-issuance-app) says.
 The admin issues each set from its own tab, in any order, once its inputs are answered and its
 check is clean. Name the set's tab when you say it is ready. After each set issues, call
 `cap_table:get:issuance_companion` with `corporation_id` and `sets`, one
@@ -763,16 +765,21 @@ card.
 With `companion.issuance_app` on an app host, the issuance page is an app beside the chat. Each
 render stays in the chat, so render it only at these times:
 
-- **Render it** as the result's `next_step` says. `issuance_init`'s step waits for the first save
-  that gives a set its `draft_set_id`. That save's result asks for the sources first, and the first
-  `draft_set_sources` result after it leads with the render.
-- **After a later save that gives another set its `draft_set_id`**, record its sources, then render
-  it again as that sources result's `next_step` says.
-- **When the user asks to see the page** once a save has given a set its `draft_set_id`, render it
-  again at once: one `view_remote_panel` with the run's `sets`, no other call first, and no link.
-  Before that, say the page opens beside the chat after the first save, and render nothing.
-- **On [an existing draft set](#an-existing-draft-set)**, render it once, at that section's step 4:
-  no save gives the set its `draft_set_id` in this run.
+- **Render it** as the result's `next_step` says. `issuance_init`'s step renders it once for the
+  run, before the first save, with each type of the run as `<type>:pending`: then, in the same
+  turn and with no reply first, read the files and save the drafts. Each pending tab becomes its
+  set's tab by itself once a save gives the set its `draft_set_id`, or once the read of
+  [an existing draft set](#an-existing-draft-set) of its type keeps that set. That save's result asks for
+  the sources first. The first `draft_set_sources` result after it says the app already shows the
+  set, or, when the app could not show it, leads with the render.
+- **After a later save that gives another set its `draft_set_id`**, record its sources, then do as
+  that sources result's `next_step` says.
+- **When the user asks to see the page**, render it again at once: one `view_remote_panel` with
+  the run's `sets`, no other call first, and no link.
+- **On [an existing draft set](#an-existing-draft-set)**, show it once, at that section's step 4,
+  as `cap_table:get:issuance_companion`'s `next_step` says: no save gives the set its
+  `draft_set_id` in this run, and an app already rendered with the type pending takes the set
+  from the read.
 - **After any other save, render nothing.** The app shows it by itself.
 
 A card message that asks where a document says a value: name the set's tab and the cell to select

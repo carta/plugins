@@ -33,8 +33,8 @@ holds a value before review, and a `None` or empty is a skill bug.
     "option_plan":             <plan.id as str or OMIT>,          # optional — omit = off the unit class
     "board_approval_date":     <user, YYYY-MM-DD, or omit>,       # optional — no pending state
     "document_set_id":         <doc_set.id or omit>,              # see Document set below
-    "vesting_template":        <template.id or omit>,             # opt-in
-    "vesting_start_date":      <MM/DD/YYYY>,                      # only with a non-milestone template (CharField)
+    "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in
+    "vesting_start_date":      <MM/DD/YYYY>,                      # only with a non-milestone template (CharField); see § Vesting
     "acceleration_template":   <template.id or omit>,             # optional — only once vesting is set
     "corresponding_interest":  <bool or omit>,                    # only when the unit class has the link
     "prefix_number":           <digits or omit>,                  # optional — server auto-numbers
@@ -212,8 +212,9 @@ is soft for PIUs: a corp with no PIU document set may still be able to issue.
 ### Vesting
 
 Shared with the other two types — see [engine.md § Vesting
-resolution](engine.md#vesting-resolution). PIU takes the **certificate posture: opt-in,
-defaulting to No vesting.** The field manifest does not mark `vesting_template` required
+resolution](engine.md#vesting-resolution). PIU takes the posture in its row of that table, and
+its `vesting_start_date` follows the rule in
+[other-types.md § Per-type values](other-types.md#per-type-values). The field manifest does not mark `vesting_template` required
 for a PIU, and the import template calls it *"Required, if applicable"*; the only
 server-side rule is that a vesting start date with no schedule fails. Warn on neither.
 

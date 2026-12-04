@@ -222,7 +222,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "dividend_accrual_start_date": <user, else the issue date>,  # only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
     "notes":                   <user or omit>,                    # optional
-    "vesting_template":        <template.id or omit>,             # opt-in — unlike grants, omit entirely on "No vesting"
+    "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in — unlike grants, omit entirely on "No vesting"
     "vesting_start_date":      <issue_date as MM/DD/YYYY or omit>, # only when vesting_template is set (non-milestone)
     "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
     "prefix_number":           <user or omit>,                    # optional — server auto-numbers if omitted
