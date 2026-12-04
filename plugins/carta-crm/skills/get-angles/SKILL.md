@@ -4,8 +4,12 @@ description: >
   Finds the best warm introduction path into a target company through the user's network.
   Use this skill when the user says things like "find intro angles into [company]", "how can I
   get introduced to [company]", "who do I know at [company]", "warm intro to [company]", "find
-  connections at [company]", "how do I reach [company]", or "/get-angles". Input: a company name
-  or domain. Output: the Angles view for that company and a short answer naming the best way in.
+  connections at [company]", "how do I reach [company]", "warm intro into [company]", "get me an
+  intro to [company]", "introduce me to someone at [company]", "who should I talk to at
+  [company]", "best way into [company]", typos such as "warm into [company]", or "/get-angles".
+  Input: a company name or domain. Output: the Angles view for that company and a short answer
+  with the direct hits, the five strongest routes and one next step. Do NOT use it to look up or
+  list contacts at a company with no intro question: use search-contacts for that.
 allowed-tools:
   - mcp__carta__crm_read_tool
   - mcp__claude_ai_Carta__crm_read_tool
@@ -27,19 +31,20 @@ allowed-tools:
   - mcp__*gmail*__create_draft
   - Bash(cp "${CLAUDE_PLUGIN_ROOT}/skills/get-angles/assets/route-map.html" *)
   - Read
-  - Edit
-  - Write
+  # The route map the v1 steps copy, fill in and deliver: one file name, nothing else.
+  - Edit(//**/get-angles-route-map.html)
+  - Write(//**/get-angles-route-map.html)
 version: 1.0.1
 model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.21.0</carta-plugin>
+<carta-plugin>carta-crm:1.21.1</carta-plugin>
 
 ## Overview
 
 The user wants into a company they have no relationship with. Answer the question they
-actually have: **what is my single best way in?** The server ranks the routes and the Carta CRM
+actually have: **who do I talk to, and through whom?** The server ranks the routes and the Carta CRM
 view draws them. This skill resolves the company, asks for the view once, and states the answer
 in words.
 
@@ -104,9 +109,9 @@ Make the view call once. The only reason for a second view call is a company you
 guessed domain. Make no other call for the answer.
 
 When the view renders, the user sees every route. The text you get back keeps the single
-values and replaces each list with its count (`pathsCount`, `contactsCount`). `bestWayIn`,
-`card` and `emptyReason` stay whole. Each `card` entry carries `kind`, `title`, `side`, `name`,
-`role` and `companyName`.
+values and replaces each list with its count (`pathsCount`, `contactsCount`, `cardPeopleCount`).
+`bestWayIn`, `card`, `topRoutes`, `nextStep` and `emptyReason` stay whole. Each `card` entry carries
+`kind`, `title`, `side`, `name`, `role`, `companyName` and `line`.
 
 ### If the tool has no view
 
@@ -122,26 +127,35 @@ the user about the message.
 
 ### With a view
 
-The user sees every route. Write a short answer of at most three short paragraphs from
-`bestWayIn`. Give each person's full name once; after that, use the first name or a pronoun.
+The user sees every route. Write a short answer from the response. Give each person's full name
+once; after that, use the first name or a pronoun. Write no title such as "Angles into
+<Company>", and no "Best way in" heading. Use the server's words as sent: never compute a band,
+a score or an order.
+
 1. **The direct hit leads.** When `card` is present, it is the board's bingo card and holds the
-   direct hits: up to three entries, each with `kind`, `title`, `side` and the person's name and
-   role. Open with those entries, in order. Say who each person is and why they matter, in one
-   sentence per entry. Name each person once. Never add, drop or reorder an entry, and never
-   invent one: take every entry from `card`. When `card` is absent or empty, use the stand-in: a
+   direct hits, the people at the target the user can talk to directly: each entry has `kind`, `title`, `side` and the
+   person's name and role. Open with up to three direct hits, in the server's order. For each
+   one, say in one sentence who the person is: their role and the entry's `line` (the lists they
+   are on and who knows them), as sent. Name each person once. Never add or reorder an entry, and
+   never invent one: take every entry from `card`. When `card` is absent or empty, use the stand-in: a
    direct hit is `bestWayIn.introducer` when `bestWayIn.reaches` is absent, or when the response
-   says the introducer works at the target. Open with who they are and why they matter, then say
-   that is the way in. When there is no direct hit, open with the best route. Never invent a
-   direct hit: take it only from the response.
-2. **At most two routes, each with band and score.** The routes are `bestWayIn` and
-   `bestWayIn.next`. When `bestWayIn.reaches` is present, say to ask `introducer` for an
-   introduction to `reaches`, with the band word first and `routeScore` out of 5 in brackets after
-   it: "Strong (4.3)". Never write "(Strong, 4.3)". Skip a route whose person already led the
-   answer from `card`. Add one backup route only when `bestWayIn.next` is present: it has the
-   shape of `bestWayIn`, with its own band and score. Add no backup when it is absent. Never pick
-   a backup from `paths[]`. Take the band from the server. Never work it out from the score. Say
-   the word from the table below.
-3. **One offer, last.** End with one offer: draft the note to the person to contact.
+   says the introducer works at the target. When there is no direct hit, open with the first
+   route. Never invent a direct hit: take it only from the response.
+2. **The five strongest routes.** Take them from `topRoutes`, in its order, up to five, one per
+   introducer. For each route, say the introducer, the person they reach, the strength label and
+   the overlap label. Write the strength label as the server sends it. When a route has only
+   `routeBand` and `routeScore`, write the band word first and `routeScore` out of 5 in brackets
+   after it: "Strong (4.3)". Never write "(Strong, 4.3)". Write the overlap label as sent, with
+   its dates and its age. Skip a route whose person already led the answer as a direct hit.
+   When the response has no `topRoutes`, take the first routes of `paths[]` in its order, up to
+   five, and skip a route whose introducer you already named. When `paths[]` is only a count,
+   the routes are `bestWayIn` and `bestWayIn.next`. Take the band from the server. Never work it
+   out from the score. Say the word from the table below.
+3. **Who to talk to first, and one next step, last.** The person to talk to first is the first
+   direct hit or, when there is none, the introducer of the first route. When the response has
+   `nextStep`, use it as the next step. Otherwise offer to draft the note to that person. When
+   that person is a colleague's contact the user does not know, offer to draft the ask to the
+   teammate who knows them.
 
 | `routeBand` | Say |
 |---|---|
@@ -150,28 +164,29 @@ The user sees every route. Write a short answer of at most three short paragraph
 | `strong` | Strong |
 
 Never cite how many people an introducer knows, or any other mutual count. Never say the
-routes are in the view, and never list the routes again. Say each route once, in one sentence.
+routes are in the view. Never list more than five routes. Say each route once, in one sentence.
 
-Example, for a response with no `card`, where the introducer works at the target and also reaches a decision maker:
+Example, for a response with no `card` and no `topRoutes`, where the introducer works at the target and also reaches a decision maker:
 
-> Morgan Winter works at Ziegler as VP of Partnerships. That is your way in.
+> Contact A works at Example Co as VP of Partnerships. That is your way in.
 >
-> To reach the CEO, Dan Hermann, ask Morgan for an intro, Strong (4.3). Backup: Jenny Poth can reach Neil Borg, Head of Healthcare M&A, Strong (4.0).
+> To reach the CEO, Person B, ask Contact A for an intro, Strong (4.3). Contact C can reach Person D, Head of Healthcare M&A, Strong (4.0).
 >
-> Want me to draft the note to Morgan?
+> Talk to Contact A first. Want me to draft the note to Contact A?
 
-Example, for a response whose `card` holds two entries, a former colleague of the user at the target and a saved contact there:
+Example, for a response whose `card` holds two entries and whose `topRoutes` holds two routes:
 
-> Priya Nair is a Partner at Ziegler and worked with you at Northwind. Sam Ortiz, Ziegler's Head of Platform, is also in your contacts. Both are direct hits.
+> Contact E is a Partner at Example Co and worked with you at Old Co. Contact F, Example Co's Head of Platform, is on your Portfolio list and known to Teammate G.
 >
-> To reach the CEO, Dan Hermann, ask Morgan Winter for an intro, Strong (4.3).
+> - Contact A can reach the CEO, Person B, Strong (4.3), Worked together at Former Co, 2019 to 2022, 3 years ago.
+> - Contact C can reach Person D, Head of Healthcare M&A, Medium (3.1), Both at Prior Co, 2015 to 2018, 7 years ago.
 >
-> Want me to draft the note to Priya?
+> Talk to Contact E first. Want me to draft the note to Contact E?
 
 ### Without a view
 
-Use the same three parts (direct hit, at most two routes, one offer). The skill never names a route the server did
-not pick, so it does not choose one from `paths[]`.
+Use the same three parts (direct hits, up to five routes, one next step). The skill takes routes
+in the server's order and never ranks them itself.
 
 ### When there is no best way in
 
