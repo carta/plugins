@@ -2,42 +2,35 @@
 
 Run this once, before any real work, in every skill that publishes an artifact.
 
-`Artifact` is the single tool for every artifact operation; the mode is picked with
-`action`, which defaults to `"publish"`.
+`Artifact` is Claude's tool for publishing a page (claude.ai chat, Claude Desktop, Cowork and
+Claude Code); the mode is picked with `action`, which defaults to `"publish"`.
 
-**PASS:** `Artifact` is in this session. Continue, and say nothing about having checked.
+**PASS:** `Artifact` is in this session. Publish with it, and say nothing about having checked.
 
 **Not loaded yet:** a session can list `Artifact` as a deferred tool, named but not callable
 until its schema is loaded. If `Artifact` isn't loaded and `ToolSearch` is available, load
 it with `ToolSearch` `select:Artifact`, once, and check again. Only then decide it is absent.
 
-**FAIL:** `Artifact` is still absent. Stop immediately and tell the user:
+**FAIL:** `Artifact` is still absent. Don't stop, and don't ask the user to switch clients:
+this session may be running in a client other than Claude, which has its own way to show a page.
+When the page holds its data, written into it when the skill builds it, build it exactly as
+the skill's steps say, then hand back the finished HTML instead of publishing it, so the client
+can persist or render it however it sees fit:
 
-> I can't publish this because this session has no `Artifact` tool. That usually means one
-> of two things:
->
-> - **You're in claude.ai chat.** Artifacts are published from Claude Code or Cowork. Open a
->   new Claude Code or Cowork session and ask me again.
-> - **Artifacts are turned off for your organization.** An organization Owner can turn them
->   on under **Organization settings → Artifacts**. Then relaunch Claude and start a new
->   Claude Code or Cowork session.
->   A session that lists only `create_artifact` / `update_artifact` is this case; updating
->   Claude won't change it.
->
-> If neither applies, update Claude (**Help → Check for Updates** in the desktop app, or
-> `claude update` in the CLI), start a fresh session and ask me again.
+- When the skill's steps wrote the page to a file, give its path and say it is a
+  self-contained HTML page to open or save.
+- Otherwise include the complete HTML in the answer, in one fenced `html` block.
 
-Do not offer a text or markdown fallback — the old `create_artifact` API is retired and
-there is no alternative publish path. The one exception is a skill whose own steps define
-a text answer for a missing `Artifact` tool: it follows those steps instead of stopping.
+A page that loads its data from Carta when it opens (through `claude.use("mcp")`) shows nothing
+outside Claude's Artifact viewer, so never hand one back. Don't build it: say in one sentence
+that this page opens only in Claude with Artifacts turned on, and never say it shows data it
+does not hold. A skill whose own steps define a text answer for a missing `Artifact` tool follows
+those steps instead.
+
+If the user is in Claude and expected a published page, one line may add that an organization
+Owner turns Artifacts on under **Organization settings → Artifacts**.
 
 ## Don't narrate this check
 
 Pass silently — no "gate", no "preflight", no announcement. That vocabulary is ours, not the
-user's. On failure, use the message above.
-
-## What the tool can do
-
-For the full surface — publishing, updating in place, reading a page back, assets, runtime
-capabilities, the CSP, and how a page calls Carta from browser JS — see
-`skill-dev:build-cowork-live-artifact`. This gate only answers "can I publish at all?".
+user's.

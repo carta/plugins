@@ -46,7 +46,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.34</carta-plugin>
+<carta-plugin>carta-investors:7.94.35</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -156,7 +156,7 @@ Follow Steps 5–8, with every fund and SPV from Step 2. If a chat answer skippe
 
 Read and run both checks, and say nothing about them when they pass:
 
-1. `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md`: can this session publish at all? When it fails, this skill's own text answer applies: answer in chat (Step 4), not the gate's stop message.
+1. `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md`: can this session publish at all? When it fails, this skill's own text answer applies: answer in chat (Step 4).
 2. `${CLAUDE_PLUGIN_ROOT}/references/gate-carta-connector-name.md`: the connector name the page will call. Keep it as `CARTA_MCP_SERVER`.
 
 Both are in the **plugin's** `references/` directory, not this skill's. Read them by those exact paths; don't search for them.

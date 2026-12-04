@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.34</carta-plugin>
+<carta-plugin>carta-investors:7.94.35</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -321,7 +321,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/filing-guide.md` an
 5. Deliver the guide. With the `Artifact` tool, publish the HTML as an artifact and keep its link. Without it, keep the HTML file's full path.
 6. Keep the Excel file's full path.
 
-Check for the `Artifact` tool the way `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` describes (the plugin's own `references/`, not this skill's; do not search for it): if it is not loaded, load it once with `ToolSearch` `select:Artifact`. This skill has its own answer when the tool is absent, so a failed check does not stop it and that file's stop message is not shown. Say nothing about the check.
+Check for the `Artifact` tool the way `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` describes (the plugin's own `references/`, not this skill's; do not search for it): if it is not loaded, load it once with `ToolSearch` `select:Artifact`. This skill has its own answer when the tool is absent, so a failed check does not stop it. Say nothing about the check.
 
 If any sub-step fails, see **Error Handling** — do not silently skip.
 
