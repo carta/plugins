@@ -23,8 +23,11 @@ A row that reads the same for two or more funds is one firm-level row naming the
 with its fund count; a fund with no data at all has no per-fund rows but one by-hand row, and the Check row for funds with no data
 asks once whether they belong in the filing.
 
-Every row says whether the filer must fill it (`requirement`, from `required_fields.py`, the one table; `is_required` is its count flag), and
+Every row says whether the filer must fill it (`requirement`, from `required_fields.py`, the one table; `required_tag` is the tag beside the row's item and `is_required` its count flag), and
 the tab opens with a line counting the open rows that are required.
+
+Within a group the rows that name the whole firm (`fund_uuid` is None, the shared rows included) come first, then the per-fund rows
+in the order of the sources above (`_order_key`); both files and the guide's copied text read the list in that order.
 
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
 `answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use. A row names a fund and a Form ADV item, never an investor.
@@ -45,6 +48,7 @@ GROUP_ENTER, GROUP_VERIFY, GROUP_CHECK, GROUP_CONFIRM, GROUP_FILING = "enter", "
 GROUPS = [(GROUP_ENTER, "Enter"), (GROUP_CHOOSE, "Choose"), (GROUP_CARRIED, "Confirm saved answers"), (GROUP_VERIFY, "Verify"), (GROUP_CHECK, "Check the data"),
           (GROUP_CONFIRM, "Confirm matches"), (GROUP_FILING, "Filing")]
 GROUP_LABELS = dict(GROUPS)
+GROUP_ORDER = {g: n for n, (g, _) in enumerate(GROUPS)}
 GROUP_HELP = {
     GROUP_CHOOSE: "Carta's value changed since you saved your answer; Carta's new value is shown. Tick a row to use your earlier answer.",
     GROUP_CARRIED: "These answers come from last year's saved file; check each against this year's documents. A file you save keeps them only once you tick the row.",
@@ -167,7 +171,8 @@ def _row(id: str, group: str, fund: Optional[Dict[str, Any]], item: str, text: s
     return {"id": id, "group": group, "group_label": GROUP_LABELS[group], "fund_uuid": (fund or {}).get("fund_uuid"),
             "fund": name or (WHOLE_FIRM if fund is None else "—"), "item": item, "text": text, "where": where,
             "target": target, "answer_id": answer_id, "closes_with": closes_with, "status": STATUS_OPEN,
-            "requirement": requirement, "is_required": required_fields.counts_as_required(requirement)}
+            "requirement": requirement, "required_tag": required_fields.tag(requirement),
+            "is_required": required_fields.counts_as_required(requirement)}
 
 
 def _fund_where(fund: Dict[str, Any]) -> str:
@@ -456,18 +461,23 @@ def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
     return out
 
 
+def _order_key(item: Dict[str, Any]) -> Tuple[int, bool]:
+    """The group's place, then the whole-firm rows before the per-fund rows."""
+    return GROUP_ORDER[item["group"]], item["fund_uuid"] is not None
+
+
 def build(data: Dict[str, Any]) -> Dict[str, Any]:
     got = _enter_and_verify(data)
     saved = _saved(data)
-    items = (got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _filing_checks(data) + _checks(data) + _confirms(data) + _left_out(data)
-             + _prior(data))
+    items = sorted(got[GROUP_ENTER] + saved[GROUP_CHOOSE] + saved[GROUP_CARRIED] + got[GROUP_VERIFY] + _filing_checks(data) + _checks(data) + _confirms(data) + _left_out(data)
+                   + _prior(data), key=_order_key)
     counts = {g: sum(1 for i in items if i["group"] == g) for g, _ in GROUPS}
     return {"title": TITLE, "status_open": STATUS_OPEN, "status_done": STATUS_DONE,
             "progress": PROGRESS_TEMPLATE, "copy_label": COPY_LABEL, "none_text": NONE_TEXT,
             "groups": [{"key": g, "label": label, "help": GROUP_HELP.get(g, ""), "count": counts[g]} for g, label in GROUPS],
             "where": WHERE, "total": len(items), "items": items,
             # The guide fills the count line from the rows still open as the user ticks; the Excel file prints it as built.
-            "required_template": required_fields.SUMMARY_TEMPLATE,
+            "required_template": required_fields.COUNT_LINE_TEMPLATE,
             # The guide words a Q2 row again from this template when the user changes the fund's yes or no.
             "enter_text": ENTER_TEXT}
 

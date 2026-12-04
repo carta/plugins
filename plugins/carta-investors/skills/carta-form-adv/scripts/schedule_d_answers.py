@@ -84,10 +84,22 @@ ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
 LOOKS_RIGHT_LABEL = "Looks right"
 COPY_ANSWERS_LABEL = "Copy my answers"
+APPLY_ALL_LABEL = "Apply to all funds"
+APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or ticked."
+APPLY_ALL_FILLED = "Filled {count} funds"
+APPLY_ALL_FILLED_ONE = "Filled 1 fund"
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
 ANSWER_LABELS = {"carta": ANSWER_CARTA, "reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual": MANUAL,
                  "looks_right": LOOKS_RIGHT_LABEL, "copy": COPY_ANSWERS_LABEL, "progress": PROGRESS_TEMPLATE,
-                 "domicile_user": SOURCE_LABELS[SOURCE_USER]}
+                 "domicile_user": SOURCE_LABELS[SOURCE_USER], "apply_all": APPLY_ALL_LABEL,
+                 "apply_all_description": APPLY_ALL_DESCRIPTION, "apply_all_filled": APPLY_ALL_FILLED,
+                 "apply_all_filled_one": APPLY_ALL_FILLED_ONE}
+
+# The answers a firm gives the same for every fund: who the general partner or manager is, the auditor and the administrator.
+# The guide shows "Apply to all funds" beside these boxes only (`shared_answer_ids` in the data file). Every other answer is
+# computed from the fund's own data or differs by fund: state or country, master or feeder, Q8, the fund type, Q14 and Q15.
+# Q26.(a) is Carta's own mark of whether Carta administers this fund, so it stays a per-fund check.
+SHARED_ANSWER_IDS = ("Q3", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
 
 # What an empty Manual box says, and the one line under a box that tells the user something to check or do.
 def enter_from(document: str) -> str:
@@ -270,14 +282,15 @@ def _row(q: str, id: str, label: str, display: str, status: str, source: str, no
     answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
     what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
     figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
-    with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py`. `origin`
+    with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py` and `required_tag` the tag that goes beside its label. `origin`
     names the filing or record a Form ADV value was read from."""
+    marker = required_fields.of(id)
     if hint is None:
         hint = note
     if prefill is None:
         prefill = "" if status == MANUAL else display
     return {"q": q, "id": id, "label": label, "display": display, "prefill": prefill, "status": status,
-            "status_kind": "manual" if status == MANUAL else "flag", "percent": percent, "required": required_fields.of(id),
+            "status_kind": "manual" if status == MANUAL else "flag", "percent": percent, "required": marker, "required_tag": required_fields.tag(marker),
             "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": hint,
             "placeholder": placeholder, "origin": origin}
 
@@ -322,17 +335,19 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
 
 def _issuer_check(positions: List[Dict[str, Any]], gross: float):
     """`(share of gross assets in positions that are funds, the largest other issuers)` for a fund's pooled positions.
-    A position is a fund when the warehouse links it to another fund of the firm or its issuer's name reads like one."""
+    A position is a fund when the warehouse links it to another fund of the firm or its issuer's name reads like one.
+    Query 7 returns one row per asset, so each issuer is ranked once, by the total of its positions."""
     fund_value = 0.0
-    others = []  # type: List[Any]
+    others = {}  # type: Dict[str, float]
     for p in positions:
         value = to_number(p.get("position_value")) or 0.0
         if p.get("fund_link") or looks_like_fund(p.get("issuer_name")):
             fund_value += value
         elif p.get("issuer_name"):
-            others.append((value, str(p["issuer_name"])))
-    others.sort(key=lambda t: -t[0])
-    return share_pct(fund_value, gross), [name for _, name in others[:Q8_NAMES_SHOWN]]
+            name = str(p["issuer_name"])
+            others[name] = others.get(name, 0.0) + value
+    ranked = sorted(others, key=lambda n: -others[n])
+    return share_pct(fund_value, gross), ranked[:Q8_NAMES_SHOWN]
 
 
 def _held_mostly_through_other_funds(fund: Dict[str, Any], gross: Optional[float]) -> bool:
@@ -572,7 +587,7 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "answer_labels": ANSWER_LABELS,
-             "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
+             "shared_answer_ids": list(SHARED_ANSWER_IDS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
     data["schedule_d_answers"] = block

@@ -20,7 +20,7 @@ REQUIRED_UNVERIFIED = "Required unless the form says otherwise"
 
 
 def required_if(condition: str) -> str:
-    return "Required if " + condition
+    return REQUIRED + " if " + condition
 
 
 IF_IN_FILING = required_if("the fund belongs in the filing")
@@ -33,6 +33,11 @@ SECTION_2B_ITEM = "Sched D 2.B"
 # as required; a conditional or optional one is in the rest.
 SUMMARY_TEMPLATE = "{required} of {total} open actions are required; the rest depend on your answers or are optional"
 UNCONDITIONAL = (REQUIRED, REQUIRED_UNVERIFIED)
+# The tag after a row's label: TAG for a required row, TAG and the condition for a conditional one, nothing for an optional one.
+# The legend opens the count line, the one place that says what the tag means.
+TAG = "*"
+LEGEND = TAG + " = required."
+COUNT_LINE_TEMPLATE = LEGEND + " " + SUMMARY_TEMPLATE
 
 # Schedule D answer ids: every question 7.B.(1) asks that `schedule_d_answers.fund_rows` writes.
 _ANSWER_IDS = ("Q2", "Q3", "Q6", "Q8.(a)", "Q8.(b)", "Q10", "Q14", "Q15.(a)", "Q15.(b)", "Q23", "Q26.(a)", "Q26.(b)", "Q26.(c)-(f)",
@@ -79,8 +84,23 @@ def counts_as_required(marker: str) -> bool:
     return marker in UNCONDITIONAL
 
 
+def tag(marker: str) -> str:
+    """The tag a row with this marker carries: `*`, `* if <condition>` (the marker's own condition), or nothing."""
+    if counts_as_required(marker):
+        return TAG
+    if marker.startswith(REQUIRED + " "):
+        return TAG + marker[len(REQUIRED):]
+    return ""
+
+
+def tagged(label: str, marker: str) -> str:
+    """The label with its tag after it, as the Excel file writes a row's label."""
+    t = tag(marker)
+    return label + " " + t if t else label
+
+
 def summary_line(items: Iterable[Dict[str, Any]], closed: Iterable[str] = ()) -> str:
     """The count line for the actions still open: `closed` names the rows a saved answers file closes."""
     shut = set(closed)
     open_items = [i for i in items if i["id"] not in shut]
-    return SUMMARY_TEMPLATE.format(required=sum(1 for i in open_items if i["is_required"]), total=len(open_items))
+    return COUNT_LINE_TEMPLATE.format(required=sum(1 for i in open_items if i["is_required"]), total=len(open_items))

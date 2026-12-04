@@ -41,7 +41,7 @@
 | Administered by Carta | FUNDS | is_administered_by_carta | Sched D §7.B.(1) Q26 (administrator); investments-only access sets it too |
 | % owned by funds of funds | Query 2 | `pct_fund_of_funds_nav`: NAV of LPs whose `partner_entity_type` is `fund_of_funds` over the NAV of all partners | Sched D §7.B.(1) Q15.(a) |
 | % owned by the adviser (GP share) | Query 2 | `pct_gp_commitment`: GP partners' committed capital over all partners' | Sched D §7.B.(1) Q14: GP commitments, plus (registered advisers) the commitments of LP records that are the firm's own funds, over all commitments before those records leave; other related persons are not identified |
-| Asset composition (six categories) | Query 1 `portfolio_pit.asset_category` | Each active position is in one category, the first that applies: pooled vehicle, digital asset, option or warrant, exchange-traded, private equity, other alternatives | Sched D §5.K.(1); compared with the ledger FMV (cost plus unrealized) by `data_checks.py`, which warns when positions are under 90% of it |
+| Asset composition (six categories) | Query 1 `portfolio_pit.asset_category` | Each active position (defined under "Point-in-Time vs. Snapshot") is in one category, the first that applies: pooled vehicle, digital asset, option or warrant, exchange-traded, private equity, other alternatives | Sched D §5.K.(1); compared with the ledger FMV (cost plus unrealized) by `data_checks.py`, which warns when positions are under 90% of it |
 | Fund Type | FUNDS | investment_strategy_code (a hint; null when the fund has no NAV and no journal entries) | Sched D §7.B.(1) Q10 fund type classification |
 
 ### Important: Date Field
@@ -68,7 +68,7 @@ For any filing-date Form ADV value (investor counts, US/non-US %, asset composit
 
 - Partner membership / counts → `PARTNER_MONTHLY_NAV_CALCULATIONS` at `month_end_date = reporting_date`.
 - Per-partner NAV at reporting date → `PARTNER_MONTHLY_NAV_CALCULATIONS.ending_total_nav`.
-- Portfolio holdings at reporting date → `AGGREGATE_INVESTMENTS_HISTORY` with `EFFECTIVE_DATE <= reporting_date` + QUALIFY most-recent-per-position.
+- Portfolio holdings at reporting date → `AGGREGATE_INVESTMENTS_HISTORY` with `EFFECTIVE_DATE <= reporting_date` + QUALIFY most-recent-per-position. **A position is one asset of one issuer in one fund**: the QUALIFY partitions by `fund_uuid, general_ledger_issuer_id, general_ledger_asset_id`. An issuer with several assets (common and preferred stock, several notes or warrants) keeps one row per asset, so the positions add up to the ledger's cost plus unrealized gain or loss.
 
 `AGGREGATE_INVESTMENTS`, `AGGREGATE_FUND_METRICS`, and `PARTNER_DATA` are **current snapshots** and are only used as fallbacks (e.g. classification fields where point-in-time isn't required) or when a fund has no NAV calc for the reporting month.
 
@@ -207,12 +207,14 @@ investor_counts AS (
 ),
 
 -- Point-in-time portfolio holdings: use AGGREGATE_INVESTMENTS_HISTORY filtered to
--- EFFECTIVE_DATE <= reporting_date, take the most recent record per fund/issuer/asset, so
--- Schedule D §5.K.(1) and the asset-composition tiles reflect reporting_date, not today's portfolio.
+-- EFFECTIVE_DATE <= reporting_date, take the most recent record per position (the key is defined under
+-- "Point-in-Time vs. Snapshot"), so Schedule D §5.K.(1) and the asset-composition tiles reflect reporting_date,
+-- not today's portfolio.
 portfolio_pit AS (
     SELECT
         aih.fund_uuid,
         aih.general_ledger_issuer_id,
+        aih.general_ledger_asset_id,
         -- AGGREGATE_INVESTMENTS_HISTORY has NO is_active_investment column (that flag
         -- exists only on the current-snapshot AGGREGATE_INVESTMENTS). On the history
         -- table "still held as of reporting_date" is derived: the point-in-time state
@@ -241,7 +243,7 @@ portfolio_pit AS (
     -- same effective_date don't flip Schedule D §5.K.(1) FMV between runs. Same column
     -- the fund-level NAV CTE uses.
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id
+        PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id, aih.general_ledger_asset_id
         ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
     ) = 1
 ),
@@ -894,7 +896,7 @@ A position comes back when any of these holds, so a position the warehouse did n
 
 A pooled position whose issuer is a fund outside the firm (a third-party fund) matches neither and is never removed: that is a fund-of-funds holding, not a double count.
 
-Same point-in-time rule as Query 1's `portfolio_pit`: the latest history row per fund and issuer on or before the reporting date, active when `remaining_value` is not zero. The amount is in the investing fund's reporting currency.
+Same point-in-time rule as Query 1's `portfolio_pit`: the latest history row per position on or before the reporting date, active when `remaining_value` is not zero. The amount is in the investing fund's reporting currency.
 
 ```sql
 WITH
@@ -924,6 +926,7 @@ positions AS (
     SELECT
         aih.fund_uuid,
         aih.general_ledger_issuer_id,
+        aih.general_ledger_asset_id,
         aih.issuer_name,
         aih.invested_fund_uuid,
         aih.is_investment_in_fund,
@@ -934,7 +937,7 @@ positions AS (
     INNER JOIN funds f ON aih.fund_uuid = f.fund_uuid
     WHERE aih.effective_date <= f.reporting_date
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id
+        PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id, aih.general_ledger_asset_id
         ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
     ) = 1
 ),
@@ -944,7 +947,7 @@ named AS (
     SELECT
         p.*,
         COUNT(k.fund_uuid) OVER (PARTITION BY p.fund_uuid, p.general_ledger_issuer_id) > 0 AS looks_like_own_fund,
-        ROW_NUMBER() OVER (PARTITION BY p.fund_uuid, p.general_ledger_issuer_id ORDER BY k.fund_uuid) AS pick
+        ROW_NUMBER() OVER (PARTITION BY p.fund_uuid, p.general_ledger_issuer_id, p.general_ledger_asset_id ORDER BY k.fund_uuid) AS pick
     FROM positions p
     LEFT JOIN fund_keys k
            ON k.fund_uuid <> p.fund_uuid
@@ -964,7 +967,7 @@ LEFT JOIN funds g ON g.fund_uuid = p.invested_fund_uuid
 WHERE p.pick = 1
   AND p.remaining_value <> 0
   AND (p.is_investment_in_fund OR p.invested_fund_uuid IS NOT NULL OR p.looks_like_own_fund)
-ORDER BY p.fund_uuid, p.issuer_name, p.general_ledger_issuer_id
+ORDER BY p.fund_uuid, p.issuer_name, p.general_ledger_issuer_id, p.general_ledger_asset_id
 ```
 
 ---

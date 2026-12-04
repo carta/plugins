@@ -128,6 +128,8 @@
     .ans-input { display: block; width: 100%; min-width: 150px; font: inherit; font-size: 13px; padding: 6px 8px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); }
     .ans-input::placeholder { color: var(--text-subtle); opacity: 1; }
     .ans-input:focus-visible, .ans-review input:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .req-tag { margin-left: 4px; font-size: 12px; color: var(--text-subtle); }
+    .ans-apply { margin-top: 6px; font-size: 12px; }
     .ans-hint, .ans-tag { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
     .ans-tag { font-weight: 600; color: var(--info-strong); }
     .ans-review { display: block; margin-top: 6px; font-size: 12px; }
@@ -296,6 +298,8 @@ const Q11_COPY_BOX_ID = 'q11-copy-box';
 // The words for an answer box (reviewed, you entered, the progress line) come from schedule_d_answers.py through the
 // data file; an older file without them shows no status words.
 const ANSWER_LABELS = (DATA.schedule_d_answers || {}).answer_labels || {};
+// The answers whose box has the apply-to-all button: the build decides which (`SHARED_ANSWER_IDS`).
+const SHARED_ANSWER_IDS = (DATA.schedule_d_answers || {}).shared_answer_ids || [];
 // The words of Q2's empty box when the user changes whether a fund is organized outside the US (also from schedule_d_answers.py).
 const Q2_WORDS = (DATA.schedule_d_answers || {}).q2_words || {};
 // The texts that name a US place and those that name another country, in the words `placeKey` makes of a text
@@ -2356,6 +2360,13 @@ const answersReviewed = Object.create(null);
 function answerRowsBuilt(fundId) {
   return (((DATA.schedule_d_answers || {}).by_fund || {})[fundId] || []).filter(r => r && r.id != null && r.prefill !== undefined);
 }
+// The funds that have each shared answer's row, worked out once: the rows a page edit reshapes are Q2's, and no shared answer is Q2.
+const SHARED_ANSWER_FUNDS = (() => {
+  const byAnswer = Object.create(null);
+  SHARED_ANSWER_IDS.forEach(id => { byAnswer[id] = []; });
+  (DATA.funds || []).forEach(g => g.fund_uuid && answerRowsBuilt(g.fund_uuid).forEach(r => { if (byAnswer[r.id]) byAnswer[r.id].push(g.fund_uuid); }));
+  return byAnswer;
+})();
 // The rows as the page has them: once the user changes whether a fund is organized outside the US, the state or country
 // a record named no longer fits, so Q2's box starts empty with the words for the user's answer.
 function answerRows(fundId) {
@@ -2424,16 +2435,50 @@ function answerBoxHtml(f, r, i) {
   const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), name = `${r.q} ${r.label}`;
   const hint = r.hint ? `<div class="ans-hint" id="${id('hint')}">${esc(r.hint)}</div>` : '';
   const describedBy = r.hint ? ` aria-describedby="${id('hint')}"` : '';
-  return `<input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}`;
+  const apply = answerIsShared(f, r) ? answerApplyHtml(f, r, i) : '';
+  return `<input type="text" class="ans-input" id="${id('')}" data-fund="${escRaw(fid)}" data-row="${i}" value="${escRaw(answerValue(f, r))}" placeholder="${escRaw(r.placeholder)}" aria-label="${escRaw(name + ' for ' + fundLabel(f))}"${describedBy} oninput="answerInput(this)">${hint}${apply}`;
+}
+// What the last press of the apply-to-all button filled, by fund and answer: { value, count }. The button shows it only while the box still holds that value.
+const answersApplied = Object.create(null);
+// The funds other than this one that have the answer's row.
+function answerOtherFunds(fundId, rowId) {
+  return (SHARED_ANSWER_FUNDS[rowId] || []).filter(u => u !== fundId).map(fundById).filter(Boolean);
+}
+function answerIsShared(f, r) { return (SHARED_ANSWER_FUNDS[r.id] || []).some(u => u !== f.fund_uuid); }
+// What the button says and whether it is off (while the box is empty there is nothing to copy).
+function answerApplyState(f, r) {
+  const value = answerValue(f, r).trim(), memo = answersApplied[fundKey(f.fund_uuid, r.id)];
+  const count = memo && memo.value === value ? memo.count : null;
+  const text = count === null ? ANSWER_LABELS.apply_all
+    : count === 1 ? ANSWER_LABELS.apply_all_filled_one : ANSWER_LABELS.apply_all_filled.replace('{count}', count);
+  return { text, label: `${text}: ${r.q} ${r.label} for ${fundLabel(f)}`, off: value === '' };
+}
+// The button is drawn once with its box and changed in place after that (`answerApplyUpdate`), so it keeps the keyboard focus; the status
+// span is written only when the button is pressed, so a screen reader hears the result once.
+function answerApplyHtml(f, r, i) {
+  const id = part => answerRowDomId(f.fund_uuid, i, part), st = answerApplyState(f, r);
+  return `<button type="button" class="copy-btn ans-apply" id="${id('applyall')}" data-fund="${escRaw(f.fund_uuid)}" data-row="${i}" aria-label="${escRaw(st.label)}" aria-describedby="${id('applyall-note')}"${st.off ? ' disabled' : ''} onclick="answerApplyAll(this)">${esc(st.text)}</button><span class="sr-only" id="${id('applyall-note')}">${esc(ANSWER_LABELS.apply_all_description)}</span><span class="sr-only" id="${id('applyall-status')}" role="status"></span>`;
+}
+function answerApplyUpdate(f, r, i) {
+  const button = document.getElementById(answerRowDomId(f.fund_uuid, i, 'applyall'));
+  if (!button) return;
+  const st = answerApplyState(f, r);
+  button.textContent = st.text;
+  button.disabled = st.off;
+  button.setAttribute('aria-label', st.label);
+}
+// The tag after a row's label that says the row is required (`required_tag`: "*", or "* if ..." for a conditional one); a screen reader reads the marker.
+function requiredTag(tag, marker) {
+  return tag ? `<span class="req-tag"><span aria-hidden="true">${esc(tag)}</span><span class="sr-only">${esc(marker)}</span></span>` : '';
 }
 function answerRowHtml(f, r, i) {
   const fid = f.fund_uuid, id = part => answerRowDomId(fid, i, part), kind = answerKind(f, r);
   const name = `${r.q} ${r.label}`;
   const check = r.status_kind === 'manual' ? '' : `
           <label class="ans-review" id="${id('review')}"${answerReviewHidden(kind) ? ' hidden' : ''}><input type="checkbox" id="${id('check')}" data-fund="${escRaw(fid)}" data-row="${i}"${kind === 'reviewed' ? ' checked' : ''} onchange="answerTick(this)">${esc(ANSWER_LABELS.looks_right)}</label>`;
-  return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label></td>
+  return `<tr><td><label class="ans-q" for="${id('')}">${esc(name)}</label>${requiredTag(r.required_tag, r.required)}</td>
         <td id="${id('box')}">${answerBoxHtml(f, r, i)}</td>
-        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td><td>${esc(r.required)}</td></tr>`;
+        <td><span id="${id('status')}">${answerStatusBadge(f, r)}</span>${check}</td><td id="${id('src')}" class="src">${esc(answerSourceLabel(f, r))}</td></tr>`;
 }
 // Which fund and row a box in the page belongs to.
 function answerTarget(el) {
@@ -2442,7 +2487,7 @@ function answerTarget(el) {
 }
 // Update what a change affects around the box (status, source, the tick, the progress line) without redrawing
 // the table, so the box keeps the keyboard focus while the user types.
-function answerRefresh(f, r, i) {
+function answerRefresh(f, r, i, redrawActions = true) {
   const id = part => answerRowDomId(f.fund_uuid, i, part), kind = answerKind(f, r);
   const set = (domId, html) => { const el = document.getElementById(domId); if (el) el.innerHTML = html; };
   set(id('status'), answerStatusBadge(f, r));
@@ -2450,13 +2495,14 @@ function answerRefresh(f, r, i) {
   const review = document.getElementById(id('review')), check = document.getElementById(id('check'));
   if (review) review.hidden = answerReviewHidden(kind);
   if (check) check.checked = kind === 'reviewed';
+  if (answerIsShared(f, r)) answerApplyUpdate(f, r, i);
   const progress = document.getElementById(answerDomId(f.fund_uuid, 'progress'));
   if (progress) progress.textContent = answerProgress(f);
   if (r.id === Q2_KEY) {
     set(cardFieldId(f, 'warnings'), fundWarningBanner(f));
     set(clientsDomId(f, 'outside-note'), clientsOutsideNote(f));
   }
-  renderActionsTab();
+  if (redrawActions) renderActionsTab();
 }
 // Draw a fund's Q2 box from the rows as the page has them (`answerRows`): its value, placeholder and hint, then its status,
 // source, progress and the Actions tab (`answerRefresh`). A change to the fund's yes or no (typing it on the card, a reset)
@@ -2480,6 +2526,32 @@ function answerTick(box) {
   answerReview(t.f, t.r, box.checked);
   answerRefresh(t.f, t.r, Number(box.dataset.row));
 }
+// Copy this fund's answer into the same answer of every other fund that has none typed or ticked, as if the user had typed it there.
+// Pressing it is the filer confirming the answer for every fund, this one included, so a value equal to a fund's Carta value counts as Reviewed.
+function answerApplyAll(button) {
+  const t = answerTarget(button);
+  if (!t || !t.r) return;
+  const text = answerValue(t.f, t.r);
+  if (text.trim() === '') return;
+  if (answerKind(t.f, t.r) === 'carta') answersReviewed[fundKey(t.f.fund_uuid, t.r.id)] = true;
+  let count = 0;
+  answerOtherFunds(t.f.fund_uuid, t.r.id).forEach(g => {
+    const key = fundKey(g.fund_uuid, t.r.id);
+    if (isEdited(g.fund_uuid, t.r.id) || answersReviewed[key]) return;
+    const rows = answerRows(g.fund_uuid), j = rows.findIndex(x => x.id === t.r.id);
+    answerSet(g, rows[j], text);
+    if (answerKind(g, rows[j]) === 'carta') answersReviewed[key] = true;
+    if (['entered', 'reviewed'].indexOf(answerKind(g, rows[j])) === -1) return;
+    count += 1;
+    const box = document.getElementById(answerRowDomId(g.fund_uuid, j, ''));
+    if (box) box.value = answerValue(g, rows[j]);
+    answerRefresh(g, rows[j], j, false);
+  });
+  answersApplied[fundKey(t.f.fund_uuid, t.r.id)] = { value: text.trim(), count };
+  answerRefresh(t.f, t.r, Number(button.dataset.row));
+  const status = document.getElementById(answerRowDomId(t.f.fund_uuid, Number(button.dataset.row), 'applyall-status'));
+  if (status) status.textContent = answerApplyState(t.f, t.r).text;
+}
 function answerCopy(fundId) {
   const f = fundById(fundId);
   if (!f) return;
@@ -2496,7 +2568,7 @@ function answersSection(f) {
         ${copyControl(ANSWER_LABELS.copy, `data-fund="${escRaw(f.fund_uuid)}" onclick="answerCopy(this.dataset.fund)"`, answerDomId(f.fund_uuid, 'copy-status'), answerDomId(f.fund_uuid, 'copy-box'), rows.length + 1)}
         <div class="tbl-wrap" style="margin-top:8px">
           <table class="coverage-table answers-table">
-            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th><th>Required</th></tr></thead>
+            <thead><tr><th>Question</th><th>Answer</th><th>Status</th><th>Source</th></tr></thead>
             <tbody>${body}</tbody>
           </table>
         </div>`;
@@ -2825,7 +2897,7 @@ function actionRowHtml(item, n) {
   const go = esc(item.where) + (item.target ? `<div style="margin-top:6px"><button type="button" class="action-go" data-id="${escRaw(item.id)}" onclick="actionGo(this.dataset.id)" aria-label="Show ${escRaw(label)} in ${escRaw(item.where)}">Show</button></div>` : '');
   return `<tr class="${done ? 'action-done' : ''}">
         <td><input type="checkbox" class="action-box" data-id="${escRaw(item.id)}"${done ? ' checked' : ''}${derived ? ' disabled' : ''} onchange="actionTick(this)" aria-label="Done: ${escRaw(label)}"></td>
-        <td>${esc(item.fund)}</td><td>${esc(item.item)}</td><td>${esc(actionText(item))}</td><td>${esc(item.requirement)}</td><td>${go}</td>
+        <td>${esc(item.fund)}</td><td>${esc(item.item)}${requiredTag(item.required_tag, item.requirement)}</td><td>${esc(actionText(item))}</td><td>${go}</td>
         <td>${badge(done ? 'user' : 'manual', esc(done ? ACTIONS.status_done : ACTIONS.status_open))}</td></tr>`;
 }
 function renderActionsTab() {
@@ -2840,7 +2912,7 @@ function renderActionsTab() {
       <div class="fund-section-title" style="margin-top:16px">${esc(g.label)} (${open} of ${rows.length} open)</div>
       ${g.help ? `<div class="section-sub">${esc(g.help)}</div>` : ''}
       <div class="tbl-wrap"><table class="coverage-table actions-table">
-        <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Required</th><th>Where</th><th>Status</th></tr></thead>
+        <thead><tr><th>Done</th><th>Fund</th><th>Form ADV item</th><th>What to do</th><th>Where</th><th>Status</th></tr></thead>
         <tbody>${rows.map(actionRowHtml).join('')}</tbody>
       </table></div>`;
   }).join('');
