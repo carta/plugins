@@ -111,18 +111,19 @@
     .q11-table .q11-box .ans-input { min-width: 120px; }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .clients-table { table-layout: fixed; width: 100%; }
+    .clients-table th, .clients-table td { padding: 8px 8px; overflow: hidden; }
     .clients-table th { white-space: normal; vertical-align: bottom; }
-    .clients-table th, .clients-table td { padding: 8px 8px; overflow-wrap: anywhere; }
-    .clients-table td { vertical-align: middle; }
+    .clients-table td { white-space: nowrap; vertical-align: middle; }
+    .clients-table td.cl-fund { text-overflow: ellipsis; }
     .aum-box { max-width: 150px; }
     .aum-check { padding-top: 0; padding-bottom: 0; border-bottom: none; }
     .aum-check:not(:empty) { padding: 6px 16px; }
-    .clients-table th:nth-child(1) { width: 22%; } .clients-table th:nth-child(2) { width: 10%; } .clients-table th:nth-child(3) { width: 16%; }
-    .clients-table th:nth-child(4) { width: 24%; } .clients-table th:nth-child(5) { width: 28%; }
+    .clients-table th:nth-child(2) { width: 72px; } .clients-table th:nth-child(3) { width: 132px; } .clients-table th:nth-child(4) { width: 100px; }
+    .clients-table th:nth-child(5) { width: 180px; } .clients-table th:nth-child(6) { width: 200px; }
     .cl-select { display: block; width: 100%; min-width: 0; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); text-overflow: ellipsis; }
     .cl-select:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
-    .clients-table .kv-note { text-align: left; }
-    .cl-note { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
+    .clients-table .cl-source { display: flex; align-items: center; gap: 6px; }
+    .cl-warnings { font-size: 13px; margin: 8px 0; }
     .cl-other { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; font-size: 13px; }
     .cl-other-box { max-width: 110px; }
     .cl-pair { display: inline-flex; align-items: center; gap: 8px; }
@@ -163,6 +164,10 @@
     .drill-row > td { background: var(--surface-underlay); padding: 8px 16px 12px; }
     .drill-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border-subtle); background: var(--surface-bg); }
     .drill-scroll table th { position: sticky; top: 0; }
+    .sort-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-align: inherit; }
+    .sort-btn:hover { text-decoration: underline; }
+    .sort-btn:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
+    .sort-arrow { display: inline-block; width: 1em; font-size: 0.8em; }
 
     /* ── Badges ──────────────────────────────────────────────────────── */
     .badge { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; vertical-align: middle; margin-left: 6px; }
@@ -657,7 +662,12 @@ const CLIENT_TYPES = [
 ];
 const CLIENT_TYPE_HELP = 'Choose one of the client types of Item 5.D.';
 const CLIENT_TYPE_FIELD_LABEL = 'Client type (Item 5.D)';
-const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: CLIENT_RAUM_HEADER, outside: 'Organized outside the US?', client: 'Client type' };
+const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: CLIENT_RAUM_HEADER, outside: 'Organized outside the US?', source: 'Source', client: 'Client type' };
+// The short words the build wrote: a Source tag per domicile source, a short label per client type, and the order of the firm totals.
+const SCHEDULE_D_BLOCK = DATA.schedule_d_answers || {};
+const DOMICILE_SOURCE_TAGS = SCHEDULE_D_BLOCK.domicile_source_tags || {};
+const CLIENT_TYPE_SHORT_LABELS = SCHEDULE_D_BLOCK.client_type_short_labels || {};
+const FIRM_TOTALS_ORDER = SCHEDULE_D_BLOCK.firm_totals_order || [];
 const NOT_ANSWERED_OPTION = '—';
 const ASSUMES_FUNDS_CHECK = 'This assumes these clients are all funds; count other clients you advise.';
 const OTHER_CLIENTS_LABEL = 'Other clients you advise (not funds)';
@@ -1746,13 +1756,85 @@ function toggleDrill(btn) {
   btn.querySelector('.drill-caret').textContent = open ? '▸' : '▾';
 }
 
+// ── Sorting the Item 5.F.(3) tables ──────────────────────────────────────────
+// One store holds every table's sort (table id -> { key, dir }), so it survives opening and closing a group and the
+// redraw of the page. A table with no entry shows LP NAV, largest first.
+const sortState = {};
+const SORT_DEFAULT = { key: 'nav', dir: 'desc' };
+function sortOf(tableId) { return sortState[tableId] || SORT_DEFAULT; }
+
+// The amount a row is ranked by: its first currency (codes A-Z) that has an amount. Amounts in different currencies
+// are never compared with each other: the currency code decides first.
+function navPick(navs) {
+  return (navs || []).filter(n => numOrNull(n.amount) !== null).sort(byCurrency)[0] || null;
+}
+// Text compares case-insensitively, numbers as numbers, LP NAV by currency and then amount. `sign` is 1 ascending,
+// -1 descending; the currency order stays A-Z either way.
+const SORT_TYPES = {
+  text: { has: v => typeof v === 'string' && v.trim() !== '', compare: (x, y, sign) => sign * compareNames(x, y) },
+  number: { has: v => numOrNull(v) !== null, compare: (x, y, sign) => sign * (numOrNull(x) - numOrNull(y)) },
+  nav: { has: v => navPick(v) !== null,
+         compare: (x, y, sign) => { const a = navPick(x), b = navPick(y); return byCurrency(a, b) || sign * (a.amount - b.amount); } },
+};
+// `rows` in the order of `state`: rows with no value for the column last in either direction, ties by `tieKey` A-Z.
+function sortRows(rows, columns, state, tieKey) {
+  const col = columns.find(c => c.key === state.key) || columns.find(c => c.key === SORT_DEFAULT.key);
+  const type = SORT_TYPES[col.type], sign = state.dir === 'asc' ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    const x = col.value(a), y = col.value(b), hx = type.has(x), hy = type.has(y);
+    return (hy - hx) || (hx ? type.compare(x, y, sign) : 0) || compareNames(tieKey(a), tieKey(b));
+  });
+}
+// A column title that sorts its table: a real button, with the direction on the th.
+function sortHeader(tableId, col, state) {
+  const active = state.key === col.key, asc = state.dir === 'asc';
+  return `<th class="${col.num ? 'num' : ''}" aria-sort="${active ? (asc ? 'ascending' : 'descending') : 'none'}">` +
+    `<button type="button" class="sort-btn" id="${sortButtonId(tableId, col.key)}" onclick="sortTable('${tableId}', '${col.key}')">` +
+    `${col.label}<span class="sort-arrow" aria-hidden="true">${active ? (asc ? '▲' : '▼') : ''}</span></button></th>`;
+}
+function sortHeaderRow(tableId, columns) {
+  const state = sortOf(tableId);
+  return `<tr>${columns.filter(c => !c.hidden).map(c => sortHeader(tableId, c, state)).join('')}</tr>`;
+}
+
+// The ids a table's parts are written with and looked up by.
+function sortButtonId(tableId, key) { return `${tableId}-sort-${key}`; }
+function investorTableId(panelId) { return `${panelId}-table`; }
+
+// A click on a title: sort by it ascending, or reverse the order when it already sorts the table. Only that table is
+// redrawn.
+function sortTable(tableId, key) {
+  const now = sortOf(tableId);
+  sortState[tableId] = now.key === key ? { key, dir: now.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
+  if (tableId === COUNT_TABLE_ID) reorderCountTable(); else redrawInvestorTable(tableId);
+  const button = document.getElementById(sortButtonId(tableId, key));
+  if (button && button.focus) button.focus();
+}
+
+// ── Investor drill-down ──
+// Each investor row is { name, country, navs: [{ currency, amount }] }.
+const INVESTOR_COLUMNS = [
+  { key: 'name', label: 'Investor', type: 'text', value: r => r.name },
+  { key: 'country', label: 'Country on file', type: 'text', value: r => r.country },
+  { key: 'nav', label: 'LP NAV', type: 'nav', num: true, value: r => r.navs },
+];
+// The rows each investor table shows (panel id -> rows), set when the page draws, so a click sorts the full list.
+const investorRows = {};
+
+function investorTableHtml(panelId) {
+  const body = sortRows(investorRows[panelId], INVESTOR_COLUMNS, sortOf(panelId), r => r.name).map(r =>
+    `<tr><td>${esc(r.name)}</td><td>${esc(r.country)}</td><td class="num">${r.navs.map(n => fmtMoney(n.amount, n.currency)).join(' · ')}</td></tr>`).join('');
+  return `<table><thead>${sortHeaderRow(panelId, INVESTOR_COLUMNS)}</thead><tbody>${body}</tbody></table>`;
+}
+function redrawInvestorTable(panelId) {
+  document.getElementById(investorTableId(panelId)).innerHTML = investorTableHtml(panelId);
+}
+
 // The hidden table row that holds an investor table, spanning `colspan` columns.
 function drillPanel(panelId, colspan, rows) {
   if (!rows.length) return '';
-  const body = rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.country)}</td><td class="num">${r.nav}</td></tr>`).join('');
-  return `<tr class="drill-row" id="${panelId}" hidden><td colspan="${colspan}"><div class="drill-scroll"><table>
-            <thead><tr><th>Investor</th><th>Country on file</th><th class="num">LP NAV</th></tr></thead>
-            <tbody>${body}</tbody></table></div></td></tr>`;
+  investorRows[panelId] = rows;
+  return `<tr class="drill-row" id="${panelId}" hidden><td colspan="${colspan}"><div class="drill-scroll" id="${investorTableId(panelId)}">${investorTableHtml(panelId)}</div></td></tr>`;
 }
 
 // One row per investor for the count table, in the one group Query 3 counts it in (its country
@@ -1761,17 +1843,59 @@ function investorsByCount(detail, residency) {
   const byId = new Map();
   detail.filter(r => r.firmResidency === residency).forEach(r => {
     if (!byId.has(r.id)) byId.set(r.id, { name: r.name, country: r.firmCountry, navs: [] });
-    byId.get(r.id).navs.push(fmtMoney(r.nav, r.currency));
+    byId.get(r.id).navs.push({ currency: r.currency, amount: numOrNull(r.nav) });
   });
-  return [...byId.values()].sort((a, b) => compareNames(a.name, b.name))
-    .map(r => ({ name: r.name, country: r.country, nav: r.navs.join(' · ') }));
+  return [...byId.values()];
 }
-
-// The investors of one currency, largest NAV first.
 function investorsByNav(detail, residency, currency) {
   return detail.filter(r => r.residency === residency && r.currency === currency)
-    .sort((a, b) => (b.nav || 0) - (a.nav || 0) || compareNames(a.name, b.name))
-    .map(r => ({ name: r.name, country: r.country, nav: fmtMoney(r.nav, r.currency) }));
+    .map(r => ({ name: r.name, country: r.country, navs: [{ currency: r.currency, amount: numOrNull(r.nav) }] }));
+}
+// The investors' LP NAV added up per currency (never across currencies), as { currency, amount } entries.
+function navTotals(rows) {
+  const totals = new Map();
+  rows.forEach(r => r.navs.forEach(n => {
+    if (n.amount !== null) totals.set(n.currency, (totals.get(n.currency) || 0) + n.amount);
+  }));
+  return [...totals].map(([currency, amount]) => ({ currency, amount }));
+}
+
+// ── The count table: Residency | LP records | % of LP records ──
+// Its groups open to investor tables and sort by a column title; with no title picked they go by each group's total
+// LP NAV, largest first. `countGroups` is what the page drew.
+const COUNT_TABLE_ID = 'count-table';
+const COUNT_COLUMNS = [
+  { key: 'label', label: 'Residency', type: 'text', value: g => g.label },
+  { key: 'count', label: LP_RECORDS_LABEL, type: 'number', num: true, value: g => g.count },
+  { key: 'share', label: '% of LP records', type: 'number', num: true, value: g => g.share },
+  { key: 'nav', hidden: true, type: 'nav', value: g => g.navs },
+];
+const RESIDENCY_KEYS = Object.keys(RESIDENCY);
+const residencyRank = g => String(RESIDENCY_KEYS.indexOf(g.residency));
+// The one order of the count table's groups, for the first draw and for a click. Groups the sort key does not separate
+// stay in the fixed residency order (RESIDENCY), never label order.
+function orderedCountGroups(groups) { return sortRows(groups, COUNT_COLUMNS, sortOf(COUNT_TABLE_ID), residencyRank); }
+let countGroups = [];
+
+function countRowsHtml(groups) {
+  return orderedCountGroups(groups).map(g =>
+    `<tr id="${g.rowId}"><td>${drillLabel(g.panelId, g.label, g.investors.length > 0)}</td><td class="num">${fmtNum(g.count)}</td><td class="num">${g.shareText}</td></tr>
+            ${drillPanel(g.panelId, 3, g.investors)}`).join('');
+}
+// The count table, with its groups in the order of the sort.
+function countTableHtml(groups) {
+  countGroups = groups;
+  return `<table><thead id="${COUNT_TABLE_ID}-head">${sortHeaderRow(COUNT_TABLE_ID, COUNT_COLUMNS)}</thead>
+          <tbody id="${COUNT_TABLE_ID}-body">${countRowsHtml(groups)}</tbody></table>`;
+}
+// After a click on a count table title: new title row, and the groups moved (not rebuilt, so an open group stays open).
+function reorderCountTable() {
+  document.getElementById(`${COUNT_TABLE_ID}-head`).innerHTML = sortHeaderRow(COUNT_TABLE_ID, COUNT_COLUMNS);
+  const body = document.getElementById(`${COUNT_TABLE_ID}-body`);
+  orderedCountGroups(countGroups).forEach(g => {
+    body.appendChild(document.getElementById(g.rowId));
+    if (g.investors.length) body.appendChild(document.getElementById(g.panelId));
+  });
 }
 
 // The blue box (`.info-box`) for notes and for the data checks; `html` is the message.
@@ -1923,21 +2047,21 @@ function domicileMismatchWarning(f) {
 }
 
 function clientsDomId(f, part) { return fundDomId('cl', f.fund_uuid, part); }
-function clientsNote(f, key, label, tag) {
-  const edited = isEdited(f.fund_uuid, key), parts = [];
-  if (edited) parts.push(badge('user', esc(enteredLabel(f.fund_uuid, key, YOU_ENTERED_LABEL))));
-  if (tag) parts.push(`<span class="kv-tag">${esc(tag)}</span>`);
-  if (edited) parts.push(resetButtonHtml(f, key, label, 'clientsReset'));
-  return parts.join(' ');
+// The Source cell: the short tag of where the yes or no came from (the build's words for each source) with the full wording
+// as its title; "Suggestion, not confirmed" is a flag and stays the visible text. A reset button follows an edited answer.
+function clientsSourceHtml(f) {
+  const e = effectiveFund(f), reset = isEdited(f.fund_uuid, 'organized_outside_us') ? resetButtonHtml(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, 'clientsReset') : '';
+  if (typeof e.organized_outside_us !== 'boolean') return reset;
+  const confirmed = DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source);
+  const tag = (confirmed ? DOMICILE_SOURCE_TAGS[e.domicile_source] : '') || SUGGESTION_LABEL;
+  const title = confirmed && e.domicile_label ? ` title="${escRaw(e.domicile_label)}"` : '';
+  return `<span class="kv-tag"${title}>${esc(tag)}</span>${reset}`;
 }
-// The words under the yes or no are the card's (`domicileTag`): where the answer came from, with the state or country a
-// record gave as text; Q2's box is the one place to edit the place.
-function clientsOutsideNote(f) {
-  const warning = domicileMismatchWarning(f);
-  return clientsNote(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, domicileTag(f))
-    + (warning ? ` <span class="kv-check">${esc(warning.headline)}</span>` : '');
+function clientsClientResetHtml(f) { return isEdited(f.fund_uuid, 'client_type') ? resetButtonHtml(f, 'client_type', CLIENTS_COLUMNS.client, 'clientsReset') : ''; }
+// Under the table: a fund whose Q2 place sits on the other side of the US line from its yes or no (the answer follows the yes or no).
+function clientsWarningsHtml() {
+  return (DATA.funds || []).map(f => { const w = domicileMismatchWarning(f); return w ? `<div class="kv-check">${esc(fundLabel(f))}: ${esc(w.headline)}</div>` : ''; }).join('');
 }
-function clientsClientNote(f) { return clientsNote(f, 'client_type', CLIENTS_COLUMNS.client, ''); }
 function clientsSelectHtml(f, part, key, label, options, selected) {
   const id = clientsDomId(f, part);
   const opts = options.map(o => `<option value="${escRaw(o.value)}"${o.value === selected ? ' selected' : ''}>${escRaw(o.text)}</option>`).join('');
@@ -1951,26 +2075,26 @@ function clientsText(n) { return `${fmtNum(n)} client${n === 1 ? '' : 's'}`; }
 function clientsRowHtml(f) {
   const ef = effectiveFund(f), cur = cardCurrency(f), id = part => clientsDomId(f, part);
   const counted = ef.regulatory_aum == null ? null : fundCountedRaum(ef);
-  const counts = (ef.raum_excluded || 0) > 0
-    ? `<div class="cl-note">${esc(HELD_THROUGH_OTHER_FUNDS_NOTE)}: ${fmtMoney(ef.raum_excluded, cur)}</div>` : '';
+  // The amount a fund holds through another of your funds is left out of its figure; the cell's title says how much.
+  const held = (ef.raum_excluded || 0) > 0 ? ` title="${escRaw(`${HELD_THROUGH_OTHER_FUNDS_NOTE}: ${fmtMoney(ef.raum_excluded, cur)}`)}"` : '';
   const outside = cardValue(f, 'organized_outside_us');
   return `<tr>
-        <td class="cl-fund">${esc(f.fund_name)}</td>
-        <td>${esc(currencyLabel(cur))}</td>
-        <td class="num">${fmtMoney(counted, cur)}${counts}</td>
-        <td>${clientsSelectHtml(f, 'outside', 'organized_outside_us', CLIENTS_COLUMNS.outside, YES_NO_OPTIONS, yesNoText(outside))}
-            <div class="kv-note" id="${id('outside-note')}">${clientsOutsideNote(f)}</div></td>
-        <td>${clientsSelectHtml(f, 'client', 'client_type', CLIENTS_COLUMNS.client, CLIENT_TYPES.map(t => ({ value: t, text: t })), cardValue(f, 'client_type'))}
-            <div class="kv-note" id="${id('client-note')}">${clientsClientNote(f)}</div></td>
+        <td class="cl-fund" title="${escRaw(f.fund_name)}">${esc(f.fund_name)}</td>
+        <td${cur ? '' : ` title="${escRaw(NO_CURRENCY_LABEL)}"`}>${cur ? esc(cur) : '—'}</td>
+        <td class="num"${held}>${fmtMoney(counted, cur)}</td>
+        <td>${clientsSelectHtml(f, 'outside', 'organized_outside_us', CLIENTS_COLUMNS.outside, YES_NO_OPTIONS, yesNoText(outside))}</td>
+        <td><span class="cl-source" id="${id('outside-note')}">${clientsSourceHtml(f)}</span></td>
+        <td><span class="cl-source">${clientsSelectHtml(f, 'client', 'client_type', CLIENTS_COLUMNS.client, CLIENT_TYPES.map(t => ({ value: t, text: CLIENT_TYPE_SHORT_LABELS[t] || t })), cardValue(f, 'client_type'))}<span id="${id('client-note')}">${clientsClientResetHtml(f)}</span></span></td>
       </tr>`;
 }
 function clientsTableHtml() {
   const c = CLIENTS_COLUMNS;
   return `<div class="tbl-wrap"><table class="clients-table">
         <caption class="sr-only">${esc(CLIENTS_OUTSIDE_US_TITLE)}: one row per fund</caption>
-        <thead><tr><th scope="col">${c.fund}</th><th scope="col">${c.currency}</th><th scope="col" class="num">${c.raum}</th><th scope="col">${c.outside}</th><th scope="col">${c.client}</th></tr></thead>
+        <thead><tr><th scope="col">${c.fund}</th><th scope="col">${c.currency}</th><th scope="col" class="num">${c.raum}</th><th scope="col">${c.outside}</th><th scope="col">${c.source}</th><th scope="col">${c.client}</th></tr></thead>
         <tbody>${(DATA.funds || []).map(clientsRowHtml).join('')}</tbody>
-      </table></div>`;
+      </table></div>
+      <div class="cl-warnings" id="clients-warnings">${clientsWarningsHtml()}</div>`;
 }
 // The boxes for clients that are not funds. Typing in them updates the totals in place, so they keep the keyboard focus.
 function otherClientsBoxHtml(key, id, label) {
@@ -1994,9 +2118,12 @@ function clientsCheckHtml() {
 function clientsTotalsHtml() {
   const rollups = computeFirmRollups(), mixed = rollups.length > 1, dom = domicileSummary();
   const sfx = r => currencySuffix(r.currency, mixed);
-  const raumRows = rollups.map(r => `
-            <tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>
-            <tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
+  const totalsRows = {
+    all_funds: r => `<tr><td>${allFundsRaumLabel(r.currency)}${r.currency ? '' : sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`,
+    non_us: r => `<tr><td>${NON_US_RAUM_LABEL}${sfx(r)}</td><td class="num">${dom.complete ? fmtMoney(r.non_us_aum, r.currency) : '—'}</td><td class="num">${dom.complete ? fmtNum(r.non_us_funds) : '—'}</td></tr>`,
+  };
+  const raumRows = rollups.map(r => FIRM_TOTALS_ORDER.map(line => `
+            ${totalsRows[line](r)}`).join('')).join('');
   return `
       ${domicileBasisWarning(dom)}
       <div class="tbl-wrap">
@@ -2126,12 +2253,11 @@ function renderFirmTab() {
     `<strong>LP NAV is not shown.</strong> The data file is missing the <code>lp_nav_by_currency</code>
         block. Run Query 4 to populate it. NAV is never added up across currencies.`, 12);
 
-  const countRow = (residency, count, share) => {
+  const countGroupsData = [['us', usLPs, pctUsCount], ['non_us', nonUsLPs, pctNonUsCount], ['no_country', noCtry, null]].map(([residency, count, share]) => {
     const investors = detail ? investorsByCount(detail, residency) : [];
-    const panelId = `drill-count-${residency}`;
-    return `<tr><td>${drillLabel(panelId, RESIDENCY[residency], investors.length > 0)}</td><td class="num">${fmtNum(count)}</td><td class="num">${share}</td></tr>
-            ${drillPanel(panelId, 3, investors)}`;
-  };
+    return { residency, label: RESIDENCY[residency], count, share, shareText: residency === 'no_country' ? '—' : fmtPct(share),
+             investors, navs: navTotals(investors), rowId: `count-row-${residency}`, panelId: `drill-count-${residency}` };
+  });
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. The total rows add one currency's funds.
   const q11Rows = funds.map((f, i) => {
@@ -2229,14 +2355,7 @@ function renderFirmTab() {
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${badge('carta','Carta fills')} ${badge('manual','Verify')}</div>
       <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing.</div>
       <div class="tbl-wrap">
-        <table>
-          <thead><tr><th>Residency</th><th class="num">LP records</th><th class="num">% of LP records</th></tr></thead>
-          <tbody>
-            ${countRow('us', usLPs, fmtPct(pctUsCount))}
-            ${countRow('non_us', nonUsLPs, fmtPct(pctNonUsCount))}
-            ${countRow('no_country', noCtry, '—')}
-          </tbody>
-        </table>
+        ${countTableHtml(countGroupsData)}
       </div>
       ${navMissingWarning}
       <div class="tbl-wrap">
@@ -2535,7 +2654,7 @@ function answerRefresh(f, r, i, redrawActions = true) {
   if (progress) progress.textContent = answerProgress(f);
   if (r.id === Q2_KEY) {
     set(cardFieldId(f, 'warnings'), fundWarningBanner(f));
-    set(clientsDomId(f, 'outside-note'), clientsOutsideNote(f));
+    set('clients-warnings', clientsWarningsHtml());
   }
   if (redrawActions) renderActionsTab();
 }

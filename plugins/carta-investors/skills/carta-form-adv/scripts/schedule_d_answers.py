@@ -51,6 +51,25 @@ SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURC
                  SOURCE_WAREHOUSE_INCORPORATION: "From Carta's incorporation address",
                  SOURCE_WAREHOUSE_DOMICILE: "From Carta's fund terms"}
 
+# The Source column of the guide's fund table: the short tag of each domicile source, one line wide. A cell keeps the full
+# wording (SOURCE_LABELS) as its title; a source with no tag here is a suggestion.
+DOMICILE_SOURCE_TAGS = {SOURCE_USER: "You", SOURCE_ADV: "Form ADV filing", SOURCE_FORMD: "SEC Form D",
+                        SOURCE_WAREHOUSE_INCORPORATION: "Carta", SOURCE_WAREHOUSE_DOMICILE: "Carta"}
+# The client type select shows the short label, one line wide; the full type stays the option's value and the select's name.
+# Every type of the guide's CLIENT_TYPES has one.
+CLIENT_TYPE_SHORT_LABELS = {
+    "Individuals (other than high net worth individuals)": "Individuals", "High net worth individuals": "High net worth",
+    "Banking or thrift institutions": "Banks or thrifts", "Investment companies": "Investment cos.",
+    "Business development companies": "BDCs",
+    "Pooled Investment Vehicles (other than registered investment companies or BDCs)": "Pooled vehicles",
+    "Pension and profit sharing plans": "Pension plans", "Charitable organizations": "Charities",
+    "State or municipal government entities": "Government", "Other investment advisers": "Advisers",
+    "Insurance companies": "Insurers", "Sovereign wealth funds and foreign official institutions": "Sovereign wealth",
+    "Corporations or other businesses not listed above": "Corporations", "Other": "Other"}
+# The firm totals under the fund table, top to bottom: the all-funds line, then the funds outside the US. The clients line
+# (Item 5.C.(2)) is always last. The guide and the workbook both read this order.
+FIRM_TOTALS_ORDER = ("all_funds", "non_us")
+
 # Item 8's note says a fund of funds invests 10 percent or more of its total assets in pooled vehicles.
 FUND_OF_FUNDS_SHARE = 10.0
 # A fund that holds this share of its gross assets through other funds of the firm is read as a feeder for Q8.(a).
@@ -602,6 +621,8 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "answer_labels": ANSWER_LABELS,
+             "domicile_source_tags": DOMICILE_SOURCE_TAGS, "client_type_short_labels": CLIENT_TYPE_SHORT_LABELS,
+             "firm_totals_order": list(FIRM_TOTALS_ORDER),
              "shared_answer_ids": list(SHARED_ANSWER_IDS), "suggestion_source": SOURCE_HINT, "confirm_reasons": list(CONFIRM_ALL_REASONS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))

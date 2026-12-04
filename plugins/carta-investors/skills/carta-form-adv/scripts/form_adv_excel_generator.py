@@ -35,7 +35,7 @@ from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EX
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, NOTE_Q14, NOTE_Q14_ERA, Q14_ROW, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
-from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label
+from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label, FIRM_TOTALS_ORDER
 from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, counted_raum, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_figures, to_number,
@@ -757,30 +757,33 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
     for r in rollups:
         cur = r["currency"]
         suffix = currency_suffix(cur, mixed)
-        ws.cell(row=row, column=1, value=NON_US_RAUM_LABEL + suffix).font = BOLD
-        if dom["complete"]:
-            members = [i for i, f in enumerate(funds) if norm_currency(f.get("reporting_currency")) == cur]
-            cells = _non_us_cells(fund_cells, members)
-            if cells:
-                # The funds' own cells decide: changing a fund's domicile or its figures on Per-Fund Detail moves both.
-                # A dash when any fund's answer is neither yes nor no (a sum would skip it).
-                flags = [sheet_ref(PER_FUND_SHEET, c["non_us_flag"]) for c in cells]
-                amounts = [sheet_ref(PER_FUND_SHEET, c["non_us_amount"]) for c in cells]
-                live(ws, row, 2, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(amounts)}))',
-                     r["non_us_regulatory_aum"], r["non_us_regulatory_aum"], money_format(cur))
-                live(ws, row, 3, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(flags)}))',
-                     r["non_us_fund_count"], r["non_us_fund_count"], COUNT_FORMAT)
+        for line in FIRM_TOTALS_ORDER:
+            if line == "non_us":
+                ws.cell(row=row, column=1, value=NON_US_RAUM_LABEL + suffix).font = BOLD
+                if dom["complete"]:
+                    members = [i for i, f in enumerate(funds) if norm_currency(f.get("reporting_currency")) == cur]
+                    cells = _non_us_cells(fund_cells, members)
+                    if cells:
+                        # The funds' own cells decide: changing a fund's domicile or its figures on Per-Fund Detail moves both.
+                        # A dash when any fund's answer is neither yes nor no (a sum would skip it).
+                        flags = [sheet_ref(PER_FUND_SHEET, c["non_us_flag"]) for c in cells]
+                        amounts = [sheet_ref(PER_FUND_SHEET, c["non_us_amount"]) for c in cells]
+                        live(ws, row, 2, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(amounts)}))',
+                             r["non_us_regulatory_aum"], r["non_us_regulatory_aum"], money_format(cur))
+                        live(ws, row, 3, f'=IF(COUNT({",".join(flags)})<{len(flags)},"—",SUM({",".join(flags)}))',
+                             r["non_us_fund_count"], r["non_us_fund_count"], COUNT_FORMAT)
+                    else:
+                        carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
+                    if dom["unconfirmed"]:
+                        ws.cell(row=row, column=4, value=SUGGESTION_LABEL).font = ITALIC
+                else:
+                    carta_count(ws, row, 2, None); carta_count(ws, row, 3, None)
+                row += 1
             else:
-                carta_money(ws, row, 2, r["non_us_regulatory_aum"], cur); carta_count(ws, row, 3, r["non_us_fund_count"])
-            if dom["unconfirmed"]:
-                ws.cell(row=row, column=4, value=SUGGESTION_LABEL).font = ITALIC
-        else:
-            carta_count(ws, row, 2, None); carta_count(ws, row, 3, None)
-        row += 1
-        ws.cell(row=row, column=1, value=all_funds_raum_label(cur) + (suffix if not cur else "")).font = BOLD
-        carta_money(ws, row, 2, r["regulatory_aum"], cur); carta_count(ws, row, 3, r["fund_count"])
-        regulatory_aum_cells.append((cur, r, row, False))
-        row += 1
+                ws.cell(row=row, column=1, value=all_funds_raum_label(cur) + (suffix if not cur else "")).font = BOLD
+                carta_money(ws, row, 2, r["regulatory_aum"], cur); carta_count(ws, row, 3, r["fund_count"])
+                regulatory_aum_cells.append((cur, r, row, False))
+                row += 1
     if not own_funds_checked:
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
         ws.cell(row=row, column=1, value=DOUBLE_COUNT_NOTE).font = ITALIC
@@ -1493,7 +1496,7 @@ def investor_records(data, funds):
                    q16_suggested=r.get("q16_suggested") if row["own"] else None)
     rows.sort(key=lambda row: (
         currency_sort_key(row["currency"]), row["fund"].casefold(), RESIDENCY_ORDER.get(row["residency"], len(RESIDENCY_ORDER)),
-        -(row["nav"] or 0), (row["investor"] or "").casefold()))
+        row["nav"] is None, -(row["nav"] or 0), (row["investor"] or "").casefold()))
     return rows, from_query_8
 
 
