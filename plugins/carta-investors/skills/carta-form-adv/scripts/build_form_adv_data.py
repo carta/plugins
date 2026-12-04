@@ -59,7 +59,7 @@ assets (and so out of Section 2.B), no LP record is removed, and nothing is aske
 
 `names` writes the firm's funds from Query 1 to DIR/fund_names.json (the file `sec_adviser_lookup.py search --funds`
 reads): a JSON list of `{name, formation_date, no_value}`, with the formation date per Carta (`vintage_date`) and
-`no_value` true for a wound-down fund: no NAV and no ledger data at all (`data_checks.funds_without_data`). It prints the firm name, the file
+`no_value` true for a fund with no NAV and no ledger data at all (`data_checks.funds_without_data`). It prints the firm name, the file
 and the fund count as JSON.
 
 `--sec-lookup` is the file the lookup's `--out` wrote (DIR/sec_lookup.json). `intake` states from it how many of the
@@ -1020,10 +1020,9 @@ def _sec_match_lines(args: argparse.Namespace) -> List[str]:
     if later:
         out.append("Formed after the filing date (%s), so not counted as missing (%d): %s."
                    % (found["latest_filing_date"], len(later), filing_checks.named_funds(later)))
-    wound_down = found.get("funds_wound_down") or []
-    if wound_down:
-        out.append("Not found in the filing and with no NAV and no data, so treated as wound down (%d): %s."
-                   % (len(wound_down), filing_checks.named_funds(wound_down)))
+    no_data = found.get("funds_without_data") or []
+    if no_data:
+        out.append(filing_checks.NO_DATA_NOT_IN_FILING.format(count=len(no_data), names=filing_checks.named_funds(no_data)))
     info = filing_checks.other_adviser_from_lookup(found)
     if info:
         out.append(filing_checks.other_adviser_text(info))

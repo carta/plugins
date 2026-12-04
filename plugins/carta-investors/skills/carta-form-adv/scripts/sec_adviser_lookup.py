@@ -18,10 +18,10 @@ in for last year's filing relative to `--reporting-date`.
 A confirmed firm is counted against the Carta funds that existed at its filing's date (a fund the filing does not
 list and whose Carta formation date is later is `funds_formed_after_filing`, neither matched nor missing).
 `settled_without_asking` is `settled_without_asking()`'s answer, the one rule for taking the match without asking the
-filer. Each Carta fund is in one list: matched, `funds_not_found`, `funds_wound_down` (`no_value`: no NAV and no ledger
+filer. Each Carta fund is in one list: matched, `funds_not_found`, `funds_without_data` (`no_value`: no NAV and no ledger
 data at all), `listed_elsewhere` or `funds_formed_after_filing`.
 Only with `--other-advisers` (Form ADV's call; Form PF does not pass it, so only the firm name leaves this machine for
-it): when more than OTHER_MIN_MISSING of the funds of that date are missing and not wound down, and they are at least
+it): when more than OTHER_MIN_MISSING of the funds of that date are missing and have data in Carta, and they are at least
 OTHER_MIN_SHARE of them, the search sends the sponsor-brand words of those fund names (never a whole fund name) to the
 SEC's adviser search, reads the other advisers it returns, and reports in `listed_elsewhere` each one whose latest Form
 ADV lists them, with the Carta fund names it lists. The SEC's search matches firm names, not Schedule D fund names.
@@ -68,7 +68,7 @@ FUNDS_NEEDED = 2  # matched fund names that confirm a firm
 SMALL_FIRM_FUNDS = 3  # a firm with fewer funds needs one distinctive match instead
 SETTLE_MIN_FUNDS = 2  # matched Carta funds that settle the match without asking the filer ...
 SETTLE_MIN_SHARE = 0.5  # ... or this share of the Carta funds that existed at the filing's date
-OTHER_MIN_MISSING = 2  # more funds than this missing from the filing (and not wound down) start the other-adviser search
+OTHER_MIN_MISSING = 2  # more funds than this missing from the filing (and with data in Carta) start the other-adviser search; a fund with no NAV and no data has nothing in Carta to reconcile, so it is not searched for
 OTHER_MIN_SHARE = 0.2  # ... when they are also at least this share of the funds that existed at the filing's date
 OTHER_HANDFUL = 4  # with this many or fewer missing, one listed fund is enough to name another adviser
 OTHER_MAX_BRANDS = 3  # sponsor-brand searches
@@ -561,7 +561,7 @@ def read_candidates(client: "SecClient", candidates: List[Dict[str, Any]], carta
 
 def fund_records(items: List[Any]) -> List[Dict[str, Any]]:
     """The firm's funds as `{name, formation_date, no_value}`. An item is a fund name, or an object with those keys:
-    `formation_date` is Carta's (YYYY-MM-DD or None) and `no_value` says the fund is wound down: no NAV and no ledger data at all."""
+    `formation_date` is Carta's (YYYY-MM-DD or None) and `no_value` says the fund has no NAV and no ledger data at all."""
     out = []  # type: List[Dict[str, Any]]
     for item in items:
         raw = item if isinstance(item, dict) else {"name": item}
@@ -588,7 +588,7 @@ def settled_without_asking(verified_count: int, status: str, matched_funds: int,
 
 
 def other_adviser_wanted(missing: int, funds_at_filing: int) -> bool:
-    """Whether enough funds that are not wound down are missing from the matched filing to look for another adviser."""
+    """Whether enough funds with data in Carta are missing from the matched filing to look for another adviser."""
     return missing > OTHER_MIN_MISSING and missing >= funds_at_filing * OTHER_MIN_SHARE
 
 
@@ -698,7 +698,7 @@ def search(client: SecClient, name: str, carta_funds: List[Any], reporting_date:
         for other, _, other_matched, _ in verified[1:]:
             unverified.append(_unconfirmed(other, other_matched))
         active = [f for f in missing if not f["no_value"]]
-        result["funds_wound_down"] = [f["name"] for f in missing if f["no_value"]]
+        result["funds_without_data"] = [f["name"] for f in missing if f["no_value"]]
         result["other_adviser_search"] = other_advisers and other_adviser_wanted(len(active), len(existing))
         result["listed_elsewhere"] = (_search_other_advisers(client, cand["crd"], active, len(existing), notes)
                                       if result["other_adviser_search"] else [])

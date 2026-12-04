@@ -44,6 +44,9 @@ TITLE = "Filing comparison"
 FUND_GAP_PCT = 10        # a fund's gross assets differ from the filing's by more than this share
 FIRM_GAP_PCT = 20        # the firm total differs by more than this share
 NAMES_MAX = 8            # more funds than this are counted, not named
+# The intake line for funds the filing does not list that have no NAV and no data in Carta; states the observation, never a cause.
+NO_DATA_NOT_IN_FILING = ("In Carta with no NAV and no data, and not in the filing ({count}): {names}. "
+                         "They stay in the no-data check for you to confirm.")
 FIRM_LEVEL_MIN = 5       # more funds than this make one firm-level finding
 Q13_CHANGE = 3           # a removal that moves Q13 by more than this many owners
 Q14_GAP_POINTS = 10
