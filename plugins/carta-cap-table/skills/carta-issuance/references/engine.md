@@ -547,9 +547,14 @@ first save, and say it in one line of *What I drafted*:
   your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more
   than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update
   your 409A before you issue."* A price below the 409A needs no line here: the save's check
-  warns, and § 6 asks it.
-- **RSU**: an RSU has no price, so only a missing 409A matters, never its age. `latest_409a`
-  null → *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs one on its grant date."*,
+  warns, and § 6 asks it. When the 409A expired, say only the line of
+  [§ Option grant: resolve the FMV](#option-grant-resolve-the-fmv-and-the-jurisdiction) step 4.
+- **RSU**: an RSU has no price, so only a 409A on its grant date matters, never its age. An
+  expired 409A counts as no 409A: `latest_409a` is not null, and the save's check gives *"There is
+  no fair market value on file for share class …"* on the issue date. Say *"Your
+  [409A](<article>) of <effective_date> expired."* and make the 409A offer for it, not an item.
+  `latest_409a` null → *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs
+  one on its grant date."*,
   and ask whether the company has one. Only when the user says it has none, make the 409A offer
   [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) gives: a
   null can also mean the user may not see valuations.
@@ -585,8 +590,11 @@ Read `international_valuations.active` — already filtered to live valuations s
    **AMV** (actual market value, discounted for restrictions) and a **UMV** (unrestricted market
    value); nothing in the payload says which a grant is priced from, and the difference changes
    the holder's tax position. Put both to the admin as one item and use their answer.
-4. **`active` is empty but `history` isn't** → say when cover ended (the lapsed
-   `expiration_date`) rather than just "none on file", and ask for the price.
+4. **`active` is empty but `history` isn't** → the valuation expired. A company whose resolved
+   jurisdiction is `US` with no EMI, CSOP or share-price signal: say *"Your [409A](<article>)
+   expired on <expiration_date>."*, ask no price (a grant needs a 409A on its grant date), and make the
+   409A offer in [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat).
+   Any other company: say when cover ended, and ask for the price.
 5. **`active` and `history` are both empty** → this is `valuation.no_active_fmv`: ask no price.
    Give the link or the 409A offer that [Blockers](#blockers--act-on-them-first) names for it.
 

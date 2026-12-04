@@ -77,12 +77,12 @@ an option-pool overflow, offer [the pool increase](#fix-it-in-this-chat).
 
 ## Fix it in this chat
 
-Two blockers have a fix Carta can make in this chat, and an RSU set with no 409A has the first. Offer it once, in one line, and do the fix
+Two blockers have a fix Carta can make in this chat, and an RSU set with no 409A, or an expired one, has the first. Offer it once, in one line, and do the fix
 only when the user says yes:
 
 | Blocker | Offer | Preview |
 |---|---|---|
-| No live FMV (`valuation.no_active_fmv`, or *"Fair market value is required for …"*), on a company whose resolved jurisdiction is `US` with no EMI, CSOP or share-price signal ([engine.md](engine.md#option-grant-resolve-the-fmv-and-the-jurisdiction)); or an RSU set whose `issuance_defaults.latest_409a` is null, once the user says the company has no 409A ([engine.md § 409A checks](engine.md#409a-checks)). Every other company gets no offer: give the link to `BASE_URL/corporations/<CORP_ID>/valuations/international/`, where an admin adds the valuation | *"Enter the company's 409A valuation here?"* | `cap_table:compute:add_409a_valuation_preview` |
+| No live FMV (`valuation.no_active_fmv`, an expired 409A, *"Fair market value is required for …"*, or *"There is no fair market value on file for share class …"* on an option grant or RSU), on a company whose resolved jurisdiction is `US` with no EMI, CSOP or share-price signal ([engine.md](engine.md#option-grant-resolve-the-fmv-and-the-jurisdiction)); or an RSU set whose `issuance_defaults.latest_409a` is null, once the user says the company has no 409A ([engine.md § 409A checks](engine.md#409a-checks)). Every other company gets no offer: give the link to `BASE_URL/corporations/<CORP_ID>/valuations/international/`, where an admin adds the valuation | *"Enter the company's 409A valuation here? To order a new one from Carta, go to 409A Valuations at \<BASE_URL\>/corporations/\<CORP_ID\>/409A/."* | `cap_table:compute:add_409a_valuation_preview` |
 | The plan's pool is too small for the grants | *"Add shares to the \<plan name\> pool here?"* | `cap_table:compute:increase_equity_plan_pool_preview` |
 
 Ask the user for each value the preview's help names; never pick a value yourself. The fix is
