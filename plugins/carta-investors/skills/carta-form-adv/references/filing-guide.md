@@ -134,7 +134,7 @@ An empty block means the query found no rows; in a registered file only an absen
 uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py --data <DATA_DIR>/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.html"
 ```
 
-In `<FirmName>` for the file name, replace spaces with underscores and drop other punctuation. The script prints the HTML file's absolute path, then a `client_responsibility:` line; use that path from here on and give the line to `SKILL.md` Step 5 word for word. It writes the line and the guide's "Before you file" box text into the guide from `schedule_d_answers.py`, so the data file carries neither.
+In `<FirmName>` for the file name, replace spaces with underscores and drop other punctuation. The script prints the HTML file's absolute path, then `fill_in_either_note:`, `guide_excel_note:` and `client_responsibility:` lines; use that path from here on and give the lines to `SKILL.md` Step 5 word for word. It writes the line and the guide's "Before you file" box text into the guide from `schedule_d_answers.py`, so the data file carries neither.
 
 The HTML is one self-contained file: the data, styles and script are inline and it loads nothing from the network. Never edit it by hand; re-run the script.
 
@@ -150,7 +150,7 @@ Run immediately after Step 3 (reuses the same JSON data file):
 uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py --data <DATA_DIR>/form_adv_data.json --title "<FirmName> — Form ADV <Year>" --out "<WORKDIR>/FormADV_<FirmName>_<Year>.xlsx"
 ```
 
-It prints the Excel file's absolute path. An Excel workbook cannot be an artifact, so it is always delivered as this saved file.
+It prints `Saved: <the Excel file's absolute path>`, then an `Actions sheet:` line naming the sheet, its row count and the Status column. An Excel workbook cannot be an artifact, so it is always delivered as this saved file.
 
 ### Step 5 — Deliver the filing guide
 

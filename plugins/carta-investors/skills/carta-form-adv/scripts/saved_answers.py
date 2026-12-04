@@ -69,6 +69,10 @@ CLIENT_TYPES = [
 EARLIER_LABEL = "You entered earlier"
 EARLIER_LAST_YEAR_LABEL = "You entered earlier (last year's file)"
 SAVE_LABEL = "Save my answers"
+# Said in the chat acknowledgement right after the two file lines (SKILL.md Step 5 has the model repeat the line
+# `generate_form_adv_artifact.py` prints).
+FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work through the interactive guide, or use the Excel "
+                       "workbook (its Actions sheet has the same rows with a Status to set to Done).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
 GUIDE_EXCEL_NOTE = ("Edits made in the guide are not copied into the Excel file, and edits made in the Excel file are not "
                     "copied into the guide. To carry your guide edits into the Excel file, use {save} in the guide and ask me "

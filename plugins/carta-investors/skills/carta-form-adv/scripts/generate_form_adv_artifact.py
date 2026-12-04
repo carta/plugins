@@ -10,7 +10,7 @@ Usage:
                                          --title "Acme Capital — Form ADV 2024" \
                                          --out carta-form-adv/FormADV_AcmeCapital_2024.html
 
-Prints the absolute path of the HTML file it wrote, then the client-responsibility line the closing message says.
+Prints the absolute path of the HTML file it wrote, then the fill-in-either, guide-and-Excel and client-responsibility lines the acknowledgment says.
 """
 
 import argparse
@@ -77,6 +77,7 @@ def main() -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")
     print(f"Artifact written to {out_path.resolve()}")
+    print(f"fill_in_either_note: {saved_answers.FILL_IN_EITHER_NOTE}")
     print(f"guide_excel_note: {saved_answers.GUIDE_EXCEL_NOTE}")
     print(f"client_responsibility: {CLIENT_RESPONSIBILITY}")
 

@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.12</carta-plugin>
+<carta-plugin>carta-investors:7.94.13</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -222,7 +222,7 @@ It prints one line of JSON. Do not ask the user which method they use: pick `<gr
 
 Pass `--gross-method <gross_method>` to the build and never `--gross-method-confirmed` on the first build, unless the user chose the method before correcting the firm: both files then add "default method, verify" to the Q11 header whenever some fund has unfunded commitments, and Step 5 tells the user the method is an assumption to check. They headline each fund's Q11 by this method and show the other beside it, per currency and never added across currencies; a fund with no uncalled-commitments figure shows a dash for gross plus uncalled and its gross assets. Item 5.F.(2) regulatory AUM stays gross assets + unfunded commitments whichever is chosen.
 
-**Switching the method.** The user chooses the method after the first output (Step 5 says how, and Response Closing offers it as an option), or tells you in the chat at any time, including after picking the other method in the guide's "Q11 method" picker (the guide's note says the Excel file was built with the first method and asks the user to tell you). Re-run the build, both generators and the in-place artifact publish from `references/filing-guide.md` Steps 2 to 5, with the same flags as the first run except `--gross-method <the other method>` and `--gross-method-confirmed`. Do not run any query again. The new files and the republished guide drop the "default method, verify" label, so every file and link the user was given shows the confirmed method. Say in one line which method they now use.
+**Switching the method.** The user tells you in the chat at any time (Step 5's Q11 assumption lines say how), including after picking the other method in the guide's "Q11 method" picker (the guide's note says the Excel file was built with the first method and asks the user to tell you). Re-run the build, both generators and the in-place artifact publish from `references/filing-guide.md` Steps 2 to 5, with the same flags as the first run except `--gross-method <the other method>` and `--gross-method-confirmed`. Do not run any query again. The new files and the republished guide drop the "default method, verify" label, so every file and link the user was given shows the confirmed method. Say in one line which method they now use.
 
 Then run the rest, in order:
 
@@ -318,7 +318,9 @@ Send a brief message. Substitute the resolved values. With the `Artifact` tool:
 > Pulled your Form ADV Part 1A data for **{reporting_date}** across **{N} funds**. Two files are ready:
 >
 > - **Interactive filing guide** — [Open <FirmName> — Form ADV <Year>](<url the publish returned>)
-> - **Excel filing reference** — saved to `<full path to the .xlsx>`
+> - **Excel filing reference** — `<full path to the .xlsx>`
+>
+> {the `fill_in_either_note` line}
 >
 > **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
 >
@@ -333,6 +335,8 @@ Without it, the guide is a saved file:
 > - **Interactive filing guide** — `<full path to the .html>`; open it in a browser (File → Print → Save as PDF exports it)
 > - **Excel filing reference** — `<full path to the .xlsx>`
 >
+> {the `fill_in_either_note` line}
+>
 > **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
 >
 > {the `guide_excel_note` line}
@@ -340,6 +344,8 @@ Without it, the guide is a saved file:
 > {the `client_responsibility` line}
 
 Always give each path in full, as the script printed it — never a bare file name and never a path inside a temp folder.
+
+**The fill-in-either line.** Put the `fill_in_either_note:` line `generate_form_adv_artifact.py` printed right after the two file bullets and before the open-actions count, word for word. Both files stay in the same message as bullets of the same style, and the Excel file is never "also saved". When the Excel generator failed, the Error Handling row's message stands in for the Excel bullet and this line is left out.
 
 **The guide-and-Excel line.** Put the `guide_excel_note:` line `generate_form_adv_artifact.py` printed (it prints just before the `client_responsibility:` line) before the client-responsibility line, word for word: edits in the guide are not copied into the Excel file or the other way round, and the user carries guide edits into the Excel file by saving their answers and asking for a rebuild (a typed Q11 amount stays in the guide only), which replaces the Excel file (edits made there are not kept). Do not reword it, add sync promises or offer to sync the two files.
 
@@ -456,11 +462,8 @@ This skill produces figures used directly in SEC filings. Always surface this re
 
 ## Response Closing
 
-End every response with the data-provenance footer, immediately followed by the follow-up question, asked with `AskUserQuestion` [ask: closing] (never as a prose list of choices):
+End every response with the data-provenance footer:
 
 *Data as of {reporting_date} · Balance sheet uses effective_date (accounting date) · Verify legal names, fiscal year ends, and IARD fund IDs before filing*
 
-- Question: "What would you like to do next?"
-- Options: "Compare to prior year" (build the guide and Excel file for the prior year-end), "IARD checklist" (walk through the manual-entry checklist), "Switch Q11 method" (only when some fund has unfunded commitments, that is every `gross-method` result except `"reason": "no_unfunded_commitments"`; label it "Use {the other method} for Q11"), "Done".
-
-On "Compare to prior year", run Steps 3 and 4 again for the prior year-end. On "IARD checklist", go through the guide's IARD Checklist steps in order. On "Switch Q11 method", follow **Switching the method** in Step 3 and offer the closing question again. On "Done", stop.
+End the delivery message without a follow-up question: the user asks in the chat for a prior-year comparison (run Steps 3 and 4 again for the prior year-end), the IARD checklist (go through the guide's IARD Checklist steps in order) or the other Q11 method (follow **Switching the method** in Step 3).

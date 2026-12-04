@@ -1716,7 +1716,8 @@ def build_data_checks(wb, checks):
 
 def build_actions(wb, block, done_ids=()):
     """The Actions sheet: `actions.py`'s list as it is, every row Open except those the saved answers close (`done_ids`).
-    The user sets Status in the Status column (the header's filter lists a Status) and types an answer or a note beside it."""
+    The user sets Status in the Status column (the header's filter lists a Status) and types an answer or a note beside it.
+    Returns the number of rows written."""
     items = block.get("items") or []
     ws = wb.create_sheet(ACTIONS_SHEET)
     ncols = len(ACTIONS_HEADERS)
@@ -1729,7 +1730,7 @@ def build_actions(wb, block, done_ids=()):
     if not items:
         ws.merge_cells(start_row=first, start_column=1, end_row=first, end_column=ncols)
         ws.cell(row=first, column=1, value=block.get("none_text", "")).font = ITALIC
-        return
+        return 0
     validation = DataValidation(type="list", formula1=ACTIONS_STATUS_OPTIONS, allow_blank=False)
     ws.add_data_validation(validation)
     for n, item in enumerate(items):
@@ -1746,6 +1747,7 @@ def build_actions(wb, block, done_ids=()):
         ws.cell(row=row, column=ncols).alignment = Alignment(wrap_text=True, vertical="top")
     ws.freeze_panes = ws.cell(row=first, column=1)
     ws.auto_filter.ref = "A%d:%s%d" % (ACTIONS_HEADER_ROW, get_column_letter(ncols), last)
+    return len(items)
 
 
 # ── Layout shared by every sheet ─────────────────────────────────────────────
@@ -1944,7 +1946,7 @@ def main():
         build_own_funds(wb, data["own_funds"])
     if not era:
         build_asset_composition(wb, rollups, checks)
-    build_actions(wb, data["actions"], saved_answers.done_action_ids(data))
+    n_actions = build_actions(wb, data["actions"], saved_answers.done_action_ids(data))
     wb.move_sheet(ACTIONS_SHEET, offset=2 - len(wb.sheetnames))
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):
@@ -1961,6 +1963,8 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_path)
     print(f"Saved: {out_path.resolve()}")
+    print(f"Actions sheet: {ACTIONS_SHEET} (sheet {wb.sheetnames.index(ACTIONS_SHEET) + 1} of {len(wb.sheetnames)}), "
+          f"{n_actions} rows, Status in column {get_column_letter(ACTIONS_STATUS_COL)}")
 
 
 if __name__ == "__main__":
