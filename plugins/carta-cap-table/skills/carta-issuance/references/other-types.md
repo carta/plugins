@@ -24,7 +24,7 @@ A value a board consent approves overrides the *Never recommend* row, as
 
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else
 `issued`. Its payment columns follow [certificate-fields.md § Payment](certificate-fields.md#payment)'s
-common-class rule: one "How the holder paid" question, then only the matching amount. For a US
+common-class rule: asked only when the user asks to record how the holder paid. For a US
 company, give the 83(b) note of [certificate-fields.md § Tax notes](certificate-fields.md#tax-notes),
 in *What I drafted* and again after the set issues.
 

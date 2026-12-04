@@ -16,7 +16,7 @@ file decides what to do with them.
 |---|---|---|
 | `companion.issuance_url` | `issuance_init` | the page's address, sent only with `companion.issuance_app`. Never open it |
 | `companion.issuance_app` | `issuance_init` | the page is [the issuance app](#the-issuance-app) |
-| `field_spec` | `issuance_init` with `include_bootstrap: true` | this company's draft fields, the `cap_table:get:issuable_field_manifest` result: the gaps [§ 5](#5-build-the-draft-set) finds, the choices [§ 6](#6-ask-whats-missing-once) offers and the optional columns [§ 8](#8-issue) offers |
+| `field_spec` | `issuance_init` with `include_bootstrap: true` | this company's draft fields, the `cap_table:get:issuable_field_manifest` result: the gaps [§ 5](#5-build-the-draft-set) finds, the choices [§ 6](#6-ask-whats-missing-once) offers and the optional columns a user names ([§ 8](#optional-columns)) |
 | `revision` | draft set results | the revision the page shows |
 | `companion_url` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | the page's address. Never open or post it: the page is the app |
 | `dropped` | `draft_set_sources` results | the cells not stored, each with the key to use, for [§ 11](#11-when-a-command-is-refused) |
@@ -385,15 +385,8 @@ answers, the reply is these parts, in this order, and no other text:
    *When you issue* heading over a list and never one line for two sets, since each type has its
    own signers. It tells the user who signs and who gets an email before they reach Issue. Only
    in this reply.
-2. "N things need you, in the card above.", with N the number of items. Then look in
-   `field_spec` for an empty optional column ([§ 8](#the-optional-columns-once-per-set) step 1:
-   a field with `required` false, not `hidden` and with no `default_value`, that no row fills,
-   and not one of the fields that step leaves out).
-   Only `field_spec` names one: a field that a fields file or payload-reference.md calls
-   optional is none. Name that field to yourself. Only when you can name one, add " Ask me if you also want
-   optional details." to that line: the card never posts when it is done, so the user may go
-   straight to Issue. When every field has `required` true or a `default_value`, you can name
-   none: the line ends at "in the card above.", with no other words but part 3's. The text names no item,
+2. "N things need you, in the card above.", with N the number of items, and no other words but
+   part 3's. The text names no item,
    no field of an item and no value an item asks about, also in a sentence after the count line:
    the card holds them, once.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
@@ -420,7 +413,7 @@ When you issue: Dana Cole signs each grant, then 100 holders get an email to acc
 <the close, as § 12 says>
 ```
 
-With no item, there is no card: go on to [§ 8](#8-issue); its optional columns decide the reply.
+With no item, there is no card: go on to [§ 8](#8-issue).
 
 ### The card
 
@@ -569,49 +562,31 @@ still ends as [§ 12](#12-end-every-turn-that-wrote) says.
 
 ## 8. Issue
 
-### The optional columns, once per set
+The first time no input is open on a set, in a turn that saves the last answer to an item a card
+or question asked on it, and in a later turn whose message asks to review or issue, go on to
+[The review](#the-review), then the close. A reply in the turn that built the set starts with
+part 1 of [The reply](#the-reply), one time; § 8 adds it in no later turn.
 
-The first time no input is open on a set, offer its empty optional columns once:
+### Optional columns
 
-1. The **empty optional columns** are the `field_spec` fields with `required` false, not
-   `hidden` and with no `default_value`, that no row of the set has a value for. Two kinds of
-   field are never in it: a field [payload-reference.md](payload-reference.md) marks *not
-   collected by carta-issuance*, which this skill never asks, and the **rare columns**:
-   `tax_filing_status`, `upper_price` and `grant_reason`, and on a warrant `vesting_template`,
-   `vesting_start_date` and `acceleration_template`. A rare column is asked only when the user
-   names it, as step 3 says. With none, reply as step 3 says. For an RSA or common-class
-   certificate set (and a preferred row that names a conversion), the payment columns
-   (`cash_paid`, `value_of_ip_transferred`, `other_consideration`, `debt_canceled`) are one
-   option, "How the holder paid", in their place
-   ([certificate-fields.md § Payment](certificate-fields.md#payment)).
-2. One `AskUserQuestion` with `multiSelect: true`, on every host, with no text before it:
-   "Fill an optional column before you review and issue?", with the first 3 empty optional
-   columns in `field_spec` order as options, each labelled with its `label` (the column's title
-   on the page), then `No, review and issue`. Sets that reach this point in the same turn share
-   one `AskUserQuestion`, one question per set, each starting with its `set_label`. The
-   suggestions card never asks this.
-3. `No, review and issue`, or no column picked: go on to the review below, then the close.
-   A reply in the turn that built the set starts with part 1 of [The reply](#the-reply), one
-   time; § 8 adds it in no later turn. A free-text answer picks the empty optional columns, and the
-   empty rare columns, whose `label` it names.
-4. Each picked column: on a card host, one `need_input` card ([The card](#the-card)), never an
-   `AskUserQuestion`, also right after the step 2 question, and the reply is as
-   [The reply](#the-reply) says; elsewhere, as [No card host](#no-card-host) says. It asks the
-   column's value for every row, one item per row: a `pick_one` with the field's `values` and
-   `enum_labels` when it has them, else a `type_value` with `input` from its `type`, each `body`
-   saying the column is optional. Save the
-   answers as § 7 says, with `added_by_you` sources. An optional row left empty is no open
-   input: after these answers, go on to the review.
+An **optional column** is a `field_spec` field with `required` false, not `hidden`, with no
+`default_value`, that [payload-reference.md](payload-reference.md) does not mark *not collected
+by carta-issuance*. For an RSA, a common-class certificate set or a preferred row that names a
+conversion, the four payment columns are one optional column, "How the holder paid".
 
-**Asked for optional details.** When the user asks for optional details, answer with the
-question in step 2, also while card items are still open: it is the set's one offer. With no
-empty optional column, say there are none; a rare column the user names is still picked, as step
-3 says. While card items are open, any answer leaves the
-user to answer them: a picked column's items join the open items in one `need_input` card, and
-the review waits until none is open.
-
-Before the user answers the question, write no text of the review. Never offer a set's optional
-columns again, also after a later `Saved in the card` context.
+Beyond the gaps [§ 5](#5-build-the-draft-set) finds, never offer or ask a `field_spec` field
+with `required` false: no question, card item, count line or close names one. A value the files
+or prompt give for one is saved with its source, as [§ 5](#5-build-the-draft-set) says. When the
+user names an optional column in their own words, save the value they give as
+[§ 7](#7-answers) says. With no
+value given, ask it for every row, one item per row, in a `need_input` card
+([The card](#the-card)) on a card host, else as [No card host](#no-card-host) says: a `pick_one`
+with the field's `values` and `enum_labels` when it has them, else a `type_value` with `input`
+from its `type`, each `body` saying the column is optional; "How the holder paid" is asked as
+[certificate-fields.md § Payment](certificate-fields.md#payment) says. Save the answers as § 7
+says, with
+`added_by_you` sources. An optional row left empty is no open input. Asked which optional columns
+there are, name the set's empty optional columns by `label`, in one line, and ask nothing.
 
 ### The review
 

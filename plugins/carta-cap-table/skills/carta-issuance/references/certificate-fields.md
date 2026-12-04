@@ -173,11 +173,11 @@ The payment columns (`cash_paid`, `value_of_ip_transferred`, `other_consideratio
   one line of *What I drafted*: *"Cash paid: <currency> <amount>, the price × the quantity. If
   <holder> converted a SAFE or a note, tell me and I will record it as debt canceled."* The
   currency is the row's `currency`. When the files or prompt name a SAFE, a note or a conversion,
-  fill nothing and ask the question below instead.
+  fill nothing.
 - **Common class**, an RSA ([other-types.md](other-types.md)), and a preferred row that names a
-  conversion, with no payment given: at
-  [companion-surface.md § 8](companion-surface.md#the-optional-columns-once-per-set)'s optional
-  columns, the payment columns are one option, "How the holder paid". Picked, ask one question
+  conversion, with no payment given: fill nothing and ask nothing, as
+  [companion-surface.md § Optional columns](companion-surface.md#optional-columns) says. When the
+  user asks to record how the holder paid, ask one question
   per row: *"How did <holder> pay for the shares: cash, a converted SAFE or note, services, IP or
   something else?"*, then ask only the matching amount: cash, `cash_paid` (offer price × quantity
   when both are known); a converted SAFE or note, `debt_canceled`; IP, `value_of_ip_transferred`;
