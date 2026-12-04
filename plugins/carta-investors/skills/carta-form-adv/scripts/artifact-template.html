@@ -64,6 +64,7 @@
     .section { margin-bottom: 32px; }
     .section-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
     .section-sub { font-size: 12px; color: var(--text-subtle); margin-bottom: 12px; }
+    .section-sub:empty { display: none; }
 
     /* ── Tables ──────────────────────────────────────────────────────── */
     .tbl-wrap { border: 1px solid var(--border-subtle); overflow-x: auto; margin-bottom: 16px; }
@@ -107,6 +108,10 @@
     .clients-table { table-layout: fixed; width: 100%; }
     .clients-table th { white-space: normal; vertical-align: bottom; }
     .clients-table th, .clients-table td { padding: 8px 8px; overflow-wrap: anywhere; }
+    .clients-table td { vertical-align: middle; }
+    .aum-box { max-width: 150px; }
+    .aum-check { padding-top: 0; padding-bottom: 0; border-bottom: none; }
+    .aum-check:not(:empty) { padding: 6px 16px; }
     .clients-table th:nth-child(1) { width: 22%; } .clients-table th:nth-child(2) { width: 10%; } .clients-table th:nth-child(3) { width: 16%; }
     .clients-table th:nth-child(4) { width: 24%; } .clients-table th:nth-child(5) { width: 28%; }
     .cl-select { display: block; width: 100%; min-width: 0; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); text-overflow: ellipsis; }
@@ -360,7 +365,7 @@ function q11SectionBadges() {
 function q11ExcelNote() {
   const built = Q11_COLUMN_LABELS[GROSS_METHOD].toLowerCase();
   if (q11Choice === null) return `The Excel file was built with ${built}. If you pick the other one here, tell me and I will rebuild the Excel file to match.`;
-  if (q11Choice === GROSS_METHOD) return `The Excel file was built with ${built}, the same as your pick.`;
+  if (q11Choice === GROSS_METHOD) return '';
   return `The Excel file was built with ${built}, not ${Q11_COLUMN_LABELS[q11Choice].toLowerCase()}. Tell me and I will rebuild the Excel file to match your pick.`;
 }
 // The Q11 amount for one fund as the box shows it: the user's own text once they typed one, else the chosen method's
@@ -404,7 +409,7 @@ function q11Controls() {
         <fieldset class="q11-picker"><legend>${esc(Q11_PICKER_LEGEND)}</legend>${options}
         </fieldset>
         ${copyControl(Q11_COPY_LABEL, 'onclick="q11Copy()"', Q11_COPY_STATUS_ID, Q11_COPY_BOX_ID, Math.max(2, (DATA.funds || []).length))}
-        <div class="section-sub" id="q11-excel-note">${esc(q11ExcelNote())}</div>
+        <div class="section-sub" id="q11-excel-note">${escRaw(q11ExcelNote())}</div>
       </div>`;
 }
 // A copy button with its polite status line and the hidden box that shows the text selected when the clipboard is
@@ -578,7 +583,6 @@ function fundLabel(f) { return f.fund_name == null || f.fund_name === '' ? '—'
 function escRaw(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
-const NON_DISCRETIONARY_ASSUMPTION = 'assumed; Carta does not track discretion';
 const MIXED_CURRENCY_ACTION = 'Convert them yourself before entering a single figure in IARD.';
 const MIXED_CURRENCY_NOTE = 'Funds report in more than one currency. Carta does not convert currencies, so amounts are shown per currency. ' + MIXED_CURRENCY_ACTION;
 const NO_CURRENCY_LABEL = 'No currency set';
@@ -590,7 +594,6 @@ const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style es
 const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
 const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
 const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Positions held through another of your funds, counted there';
-const OWN_FUNDS_NOTHING_REMOVED = 'Own-fund check: nothing was removed from the firm figures.';
 // The Excel generator carries the same sentence (OWN_FUNDS_EXPLAINED).
 const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts and owners (Q13); its commitment counts toward Q14. Never added across currencies.';
 // {names} is the funds that hold each other; both files say it whatever else the check removed.
@@ -647,6 +650,12 @@ const CLIENTS_COPY_BOX_ID = 'clients-copy-box';
 // The store's id for what belongs to the firm and not to one fund, and the answer row Q2 holds a fund's state or country.
 const FIRM_EDITS_ID = '__firm__';
 const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
+// Item 5.F's non-discretionary boxes, one pair per currency, kept under FIRM_EDITS_ID as `<name>:<currency code>`.
+const NON_DISC_AMOUNT = 'non_discretionary_aum', NON_DISC_ACCOUNTS = 'non_discretionary_accounts', CURRENCY_KEY_SEPARATOR = ':';
+// The Excel generator carries the same label (NON_DISCRETIONARY_LABEL).
+const NON_DISC_LABEL = 'Non-discretionary regulatory AUM';
+// The Excel generator carries the same sentence (NON_DISCRETIONARY_OVER_NOTE).
+const NON_DISCRETIONARY_OVER_NOTE = 'A non-discretionary figure must be between 0 and the total; one outside it is not used.';
 const Q2_KEY = 'Q2';
 const LOOK_THROUGH_NOTE = "It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
@@ -1480,6 +1489,51 @@ function otherClientsBoxText(key) {
   return editBoxText(FIRM_EDITS_ID, key, v == null ? '' : fmtNum(v));
 }
 
+// Item 5.F's non-discretionary split for one currency row. A box holds what the user typed (0 when empty); the figure
+// used is the typed one only between 0 and the row's total, else 0 (the same rule as saved_answers.py's
+// usable_non_discretionary), and the discretionary row is the total less it.
+function nonDiscKey(name, currency) { return name + CURRENCY_KEY_SEPARATOR + (currency || ''); }
+function nonDiscTyped(name, currency) { return firmEntry(nonDiscKey(name, currency)) || 0; }
+function usableNonDisc(typed, total) { return typed >= 0 && typed <= total ? typed : 0; }
+function nonDiscSplit(r) {
+  const amount = nonDiscTyped(NON_DISC_AMOUNT, r.currency), accounts = nonDiscTyped(NON_DISC_ACCOUNTS, r.currency);
+  const usedAmount = usableNonDisc(amount, r.regulatory_aum), usedAccounts = usableNonDisc(accounts, r.fund_count);
+  return { usedAmount, usedAccounts, discAmount: r.regulatory_aum - usedAmount, discAccounts: r.fund_count - usedAccounts,
+           outside: usedAmount !== amount || usedAccounts !== accounts };
+}
+function nonDiscInput(input) {
+  const rollup = computeFirmRollups()[Number(input.dataset.row)];
+  if (!rollup) return;
+  nonDiscEnter(input.dataset.name, rollup.currency, input.value);
+  const split = nonDiscSplit(rollup), i = input.dataset.row, set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  set('aum-disc-amount-' + i, esc(fmtMoney(split.discAmount, rollup.currency)));
+  set('aum-disc-accounts-' + i, esc(fmtNum(split.discAccounts)));
+  set('aum-check-' + i, nonDiscCheckHtml(rollup));
+  renderIARDTab();
+}
+function nonDiscEnter(name, currency, text) {
+  const key = nonDiscKey(name, currency);
+  const r = editRead(FIRM_EDITS_ID, key, text, name === NON_DISC_AMOUNT ? parseMoney : parseCount);
+  if (!r.ok) return r;
+  if (r.value == null || r.value === 0) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value);
+  return r;
+}
+function nonDiscBoxText(name, currency) {
+  const key = nonDiscKey(name, currency), v = firmEntry(key);
+  return editBoxText(FIRM_EDITS_ID, key, v == null ? (name === NON_DISC_AMOUNT ? fmtMoney(0, currency) : '0') : name === NON_DISC_AMOUNT ? fmtMoney(v, currency) : fmtNum(v));
+}
+function nonDiscBoxHtml(name, currency, i, label) {
+  const key = nonDiscKey(name, currency), problem = cardProblems[fundKey(FIRM_EDITS_ID, key)], id = `aum-nd-${name === NON_DISC_AMOUNT ? 'amount' : 'accounts'}-${i}`;
+  return `<input type="text" class="kv-input aum-box" id="${id}" data-name="${name}" data-row="${i}" inputmode="${name === NON_DISC_AMOUNT ? 'decimal' : 'numeric'}" value="${escRaw(nonDiscBoxText(name, currency))}" aria-label="${escRaw(label)}" aria-describedby="aum-check-${i}"${problem ? ' aria-invalid="true"' : ''} oninput="nonDiscInput(this)">`;
+}
+// Under a currency's rows: the reason a box was not read, and the note that a figure outside 0 to the total is not used.
+function nonDiscCheckHtml(r) {
+  const parts = [NON_DISC_AMOUNT, NON_DISC_ACCOUNTS].map(name => cardProblems[fundKey(FIRM_EDITS_ID, nonDiscKey(name, r.currency))])
+    .filter(Boolean).map(p => `<span class="kv-problem">${esc(p.message)}</span>`);
+  if (nonDiscSplit(r).outside) parts.push(`<span class="kv-check">${esc(NON_DISCRETIONARY_OVER_NOTE)}</span>`);
+  return parts.join(' ');
+}
+
 // Where each fund is organized, for Item 5.F.(3) and 5.C.(2). `complete` is false when any fund has no
 // organized_outside_us flag (a data file built without the domicile answer): the figures then show a dash.
 // `unconfirmed` counts funds whose answer is Carta's suggestion, not the user's. Item 5.C.(2) is the clients outside the
@@ -1767,7 +1821,7 @@ function ownFundsSection() {
     ? ' ' + OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
   const findings = (block.findings || []).map(t => `<div class="section-sub">⚠ ${esc(t)}</div>`).join('');
   if (!block.detected) {
-    return `<div class="section-sub">${OWN_FUNDS_NOTHING_REMOVED}${pairs}</div>${findings}`;
+    return `${pairs ? `<div class="section-sub">${pairs.trim()}</div>` : ''}${findings}`;
   }
   // The build writes the words (basis_label); the badge colour follows where the finding comes from.
   const basis = (source, label) => badge(source === 'data' ? 'carta' : source === 'user' ? 'manual' : 'flag', label);
@@ -1863,7 +1917,7 @@ function clientsOutsideNote(f) {
   return clientsNote(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, domicileTag(f))
     + (warning ? ` <span class="kv-check">${esc(warning.headline)}</span>` : '');
 }
-function clientsClientNote(f) { return clientsNote(f, 'client_type', CLIENTS_COLUMNS.client, isEdited(f.fund_uuid, 'client_type') ? '' : ANSWER_LABELS.carta || ''); }
+function clientsClientNote(f) { return clientsNote(f, 'client_type', CLIENTS_COLUMNS.client, ''); }
 function clientsSelectHtml(f, part, key, label, options, selected) {
   const id = clientsDomId(f, part);
   const opts = options.map(o => `<option value="${escRaw(o.value)}"${o.value === selected ? ' selected' : ''}>${escRaw(o.text)}</option>`).join('');
@@ -2021,10 +2075,14 @@ function renderFirmTab() {
   const sfx = r => currencySuffix(r.currency, mixed);
 
   // 5.F: one row set per currency (a single set when all funds share one currency).
-  const aumRows = rollups.map(r => `
-            <tr><td>Discretionary regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>
-            <tr><td>Non-discretionary regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(0, r.currency)} (${NON_DISCRETIONARY_ASSUMPTION})</td><td class="num">0</td></tr>
-            <tr class="total-row"><td>Total Regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>`).join('');
+  const aumRows = rollups.map((r, i) => {
+    const split = nonDiscSplit(r);
+    return `
+            <tr><td>Discretionary regulatory AUM${sfx(r)}</td><td class="num" id="aum-disc-amount-${i}">${fmtMoney(split.discAmount, r.currency)}</td><td class="num" id="aum-disc-accounts-${i}">${fmtNum(split.discAccounts)}</td></tr>
+            <tr><td>${NON_DISC_LABEL}${sfx(r)} ${badge('flag','Verify')}</td><td class="num">${nonDiscBoxHtml(NON_DISC_AMOUNT, r.currency, i, NON_DISC_LABEL + sfx(r))}</td><td class="num">${nonDiscBoxHtml(NON_DISC_ACCOUNTS, r.currency, i, NON_DISC_LABEL + sfx(r) + ': accounts')}</td></tr>
+            <tr class="total-row"><td>Total Regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>
+            <tr><td colspan="3" class="aum-check" id="aum-check-${i}" role="status">${nonDiscCheckHtml(r, i)}</td></tr>`;
+  }).join('');
 
   // 5.F.(3) NAV: one row set per currency from Query 4. Without it the cells show "—".
   const navRowsData = getLpNavRows();
@@ -2079,7 +2137,7 @@ function renderFirmTab() {
             <tr><td>− Other liabilities</td><td class="num">${fmtMoney(r.other_liabilities, r.currency)}</td></tr>
             <tr class="total-row"><td>= Net assets per balance sheet</td><td class="num">${fmtMoney(r.net_assets, r.currency)}</td></tr>
             <tr><td>Total NAV</td><td class="num">${fmtMoney(r.net_asset_value, r.currency)}</td></tr>
-            <tr><td>Difference (ask your fund admin if it is large)</td><td class="num">${fmtMoney(r.net_assets == null ? null : r.net_assets - r.net_asset_value, r.currency)}</td></tr>
+            <tr><td>Difference</td><td class="num">${fmtMoney(r.net_assets == null ? null : r.net_assets - r.net_asset_value, r.currency)}</td></tr>
           </tbody>
         </table>
       </div>`).join('');
@@ -2109,7 +2167,6 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Item 5.F — Regulatory AUM ${badge('carta','Carta fills')}</div>
-      <div class="section-sub">If part of it is not discretionary, split it before filing.</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Item 5.F</th><th class="num">Amount</th><th class="num"># Accounts</th></tr></thead>
@@ -2124,7 +2181,6 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — ${Q11_TITLE} per fund ${q11SectionBadges()}</div>
-      <div class="section-sub">Each amount is in its fund's own currency and is never added across funds.</div>
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
@@ -2175,7 +2231,6 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">Balance Sheet Components ${badge('carta','Carta fills')}</div>
-      ${mixed ? `<div class="section-sub">Subtotals per currency (no cross-currency total).</div>` : ''}
       ${balanceTables}
     </div>
   `;
@@ -2560,7 +2615,7 @@ function renderIARDTab() {
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A amendment.')}
         ${step(2,  `Item 5.D — Client Type: ${clientTypeChecklistText()} ${badge('carta','Carta fills')}`)}
-        ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()} as discretionary AUM, 0 as non-discretionary (${NON_DISCRETIONARY_ASSUMPTION}), and <strong>${fmtNum((DATA.funds || []).length)} accounts</strong>. Carta cannot tell which assets are non-discretionary: split them if some are.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${badge('carta','Carta fills')}`)}
+        ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()}.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${badge('carta','Carta fills')} ${badge('flag','Verify')}`)}
         ${step(4,  `${NON_US_RAUM_TITLE}: ${nonUsChecklistText()} ${badge('carta','Carta fills')} ${badge('manual','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${esc(q11ChecklistNote())} ${badge('carta','Carta fills')} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q.13 — Enter beneficial owner counts (LP + GP) for each fund. ${badge('carta','Carta fills')}`)}
@@ -2575,10 +2630,12 @@ function renderIARDTab() {
 }
 
 function aumChecklistText() {
-  const rollups = computeFirmRollups();
-  if (rollups.length === 1) return `<strong>${fmtMoney(rollups[0].regulatory_aum, rollups[0].currency)}</strong>`;
-  const parts = rollups.map(r => `<strong>${fmtMoney(r.regulatory_aum, r.currency)}</strong> (${currencyLabel(r.currency)}, ${fmtNum(r.fund_count)} funds)`);
-  return parts.join(' and ');
+  const rollups = computeFirmRollups(), mixed = rollups.length > 1;
+  const lines = rollups.map(r => {
+    const split = nonDiscSplit(r);
+    return `<strong>${fmtMoney(split.discAmount, r.currency)}</strong> as discretionary AUM, <strong>${fmtMoney(split.usedAmount, r.currency)}</strong> as non-discretionary, and <strong>${fmtNum(split.discAccounts)}</strong> discretionary and <strong>${fmtNum(split.usedAccounts)}</strong> non-discretionary accounts${mixed ? ` (${esc(currencyLabel(r.currency))})` : ''}`;
+  });
+  return lines.join('; ');
 }
 
 // Item 5.F.(3) and 5.C.(2) for the IARD checklist: the RAUM of the funds organized outside the US, per currency

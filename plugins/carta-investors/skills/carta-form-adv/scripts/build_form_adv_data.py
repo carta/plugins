@@ -144,6 +144,10 @@ ERA_QUERIES = (1, 2)
 # Query 9 reads the two optional fund-country columns of FUND_ADMIN.FUNDS. It is run once and saved only when it
 # succeeds: a warehouse without the columns gives no file, and the build then works without it.
 WAREHOUSE_DOMICILE_QUERY = 9
+# The one intake line that says Query 9 gave no fund country (no `q9.json`: the query failed or was skipped). A saved `q9.json`
+# with rows, or with no rows, prints nothing.
+NO_FUND_COUNTRY_LINE = ("Carta's fund country could not be read, so each fund's state or country comes from "
+                        "SEC filings, then fund names.")
 # How a fund's Q11 gross asset value is figured; a data file without `gross_method` is the default.
 GROSS_METHODS = (prior_read.GROSS_PLUS_UNCALLED, prior_read.GROSS_ONLY)
 DEFAULT_GROSS_METHOD = GROSS_METHODS[0]
@@ -651,6 +655,7 @@ class _Domicile:
     def __init__(self, args: argparse.Namespace):
         self.era = args.adviser_type == "era"
         self.funds, self.plan = _plan_inputs(args)
+        self.country_unread = not _files_for(args, WAREHOUSE_DOMICILE_QUERY)
         demographics = {}  # type: Dict[str, Dict[str, Any]]
         if _files_for(args, 2):
             demographics = {r.get("fund_uuid"): r for r in _load_all(args, (2,))[2]}
@@ -1024,6 +1029,8 @@ def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
     for Schedule D Q2, so its lines say the answer fills Q2 and name no suggestion."""
     total = len(dom.funds)
     out = []  # type: List[str]
+    if dom.country_unread and total:
+        out.append(NO_FUND_COUNTRY_LINE)
     if dom.settled:
         outside = dom.settled_outside_us
         out.append("Where funds are organized: %d of %d settled from your records (%s); %d of those %s outside the US."

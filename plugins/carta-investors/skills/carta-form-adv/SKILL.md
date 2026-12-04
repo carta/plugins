@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.13</carta-plugin>
+<carta-plugin>carta-investors:7.94.15</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -238,7 +238,7 @@ For `registered`, also:
 
 7. **Query 7** — positions that may be an investment in another fund of the firm, with the warehouse's own link (`invested_fund_uuid`) when it is one, and every position whose issuer name looks like one of the firm's funds. Registered advisers and ERAs both run it.
 8. **Query 8** — LP records per fund, with name, country group, entity type, NAV and commitment. Registered advisers only. The build keeps them as `lp_records`, each marked `own_fund`, and the Excel file's Investor List tab lists them: the investor counts and LP NAV in the file are formulas over that tab.
-9. **Query 9** — the two optional fund country columns (`fund_incorporation_country`, `fund_domicile_country`). Registered advisers and ERAs both run it, once, after the own-funds step and before the domicile step. **One attempt, never a variation:** if it fails for any reason (above all an error saying the column does not exist), do not run it again, do not save a file, say nothing to the user and carry on. Save the result as `q9.json` only when it succeeds.
+9. **Query 9** — the two optional fund country columns (`fund_incorporation_country`, `fund_domicile_country`). Registered advisers and ERAs both run it, once, after the own-funds step and before the domicile step. **One attempt, never a variation:** if it fails for any reason (above all an error saying the column does not exist), do not run it again, do not save a file and carry on: with no `q9.json`, the intake says once that Carta's fund country could not be read. Save the result as `q9.json` only when it succeeds.
 
 **Count the firm's own funds once.** A position a fund holds in another of the firm's funds is counted in that fund, and an LP record named like another of the firm's funds is the firm's own fund, not an investor. Adding them up double counts Item 5.F.(2), 5.F.(3), 5.D, Q13 and Q16 (and, for an ERA, Section 2.B). Save Query 7 (and Query 8 for a registered adviser) like the others. Nothing is asked here: the intake step below prints what the build will take out and whether any of it rests on a name or amount match alone.
 

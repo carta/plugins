@@ -51,6 +51,12 @@ K = KEYS
 
 # The firm's own entries (Item 5.D other clients), kept in the guide's store under FIRM_EDITS_ID.
 FIRM_KEYS = ("other_clients", "other_clients_non_us")
+# Item 5.F's non-discretionary split: one amount and one account count per reporting currency, kept under FIRM_EDITS_ID as
+# `<name>:<currency code>` (the code is empty for funds with no currency on file).
+NON_DISCRETIONARY_AMOUNT = "non_discretionary_aum"
+NON_DISCRETIONARY_ACCOUNTS = "non_discretionary_accounts"
+NON_DISCRETIONARY_NAMES = (NON_DISCRETIONARY_AMOUNT, NON_DISCRETIONARY_ACCOUNTS)
+CURRENCY_KEY_SEPARATOR = ":"
 Q11_KEY = "Q11"
 Q2_ROW = answers.Q2_ROW
 Q11_LABEL = "Q11 amount to enter"
@@ -662,14 +668,42 @@ def _apply_fund(fund: Dict[str, Any], d: Dict[str, Any], entry: Dict[str, Any], 
             out["reviewed"].append({"fund_uuid": uuid, "row_id": row_id})
 
 
-def _firm_overrides(saved: Dict[str, Any], counts: _Counts, out: Dict[str, Any], last_year: bool) -> None:
+def non_discretionary_key(name: str, currency: Optional[str]) -> str:
+    return name + CURRENCY_KEY_SEPARATOR + (currency or "")
+
+
+def usable_non_discretionary(typed: Any, total: float) -> float:
+    """The non-discretionary figure Item 5.F uses: what was typed when it is between 0 and the total, else 0."""
+    return typed if isinstance(typed, (int, float)) and 0 <= typed <= total else 0
+
+
+def non_discretionary_typed(data: Dict[str, Any], currency: Optional[str]) -> Tuple[float, int]:
+    """The amount and account count saved for a currency's Item 5.F, as typed; 0 and 0 when the file has none."""
+    saved = overrides_of(data, FIRM_EDITS_ID)
+    return (saved.get(non_discretionary_key(NON_DISCRETIONARY_AMOUNT, currency), 0),
+            saved.get(non_discretionary_key(NON_DISCRETIONARY_ACCOUNTS, currency), 0))
+
+
+def _firm_reader(key: str, currencies: set, era: bool) -> Optional[Callable[[Any], Read]]:
+    """How a firm key's text is read, or None when this build has no box for it."""
+    if key in FIRM_KEYS:
+        return parse_count
+    name, _, currency = key.partition(CURRENCY_KEY_SEPARATOR)
+    if era or name not in NON_DISCRETIONARY_NAMES or (currency or None) not in currencies:
+        return None
+    return parse_money if name == NON_DISCRETIONARY_AMOUNT else parse_count
+
+
+def _firm_overrides(saved: Dict[str, Any], counts: _Counts, out: Dict[str, Any], last_year: bool,
+                    currencies: set, era: bool) -> None:
     firm = saved.get(K["firm"])
     firm = firm if isinstance(firm, dict) else {}
     overrides = firm.get(K["overrides"])
     for key, raw in (overrides.items() if isinstance(overrides, dict) else []):
         pair = _entry(raw)
-        ok, value = parse_count(pair[0]) if pair else (False, None)
-        if key in FIRM_KEYS and ok and value is not None:
+        read = _firm_reader(key, currencies, era)
+        ok, value = read(pair[0]) if pair and read else (False, None)
+        if read and ok and value is not None:
             counts.applied += 1
             out["applied"].append({"fund_uuid": FIRM_EDITS_ID, "key": key, "value": value, "carta_value": None})
         else:
@@ -697,7 +731,7 @@ def apply(data: Dict[str, Any], saved: Dict[str, Any], file_name: str, q11_flag_
            "carried": []}  # type: Dict[str, Any]
     era = data.get("adviser_type") == "era"
     method = data.get("gross_method") or prior_filing.GROSS_PLUS_UNCALLED
-    _firm_overrides(saved, counts, out, last_year)
+    _firm_overrides(saved, counts, out, last_year, {prior_filing.norm_currency(f.get("reporting_currency")) for f in funds}, era)
     if out["q11_method"] and q11_flag_given:
         out["q11_method"] = None
         counts.applied -= 1

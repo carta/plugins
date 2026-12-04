@@ -45,6 +45,8 @@ REQUIREMENTS.update({
     "q11_method": REQUIRED_UNVERIFIED,
     # The firm-level IARD items follow the adviser type's checklist; Section 2.B is for 203(m) advisers only (SECTION_2B_NOTE).
     "firm_entry": REQUIRED,
+    # Item 5.F.(2)(b), the non-discretionary part of regulatory AUM, is entered in IARD for every registered adviser.
+    "non_discretionary": REQUIRED,
     "firm_entry|" + SECTION_2B_ITEM: IF_203M,
     "by_hand": IF_IN_FILING,
     # Item 5.F.(3) and 5.C.(2) are registered advisers' items, and the filer checks each fund's suggested domicile.

@@ -79,6 +79,9 @@ DOMICILE_FIRM_ITEM = "Items 5.F.(3) and 5.C.(2)"
 DOMICILE_FIRM_TEXT = ("{count} of {total} funds have a suggested domicile, not a confirmed one: no record gave their state or country. "
                       "Items 5.F.(3) and 5.C.(2) count each fund where it is suggested, so a fund organized outside the US "
                       "may be counted as a US fund. Confirm each one under Schedule D Q2.")
+NON_DISCRETIONARY_ITEM = "Item 5.F.(2)(b)"
+NON_DISCRETIONARY_TEXT = ("Enter the non-discretionary part of your regulatory AUM and its number of accounts in the Item 5.F table, "
+                          "one pair per currency; both start at 0.")
 Q11_METHOD_TEXT = ("Pick the Q11 gross asset value method your firm used last year; the files show it as "
                    "\"" + prior_filing.METHOD_NOT_CONFIRMED + "\".")
 Q11_METHOD_ITEM = prior_filing.Q11_ITEM
@@ -301,6 +304,9 @@ def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         verify.insert(0, _row("verify|firm|q11_method", GROUP_VERIFY, None, Q11_METHOD_ITEM, Q11_METHOD_TEXT,
                               WHERE[TAB_FIRM], _target(TAB_FIRM), None, "q11_method",
                               requirement=required_fields.of("q11_method")))
+    if not is_era(data):
+        verify.append(_row("verify|firm|non_discretionary", GROUP_VERIFY, None, NON_DISCRETIONARY_ITEM, NON_DISCRETIONARY_TEXT,
+                           WHERE[TAB_FIRM], _target(TAB_FIRM), requirement=required_fields.of("non_discretionary")))
     guessed = answers.unconfirmed_domicile_funds(funds)
     if guessed and not is_era(data):  # an ERA files no Item 5.F.(3) or 5.C.(2)
         verify.append(_row("verify|firm|domicile", GROUP_VERIFY, None, DOMICILE_FIRM_ITEM,

@@ -98,7 +98,6 @@ CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confir
 DOUBLE_COUNT_NOTE = (
     "Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some "
     "assets twice. Remove any your filing leaves out.")
-OWN_FUNDS_NOTHING_REMOVED = "Own-fund check: nothing was removed from the firm figures."
 # The HTML guide carries the same sentence.
 OWN_FUNDS_EXPLAINED = (
     "Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of "
@@ -125,9 +124,11 @@ DOMICILE_UNCONFIRMED_WARNING = (
     "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting "
     "currency and legal structure). Confirm each fund's domicile before filing.")
 LOOK_THROUGH_NOTE = "It can differ from the figure above; agree the method with your compliance team."
-# Carta does not record whether a fund's assets are managed with discretion, so Item 5.F's
-# non-discretionary figure is fixed at 0. The HTML template carries the same wording.
-NON_DISCRETIONARY_ASSUMPTION = "assumed; Carta does not track discretion"
+# Item 5.F's non-discretionary amount and accounts are boxes that start at 0 and carry this label; the HTML template carries
+# the same wording.
+VERIFY_LABEL = "Verify"
+NON_DISCRETIONARY_LABEL = "Non-discretionary regulatory AUM"
+NON_DISCRETIONARY_OVER_NOTE = "A non-discretionary figure must be between 0 and the total; one outside it is not used."
 
 # An exempt reporting adviser (ERA) does not complete Item 5, so the ERA files carry no regulatory
 # AUM, 5.D, 5.F, 5.F.(3) or asset composition. The data file's `adviser_type` is "era" for one; absent
@@ -197,7 +198,7 @@ ROLLUP_KEYS = [
 
 
 # The Firm Overview balance sheet, from gross assets down to NAV: (label, amount, note). The note names the ledger
-# accounts a line sums, or the Difference row's action; the guide shows that action in the row label and no other note.
+# accounts a line sums; the guide shows the labels and no notes.
 # `amount` is a rollup key, or "net_assets" / "difference" for the two computed lines.
 BALANCE_SHEET_ROWS = [
     ("Fair Market Value (FMV)",          "fair_market_value",            "Accounts 1100+1101"),
@@ -210,7 +211,7 @@ BALANCE_SHEET_ROWS = [
     ("− Other liabilities",              "other_liabilities",            "Accounts 2100–2999 (negated)"),
     ("= Net assets per balance sheet",   "net_assets",                   ""),
     ("Total NAV",                        "net_asset_value",              ""),
-    ("Difference",                       "difference",                   "Ask your fund admin if it is large"),
+    ("Difference",                       "difference",                   ""),
 ]
 
 
@@ -610,7 +611,7 @@ def filing_comparison(ws, row, filing):
 
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
                         own_funds_checked=False, own_funds_sheet=False, unconfirmed=False, fund_cells=None,
-                        live_list=None, filing=None):
+                        live_list=None, filing=None, data=None):
     ws = wb.create_sheet("Firm Overview")
     set_widths(ws, [42, 22, 22, 44, 22, 22, 22])
     ranges, tally, usable = live_list or (None, None, set())
@@ -648,21 +649,33 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         title += currency_suffix(cur, mixed)
         sect(ws, row, title, 4); row += 1
         hdr(ws, row, ["Item", "Amount", "# Accounts", "Notes"]); row += 1
-        discretionary_row = row
-        for label, amt, accts, note in [
-            ("Discretionary regulatory AUM",  r["regulatory_aum"], r["fund_count"], None),
-            ("Non-discretionary AUM",          0,                  0,               NON_DISCRETIONARY_ASSUMPTION),
-            ("Total regulatory AUM",           r["regulatory_aum"], r["fund_count"], None),
-        ]:
-            ws.cell(row=row, column=1, value=label).font = BOLD
-            carta_money(ws, row, 2, amt, cur); carta_count(ws, row, 3, accts)
-            if note:
-                ws.cell(row=row, column=4, value=note).font = ITALIC
-            row += 1
-        regulatory_aum_cells.append((cur, r, discretionary_row, False))
-        live(ws, row - 1, 2, f"=SUM(B{discretionary_row},B{discretionary_row + 1})", r["regulatory_aum"],
-             r["regulatory_aum"], money_format(cur))
-        total_raum_rows[cur] = row - 1  # the "Total regulatory AUM" row Item 5.D reads
+        disc_row, nd_row, total_row = row, row + 1, row + 2
+        typed_amount, typed_accounts = saved_answers.non_discretionary_typed(data or {}, cur)
+        used_amount = saved_answers.usable_non_discretionary(typed_amount, r["regulatory_aum"])
+        used_accounts = saved_answers.usable_non_discretionary(typed_accounts, r["fund_count"])
+        # The discretionary row is the total less the non-discretionary box, which counts only between 0 and the total.
+        ws.cell(row=disc_row, column=1, value="Discretionary regulatory AUM").font = BOLD
+        within = {c: f"AND({c}{nd_row}>=0,{c}{nd_row}<={c}{total_row})" for c in "BC"}
+        for col, total, used, fmt in ((2, r["regulatory_aum"], used_amount, money_format(cur)),
+                                      (3, r["fund_count"], used_accounts, COUNT_FORMAT)):
+            letter = "BC"[col - 2]
+            live(ws, disc_row, col, f"={letter}{total_row}-IF({within[letter]},{letter}{nd_row},0)", total - used, total - used, fmt)
+        ws.cell(row=nd_row, column=1, value=NON_DISCRETIONARY_LABEL).font = BOLD
+        carta_money(ws, nd_row, 2, typed_amount, cur); carta_count(ws, nd_row, 3, typed_accounts)
+        saved_marks = [(col, saved_answers.FIRM_EDITS_ID, saved_answers.non_discretionary_key(name, cur))
+                       for col, name in ((2, saved_answers.NON_DISCRETIONARY_AMOUNT), (3, saved_answers.NON_DISCRETIONARY_ACCOUNTS))
+                       if (saved_answers.FIRM_EDITS_ID, saved_answers.non_discretionary_key(name, cur)) in saved_answers.marks(data or {})]
+        for col, _, _ in saved_marks:
+            ws.cell(row=nd_row, column=col).fill = SAVED_FILL
+        earlier = f'&"; {saved_answers.earlier_label(data)}"' if saved_marks else ""
+        note = calc(ws, nd_row, 4, f'=IF(NOT(AND({within["B"]},{within["C"]})),'
+                                   f'"{VERIFY_LABEL}. {NON_DISCRETIONARY_OVER_NOTE}","{VERIFY_LABEL}"){earlier}')
+        note.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.cell(row=total_row, column=1, value="Total regulatory AUM").font = BOLD
+        carta_money(ws, total_row, 2, r["regulatory_aum"], cur); carta_count(ws, total_row, 3, r["fund_count"])
+        row = total_row + 1
+        regulatory_aum_cells.append((cur, r, total_row, False))
+        total_raum_rows[cur] = total_row  # the "Total regulatory AUM" row Item 5.D reads
         if r["raum_excluded"]:
             ws.cell(row=row, column=1, value="Before leaving out your own funds").font = ITALIC
             carta_money(ws, row, 2, r["raum_before_exclusion"], cur)
@@ -1486,8 +1499,9 @@ def build_own_funds(wb, block):
     pairs = block.get("circular") or []
     pair_note = OWN_FUNDS_MUTUAL_PAIRS.format(names=", ".join(str(n) for n in pairs)) if pairs else ""
     if not block.get("detected"):
-        ws.cell(row=row, column=1, value=" ".join(t for t in (OWN_FUNDS_NOTHING_REMOVED, pair_note) if t)).font = ITALIC
-        row += 1
+        if pair_note:
+            ws.cell(row=row, column=1, value=pair_note).font = ITALIC
+            row += 1
         for text in block.get("findings") or []:
             ws.cell(row=row, column=1, value="⚠ " + text).font = ITALIC
             row += 1
@@ -1937,7 +1951,7 @@ def main():
                             own_funds_checked=isinstance(data.get("own_funds"), dict),
                             own_funds_sheet=has_own_funds_sheet(data),
                             unconfirmed=method_not_confirmed(data), fund_cells=fund_cells, live_list=live_list,
-                            filing=data.get("filing_checks"))
+                            filing=data.get("filing_checks"), data=data)
     wb.move_sheet("Firm Overview", offset=1 - wb.sheetnames.index("Firm Overview"))
     build_investor_demographics(wb, funds, demos, live_list)
     if has_investor_list:

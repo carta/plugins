@@ -1065,7 +1065,7 @@ Returns **one row per fund in Query 1's fund set** with the two country columns 
 
 Both are hand-entered text: ISO two- or three-letter codes (`US`, `KY`, `LUX`) and full names (`United States`, `Cayman Islands`) are mixed, and `fund_domicile.normalize_country` reads them all; a US territory is the US, and text it does not know is shown to the user, never read as the US.
 
-The columns reach the warehouse only after their changes ship, so **run this query once, on its own (SKILL.md Step 3 says when), and never as part of Query 1** (a missing column would fail the whole query). Save the result as `q9.json` only when it succeeds. If it fails for any reason, above all an error saying the column does not exist or is an invalid identifier, make no second attempt with another form of the query, say nothing to the user, and carry on: the build and the domicile step work without it.
+The columns reach the warehouse only after their changes ship, so **run this query once, on its own (SKILL.md Step 3 says when), and never as part of Query 1** (a missing column would fail the whole query). Save the result as `q9.json` only when it succeeds. If it fails for any reason, above all an error saying the column does not exist or is an invalid identifier, make no second attempt with another form of the query and carry on: the build and the domicile step work without it, and with no `q9.json` the intake says once that each fund's state or country comes from SEC filings, then fund names.
 
 ```sql
 SELECT
