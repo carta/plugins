@@ -32,6 +32,7 @@ not be fetched or read, 2 unusable input, 3 the server blocked the request (HTTP
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import ipaddress
 import json
@@ -531,6 +532,24 @@ def read_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if read.get("status") == READ_NOT_LAST_YEAR and read.get("filing_use") == "current_season":
         return list(read.get(SEASON_FUNDS) or [])
     return []
+
+
+SAME_PERIOD_DAYS = 270  # the annual amendment for a fiscal year end is due within 120 days; a later one is another year's
+
+
+def same_period_annual(read: Optional[Dict[str, Any]], reporting_date: Optional[str]) -> bool:
+    """Whether `read` is the Annual Amendment that reports the fiscal year end `reporting_date`, whoever supplied it: an annual
+    filing dated after the reporting date and at most `SAME_PERIOD_DAYS` days after it. The one rule behind the Filing comparison
+    tab and the findings it holds. An other-than-annual amendment, a filing dated on or before the reporting date and a
+    filing dated later than that window never qualify."""
+    if not isinstance(read, dict) or read.get("filing_type") != "annual" or not reporting_date:
+        return False
+    try:
+        end = datetime.date.fromisoformat(str(reporting_date))
+        filed = datetime.date.fromisoformat(str(read.get("filing_date")))
+    except ValueError:
+        return False
+    return 0 < (filed - end).days <= SAME_PERIOD_DAYS
 
 
 def domicile_funds(read: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:

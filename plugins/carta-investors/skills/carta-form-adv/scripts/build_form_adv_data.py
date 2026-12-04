@@ -64,7 +64,7 @@ and the fund count as JSON.
 
 `--sec-lookup` is the file the lookup's `--out` wrote (DIR/sec_lookup.json). `intake` states from it how many of the
 funds that existed at the filing's date are in the filing, which are not, and the funds the SEC lists under another
-adviser; `build` keeps that last part as `other_adviser` for the filing comparison (`filing_checks.py`).
+adviser; `build` keeps that last part as `other_adviser`, which `filing_checks.py` turns into one Verify finding.
 
 `--crd`, `--prior-filing-source`, `--prior-filing-date` and `--prior-filing-type` record `prior_filing` in the data file.
 `--prior-filing-read` names the result of `prior_filing.py read` (last year's Form ADV, from the SEC or a client PDF). It
@@ -836,7 +836,7 @@ def prior_filing(args: argparse.Namespace, existing_path: str) -> Optional[Dict[
 
 def _filing_read(args: argparse.Namespace, prior: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The Form ADV read the build takes from a filing. Three things use it: domicile (Schedule D Q2), the Q10 fund type
-    (`apply_fund_types`) and the comparison checks (`filing_checks.py`), so a change to which read this returns changes all three:
+    (`apply_fund_types`) and `filing_checks.py` (the no-data annotation, the other-adviser finding and, for the Annual Amendment of the run's period, the Filing comparison tab), so a change to which read this returns changes all three:
     `--prior-read` when it holds funds (`prior_read.read_funds`: an `ok` read or a filing dated after the reporting date), else the
     `--prior-filing-read` kept in `prior`."""
     read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
@@ -1179,8 +1179,9 @@ def build(args: argparse.Namespace) -> int:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
     print(actions.summary(data["actions"], saved_answers.done_action_ids(data)))
-    if data.get("filing_checks"):
-        print(filing_checks.summary(data["filing_checks"]))
+    line = filing_checks.summary(data["filing_checks"]) if data.get("filing_checks") else None
+    if line:
+        print(line)
     if args.answers:
         print("saved answers: %s" % data["saved_answers"]["summary"])
     if fund_domicile.source_counts_text(plan):

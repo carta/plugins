@@ -61,9 +61,9 @@ NONE_TEXT = "Nothing to do: no action is open."
 WHOLE_FIRM = "Whole firm"
 
 # Where a row's place is; the guide's tab and the Excel file's sheet carry the same words.
-TAB_FIRM, TAB_FUNDS, TAB_IARD, TAB_PRIOR = "firm", "funds", "iard", "prior"
+TAB_FIRM, TAB_FUNDS, TAB_IARD, TAB_PRIOR, TAB_FILING = "firm", "funds", "iard", "prior", "filing"
 WHERE = {TAB_FIRM: "Firm Overview", TAB_FUNDS: "Per-Fund Detail", TAB_IARD: "IARD Checklist (guide)",
-         TAB_PRIOR: "Last Year's Filing"}
+         TAB_PRIOR: "Last Year's Filing", TAB_FILING: filing_checks.TITLE}
 WHERE_OWN_FUNDS = "Firm Overview, Your own funds, counted once (Own Funds sheet in Excel)"
 
 ENTER_TEXT = "{label}. {placeholder}."
@@ -415,14 +415,16 @@ def _prior(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 def _filing_checks(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """One Verify row per finding of `filing_checks`: the sentence the Data checks show. A fund's finding is the fund's own row,
-    a firm-level finding names its funds in the sentence."""
+    a firm-level finding names its funds in the sentence and points at the Filing comparison tab, which holds its figures; the
+    other-adviser finding is not in that tab and points at the Firm Overview."""
     funds = _fund_lookup(data)
     out = []  # type: List[Dict[str, Any]]
     for n, f in enumerate((data.get("filing_checks") or {}).get("findings") or []):
         fund = funds.get(f.get("fund_uuid"))
+        firm_tab = TAB_FIRM if f["code"] == filing_checks.OTHER_ADVISER else TAB_FILING
         out.append(_row("verify|%s|%s|%d" % (f.get("fund_uuid") or "firm", f["code"], n), GROUP_VERIFY, fund, f["item"],
-                        f["text"], _fund_where(fund) if fund else WHERE[TAB_FIRM],
-                        _target(TAB_FUNDS if fund else TAB_FIRM, f.get("fund_uuid") if fund else None),
+                        f["text"], _fund_where(fund) if fund else WHERE[firm_tab],
+                        _target(TAB_FUNDS if fund else firm_tab, f.get("fund_uuid") if fund else None),
                         requirement=required_fields.of("filing_check")))
     return out
 

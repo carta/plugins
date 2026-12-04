@@ -121,10 +121,6 @@ DOMICILE_SUGGESTED_MARK = f" ({SUGGESTION_LABEL})"
 DOMICILE_MISSING_WARNING = (
     "Fund domicile is not in the data file, so the figure is not shown. Run the filing again and "
     "confirm which funds are organized outside the US.")
-# {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
-DOMICILE_UNCONFIRMED_WARNING = (
-    "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting "
-    "currency and legal structure). Confirm each fund's domicile before filing.")
 LOOK_THROUGH_NOTE = "It can differ from the figure above; agree the method with your compliance team."
 # Item 5.F's non-discretionary amount and accounts are boxes that start at 0 and carry this label; the HTML template carries
 # the same wording.
@@ -387,12 +383,9 @@ def domicile_summary(funds):
 
 
 def domicile_basis_note(dom):
-    """The sentence under the 5.F.(3) figure about how far the domicile answers are confirmed, or None."""
-    if not dom["complete"]:
-        return DOMICILE_MISSING_WARNING
-    if dom["unconfirmed"]:
-        return DOMICILE_UNCONFIRMED_WARNING.format(unconfirmed=dom["unconfirmed"], total=dom["total"])
-    return None
+    """The sentence under the 5.F.(3) figure when no fund's domicile is in the data file, or None."""
+    return None if dom["complete"] else DOMICILE_MISSING_WARNING
+
 
 def fmt_pct(v, decimals=1):
     if v is None: return "—"
@@ -641,32 +634,9 @@ def fund_ref(fund_cells, index, key):
     return sheet_ref(PER_FUND_SHEET, fund_cells[index][key])
 
 
-def filing_comparison(ws, row, filing):
-    """The `filing_checks` block (filing_checks.py) on a Firm Overview: the filing's firm figures beside Carta's, then the
-    fund lists; returns the row below. Nothing is written for a data file without the block."""
-    if not isinstance(filing, dict) or not (filing.get("table") or filing.get("lists")):
-        return row
-    sect(ws, row, filing["title"], 4); row += 1
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-    ws.cell(row=row, column=1, value=filing["sub"]).font = ITALIC; row += 1
-    table = filing.get("table")
-    if table:
-        hdr(ws, row, table["head"]); row += 1
-        for cells in table["rows"]:
-            for col, value in enumerate(cells, 1):
-                ws.cell(row=row, column=col, value=value).font = BOLD if col == 1 else Font()
-            row += 1
-    for line in filing.get("lists") or []:
-        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=4)
-        ws.cell(row=row, column=1, value=line).alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
-        ws.row_dimensions[row].height = 15 * (len(line) // 120 + 1)  # a merged cell does not size its row
-        row += 1
-    return row + 1
-
-
 def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_currency, method=GROSS_PLUS_UNCALLED,
                         own_funds_checked=False, own_funds_sheet=False, unconfirmed=False, fund_cells=None,
-                        live_list=None, filing=None, data=None):
+                        live_list=None, data=None):
     ws = wb.create_sheet("Firm Overview")
     set_widths(ws, [42, 22, 22, 44, 22, 22, 22])
     ranges, tally, usable = live_list or (None, None, set())
@@ -741,7 +711,6 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         row += 1
 
     row = build_q11_table(ws, row, funds, method, unconfirmed, fund_cells)
-    row = filing_comparison(ws, row, filing)
 
     # Item 5.D
     sect(ws, row, "Item 5.D — Client Types", 4); row += 1
@@ -1693,6 +1662,35 @@ def build_prior_filing(wb, comparison):
     ws.freeze_panes = "A3"
 
 
+def build_filing_comparison(wb, comparison):
+    """The `filing_checks.comparison` block (filing_checks.py): the filing's source, the findings, the firm-level figures beside
+    Carta's, the compared funds and the counted lines of the funds that are in one place only. The guide's tab shows the same."""
+    ws = wb.create_sheet(comparison["title"])
+    set_widths(ws, [44, 24, 24, 12, 44])
+    sect(ws, 1, comparison["title"], 5)
+    ws.cell(row=2, column=1, value=comparison["source"]).font = ITALIC
+    row = 3
+    for text in comparison["findings"]:
+        warn_banner(ws, row, text, 5); row += 1
+    for table in (comparison.get("table"), comparison.get("funds")):
+        if not table:
+            continue
+        row += 1
+        hdr(ws, row, table["head"]); row += 1
+        for cells in table["rows"]:
+            for col, value in enumerate(cells, 1):
+                c = ws.cell(row=row, column=col, value=value)
+                c.border = THIN
+                c.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+            row += 1
+    row += 1
+    for line in comparison["lines"]:
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=5)
+        ws.cell(row=row, column=1, value=line).alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
+        ws.row_dimensions[row].height = 15 * (len(line) // 120 + 1)  # a merged cell does not size its row
+        row += 1
+
+
 # The categories that "Not in a category" is measured against; the HTML guide's
 # ASSET_CATEGORY_KEYS lists the same keys.
 ASSET_CATEGORIES = [
@@ -2026,7 +2024,7 @@ def main():
                             own_funds_checked=isinstance(data.get("own_funds"), dict),
                             own_funds_sheet=has_own_funds_sheet(data),
                             unconfirmed=method_not_confirmed(data), fund_cells=fund_cells, live_list=live_list,
-                            filing=data.get("filing_checks"), data=data)
+                            data=data)
     wb.move_sheet("Firm Overview", offset=1 - wb.sheetnames.index("Firm Overview"))
     build_investor_demographics(wb, funds, demos, live_list)
     if has_investor_list:
@@ -2040,6 +2038,9 @@ def main():
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):
         build_prior_filing(wb, comparison)
+    filing_comparison = (data.get("filing_checks") or {}).get("comparison")
+    if isinstance(filing_comparison, dict):
+        build_filing_comparison(wb, filing_comparison)
 
     for ws in wb.worksheets:
         disclaimer_footer(ws)

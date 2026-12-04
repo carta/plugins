@@ -262,6 +262,7 @@
   <div id="tab-funds" class="tab-pane"></div>
   <div id="tab-iard" class="tab-pane"></div>
   <div id="tab-prior" class="tab-pane"></div>
+  <div id="tab-filing" class="tab-pane"></div>
 
   <div class="footer" id="footer"></div>
 </div>
@@ -583,23 +584,6 @@ function dataChecksBlock() {
       ${warningBanner(`<table class="checks-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, 0)}
     </div>`;
 }
-// The filing's firm figures beside Carta's and the lists of funds, written by filing_checks.py and shown as they are; a data file
-// built without a filing read has none and nothing is shown.
-function filingComparisonBlock() {
-  const fc = DATA.filing_checks;
-  if (!fc || !(fc.table || (fc.lists || []).length)) return '';
-  const table = fc.table ? `<div class="tbl-wrap"><table>
-      <thead><tr>${fc.table.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-      <tbody>${fc.table.rows.map(r => `<tr>${r.map((c, i) => `<td${i === 1 || i === 2 ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
-    </table></div>` : '';
-  const lists = (fc.lists || []).map(l => `<div class="section-sub">${esc(l)}</div>`).join('');
-  return `
-    <div class="section">
-      <div class="section-title">${esc(fc.title)}</div>
-      <div class="section-sub">${esc(fc.sub)}</div>
-      ${table}${lists}
-    </div>`;
-}
 // One fund's asset composition measured against its ledger value, or null.
 function compositionCheck(f) {
   const funds = ((DATA.checks || {}).composition || {}).funds || {};
@@ -649,8 +633,6 @@ const DOMICILE_USER = 'user';
 // list in step with schedule_d_answers.DOMICILE_CONFIRMED_SOURCES.
 const DOMICILE_CONFIRMED_SOURCES = ['user', 'warehouse_incorporation', 'adv', 'formd', 'warehouse_domicile'];
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
-// {unconfirmed} and {total} are the counts of funds whose domicile answer is only the suggestion, and of all funds.
-const DOMICILE_UNCONFIRMED_WARNING = "The domicile of {unconfirmed} of {total} funds is a suggestion, not confirmed (from fund names, reporting currency and legal structure). Confirm each fund's domicile before filing.";
 // ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
 const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
 const CLIENTS_OUTSIDE_US_SUB = 'Items 5.C.(2) and 5.F.(3) follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
@@ -1416,6 +1398,7 @@ function initTabs() {
   tabs.push({ id: 'tab-funds', label: `Per-Fund Detail (${(DATA.funds || []).length})` },
             { id: 'tab-iard',  label: 'IARD Checklist' });
   if (priorComparison()) tabs.push({ id: 'tab-prior', label: "Last Year's Filing" });
+  if (filingComparison()) tabs.push({ id: 'tab-filing', label: filingComparison().title });
   const nav = document.getElementById('tab-nav');
   tabs.forEach((t, i) => {
     const btn = document.createElement('button');
@@ -1593,17 +1576,10 @@ function domicileSummary() {
   };
 }
 
-// The warning about how far the domicile answers are confirmed; empty when every fund is.
+// The warning shown when no fund's domicile is in the data file; empty otherwise.
 function domicileBasisWarning(dom) {
-  if (!dom.complete) {
-    return warningBanner(DOMICILE_MISSING_WARNING, 12);
-  }
-  if (dom.unconfirmed) {
-    return warningBanner(DOMICILE_UNCONFIRMED_WARNING.replace('{unconfirmed}', dom.unconfirmed).replace('{total}', dom.total), 12);
-  }
-  return '';
+  return dom.complete ? '' : warningBanner(DOMICILE_MISSING_WARNING, 12);
 }
-
 
 // LP NAV rows from Query 4 (`lp_nav_by_currency`), never summed across currencies. A fund the user edited moves its
 // split to the currency on its card: a currency with no built row gets one, and a row the moves left with nothing is dropped.
@@ -1825,7 +1801,6 @@ function renderEraFirmTab() {
     ${noNav ? warningBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
-    ${filingComparisonBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
@@ -2199,7 +2174,6 @@ function renderFirmTab() {
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
-    ${filingComparisonBlock()}
     <div class="legend">
       <span class="legend-item">${badge('carta','Carta fills')} Carta can provide this value</span>
       <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
@@ -2836,6 +2810,36 @@ function renderPriorTab() {
     </div>`;
 }
 
+// ── The filing for this reporting period beside Carta's figures ─────────
+// filing_checks.py writes `filing_checks.comparison` only when the filing read is the Annual Amendment for the run's reporting
+// period (prior_filing.same_period_annual); a data file without it has no tab. The Excel generator's "Filing comparison"
+// sheet shows the same tables and lines.
+function filingComparison() {
+  const fc = DATA.filing_checks;
+  return fc && fc.comparison ? fc.comparison : null;
+}
+function filingTable(t, numeric) {
+  if (!t) return '';
+  return `<div class="tbl-wrap"><table>
+      <thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${t.rows.map(r => `<tr>${r.map((c, i) => `<td${numeric.includes(i) ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+}
+function renderFilingTab() {
+  const cmp = filingComparison();
+  if (!cmp) return;
+  const findings = cmp.findings.length ? `<ul>${cmp.findings.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
+  document.getElementById('tab-filing').innerHTML = `
+    <div class="section">
+      <div class="section-title">${esc(cmp.title)}</div>
+      <div class="section-sub">${esc(cmp.source)}</div>
+      ${findings}
+      ${filingTable(cmp.table, [1, 2])}
+      ${filingTable(cmp.funds, [1, 2, 3])}
+      ${cmp.lines.map(l => `<div class="section-sub">${esc(l)}</div>`).join('')}
+    </div>`;
+}
+
 // ── Actions tab: what to enter, verify or confirm before filing ───────────
 // The list is `actions.py`'s, as the build wrote it (it holds the rules and the wording). A row is Done when the user
 // ticks it, or when the answer it points at is Reviewed or You entered in the fund's card, or when the Q11 method is
@@ -2843,7 +2847,7 @@ function renderPriorTab() {
 const ACTIONS = DATA.actions || null;
 const ACTIONS_TITLE = (ACTIONS || {}).title || 'Actions';
 const actionsTicked = Object.create(null);
-const ACTION_PANES = { firm: 'tab-firm', funds: 'tab-funds', iard: 'tab-iard', prior: 'tab-prior' };
+const ACTION_PANES = { firm: 'tab-firm', funds: 'tab-funds', iard: 'tab-iard', prior: 'tab-prior', filing: 'tab-filing' };
 function actionItems() { return (ACTIONS || {}).items || []; }
 function fundByUuid(uuid) { return (DATA.funds || []).find(f => f.fund_uuid && f.fund_uuid === uuid) || null; }
 function actionFund(item) { return fundByUuid(item.fund_uuid); }
@@ -3103,6 +3107,7 @@ renderFirmTab();
 renderFundsTab();
 renderIARDTab();
 renderPriorTab();
+renderFilingTab();
 renderActionsTab();
 renderFooter();
 </script>
