@@ -196,10 +196,11 @@ Once each:
    `draft_pk` and the `revision`.
 3. `cap_table:mutate:draft_set_sources`, a source for every value you set, in calls of 50 rows
    (1–50, 51–100, …) until all rows are covered, on every host, also with no app. Each call has
-   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, and in the first call each upload, cited or not; `shared.row_columns`, the columns one
-   quote on each row's page holds (a table's row: name, email, quantity, type, start date; a
-   letter's equity sentence: quantity, type); and `rows: [{draft_pk, source, fields}]` with every
-   row: `source` quoting those words, and `fields` (`{<column or save key>: source}`), each with
+   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, and in the first call each upload, cited or not; `shared.row_columns: [<column or save key>, …]`, the columns each row's
+   `source` gives: one quote on each row's page (a table's row: name, email, quantity, type, start
+   date; a letter's equity sentence: quantity, type) or a row's chat line; and `rows: [{draft_pk,
+   source, fields}]` with every row: `source` quoting those words, sent only with
+   `shared.row_columns` (also with no `shared.fields`), and `fields` (`{<column or save key>: source}`), each with
    its own quote, for any other value or source. The first rows call also has `shared.fields`
    (`{<column or save key>: source}`), recorded on every row of the set: each source whose page
    and quote are the same on every row (plan, price, vesting, the consent's date), never a
