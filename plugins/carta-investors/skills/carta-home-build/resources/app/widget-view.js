@@ -1,8 +1,8 @@
 // ── Widget view: Home drawn inside the chat ──
-// Depends on core.js (carta-home.app.js): escHtml(), trackHome(), switchTab(), _tourIsOpen(), tourEnd();
+// Depends on core.js (carta-home.app.js): escHtml(), trackHome(), switchTab(), showPane(), _tourIsOpen(), tourEnd();
 // app/directory-views.js: dirEntitledSkills(); app/law-only-home.js: isLawOnly().
-// A host that draws Home inline in the chat calls setHomeWidget(true). The widget keeps the title
-// and Your dashboards, names what else Home holds, and opens the full Home at the section picked.
+// A host that draws Home inline in the chat calls setHomeWidget(true). The widget shows Home's pane
+// whatever tab was open, keeps the title and Your dashboards, names what else Home holds, and opens the full Home at the section picked.
 // Its styles key off body.home-widget (carta-home.css, "Widget view"); body.home-was-widget, set for
 // the rest of the load once the widget has shown, keeps the tour from opening (tourStart).
 
@@ -84,6 +84,8 @@ function setHomeWidget(on) {
   if (_homeWidget) document.body.classList.add("home-was-widget");
   const pane = document.getElementById("tab-recommended");
   if (_homeWidget) {
+    // Home's pane, whatever tab was open: the widget has no tab bar to come back by.
+    showPane("recommended");
     // The widget hides the sections the tour points at, so a tour already open ends (and counts as seen).
     if (_tourIsOpen()) tourEnd();
     if (pane && _widgetObserver) _widgetObserver.observe(pane, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });

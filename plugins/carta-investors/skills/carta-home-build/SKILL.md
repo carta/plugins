@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.94.42</carta-plugin>
+<carta-plugin>carta-investors:7.95.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -112,6 +112,9 @@ at the start of its `description`.
   what the card shows. For a firm Carta administers only in part (same `FUND_ADMIN.FUNDS`
   lookup as the SOI note), both sources list the funds Carta administers first and mark the funds the lookup flags as not administered (a fund the lookup misses shows unmarked), and the card says
   "Carta administers N of your M funds". The card footer launches the standalone Fund Performance dashboard.
+- **Peer gallery** (`resources/app/peer-gallery.js`) — workflows other firms build with Carta:
+  a spotlight, topic filter and idea cards; each idea's From idea to outcome steps, with optional
+  fill-in blanks, and Try this workflow, which copies a guided prompt for a new session.
 - **Skill Directory** — categorized index of carta-investors skills with copyable prompts.
   Prompts auto-substitute the active firm name. Every category shows to every role.
   The skills come from the plugin's `.claude-plugin/skill-directory.json`, not the page:
@@ -137,8 +140,8 @@ at the start of its `description`.
   launches the LP Summary dashboard.
 - **Carta Law firms** (`resources/app/law-only-home.js`) — a firm with NDA insights data and
   no Fund Admin gets NDA prompts (tagged Legal) in the "Suggested for you" slots its recommendations leave, no What's new
-  carousel (every item needs Fund Admin) and no Skill directory tab; Plugin news stays. The
-  tour leaves out the directory for a Carta Law firm.
+  carousel (every item needs Fund Admin) and no Skill directory or Peer gallery tab; Plugin news
+  stays. The tour leaves out both tabs for a Carta Law firm.
 - **NDA insights** (`resources/app/nda-card.js`, firms with NDAs Carta Law has read) — the
   three NDAs that expire soonest, the NDA count and how many companies are under
   an active restriction (a non-solicit, no-contact or non-circumvention clause), by
@@ -263,6 +266,7 @@ need the full file in context. Edit the small source file for what you're changi
 | `resources/app/nda-card.js` | NDA insights card: its warehouse query and rows | change what the NDA card shows |
 | `resources/app/firm-switcher.js` | header Firm select for logins with more than one firm, plus a name search for Carta staff (who are listed one firm); a switch calls `set_context` and reloads | change which firms it lists, who gets the search, or what a switch does |
 | `resources/app/whats-new.js` | What's new carousel: featured microapps (locked by product flag, linked in-app or to a carta.com demo page or not at all; the Data Collection lookup behind Portfolio Analytics), one new skill from Contentful (only one the current Skill Directory lists, skipping `whatsNew: false` and featured microapps' own skills, visual outputs first) with a preview of its output (`WHATS_NEW_SKILL_OUTPUTS` in the config file), rotation, and the microapp preview mockups (microapp list lives in `WHATS_NEW_MICROAPPS` in the config file above) | change which microapps are featured or how they lock, how many new skills join, or the carousel's behaviour |
+| `resources/app/peer-gallery.js` | The Peer gallery tab: its ideas, prompts, guided copy and its tab | change what the gallery shows or copies |
 | `resources/app/soi-new-fund.js` | SOI card banner for funds the published SOI page does not list yet (fund list from `--soi-page`), its copy prompt and dismissal | change when that banner shows or what it says |
 | `../../.claude-plugin/skill-versions.json` | this skill's `version` + release `headline` | **bump on every user-visible change** — see Versioning |
 | `resources/carta-home.css` | styles (Ink tokens) | change appearance |

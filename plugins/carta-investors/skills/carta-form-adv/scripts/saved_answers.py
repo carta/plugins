@@ -81,13 +81,10 @@ SHOW_LABEL = "Show the answers file"
 FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work through the interactive guide, or use the Excel "
                        "workbook (its Actions sheet has the same rows with a Status to set to Done).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
-GUIDE_EXCEL_NOTE = ("Edits made in the guide are not copied into the Excel file, and edits made in the Excel file are not "
-                    "copied into the guide. To carry your guide edits into the Excel file, use {save} in the guide and ask me "
-                    "to rebuild with your saved answers (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel "
-                    "file, so edits made there are not kept."
+GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, use {save} "
+                    "and ask me to rebuild (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel file."
                     ).format(save=SAVE_LABEL)
-SAVE_EXPLAIN = ("The file is saved on your own computer and holds the answers you typed or ticked in this guide, with the "
-                "fund names. Keep it somewhere private. Give it to the next run to start from your answers.")
+SAVE_EXPLAIN = "Keep the file private. Give it to the next run to start from your answers."
 SAVED_STATUS = "Saved. Look for the file in your downloads."
 SHOWN_STATUS = "The text below is selected: copy it into a file named {name} on your own computer."
 SAVE_BLOCKED = "Saving a file was blocked here. " + SHOWN_STATUS

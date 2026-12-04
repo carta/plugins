@@ -1218,7 +1218,8 @@ function closeCustomize() {
 }
 
 // Clipboard write with an execCommand fallback: some hosts block the async API.
-function writeClipboard(text, feedback) {
+function writeClipboard(text, feedback, onFail) {
+  const failed = onFail || (() => showToast('Could not copy to clipboard'));
   const fallback = (str) => {
     try {
       const ta = document.createElement('textarea');
@@ -1233,10 +1234,10 @@ function writeClipboard(text, feedback) {
   };
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(text).then(feedback).catch(() => {
-      fallback(text) ? feedback() : showToast('Could not copy to clipboard');
+      fallback(text) ? feedback() : failed();
     });
   } else {
-    fallback(text) ? feedback() : showToast('Could not copy to clipboard');
+    fallback(text) ? feedback() : failed();
   }
 }
 
@@ -1819,6 +1820,11 @@ const TOUR_STEPS = [
     title:        "What's new",
     desc:         'The skills and microapps Carta released most recently.',
     skipIfHidden: true,
+  },
+  {
+    id:    'tab-btn-ideas',
+    title: 'Peer gallery',
+    desc:  'Workflows other firms are building with Carta, each with a prompt to try.',
   },
   {
     id:    'tab-btn-directory',

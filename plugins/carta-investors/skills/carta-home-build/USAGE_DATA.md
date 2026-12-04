@@ -42,7 +42,27 @@ arrive only when the host still relays UI events.
 | `CartaHome.Load.Failed` | click | Home's load ended on an error the viewer can see. `value` = what started it (`open`, `focus`, `button`). Only arrives when the connector still carries events, so it undercounts connector failures |
 | `CartaHome.FirmSwitcher.Changed` | click | A viewer whose login opens several firms picked another firm in the header select |
 | `CartaHome.FirmSwitcher.Failed` | click | Switching firm failed (`set_context` errored or threw) and the select went back to the previous firm |
-| `CartaHome.Tab.<tab>` | click | Switched tab (Recommended, Directory) |
+| `CartaHome.Tab.<tab>` | click | Switched tab (Recommended, Directory, PeerGallery) |
+
+## Peer gallery
+
+The Peer gallery tab shows workflows other firms build with Carta, each with a guided prompt to copy
+into a new session. These answer who opens the gallery, which ideas they read, and who copies a
+workflow to try it. `value`, where an event has one, is the idea's title or the topic picked, fixed strings in the page; no customer data.
+
+| Event | Type | Meaning |
+|---|---|---|
+| `CartaHome.Ideas.Opened` | click | Once per page, the first time the viewer opened the Peer gallery tab |
+| `CartaHome.Ideas.IdeaOpened` | click | Opened an idea from its card. `value` = idea title |
+| `CartaHome.Ideas.SpotlightOpened` | click | Opened the idea in the spotlight. `value` = idea title |
+| `CartaHome.Ideas.Spotlight.Picked` | click | Picked a spotlight dot. `value` = idea title |
+| `CartaHome.Ideas.Spotlight.Played` / `.Paused` | click | Resumed or paused the spotlight's rotation |
+| `CartaHome.Ideas.TopicFiltered` | click | Picked a topic filter. `value` = topic |
+| `CartaHome.Ideas.BackToGallery` | click | Went back from an idea to the gallery with the back button |
+| `CartaHome.Ideas.FlowStepPicked` | click | Picked another step in From idea to outcome. `value` = idea title |
+| `CartaHome.Ideas.PreviewOpened` | click | Opened the sample-output preview. `value` = idea title |
+| `CartaHome.Ideas.WorkflowCopied` | click | Copied the guided prompt with Try this workflow. Sent only when the copy worked. `value` = idea title |
+| `CartaHome.Ideas.WorkflowCopiedFromPreview` | click | Same, from the preview window's button |
 
 ## Widget view
 

@@ -10,11 +10,10 @@ rows are the same for both. `attach` writes them into the data file as `schedule
 Excel file render those rows as they are, so the wording lives here and nowhere else.
 
 Each row has an `id` (the question, the key the guide keeps the user's edits under), a `status`: `Verify` (Carta
-gives a value; check it before filing) or `Manual` (Carta has none; the `note` says why). `source` says where a
-value came from: `data` (read from Carta's records), `hint` (a guess the user has not confirmed) or `user` (the
-user confirmed it). The guide shows each row as an editable box: `hint` is the one line under the box (only where it
-tells the user something to check or do) and `placeholder` is what an empty box says; the Excel file reads
-`note`. Nothing is summed across currencies.
+gives a value; check it before filing) or `Manual` (Carta has none). `source` says where a value came from: `data`
+(read from Carta's records), `hint` (a guess the user has not confirmed) or `user` (the user confirmed it). The guide
+shows each row as an editable box: `hint` is the line under the box and `placeholder` is what an empty box says; the
+Excel file prints `note`, the same text. Only the rows in `ROWS_WITH_NOTES` carry one. Nothing is summed across currencies.
 
 For an ERA the block also holds Section 2.B private fund assets, one total per fund currency.
 """
@@ -96,7 +95,7 @@ LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several fun
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 # The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).
-# The one tag every place that shows a value Carta read from a record wears (an unedited answer's status, section titles, legends).
+# The one tag every place that shows a value Carta read from a record wears (an unedited answer's status, section titles).
 ANSWER_CARTA = "Carta"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
@@ -131,7 +130,8 @@ ANSWER_LABELS = {"reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual
 # Q26.(a) is Carta's own mark of whether Carta administers this fund, so it stays a per-fund check.
 SHARED_ANSWER_IDS = ("Q3", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
 
-# What an empty Manual box says, and the one line under a box that tells the user something to check or do.
+# What an empty Manual box says. The only line under a box is the note of a row in ROWS_WITH_NOTES: a warning that keeps
+# a wrong answer out of the filing, or the action a linked Q6 needs.
 def enter_from(document: str) -> str:
     return "Enter from " + document
 
@@ -141,116 +141,58 @@ FUND_DOCUMENTS = "the fund documents"
 SUBSCRIPTION_AGREEMENTS = "the subscription agreements"
 AUDIT_LETTER = "the audit engagement letter"
 ADMINISTRATION_AGREEMENT = "your administration agreement"
-HINT_Q2 = "Enter the state or country from %s." % FORMATION_DOCUMENTS
 # What Q2's empty box says when only whether the fund is in the US is known; the guide also says it when the user
 # changes that answer, so the words live here alone (`q2_words` in the data file).
 Q2_PLACEHOLDER_OUTSIDE = "Outside the US: enter the country"
 Q2_PLACEHOLDER_IN_US = "In the US: enter the state"
-# The words of Q2's box once the user's yes or no differs from the one the build's record gave: the record's state or
-# country no longer fits, so the box starts empty (the source then reads `ANSWER_LABELS["domicile_user"]`).
 # The warning on a fund whose Q2 box names a place on the other side of the US line from its "Organized outside the US?"
 # answer: 5.F.(3) and 5.C.(2) follow that answer, never the text in Q2. `{place}` is what the user typed.
 Q2_WARN_OUTSIDE = 'Q2 names {place}, which is outside the US, but "{field}" is No.'
 Q2_WARN_IN_US = 'Q2 names {place}, which is in the US, but "{field}" is Yes.'
 Q2_WARN_DETAIL = 'Item 5.F.(3) and Item 5.C.(2) follow the answer to "{field}", not the state or country in Q2. Change one of them.'
-Q2_WORDS = {"outside": Q2_PLACEHOLDER_OUTSIDE, "in_us": Q2_PLACEHOLDER_IN_US, "hint": HINT_Q2,
+Q2_WORDS = {"outside": Q2_PLACEHOLDER_OUTSIDE, "in_us": Q2_PLACEHOLDER_IN_US,
             "warn_outside": Q2_WARN_OUTSIDE, "warn_in_us": Q2_WARN_IN_US, "warn_detail": Q2_WARN_DETAIL}
-HINT_Q23 = "One answer for 23.(a) to (h)."
-HINT_Q26_A = "Carta also sets this mark for investments-only access; check it against %s." % ADMINISTRATION_AGREEMENT
-HINT_Q26_B = "Enter the legal name from %s." % ADMINISTRATION_AGREEMENT
-HINT_Q26_REST = "Location, whether the administrator is a related person, and who sends investor account statements."
 PLACEHOLDER_Q8_A = "Enter Yes or No from %s" % FUND_DOCUMENTS
 
-NOTE_Q2_NO_VALUE = ("Only whether the fund is in the US is known, not its state or country. Enter it from the formation "
-                    "documents.")
-NOTE_Q2_NONE = "No filing or Carta record gives a state or country of organization for the fund."
-# What each source's value rests on; {origin} is the filing or record it was read from. Every one ends the same way.
-NOTE_Q2_CHECK = "Check it against the formation documents."
-NOTE_Q2_BY_SOURCE = {
-    SOURCE_ADV: "Read from the {origin}, so it is the answer given then; a fund formed since is not in that filing. " + NOTE_Q2_CHECK,
-    SOURCE_FORMD: "Read from the {origin}, a public filing under this fund's name, with the same legal form and series letter. " + NOTE_Q2_CHECK,
-    SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address for the fund gives this. " + NOTE_Q2_CHECK,
-    SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms give this as the fund's domicile. " + NOTE_Q2_CHECK,
-    SOURCE_HINT: "{origin}. " + NOTE_Q2_CHECK,
-}
-NOTE_Q10 = "{origin} gives this fund's type as {filing}; Carta's strategy code gives {carta}. Check it against the offering documents."
+NOTE_Q10 = "{origin} says {filing}; Carta says {carta}. Choose one."
 NOTE_Q10_CARTA = "\"{type}\""
 NOTE_Q10_CARTA_NONE = "no type"
-NOTE_Q3 = "Carta does not mark which GP partner record is the fund's general partner or manager."
-NOTE_Q6 = "Carta holds no master or feeder field. Answer 6.(a) to 6.(c) from the fund documents."
 # Q6 answers. A fund no link ties to another fund of the firm is neither a feeder nor a master; the first two are the
 # words the form's answer starts with when a link or a name says otherwise.
 Q6_FEEDER = "Feeder"
 Q6_MASTER = "Master"
 Q6_NO = "No"
-NOTE_Q6_NONE = "No other fund of yours holds this fund or is held by it in Carta."
-NOTE_Q6_NAME = "The fund's name says {words}, but no link in Carta ties it to another fund of yours. Answer from the fund documents."
 Q6_NAME_QUESTION = "{role}? (name suggests it)"
-NOTE_Q6_LINK = ("Carta's link between this fund and other funds of yours shows this. Carta holds no master or feeder "
-                "field, so confirm 6.(a) to 6.(c) and the fund IDs from the fund documents.")
-NOTE_Q8_B = "Carta does not say whether the funds this fund invests in are managed by you or a related person."
-NOTE_Q8_B_LINK = "Carta shows this fund holding other funds of yours: %s. Check them against the fund documents."
-NOTE_Q8_NONE = "Carta has no gross assets above zero to measure pooled holdings against."
+# The action under a linked Q6 row: Carta has the link, not the form's 6.(a) to 6.(c) or the other fund's private fund ID.
+NOTE_Q6_LINK = "Enter 6.(a) to 6.(c) and the fund IDs from the fund documents."
 Q8_UNCLEAR = "Verify"
-NOTE_Q8_FEEDER = ("Carta finds that at least {share} of this fund's gross assets are held through other funds of yours. Check the form's "
-                  "feeder treatment before you answer 8.(a).").format(share="%d%%" % round(HELD_THROUGH_OWN_FUNDS_SHARE * 100))
-NOTE_Q8_NO_ISSUERS = ("Carta's asset flags put {share} of gross assets in pooled investment vehicles, but the issuers were "
-                      "not checked, and a position can be flagged as a fund when the issuer is an operating company. "
-                      "Check the holdings before you answer yes.")
-NOTE_Q8_NOT_FUNDS = ("Carta's asset flags put {share} of gross assets in pooled investment vehicles, but only {fund_share} is "
-                     "in issuers whose names read like funds{names}. The flagged holdings may be operating companies, so "
-                     "the answer is not clear. Check the holdings before you answer yes or no.")
-# The Excel generator's GP_SHARE_NOTE is this text; the HTML template carries a copy that a test keeps in step.
-NOTE_Q14 = ("Carta shows the GP's commitments plus "
-            "those of LP records that are your own funds, as a share of committed capital; other related persons are "
-            "not identified, and 0% can mean the GP commitment is not recorded.")
-# An exempt reporting adviser's build runs no own-fund LP check (it has no Query 8), so no LP record is identified as one of its funds.
-NOTE_Q14_ERA = ("Carta shows the GP's commitments only, "
-                "as a share of committed capital; LP records that are your own funds are not identified, and other related "
-                "persons are not identified either. 0% can mean the GP commitment is not recorded.")
-NOTE_Q14_NONE = "Carta has no committed capital for this fund's partners."
-NOTE_Q14_NO_INVESTOR = ("Every investor record in this fund is one of your own funds (%d left out, %s of commitments), so "
-                        "no share is given. Enter Q14 from the fund documents.")
-NOTE_Q14_OWN_FUNDS = "Includes %s from your own funds (%d LP record%s). The GP's commitments are %s of %s in all."
-NOTE_Q14_NO_COMMITMENT = ("The GP holds %s of NAV but has no commitment on record, so 0.0%% may be wrong. Check the "
-                          "fund documents.")
-NOTE_Q15_A = "An investor that is a fund but not typed as a fund of funds in Carta is not counted."
-NOTE_Q15_A_NONE = "Carta has no partner NAV for this fund at the reporting date."
-NOTE_Q15_B = "Carta does not record which investors are qualified clients."
-NOTE_Q23 = "Carta's fund data has no auditor field. Enter 23.(a) to (h) from the audit engagement letter."
-NOTE_Q26_YES = ("Carta marks this fund as administered by Carta, and investments-only access sets the same mark. "
-                + HINT_Q26_B)
-NOTE_Q26_NO = ("Carta does not mark this fund as administered by Carta. Answer from %s." % ADMINISTRATION_AGREEMENT)
-NOTE_Q26_REST = HINT_Q26_REST[:-1] + ": from " + ADMINISTRATION_AGREEMENT + "."
-
+NOTE_Q8_FEEDER = ("At least {share} of gross assets are held through your other funds. Check feeder treatment before you "
+                  "answer.").format(share="%d%%" % round(HELD_THROUGH_OWN_FUNDS_SHARE * 100))
+NOTE_Q8_NO_ISSUERS = "{share} of gross assets are flagged as funds; the issuers are not checked. Check before you answer yes."
+NOTE_Q8_NOT_FUNDS = ("{share} of gross assets are flagged as funds, but only {fund_share} is in issuers named like funds{names}. "
+                     "Check before you answer.")
+NOTE_Q14_NO_COMMITMENT = "The GP holds %s of NAV but has no commitment on record, so 0.0%% may be wrong."
 # Section 2.B (ERAs that report under 203(m), Item 2.B.(2) or (3)).
 SECTION_2B_TITLE = "Schedule D Section 2.B — private fund assets (203(m) advisers only)"
-SECTION_2B_NOTE = ("Complete it only if you report as a private fund adviser under 203(m), Item 2.B.(2) or (3); a "
-                   "venture capital adviser under 203(l), Item 2.B.(1), leaves it blank. It is each fund's gross "
-                   "assets plus uncalled (unfunded) commitments at the reporting date, the basis rule 203(m)-1 "
-                   "uses for private fund assets. Agree it with your compliance team.")
+SECTION_2B_NOTE = ("Only for a 203(m) private fund adviser (Item 2.B.(2) or (3)); a 203(l) venture capital adviser "
+                   "leaves it blank.")
 SECTION_2B_FEEDERS = ("Carta does not mark feeders or funds that hold other funds of the same firm, so the "
                       "figure may count some assets twice. Remove any your filing leaves out.")
 # Rule 203(m)-1: a private fund adviser with private fund assets under this limit, managed from the US, is exempt.
 LIMIT_203M = 150000000
 LIMIT_203M_CURRENCY = "USD"
-LIMIT_203M_SCOPE = ("The limit counts only assets you manage from a place of business in the US, which Carta cannot "
-                    "tell. A 203(l) venture capital adviser leaves Section 2.B blank.")
-SECTION_2B_FEEDERS_CHECKED = ("Assets a fund holds through another fund of yours, where Carta links the position to that "
-                              "fund, are taken out so they are counted once. A fund Carta cannot link is not; remove "
-                              "any your filing leaves out.")
+SECTION_2B_FEEDERS_CHECKED = ("A fund Carta cannot link to another fund of yours may be counted twice. Remove any your "
+                              "filing leaves out.")
 # One wording for the build (the Excel and the data file) and the guide page, which fills the {placeholders} again when a
 # fund card changes.
 SECTION_2B_TAKEN_OUT = "{n} of {count} funds had assets held through another fund of yours taken out ({amount})."
 SECTION_2B_UNKNOWN = "{n} of {count} funds at gross assets only. {note}"
-LIMIT_LINE_AT_OR_ABOVE = "{amount} is at or above the {limit} limit for the 203(m) exemption. {scope}"
-LIMIT_LINE_BELOW = "{amount} is below the {limit} limit for the 203(m) exemption. {scope}"
-LIMIT_LINE_CONVERT = ("The 203(m) exemption limit is {limit} and Carta does not convert currencies. {action} yourself "
-                      "before you compare it. {scope}")
+LIMIT_LINE_AT_OR_ABOVE = "{amount} is at or above the {limit} 203(m) limit, which counts only assets managed from the US."
+LIMIT_LINE_BELOW = "{amount} is below the {limit} 203(m) limit, which counts only assets managed from the US."
+LIMIT_LINE_CONVERT = "{action} yourself before you compare it with the {limit} limit for the 203(m) exemption."
 LIMIT_ACTION_ADD = "Add the other currencies' totals, converted, to {amount}"
 LIMIT_ACTION_CONVERT = "Convert {amount}"
-SECTION_2B_CONVERT = ("Funds report in more than one currency and Carta does not convert currencies, so each "
-                      "total is shown separately. Convert them yourself before entering one figure.")
+SECTION_2B_CONVERT = "Each currency's total is shown separately. Convert them yourself before entering one figure."
 
 
 # The labels of the rows Carta cannot answer.
@@ -294,7 +236,7 @@ PER_FUND_ENTRIES = [
 ]  # type: List[Any]
 
 # Both generators show it beside a figure that holds a fund's gross assets for want of its uncalled commitments.
-UNCALLED_UNKNOWN_NOTE = "Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown."
+UNCALLED_UNKNOWN_NOTE = "Uncalled commitments are unknown, so this is gross assets only."
 
 
 def _flag(value: Any) -> Optional[bool]:
@@ -313,28 +255,27 @@ def _pct(value: float) -> str:
 
 
 def _row(q: str, id: str, label: str, display: str, status: str, source: str, note: str,
-         hint: Optional[str] = None, placeholder: str = "", prefill: Optional[str] = None,
+         placeholder: str = "", prefill: Optional[str] = None,
          percent: Optional[float] = None, origin: str = "") -> Dict[str, Any]:
     """One answer. `display` is what the Excel file prints beside the `note`. The guide shows an answer box that starts
     with `prefill` (by default `display` of a Verify row and nothing for a Manual row; a row whose `display` is not an
-    answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box starts with something that can be filed) and says `placeholder` while it is empty. It prints `hint` under the box: the note by default (it says
-    what to check), or the text passed, which is empty where the note only says Carta holds no value. `percent` is the
+    answer, such as Q2's when no record named a state or country, or an unclear Q8.(a), passes an empty one: a box
+    starts with something that can be filed) and says `placeholder` while it is empty. It prints `note` under the box as
+    `hint`. `percent` is the
     figure in percent points (2.4 for 2.4%) when the row's value is a percentage: the Excel file stores it as a number
     with a percent format, the guide shows `display`. `required` is the row's marker from `required_fields.py` and `required_tag` the tag that goes beside its label. `origin`
     names the filing or record a Form ADV value was read from."""
     marker = required_fields.of(id)
-    if hint is None:
-        hint = note
     if prefill is None:
         prefill = "" if status == MANUAL else display
     return {"q": q, "id": id, "label": label, "display": display, "prefill": prefill, "status": status,
             "status_kind": "manual" if status == MANUAL else "flag", "percent": percent, "required": marker, "required_tag": required_fields.tag(marker),
-            "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": hint,
+            "source": source, "source_label": SOURCE_LABELS[source], "note": note, "hint": note,
             "placeholder": placeholder, "origin": origin}
 
 
-def _manual(q: str, id: str, label: str, note: str, placeholder: str, hint: str = "") -> Dict[str, Any]:
-    return _row(q, id, label, DASH, MANUAL, SOURCE_NONE, note, hint, placeholder)
+def _manual(q: str, id: str, label: str, note: str, placeholder: str) -> Dict[str, Any]:
+    return _row(q, id, label, DASH, MANUAL, SOURCE_NONE, note, placeholder=placeholder)
 
 
 def domicile_confirmed(source: Any) -> bool:
@@ -350,6 +291,9 @@ def unconfirmed_domicile_funds(funds: List[Dict[str, Any]]) -> List[Dict[str, An
 # The id of the Schedule D Q2 row; saved_answers.py and the guide name the same row.
 Q2_ROW = "Q2"
 Q14_ROW = "Q14"  # the id of the Q14 row: the Excel file links the Firm Overview to its cell
+# The answer rows that may carry a `note` (the line under the box and in the Excel notes column); every other row's
+# is empty.
+ROWS_WITH_NOTES = ("Q6", "Q10", "Q8.(a)", Q14_ROW)
 
 
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
@@ -357,19 +301,18 @@ def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
     outside = fund.get("organized_outside_us")
     label = LABEL_Q2
     if not isinstance(outside, bool):
-        return _manual("Q2", Q2_ROW, label, NOTE_Q2_NONE, enter_from(FORMATION_DOCUMENTS))
+        return _manual("Q2", Q2_ROW, label, "", enter_from(FORMATION_DOCUMENTS))
     source = fund.get("domicile_source")
     source = source if source in SOURCE_LABELS and source != SOURCE_DATA else SOURCE_HINT
     value = str(fund.get("domicile_value") or "").strip()
     if value:
         # A state or country a record named is a value to file: the box starts with it (the default prefill).
         origin = str(fund.get("domicile_from") or "").strip()
-        note = NOTE_Q2_BY_SOURCE.get(source, NOTE_Q2_CHECK).format(origin=origin)
-        return _row("Q2", Q2_ROW, label, value, VERIFY, source, note, origin=origin)
+        return _row("Q2", Q2_ROW, label, value, VERIFY, source, "", origin=origin)
     answer = Q2_PLACEHOLDER_OUTSIDE if outside else Q2_PLACEHOLDER_IN_US
     # Only whether it is in the US is known: the box stays empty until the user enters the state or country.
     return _row("Q2", Q2_ROW, label, answer, VERIFY, SOURCE_USER if source == SOURCE_USER else SOURCE_HINT,
-                NOTE_Q2_NO_VALUE, HINT_Q2, placeholder=answer, prefill="")
+                "", placeholder=answer, prefill="")
 
 
 def _issuer_check(positions: List[Dict[str, Any]], gross: float):
@@ -424,25 +367,19 @@ def _q8_a(fund: Dict[str, Any], positions: Optional[List[Dict[str, Any]]] = None
     # Query 1 leaves the pooled amount NULL only for a fund with no investment rows, which holds no pooled vehicles.
     pooled = to_number(fund.get("fmv_pooled_investment_vehicles")) or 0.0
     share = share_pct(pooled, gross) if gross is not None and gross > 0 else None
-    share_text = ("; pooled investment vehicles are %s of gross assets by Carta's asset flags" % _pct(share)
-                  if share is not None else "")
     if _held_mostly_through_other_funds(fund, gross):
         return _q8_unclear(label, NOTE_Q8_FEEDER)
     if code == FUND_OF_FUNDS_CODE:
-        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA,
-                    "Carta's strategy code for this fund is fund of funds%s." % share_text)
+        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA, "")
     if share is None:
-        return _manual("Q8", "Q8.(a)", label, NOTE_Q8_NONE, PLACEHOLDER_Q8_A)
-    flagged = ("Pooled investment vehicles are %s of gross assets by Carta's asset flags; the form answers yes "
-               "at %d percent or more of total assets." % (_pct(share), int(FUND_OF_FUNDS_SHARE)))
+        return _manual("Q8", "Q8.(a)", label, "", PLACEHOLDER_Q8_A)
     if share < FUND_OF_FUNDS_SHARE:
-        return _row("Q8", "Q8.(a)", label, "No", VERIFY, SOURCE_DATA, flagged)
+        return _row("Q8", "Q8.(a)", label, "No", VERIFY, SOURCE_DATA, "")
     if positions is None:
         return _q8_unclear(label, NOTE_Q8_NO_ISSUERS.format(share=_pct(share)))
     fund_share, others = _issuer_check(positions, gross)
     if fund_share >= FUND_OF_FUNDS_SHARE:
-        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA,
-                    flagged + " Issuers whose names read like funds are %s of gross assets." % _pct(fund_share))
+        return _row("Q8", "Q8.(a)", label, "Yes", VERIFY, SOURCE_DATA, "")
     names = "; the largest other issuers are " + ", ".join(others) if others else ""
     return _q8_unclear(label, NOTE_Q8_NOT_FUNDS.format(share=_pct(share), fund_share=_pct(fund_share), names=names))
 
@@ -451,45 +388,32 @@ def _q26(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
     label = "Administrator other than your firm? (26.(a))"
     administered = _flag(fund.get("is_administered_by_carta"))
     if administered:
-        return [_row("Q26", "Q26.(a)", label, "Yes", VERIFY, SOURCE_DATA, NOTE_Q26_YES, HINT_Q26_A),
-                _row("Q26", "Q26.(b)", "Name of administrator (26.(b))", "Carta", VERIFY, SOURCE_DATA, NOTE_Q26_YES,
-                     HINT_Q26_B),
-                _manual("Q26", "Q26.(c)-(f)", LABEL_Q26_REST, NOTE_Q26_REST, enter_from(ADMINISTRATION_AGREEMENT),
-                        HINT_Q26_REST)]
+        return [_row("Q26", "Q26.(a)", label, "Yes", VERIFY, SOURCE_DATA, ""),
+                _row("Q26", "Q26.(b)", "Name of administrator (26.(b))", "Carta", VERIFY, SOURCE_DATA, ""),
+                _manual("Q26", "Q26.(c)-(f)", LABEL_Q26_REST, "", enter_from(ADMINISTRATION_AGREEMENT))]
     placeholder = enter_from(ADMINISTRATION_AGREEMENT)
-    return [_manual("Q26", "Q26.(a)", label, NOTE_Q26_NO, placeholder),
-            _manual("Q26", "Q26.(b)-(f)", "26.(b) to (f)", NOTE_Q26_NO, placeholder)]
+    return [_manual("Q26", "Q26.(a)", label, "", placeholder),
+            _manual("Q26", "Q26.(b)-(f)", "26.(b) to (f)", "", placeholder)]
 
 
 def q14_answer(fund: Dict[str, Any], demo: Dict[str, Any], era: bool = False) -> Dict[str, Any]:
-    """Q14 as both files show it: `display`, the `note` to print beside it, `hint` (what the guide prints under the box:
-    the note of a figure, or what is specific to a fund with no figure), `extra_note` (what is specific to the fund,
-    empty for a plain figure), `status`, `source` and `value`. `prior_filing.q14_figure` holds the arithmetic."""
+    """Q14 as both files show it: `display`, the `note` to print beside it and under the box (the warning on a 0% the GP's
+    missing commitment may make wrong, else empty), `status`, `source` and `value`. `prior_filing.q14_figure` holds the
+    arithmetic."""
     q = q14_figure(fund, demo)
     code = norm_currency(fund.get("reporting_currency"))
-    base_note = NOTE_Q14_ERA if era else NOTE_Q14
-    answer = {"value": q["value"], "display": DASH, "status": VERIFY, "source": SOURCE_DATA, "extra_note": "",
-              "note": base_note}  # type: Dict[str, Any]
+    answer = {"value": q["value"], "display": DASH, "status": VERIFY, "source": SOURCE_DATA,
+              "note": ""}  # type: Dict[str, Any]
     if q["state"] == Q14_NO_INVESTOR:
-        answer.update(status=MANUAL, source=SOURCE_NONE, value=None,
-                      extra_note=NOTE_Q14_NO_INVESTOR % (q["own_fund_records"], format_amount(code, q["own_fund_committed"])))
+        answer.update(status=MANUAL, source=SOURCE_NONE, value=None)
     elif q["value"] is None:
-        answer.update(status=MANUAL, source=SOURCE_NONE, extra_note=NOTE_Q14_NONE)
+        answer.update(status=MANUAL, source=SOURCE_NONE)
     else:
         answer["display"] = _pct(q["value"])
         if q["state"] == Q14_NO_COMMITMENT:
-            answer.update(source=SOURCE_HINT, extra_note=NOTE_Q14_NO_COMMITMENT % _pct(q["gp_nav_share"]))
-        elif q["own_fund_committed"]:
-            n = q["own_fund_records"]
-            answer["extra_note"] = NOTE_Q14_OWN_FUNDS % (
-                format_amount(code, q["own_fund_committed"]), n, "" if n == 1 else "s",
-                format_amount(code, q["gp_committed"] or 0.0), format_amount(code, q["total_committed"] or 0.0))
-            if q["own_fund_source"] == SOURCE_HINT:
-                answer["source"] = SOURCE_HINT
-    answer["note"] = " ".join(t for t in (base_note, answer["extra_note"]) if t) if answer["status"] == VERIFY \
-        else answer["extra_note"]
-    # A fund with no figure keeps only the sentence that says what to do: "no committed capital" is the empty box.
-    answer["hint"] = answer["note"] if answer["status"] == VERIFY or q["state"] == Q14_NO_INVESTOR else ""
+            answer.update(source=SOURCE_HINT, note=NOTE_Q14_NO_COMMITMENT % _pct(q["gp_nav_share"]))
+        elif q["own_fund_committed"] and q["own_fund_source"] == SOURCE_HINT:
+            answer["source"] = SOURCE_HINT
     return answer
 
 
@@ -525,20 +449,18 @@ def _q6(fund: Dict[str, Any], demo: Dict[str, Any], link_checked: bool) -> Dict[
     if words:
         role = " or ".join(w.capitalize() for w in words)
         return _row("Q6", "Q6", LABEL_Q6, Q6_NAME_QUESTION.format(role=role), VERIFY, SOURCE_HINT,
-                    NOTE_Q6_NAME.format(words=" and ".join(words)), prefill="",
-                    placeholder="%s? %s" % (role, enter_from(FUND_DOCUMENTS)))
+                    "", prefill="", placeholder="%s? %s" % (role, enter_from(FUND_DOCUMENTS)))
     if link_checked and not fund.get("own_fund_unsettled") and fund.get("role") != "parallel":
-        return _row("Q6", "Q6", LABEL_Q6, Q6_NO, VERIFY, SOURCE_DATA, NOTE_Q6_NONE, hint="")
-    return _manual("Q6", "Q6", LABEL_Q6, NOTE_Q6, enter_from(FUND_DOCUMENTS))
+        return _row("Q6", "Q6", LABEL_Q6, Q6_NO, VERIFY, SOURCE_DATA, "")
+    return _manual("Q6", "Q6", LABEL_Q6, "", enter_from(FUND_DOCUMENTS))
 
 
 def _q8_b(fund: Dict[str, Any]) -> Dict[str, Any]:
     """Q8.(b), Yes when the own-fund check shows this fund holding other funds of the firm, else Manual."""
     holds = fund.get("own_fund_holds") or []
     if not holds:
-        return _manual("Q8", "Q8.(b)", LABEL_Q8_B, NOTE_Q8_B, enter_from(FUND_DOCUMENTS))
-    return _row("Q8", "Q8.(b)", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA,
-                NOTE_Q8_B_LINK % ", ".join(str(h["fund_name"]) for h in holds))
+        return _manual("Q8", "Q8.(b)", LABEL_Q8_B, "", enter_from(FUND_DOCUMENTS))
+    return _row("Q8", "Q8.(b)", LABEL_Q8_B, "Yes", VERIFY, merge_source([x.get("source") for x in holds]) or SOURCE_DATA, "")
 
 
 def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
@@ -552,18 +474,18 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
     label_q15_a = "% owned by funds of funds (15.(a))"
     rows = [_q2(fund),
-            _manual("Q3", "Q3", LABEL_Q3, NOTE_Q3, enter_from(FORMATION_DOCUMENTS)),
+            _manual("Q3", "Q3", LABEL_Q3, "", enter_from(FORMATION_DOCUMENTS)),
             q6,
             _q8_a(fund, positions),
             q8b,
             *([q10] if q10 else []),
             _row("Q14", Q14_ROW, LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
-                 q14["hint"], enter_from(FUND_DOCUMENTS), percent=q14["value"]),
-            (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, NOTE_Q15_A, percent=fof)
-             if fof is not None else _manual("Q15", "Q15.(a)", label_q15_a, NOTE_Q15_A_NONE,
+                 placeholder=enter_from(FUND_DOCUMENTS), percent=q14["value"]),
+            (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, "", percent=fof)
+             if fof is not None else _manual("Q15", "Q15.(a)", label_q15_a, "",
                                              enter_from(SUBSCRIPTION_AGREEMENTS))),
-            _manual("Q15", "Q15.(b)", LABEL_Q15_B, NOTE_Q15_B, enter_from(SUBSCRIPTION_AGREEMENTS)),
-            _manual("Q23", "Q23", LABEL_Q23, NOTE_Q23, enter_from(AUDIT_LETTER), HINT_Q23)]
+            _manual("Q15", "Q15.(b)", LABEL_Q15_B, "", enter_from(SUBSCRIPTION_AGREEMENTS)),
+            _manual("Q23", "Q23", LABEL_Q23, "", enter_from(AUDIT_LETTER))]
     return rows + _q26(fund)
 
 
@@ -574,7 +496,7 @@ def limit_line(currency: Optional[str], total: float, mixed: bool) -> str:
     currencies only add."""
     limit = "%s %s" % (LIMIT_203M_CURRENCY, format(LIMIT_203M, ","))
     amount = money(currency, total)
-    fill = {"amount": amount, "limit": limit, "scope": LIMIT_203M_SCOPE}
+    fill = {"amount": amount, "limit": limit}
     if currency == LIMIT_203M_CURRENCY and total >= LIMIT_203M:
         return LIMIT_LINE_AT_OR_ABOVE.format(**fill)
     if currency == LIMIT_203M_CURRENCY and not mixed:
@@ -619,7 +541,7 @@ def private_fund_assets(funds: List[Dict[str, Any]], own_funds_checked: bool = F
             "feeders_note": SECTION_2B_FEEDERS_CHECKED if own_funds_checked else SECTION_2B_FEEDERS,
             "convert_note": SECTION_2B_CONVERT if len(rows) > 1 else "",
             # What the guide page needs to say each row again from the cards as the user has them.
-            "texts": {"limit": LIMIT_203M, "limit_currency": LIMIT_203M_CURRENCY, "scope": LIMIT_203M_SCOPE,
+            "texts": {"limit": LIMIT_203M, "limit_currency": LIMIT_203M_CURRENCY,
                       "unknown": SECTION_2B_UNKNOWN, "unknown_note": UNCALLED_UNKNOWN_NOTE,
                       "taken_out": SECTION_2B_TAKEN_OUT,
                       "at_or_above": LIMIT_LINE_AT_OR_ABOVE, "below": LIMIT_LINE_BELOW, "convert": LIMIT_LINE_CONVERT,

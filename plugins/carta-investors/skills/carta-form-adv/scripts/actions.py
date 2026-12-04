@@ -50,8 +50,8 @@ GROUPS = [(GROUP_ENTER, "Enter"), (GROUP_CHOOSE, "Choose"), (GROUP_CARRIED, "Con
 GROUP_LABELS = dict(GROUPS)
 GROUP_ORDER = {g: n for n, (g, _) in enumerate(GROUPS)}
 GROUP_HELP = {
-    GROUP_CHOOSE: "Carta's value changed since you saved your answer; Carta's new value is shown. Tick a row to use your earlier answer.",
-    GROUP_CARRIED: "These answers come from last year's saved file; check each against this year's documents. A file you save keeps them only once you tick the row.",
+    GROUP_CHOOSE: "Tick a row to use your earlier answer instead of Carta's new value.",
+    GROUP_CARRIED: "Tick a row to keep last year's answer in the file you save.",
 }
 STATUS_OPEN, STATUS_DONE = "Open", "Done"
 TITLE = "Actions"
@@ -129,7 +129,7 @@ FIRM_ENTRIES_ERA = [
     ("Item 2.B",  "Basis for reporting as an exempt reporting adviser (venture capital or private fund adviser)",        "Internal legal"),
     ("Item 2.C",  "State securities authority notice filings",                                                            "Internal legal"),
     ("Item 3",    "Form of organization, fiscal year end, state or country of organization",                            "Formation documents"),
-    (required_fields.SECTION_2B_ITEM, "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet; agree the method with your compliance team"),
+    (required_fields.SECTION_2B_ITEM, "Schedule D Section 2.B private fund assets for 203(m) advisers",                                    "Carta's figure is on the Firm Overview sheet"),
     ("Item 6",    "Other business activities",                                                                           "Internal"),
     ("Item 7.A",  "Affiliated advisers and broker-dealers",                                                              "Internal legal"),
     ("Item 7.B",  "Private funds the adviser or a related person advises (Schedule D 7.B.(1) per fund)",               "Fund list from Carta"),

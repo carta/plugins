@@ -220,7 +220,7 @@
     .kv-problem { display: block; color: var(--negative-strong); font-weight: 600; }
     .kv-reset, .kv-reset-all { background: none; border: none; padding: 0; font: inherit; font-size: 12px; color: var(--info-strong); text-decoration: underline; cursor: pointer; }
     .fund-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12px; }
-    .fund-edit-bar[hidden], .fund-edited[hidden], .kv-comp-note[hidden] { display: none; }
+    .fund-edit-bar[hidden], .fund-edited[hidden] { display: none; }
     .fund-edited { font-size: 12px; font-weight: 600; color: var(--info-strong); margin-right: 8px; }
     .pit-note { font-size: 11px; color: var(--warn-strong); background: var(--warn-subtle); padding: 6px 10px; margin-top: 10px; border-left: 3px solid var(--warn-strong); }
 
@@ -230,10 +230,6 @@
     .checklist .step-num { font-size: 12px; font-weight: 700; color: var(--info-strong); min-width: 20px; }
     .coverage-table td:first-child { font-weight: 500; }
     .coverage-table .src { font-size: 11px; color: var(--text-subtle); }
-
-    /* ── Legend ──────────────────────────────────────────────────────── */
-    .legend { display: flex; gap: 16px; margin-bottom: 20px; font-size: 12px; color: var(--text-subtle); }
-    .legend-item { display: flex; align-items: center; gap: 5px; }
 
     /* ── Footer ──────────────────────────────────────────────────────── */
     .footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border-subtle); font-size: 11px; color: var(--text-subtle); }
@@ -287,13 +283,8 @@ const DATA = {{DATA}};
 
 // An exempt reporting adviser (ERA) does not complete Item 5, so an ERA guide carries no regulatory AUM,
 // 5.D, 5.F, 5.F.(3) or asset composition. `adviser_type` is "era" for one; absent or anything else is a
-// registered adviser. The Excel generator's ERA_BANNER, GP_SHARE_NOTE (registered) and GP_SHARE_NOTE_ERA use the same wording.
+// registered adviser.
 const IS_ERA = String(DATA.adviser_type || '').trim().toLowerCase() === 'era';
-const ERA_BANNER = 'Exempt reporting advisers do not complete Item 5; this guide covers Schedule D 7.B.(1) per fund (Q1, Q8, Q10, Q11, Q13, Q14, Q15, Q16, Q26)';
-const Q16_NO_COUNTRY_NOTE = 'Q16 leaves out investors with no country on file.';
-const GP_SHARE_NOTE_REGISTERED = 'Carta shows the GP\'s commitments plus those of LP records that are your own funds, as a share of committed capital; other related persons are not identified, and 0% can mean the GP commitment is not recorded.';
-const GP_SHARE_NOTE_ERA = 'Carta shows the GP\'s commitments only, as a share of committed capital; LP records that are your own funds are not identified, and other related persons are not identified either. 0% can mean the GP commitment is not recorded.';
-const GP_SHARE_NOTE = IS_ERA ? GP_SHARE_NOTE_ERA : GP_SHARE_NOTE_REGISTERED;
 
 // Schedule D 7.B.(1) Q11 gross asset value. Firms file it two ways: gross assets plus uncalled commitments (the
 // default, the SEC's reading of private fund value for RAUM) or gross assets only. The method values and wording
@@ -307,7 +298,7 @@ const Q11_TITLE = 'Q11 Gross asset value';
 // The total rows at the top of the per-fund Q11 table (form_adv_excel_generator.py holds the same wording); the last cell of a
 // total row is the currency's code.
 const Q11_TOTAL_LABEL = 'Total';
-const UNCALLED_UNKNOWN_NOTE = 'Uncalled (unfunded) commitments are unknown, so there is no gross + uncalled figure; gross assets are shown.';
+const UNCALLED_UNKNOWN_NOTE = 'Uncalled commitments are unknown, so this is gross assets only.';
 function q11Other(method) { return method === GROSS_ONLY ? GROSS_PLUS_UNCALLED : GROSS_ONLY; }
 const Q11_OTHER_METHOD = q11Other(GROSS_METHOD);
 // Under the section title "Q11 Gross asset value" the column headers need only the method.
@@ -574,13 +565,12 @@ function negativeValueBadge(f) {
   const w = fundWarnings(f).find(x => x.code === 'negative_value');
   return w ? ` ${badge('flag', w.label)}` : '';
 }
-// A warning is worked out from the figures as built (the wording and rules live in data_checks.py), so a fund the user
-// edited says so beside its warnings rather than showing a figure that no longer follows the card.
+// A fund's warnings are worked out from the figures as built (the wording and rules live in data_checks.py); only the
+// negative-value, empty-box and Q2 domicile checks follow the user's card edits, and the firm-wide edits banner names them.
 function fundWarningBanner(f) {
   const ws = fundWarnings(f), typed = editNegativeWarning(f), domicile = domicileMismatchWarning(f);
   if (!ws.length && !typed && !domicile) return '';
   const lines = ws.map(w => `<strong>${esc(w.label)}</strong> ${esc(w.cell)}`);
-  if (ws.length && cardEditsOn(f)) lines.push(`<em>${esc(CHECKS_AS_BUILT_NOTE)}</em>`);
   if (typed) lines.push(`<strong>${esc(typed.headline)}</strong> ${esc(typed.detail)}`);
   if (domicile) lines.push(`<strong>${esc(domicile.headline)}</strong> ${esc(domicile.detail)}`);
   return infoBanner(lines.join('<br>'), 12);
@@ -594,7 +584,6 @@ function dataChecksBlock() {
   return `
     <div class="section">
       <div class="section-title">${esc(DATA.checks.title)}</div>
-      ${anyCardEdits() ? `<div class="section-sub">${esc(CHECKS_AS_BUILT_FIRM_NOTE)}</div>` : ''}
       ${infoBanner(`<table class="checks-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`, 0)}
     </div>`;
 }
@@ -628,13 +617,10 @@ const NO_CURRENCY_LABEL = 'No currency set';
 const NON_US_RAUM_LABEL = 'RAUM of funds organized outside the US';
 const NON_US_RAUM_TITLE = 'Item 5.F.(3) — ' + NON_US_RAUM_LABEL;
 const LOOK_THROUGH_TITLE = 'Item 5.F.(3) — Investor look-through (Q16-style estimate)';
-const CONFIRM_AGAINST_LAST_YEAR = "Most filers report the fund-domicile figure; confirm it against last year's filing.";
 const HELD_THROUGH_OTHER_FUNDS_LABEL = '− Held through your other funds';
 const HELD_THROUGH_OTHER_FUNDS_NOTE = 'Positions held through another of your funds, counted there';
-// The Excel generator carries the same sentence (OWN_FUNDS_EXPLAINED).
-const OWN_FUNDS_EXPLAINED = 'Assets a fund holds through another of your funds are counted in that fund, so only the position is left out of the firm\'s regulatory AUM; the fund keeps its cash and unfunded commitments and stays in the filing. Each fund still shows its own assets in Schedule D. An LP record that is one of your own funds is left out of the investor counts and owners (Q13); its commitment counts toward Q14. Never added across currencies.';
 // {names} is the funds that hold each other; both files say it whatever else the check removed.
-const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out; check them against the fund documents: {names}.';
+const OWN_FUNDS_MUTUAL_PAIRS = 'These funds hold each other, so neither is taken out and assets may be counted twice: {names}.';
 // Shown only when the own-fund check did not run.
 const DOUBLE_COUNT_NOTE = 'Carta does not mark feeders or funds that hold other funds of the same firm, so the figure may count some assets twice. Remove any your filing leaves out.';
 const ALL_FUNDS_RAUM_LABEL = 'Regulatory AUM, all funds';
@@ -649,9 +635,7 @@ const DOMICILE_CONFIRMED_SOURCES = ['user', 'warehouse_incorporation', 'adv', 'f
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
 // ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
 const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
-const CLIENTS_OUTSIDE_US_SUB = 'Items 5.C.(2) and 5.F.(3) follow where each fund is organized; your compliance team confirms edge cases such as an offshore fund formed by US persons.';
-const CLIENT_COUNT_NOTE = 'Every fund in this guide counts as one client, including a fund with no data.';
-const CLIENT_RAUM_NOTE = "Regulatory AUM is added within each currency, never across currencies. Carta does not know the regulatory AUM of the other clients you enter, so enter that in IARD yourself.";
+const CLIENT_RAUM_NOTE = "Enter the regulatory AUM of the other clients in IARD yourself.";
 const CLIENT_RAUM_HEADER = 'Regulatory AUM';
 const CLIENT_RAUM_INLINE = 'regulatory AUM';  // the same words inside a sentence of the IARD checklist
 const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
@@ -683,7 +667,7 @@ const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const ITEM_5C2 = 'Item 5.C.(2)';
 const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
 const TOTAL_CLIENTS_LABEL = 'Total clients';
-const EXCEL_AS_BUILT_NOTE = "The Excel file was built with the build's values for these items; save your answers and ask me to rebuild from that file to carry a fund's domicile into it.";
+const EXCEL_AS_BUILT_NOTE = "The Excel file has the build's values here. To carry your answers into it, save them and ask me to rebuild.";
 // The store's id for what belongs to the firm and not to one fund, and the answer row Q2 holds a fund's state or country.
 const FIRM_EDITS_ID = '__firm__';
 const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
@@ -694,7 +678,6 @@ const NON_DISC_LABEL = 'Non-discretionary regulatory AUM';
 // The Excel generator carries the same sentence (NON_DISCRETIONARY_OVER_NOTE).
 const NON_DISCRETIONARY_OVER_NOTE = 'A non-discretionary figure must be between 0 and the total; one outside it is not used.';
 const Q2_KEY = 'Q2';
-const LOOK_THROUGH_NOTE = "It can differ from the figure above; agree the method with your compliance team.";
 // What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
 // are this wording, and a test keeps the two in step.
 const LP_RECORDS_LABEL = 'LP records';
@@ -803,7 +786,7 @@ function fmtDate(s) {
 function badge(type, text) {
   return `<span class="badge badge-${type}">${text}</span>`;
 }
-// Every place Carta is the source of a value (answer status, section titles, legends) wears this one blue tag; its
+// Every place Carta is the source of a value (answer status, section titles) wears this one blue tag; its
 // words are DATA.carta_tag, which the generator takes from schedule_d_answers.py.
 function cartaBadge() { return badge('carta', esc(DATA.carta_tag || '')); }
 
@@ -1072,10 +1055,7 @@ const EMPTY_BOX_NOTE = 'A box is empty: the totals it feeds show a dash until it
 const SPLIT_CHECK_NOTE = '(US + non-US + no country)';
 const NO_NAV_SPLIT_NOTE = 'This data file has no US and no-country split of the LP NAV; build the data again to get it.';
 const ENTITY_OVER_NOTE = 'The entity types add up to more than the LP records.';
-const EDITS_IN_FIRM_NOTE = 'These figures include the values you changed on the fund cards. Investor counts and LP NAV shares move by the amount you changed on each fund, and an investor in more than one fund counts once for the firm, so check them. The investor lists and the asset composition are shown as built from Carta\'s data. The negative-value check follows your card edits; the other data checks stay as built.';
-const CHECKS_AS_BUILT_NOTE = 'Based on the data as built; of your edits on this fund card, only the negative-value check reads them.';
-const CHECKS_AS_BUILT_FIRM_NOTE = 'Based on the data as built; of the values you edited on fund cards, only the negative-value check reads them.';
-const COMPOSITION_AS_BUILT_NOTE = 'The asset composition comes from the fund\'s positions, so your edits above do not change it.';
+const EDITS_IN_FIRM_NOTE = 'These figures include your fund-card edits. Check the investor counts and LP NAV shares: an investor in more than one fund counts once for the firm. The negative-value, empty-box and Q2 domicile checks read your edits; the other data checks and the asset composition are as built.';
 
 // ── What a field shows now: the user's value, else what the other fields add up to, else Carta's ──
 function demoOf(f) { return (DATA.investor_demographics || {})[f.fund_uuid] || {}; }
@@ -1291,7 +1271,6 @@ function cardRefresh(f, skipKey) {
   set(cardFieldId(f, 'bar-count'), el => { el.textContent = n ? cardEditedText(n) : ''; });
   set(cardFieldId(f, 'bar'), el => { el.hidden = !n; });
   set(cardFieldId(f, 'warnings'), el => { el.innerHTML = fundWarningBanner(f); });
-  set(cardFieldId(f, 'comp-note'), el => { el.hidden = !cardEditsOn(f); });
 }
 // A change reaches every place that reads the fund: the card, Q2's box, then the firm figures, the checklist and the actions.
 function cardAfterChange(f, skipKey) {
@@ -1921,7 +1900,7 @@ function infoBanner(html, marginBottom) {
 }
 
 // ── Tab 1 for an exempt reporting adviser: Schedule D 7.B.(1) per fund, no Item 5 ──
-// Q14 as schedule_d_answers.py worked it out (display, extra_note, value); {} when the data file has none.
+// Q14 as schedule_d_answers.py worked it out (display, note, value); {} when the data file has none.
 function q14For(f) {
   return ((DATA.schedule_d_answers || {}).q14_by_fund || {})[f.fund_uuid] || {};
 }
@@ -1938,22 +1917,17 @@ function renderEraFirmTab() {
             <td class="num">${esc(q14For(f).display || '—')}</td>
             <td class="num">${fmtPct(d.pct_non_us_lp_nav)}</td></tr>`;
   }).join('');
-  const q14Notes = (DATA.funds || []).map(f => [f, q14For(f).extra_note]).filter(([, n]) => n)
+  const q14Notes = (DATA.funds || []).map(f => [f, q14For(f).note]).filter(([, n]) => n)
     .map(([f, n]) => `<div class="section-sub">⚠ ${esc(f.fund_name)}: Q14. ${esc(n)}</div>`).join('');
   document.getElementById('tab-firm').innerHTML = `
     ${beforeYouFileBox()}
-    ${infoBanner(`<strong>${ERA_BANNER}</strong>`, 18)}
     ${editsBanner()}
     ${noNav ? infoBanner(`<strong>${noNav}</strong>`, 18) : ''}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
-    <div class="legend">
-      <span class="legend-item">${cartaBadge()} Carta can provide this value</span>
-      <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
-    </div>
     <div class="section">
       <div class="section-title">Schedule D §7.B.(1) — per private fund ${cartaBadge()} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${(DATA.funds || []).some(q11Unknown) ? esc(UNCALLED_UNKNOWN_NOTE) + ' ' : ''}${esc(GP_SHARE_NOTE)} ${esc(Q16_NO_COUNTRY_NOTE)}</div>
+      ${(DATA.funds || []).some(q11Unknown) ? `<div class="section-sub">${esc(UNCALLED_UNKNOWN_NOTE)}</div>` : ''}
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
@@ -1979,7 +1953,7 @@ function ownFundsSection() {
     return '';
   }
   const pairs = (block.circular || []).length
-    ? ' ' + OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
+    ? OWN_FUNDS_MUTUAL_PAIRS.replace('{names}', block.circular.map(esc).join(', ')) : '';
   const findings = (block.findings || []).map(t => `<div class="section-sub">⚠ ${esc(t)}</div>`).join('');
   if (!block.detected) {
     return `${pairs ? `<div class="section-sub">${pairs.trim()}</div>` : ''}${findings}`;
@@ -2003,7 +1977,7 @@ function ownFundsSection() {
   return `
     <div class="section">
       <div class="section-title">Your own funds, counted once ${cartaBadge()} ${badge('flag','Verify')}</div>
-      <div class="section-sub">${OWN_FUNDS_EXPLAINED}${pairs}</div>
+      ${pairs ? `<div class="section-sub">${pairs}</div>` : ''}
       ${findings}
       ${unconfirmed ? warningBanner(`<strong>${fmtNum(unconfirmed)} of these rest on a name or amount match alone, not on a link in Carta.</strong> They are applied as suggestions and are unconfirmed. If one is wrong, tell me which and I will rebuild the guide without it.`, 12) : ''}
       ${raum ? `<div class="tbl-wrap"><table>
@@ -2013,7 +1987,6 @@ function ownFundsSection() {
         <thead><tr><th>Fund</th><th>Role</th><th class="num">Its assets (regulatory AUM)</th><th class="num">Left out</th><th class="num">Counted</th><th>Why</th></tr></thead>
         <tbody>${fundRows}</tbody></table></div>
       ${(block.lp_records || []).length ? `<div class="section-sub" style="margin-top:12px">LP records that are your own funds, left out of the investor counts: ${lpTotals}.</div>
-        ${block.q16_rule ? `<div class="section-sub">${esc(block.q16_rule)}</div>` : ''}
         ${block.q16_suggested_note ? warningBanner(esc(block.q16_suggested_note), 12) : ''}` : ''}
     </div>`;
 }
@@ -2159,7 +2132,7 @@ function clientTypeTableHtml() {
   const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${raumCellHtml(r.raum)}</td></tr>`).join('')
     + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td><td class="num">—</td></tr>` : '');
   return `
-      <div class="section-sub">${CLIENT_COUNT_NOTE} ${CLIENT_RAUM_NOTE}</div>
+      <div class="section-sub">${CLIENT_RAUM_NOTE}</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th><th class="num">${CLIENT_RAUM_HEADER}</th></tr></thead>
@@ -2304,10 +2277,6 @@ function renderFirmTab() {
     ${aggregateWarning}
     ${mixedCurrencyBanner(rollups)}
     ${dataChecksBlock()}
-    <div class="legend">
-      <span class="legend-item">${cartaBadge()} Carta can provide this value</span>
-      <span class="legend-item">${badge('manual','Manual')} Must be entered directly in IARD</span>
-    </div>
 
     <div class="section">
       <div class="section-title">Item 5.F — Regulatory AUM ${cartaBadge()}</div>
@@ -2343,7 +2312,6 @@ function renderFirmTab() {
 
     <div class="section">
       <div class="section-title">${CLIENTS_OUTSIDE_US_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${CLIENTS_OUTSIDE_US_SUB} ${CONFIRM_AGAINST_LAST_YEAR}</div>
       ${clientsTableHtml()}
       ${otherClientsHtml()}
       <div class="cl-check" id="clients-check" role="status">${clientsCheckHtml()}</div>
@@ -2351,7 +2319,6 @@ function renderFirmTab() {
       <div class="section-sub">${esc(EXCEL_AS_BUILT_NOTE)}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
-      <div class="section-sub">${LOOK_THROUGH_NOTE} Country detection is approximate — confirm completeness before filing.</div>
       <div class="tbl-wrap">
         ${countTableHtml(countGroupsData)}
       </div>
@@ -2385,11 +2352,6 @@ function renderFundsTab() {
   const confirmAll = fundsWithAnswers().length > 1
     ? `<div class="ans-confirm-all"><span class="ans-confirm-status" id="${FIRM_CONFIRM_STATUS_ID}" role="status" aria-live="polite"></span>${answersConfirmButton(null)}</div>` : '';
   el.innerHTML = `${confirmAll}
-    <div class="legend">
-      <span class="legend-item">${cartaBadge()} Pre-filled from Carta data</span>
-      <span class="legend-item">${badge('manual','Manual')} Enter directly in IARD</span>
-      <span class="legend-item">${badge('flag','Verify')} Confirm before filing</span>
-    </div>
     <div class="fund-list" id="fund-list"></div>`;
 
   const list = document.getElementById('fund-list');
@@ -2473,7 +2435,6 @@ function renderFundsTab() {
           </table>
         </div>
         ${compositionCheck(f) ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
-        <p class="section-sub kv-comp-note" id="${cardFieldId(f, 'comp-note')}"${cardEditsOn(f) ? '' : ' hidden'}>${esc(COMPOSITION_AS_BUILT_NOTE)}</p>
         `}
 
         ${isPIT ? '' : `<div class="pit-note">⚠ ${pitNote}</div>`}
@@ -2485,7 +2446,6 @@ function renderFundsTab() {
 // Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 for one fund, exactly as build_form_adv_data.py wrote them
 // (schedule_d_answers.py holds the rules and the wording). Absent from an older data file: nothing is shown.
 const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, JOURNAL_ENTRIES, AGGREGATE_INVESTMENTS_HISTORY';
-const ANSWERS_MANUAL_NOTE = "Each fund's card lists them with their source; Q3, 8.(b), 15.(b), Q23, 26.(c)–(f), Q6 unless Carta shows a link, or no link for a fund it checked, and Q2's state or country when no record names it are empty boxes there, each saying where to find the answer";
 // ── The answers table: one editable box per question ─────────────────────
 // A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
 // the row's id; the confirmation (set by the Confirm Carta-sourced data buttons) is the only state kept apart from it.
@@ -2506,7 +2466,7 @@ const SHARED_ANSWER_FUNDS = (() => {
 function answerRows(fundId) {
   const f = fundById(fundId);
   return answerRowsBuilt(fundId).map(r => f && r.id === Q2_KEY && domicileChanged(f)
-    ? Object.assign({}, r, { prefill: domicileBaseText(f), placeholder: domicilePlaceholder(f), hint: Q2_WORDS.hint || '', source_label: ANSWER_LABELS.domicile_user || r.source_label })
+    ? Object.assign({}, r, { prefill: domicileBaseText(f), placeholder: domicilePlaceholder(f), hint: '', source_label: ANSWER_LABELS.domicile_user || r.source_label })
     : r);
 }
 function answerCartaValue(row) { return String(row.prefill); }
@@ -2794,7 +2754,7 @@ function privateFundAssetRows(b) {
   return groupsSorted.map(g => {
     // A fund with an empty box has no figure: the row shows a dash and names it, with no limit comparison.
     if (g.emptied.length) return { fund_count: g.fund_count, display: '—', flag: `${EMPTY_BOX_NOTE} ${g.emptied.join(', ')}.`, limit_line: '' };
-    const amount = buildMoney(g.currency, g.total), scope = { amount, limit, scope: t.scope };
+    const amount = buildMoney(g.currency, g.total), scope = { amount, limit };
     const flags = [];
     if (g.unknown) flags.push(fill(t.unknown, { n: g.unknown, count: g.fund_count, note: t.unknown_note }));
     if (g.taken_out) flags.push(fill(t.taken_out, { n: g.taken_out, count: g.fund_count, amount: wholeAmount(g.currency, g.held) }));
@@ -2846,20 +2806,19 @@ function renderEraIARDTab() {
   document.getElementById('tab-iard').innerHTML = `
     <div class="section">
       <div class="section-title">IARD Filing Checklist — exempt reporting adviser</div>
-      <div class="section-sub">${ERA_BANNER}.</div>
       ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A report.')}
         ${step(2,  `Items 1, 2.B, 2.C, 3, 6, 7, 10 and 11 — enter these directly in IARD: identifying information, your basis for reporting as an exempt reporting adviser, state notice filings, form of organization and fiscal year end, other business activities, affiliations (7.A) and private fund reporting (7.B), control persons, and disclosure information. ${badge('manual','Manual')}`)}
         ${step(3,  `Schedules A, B and C — direct owners, executive officers and indirect owners of the adviser. ${badge('manual','Manual')}`)}
-        ${step(4,  `Schedule D Section 2.B private fund assets for 203(m) advisers — only if you report as a private fund adviser under 203(m). The Firm Overview tab shows Carta's figure (gross assets plus uncalled commitments of your funds, per currency); agree the method with your compliance team. ${cartaBadge()} ${badge('flag','Verify')}`)}
+        ${step(4,  `Schedule D Section 2.B private fund assets for 203(m) advisers — only if you report as a private fund adviser under 203(m). Carta's figure is on the Firm Overview tab. ${cartaBadge()} ${badge('flag','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) Q1 — For each private fund, enter the fund name and IARD fund ID. ${cartaBadge()} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q10 and Q11 — Fund type and current gross asset value for each fund. ${esc(q11ChecklistNote())} The Firm Overview tab lists Q11 per fund. ${cartaBadge()} ${badge('flag','Verify fund type')}${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''}`)}
         ${step(7,  `Schedule D §7.B.(1) Q13 — Enter beneficial owner counts (LP + GP) for each fund. ${cartaBadge()}`)}
-        ${step(8,  `Schedule D §7.B.(1) Q14 and Q16 — Enter the percentage owned by the adviser and its related persons (Q14) and by non-US persons (Q16) for each fund. ${esc(GP_SHARE_NOTE)} ${cartaBadge()} ${badge('flag','Verify')}`)}
+        ${step(8,  `Schedule D §7.B.(1) Q14 and Q16 — Enter the percentage owned by the adviser and its related persons (Q14) and by non-US persons (Q16) for each fund. ${cartaBadge()} ${badge('flag','Verify')}`)}
         ${step(9,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${cartaBadge()}`)}
         ${step(10, `Schedule D §7.B.(1) — Beneficial owner types: select checkboxes for individual, corporate, pension, fund-of-funds, etc. ${cartaBadge()} ${badge('manual','% estimates')}`)}
-        ${step(11, `Review all orange-flagged fields, verify legal names match fund formation documents, confirm fiscal year ends, then submit the report. ${badge('manual','Manual')}`)}
+        ${step(11, `Review all orange-flagged fields, confirm fiscal year ends, then submit the report. ${badge('manual','Manual')}`)}
       </ol>
     </div>
 
@@ -2883,7 +2842,7 @@ function renderIARDTab() {
         ${step(7,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${cartaBadge()}`)}
         ${step(8,  `Schedule D §7.B.(1) — Beneficial owner types: select checkboxes for individual, corporate, pension, fund-of-funds, etc. ${cartaBadge()} ${badge('manual','% estimates')}`)}
         ${step(9,  `Schedule D §5.K.(1) — Asset composition: enter asset class FMV breakdowns from the Per-Fund Detail tab. ${cartaBadge()}`)}
-        ${step(10, `Review all orange-flagged fields, verify legal names match fund formation documents, confirm fiscal year ends, then submit amendment. ${badge('manual','Manual')}`)}
+        ${step(10, `Review all orange-flagged fields, confirm fiscal year ends, then submit amendment. ${badge('manual','Manual')}`)}
       </ol>
     </div>
 
@@ -2912,7 +2871,7 @@ function nonUsChecklistText() {
   const amounts = rollups.map(r => `<strong>${fmtMoney(r.non_us_aum, r.currency)}</strong>${currencySuffix(r.currency, mixed)}`).join(' and ');
   const unconfirmed = dom.unconfirmed ? ` ${dom.unconfirmed} of ${dom.total} funds are a suggestion for domicile, not confirmed: confirm each one first.` : '';
   const convert = mixed ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : '';
-  return `enter the regulatory AUM of the funds organized outside the US: ${amounts}. ${CONFIRM_AGAINST_LAST_YEAR}${unconfirmed}${convert} ` +
+  return `enter the regulatory AUM of the funds organized outside the US: ${amounts}.${unconfirmed}${convert} ` +
     `${ITEM_5C2}: <strong>${fmtNum(dom.nonUs)} of ${clientsText(dom.clients)}</strong> (${fmtPct(dom.pct)}) are non-US persons${dom.clients === dom.total ? ` (${EACH_FUND_IS_ONE_CLIENT}, organized outside the US)` : ''}. ` +
     `${navChecklistText()}`;
 }

@@ -79,14 +79,14 @@ def name_role_words(name: Any) -> List[str]:
     return [w for w, pat in (("feeder", _FEEDER_WORD), ("master", _MASTER_WORD), ("parallel", _PARALLEL_WORD))
             if pat.search(text)]
 
-# The one rule for an own-fund LP record's NAV in Q16 (the non-US share of LP NAV), read by the guide, the Excel file and
-# the chat summary: every text that says where an own-fund NAV counts in Q16 prints `Q16_RULE` (the data file's
-# `own_funds.q16_rule`). The record leaves the investor counts and Q13; its commitment stays in Q14. The holding fund
+# The one rule for an own-fund LP record's NAV in Q16 (the non-US share of LP NAV), which `q16_residency` applies and
+# `Q16_RULE` states in words for anyone reading the code; no file prints it.
+# The record leaves the investor counts and Q13; its commitment stays in Q14. The holding fund
 # is the place its NAV is domiciled (its `organized_outside_us`, as settled before the build, `domicile_source` included):
 # a fund organized outside the US puts the NAV in the non-US share, one in the US puts it in the US share, and a fund with
 # no domicile answer (or a record that fits two funds) leaves the NAV out of both. The denominator is the NAV with a
 # country on file plus the NAV placed this way.
-# Printed under the rule when some record's NAV is placed by a domicile that is only a guess.
+# Printed in the guide and the Excel file when some record's NAV is placed by a domicile that is only a guess.
 Q16_SUGGESTED_NOTE = ("{n} of these count in Q16 under a domicile that is only a suggestion; confirm the holding fund's "
                       "domicile, then rebuild.")
 Q16_RULE = ("An own-fund LP record leaves the investor counts and Q13, but its NAV stays in Q16 as the place the "
@@ -731,7 +731,6 @@ def _block(data, rows, records, found, answered, fund_answer, lp_answer, before)
         "unavailable": ["a feeder or master field (Carta holds none)",
                         "the fund-of-funds parent link (DBT_SNAPSHOTS, outside this role)"],
         "answered": answered,
-        "q16_rule": Q16_RULE,
         "q16_suggested_records": suggested,
         "q16_suggested_note": Q16_SUGGESTED_NOTE.format(n=suggested) if suggested else "",
         "feeders_answer": fund_answer if isinstance(fund_answer, str) or fund_answer is None else "numbers",
@@ -775,7 +774,7 @@ def _effect_lines(funds: List[Dict[str, Any]], found: Dict[str, Any],
                          "cash and unfunded commitments stay in)" % format_amount(c, raum[c]))
         if records.get(c):
             n, nav = records[c]
-            parts.append("%d LP record%s (%s of NAV) leave%s the investor counts and owners; %s NAV stays in Q16 (the rule is printed below)"
+            parts.append("%d LP record%s (%s of NAV) leave%s the investor counts and owners; %s NAV stays in Q16"
                          % (n, "" if n == 1 else "s", format_amount(c, nav), "s" if n == 1 else "",
                                "its" if n == 1 else "their"))
         out.append("%s: %s" % (c or "No currency set", "; ".join(parts)))
@@ -828,9 +827,6 @@ def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: L
     if not era:
         out.append(NAME_ONLY_EFFECT_HEADING)
         out += _name_only_effect(funds, positions, found) or ["nothing"]
-    # After the last line that points to it.
-    if found["lp_records"]:
-        out.append(Q16_RULE)
     out.append("ask: %s" % ("yes" if not era and needs_confirmation(found) else "no"))
     return out
 
@@ -853,10 +849,7 @@ def intake_lines(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], l
             if name_only:
                 out.append(NAME_ONLY_EFFECT_HEADING)
                 out += name_only
-        # After the last line that points to it.
-        if found["lp_records"]:
-            out.append(Q16_RULE)
     if found["findings"]:
-        out.append("Could not settle (check these against the fund documents):")
+        out.append("Could not settle:")
         out += [f["text"] for f in found["findings"]]
     return out, (not era and needs_confirmation(found))
