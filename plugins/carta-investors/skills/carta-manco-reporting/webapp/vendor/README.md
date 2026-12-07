@@ -10,6 +10,6 @@ Third-party libraries are checked in as minified bundles so the dashboard runs w
 | `package.json` | Carta's own, one setting | n/a | n/a | Marks this folder as ES modules for Node, so the unit tests can import the bundles. |
 | `mcp-ui-tracker.global.js` | Carta's UI event tracker | 0.4.0 (waits for a host bridge that appears after the page script), plus the local edit below | Carta's `@carta/mcp-ui-tracker` package, maintained in Carta's internal frontend platform repository | Sets `window.mcpUiTracker`, which `app/src/analytics.js` uses to report UI events. |
 
-`react.esm.js`, `sucrase.esm.js` and `lucide-react.esm.js` are unmodified upstream code, bundled and minified with esbuild 0.25.12 (`npm run build` in `app/`).
+`react.esm.js`, `sucrase.esm.js` and `lucide-react.esm.js` are unmodified upstream code, bundled and minified with the esbuild pinned in `app/package-lock.json` (`npm run build` in `app/`).
 
 `mcp-ui-tracker.global.js` is Carta's own code, not third-party. It is the package's browser build, with one local edit: its MCP tool calls add `from_ui: true` to `_instrumentation_v2` so Carta can tell calls made by the UI from calls made by the model. `npm run build` keeps this file in place because it is not generated there.
