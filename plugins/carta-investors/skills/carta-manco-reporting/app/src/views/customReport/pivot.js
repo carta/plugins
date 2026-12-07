@@ -18,13 +18,15 @@ export const ROW_TOTAL_KEY = "_row_total_"; // synthetic column key meaning "sum
 const yearOf = e => String(e.date || "").slice(0, 4);
 const monthOf = e => e.mo || 1;
 const quarterOf = e => Math.ceil(monthOf(e) / 3);
-// A time key's period: { year, month } or { year, quarter }.
+// A time key's period: { year, month }, { year, quarter } or { year }.
 export function periodOfKey(key) {
-  const [, year, month, quarter] = /^(\d{4})-(?:(\d{2})|Q(\d))$/.exec(key) || [];
-  return year ? { year: Number(year), ...(month ? { month: Number(month) } : { quarter: Number(quarter) }) } : null;
+  const [, year, month, quarter] = /^(\d{4})(?:-(?:(\d{2})|Q(\d)))?$/.exec(key) || [];
+  if (!year) return null;
+  if (month) return { year: Number(year), month: Number(month) };
+  return quarter ? { year: Number(year), quarter: Number(quarter) } : { year: Number(year) };
 }
 // Date order: a year, then its month or quarter.
-const orderOf = (key) => { const p = periodOfKey(key); return p ? p.year * 100 + (p.month || p.quarter) : 0; };
+const orderOf = (key) => { const p = periodOfKey(key); return p ? p.year * 100 + (p.month || p.quarter || 0) : 0; };
 export const TIME_FIELDS = {
   month:   { label: "Month",   source: "reporting_tag", category: "Month",
              get: e => `${yearOf(e)}-${String(monthOf(e)).padStart(2, "0")}`, order: orderOf,
@@ -32,6 +34,8 @@ export const TIME_FIELDS = {
   quarter: { label: "Quarter", source: "reporting_tag", category: "Quarter",
              get: e => `${yearOf(e)}-Q${quarterOf(e)}`, order: orderOf,
              display: e => quarterLabel(quarterOf(e), yearOf(e)) },
+  year:    { label: "Year",    source: "reporting_tag", category: "Year",
+             get: e => yearOf(e), order: orderOf, display: e => yearOf(e) },
   kind:    { label: "Type",    source: "reporting_tag", category: "Type",
              get: e => e.kind === "income" ? "Income" : "Expense" },
 };
@@ -80,7 +84,9 @@ export function buildFields(accountsData, source) {
     fields.line = dimension("Budget line", e => source.lineOfGl.get(e.acct_type),
                             { source: "reporting_tag", category: "Budget line" });
   }
-  return { ...fields, ...TIME_FIELDS, ...VALUE_FIELDS };
+  // Time fields lead: the Add field menus list fields in this order and scroll, and a firm
+  // with many reporting-tag categories would otherwise push them out of sight.
+  return { ...TIME_FIELDS, ...fields, ...VALUE_FIELDS };
 }
 
 // A row's key: its parent's key, then this level's field and value.
@@ -303,13 +309,14 @@ export const defaultRowsFor = (lookup) => (lookup?.scoped && lookup.lineOfGl.siz
 export const glOf = (node) => node.entries[0]?.acct_type ?? 0;
 
 // Budget only carries a month-phased shape for its own year, so a slice only resolves when
-// the column axis is none/month/quarter and the column is a period of `year`: anything else
+// the column axis is none/month/quarter/year and the column is a period of `year`: anything else
 // has no budget analog.
 export function budgetAmountFor(entry, colKey, colFieldKey, year) {
   if (!entry) return null;
   if (!colFieldKey) return entry.annual;
   const p = periodOfKey(String(colKey));
   if (!year || p?.year !== year) return null;
+  if (colFieldKey === "year") return entry.annual;
   if (colFieldKey === "month" && p.month >= 1 && p.month <= 12) return entry.monthly[p.month - 1] || 0;
   if (colFieldKey === "quarter" && p.quarter >= 1 && p.quarter <= 4) {
     const from = (p.quarter - 1) * 3;

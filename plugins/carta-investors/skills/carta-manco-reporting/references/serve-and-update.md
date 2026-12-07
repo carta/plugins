@@ -787,11 +787,17 @@ operator asks for it by name.
   change, then apply it under `<user_src_dir>` the same way "How the app
   is served" above describes — never to `app/src` or `raw/*`. No rebuild
   needed; reload the page to verify, per that section's rule, before
-  telling the operator it's done.
+  telling the operator it's done. **This is for styling, labels and layout
+  of an existing report** — SKILL.md's "No hand-built report pages" governs
+  what this option may and may not build. A request that wants new
+  workbook-derived numbers on screen (another year, another tab, a different
+  cut of the budget) routes to the option below instead, whatever words the
+  operator uses for it.
 - **Add a report tab or change the budget workbook** → re-run Step 2.75a-ii.
   If the operator gives a new workbook path, use it and replace the workbook
   ref; otherwise run against the workbook already on file, which lets them add
-  a sheet as a new report or drop a tab that's no longer wanted.
+  a sheet as a new report or drop a tab that's no longer wanted. SKILL.md's
+  "No hand-built report pages" governs what this produces.
 - **Undo the last dashboard update** *(only when an archive exists)* → restore the
   most recent entry from `rollback --list` (newest-first; take `archives[0].id`):
   ```bash

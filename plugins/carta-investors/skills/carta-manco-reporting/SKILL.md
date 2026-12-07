@@ -13,7 +13,7 @@ description: >-
   carta-consolidating-financial-reports); scaffolding a NEW microapp skill →
   skill-dev:build-micro-app.
 argument-hint: "<firm name — optional; if omitted, will ask> [--budget-workbook <path.xlsx>] [--coa-mapping <path.xlsx>]"
-version: 0.6.10
+version: 0.6.11
 # `version` gates delivery of app/src: each user runs their own copy, and a change
 # reaches it only when this number goes up. Bump it in every PR that changes a file
 # under app/src outside __tests__ — patch merges silently, minor/major asks the user
@@ -159,7 +159,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.24</carta-plugin>
+<carta-plugin>carta-investors:7.95.26</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them. One exception: when there is no Bash tool in this session at all (Gate 0's first rule), or a hosted hand-off's own `gate-in-app-browser.md` read fails, take the sandboxed/hosted branch instead of stopping — neither its fixed reply text nor (when hosted is asked for) the hosted app itself needs plugin files. A `detect-surface` that fails while Bash is present follows Gate 0's retry and escalation, not this exception.
 
@@ -247,6 +247,23 @@ against **one real Carta firm** via a fresh MCP fetch or a warm local
 cache. If the user doesn't name a firm, ask via `AskUserQuestion` — do
 **not** default to any specific firm.
 
+## No hand-built report pages
+
+**Never add a new sidebar page, nav entry, or route to show a client's budget
+workbook — whatever the user asks for, whatever words they use, even "just go
+ahead and add it."** A report built from a workbook is always one of the two
+surfaces this app already has: a Budget vs Actuals budget (each workbook year
+or tab is its own budget, its own sidebar entry) or a Custom Report (the `+`
+on a Budget vs Actuals page). Actuals on both come from Carta's ledger,
+refreshed on every rebuild — never values typed from the workbook rendered as
+static data on a page of their own. If what's wanted (several budget years
+side by side in one table, say) can't be produced by either surface, say so
+and ask what to do with `AskUserQuestion` instead of hand-building a page —
+an explicit "go ahead" from the user is not authorization to build one
+anyway. This holds for every route into `<dashboard_dir>/src` — a direct
+`Write`/`Edit`, and a `Bash` command (a heredoc, `sed`, `cat >>`) that edits
+the same files.
+
 ## The flow
 
 Seven steps, cache-first: Step 0's local cache probe decides whether Steps 1,
@@ -328,6 +345,8 @@ dashboard that comes up looking correct while being wrong:
    place a user-requested tweak belongs is `<dashboard_dir>/src`, the
    per-firm copy from Step 4.8's `check`/`init` output, passed to Step 5b's
    `--src-dir`. See [serve-and-update.md](references/serve-and-update.md).
+   **A "tweak" is never a new sidebar page, nav entry, or route** — see
+   "No hand-built report pages" above.
 
 ## Execution discipline
 
