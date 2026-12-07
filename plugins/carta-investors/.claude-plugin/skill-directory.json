@@ -81,6 +81,15 @@
       "body": "Opens a prefilled request form from your Carta portfolio roster, sends one-off or recurring requests, and shows who is overdue so you can chase them."
     }
   },
+  "carta-portco-financials-and-kpis": {
+    "category": "portfolio",
+    "name": "Portfolio company financials",
+    "order": 75,
+    "prompts": [
+      "Get **[portfolio company]'s financials and KPIs** into Carta from this board deck",
+      "Review and **publish** the financials extracted for **[portfolio company]**"
+    ]
+  },
   "carta-explore-data": {
     "category": "fund-accounting",
     "name": "Ask about your fund data",

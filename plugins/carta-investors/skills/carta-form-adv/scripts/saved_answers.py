@@ -682,9 +682,15 @@ def non_discretionary_key(name: str, currency: Optional[str]) -> str:
     return name + CURRENCY_KEY_SEPARATOR + (currency or "")
 
 
+def non_discretionary_in_range(typed: Any, total: float) -> bool:
+    """Whether a typed figure lies between 0 and the total. A total is a sum of floats and a saved figure is kept to
+    cents, so the total counts to the cent."""
+    return isinstance(typed, (int, float)) and 0 <= typed and _round2(typed) <= _round2(total)
+
+
 def usable_non_discretionary(typed: Any, total: float) -> float:
     """The non-discretionary figure Item 5.F uses: what was typed when it is between 0 and the total, else 0."""
-    return typed if isinstance(typed, (int, float)) and 0 <= typed <= total else 0
+    return min(typed, total) if non_discretionary_in_range(typed, total) else 0
 
 
 def non_discretionary_typed(data: Dict[str, Any], currency: Optional[str]) -> Tuple[float, int]:

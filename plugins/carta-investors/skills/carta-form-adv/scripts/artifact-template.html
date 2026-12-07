@@ -683,6 +683,11 @@ const NON_DISC_AMOUNT = 'non_discretionary_aum', NON_DISC_ACCOUNTS = 'non_discre
 const NON_DISC_LABEL = 'Non-discretionary regulatory AUM';
 // The Excel generator carries the same sentence (NON_DISCRETIONARY_OVER_NOTE).
 const NON_DISCRETIONARY_OVER_NOTE = 'A non-discretionary figure must be between 0 and the total; one outside it is not used.';
+// The discretionary boxes only set the non-discretionary figure (the total less what was typed); they have no saved keys,
+// so these names only hold the reason a typed value was refused.
+const DISC_AMOUNT = 'discretionary_aum', DISC_ACCOUNTS = 'discretionary_accounts';
+const DISC_LABEL = 'Discretionary regulatory AUM';
+const DISCRETIONARY_OUTSIDE_NOTE = 'A discretionary figure must be between 0 and the total.';
 const Q2_KEY = 'Q2';
 // What the firm-level investor count is: partner records. schedule_d_answers.py's LP_RECORDS_LABEL and LP_RECORDS_NOTE
 // are this wording, and a test keeps the two in step.
@@ -1516,25 +1521,65 @@ function otherClientsBoxText(key) {
 
 // Item 5.F's non-discretionary split for one currency row. A box holds what the user typed (0 when empty); the figure
 // used is the typed one only between 0 and the row's total, else 0 (the same rule as saved_answers.py's
-// usable_non_discretionary), and the discretionary row is the total less it.
+// usable_non_discretionary), and the discretionary row is the total less it. A total is a sum of floats and a typed or
+// saved figure is kept to cents, so "the total" means the total to the cent.
 function nonDiscKey(name, currency) { return name + CURRENCY_KEY_SEPARATOR + (currency || ''); }
 function nonDiscTyped(name, currency) { return firmEntry(nonDiscKey(name, currency)) || 0; }
-function usableNonDisc(typed, total) { return typed >= 0 && typed <= total ? typed : 0; }
+function nonDiscInRange(typed, total) { return typed >= 0 && round2(typed) <= round2(total); }
+function usableNonDisc(typed, total) { return nonDiscInRange(typed, total) ? Math.min(typed, total) : 0; }
 function nonDiscSplit(r) {
   const amount = nonDiscTyped(NON_DISC_AMOUNT, r.currency), accounts = nonDiscTyped(NON_DISC_ACCOUNTS, r.currency);
   const usedAmount = usableNonDisc(amount, r.regulatory_aum), usedAccounts = usableNonDisc(accounts, r.fund_count);
   return { usedAmount, usedAccounts, discAmount: r.regulatory_aum - usedAmount, discAccounts: r.fund_count - usedAccounts,
-           outside: usedAmount !== amount || usedAccounts !== accounts };
+           outside: !nonDiscInRange(amount, r.regulatory_aum) || !nonDiscInRange(accounts, r.fund_count) };
+}
+// Set the four boxes of one currency row, the reasons under it and the checklist from the store, leaving the box being typed in alone.
+function aumRefresh(i, skipId) {
+  const rollup = computeFirmRollups()[Number(i)];
+  if (!rollup) return;
+  const split = nonDiscSplit(rollup), c = rollup.currency;
+  const boxes = [['aum-disc-amount-' + i, discBoxText(DISC_AMOUNT, c, fmtMoney(split.discAmount, c)), DISC_AMOUNT],
+                 ['aum-disc-accounts-' + i, discBoxText(DISC_ACCOUNTS, c, fmtNum(split.discAccounts)), DISC_ACCOUNTS],
+                 ['aum-nd-amount-' + i, nonDiscBoxText(NON_DISC_AMOUNT, c), NON_DISC_AMOUNT],
+                 ['aum-nd-accounts-' + i, nonDiscBoxText(NON_DISC_ACCOUNTS, c), NON_DISC_ACCOUNTS]];
+  boxes.forEach(([id, text, name]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id !== skipId) el.value = text;
+    if (el.setAttribute) el.setAttribute('aria-invalid', aumBoxProblem(name, c) ? 'true' : 'false');
+  });
+  const check = document.getElementById('aum-check-' + i);
+  if (check) check.innerHTML = nonDiscCheckHtml(rollup);
+  renderIARDTab();
 }
 function nonDiscInput(input) {
   const rollup = computeFirmRollups()[Number(input.dataset.row)];
   if (!rollup) return;
+  [DISC_AMOUNT, DISC_ACCOUNTS].forEach(name => editReset(FIRM_EDITS_ID, nonDiscKey(name, rollup.currency)));
   nonDiscEnter(input.dataset.name, rollup.currency, input.value);
-  const split = nonDiscSplit(rollup), i = input.dataset.row, set = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
-  set('aum-disc-amount-' + i, esc(fmtMoney(split.discAmount, rollup.currency)));
-  set('aum-disc-accounts-' + i, esc(fmtNum(split.discAccounts)));
-  set('aum-check-' + i, nonDiscCheckHtml(rollup));
-  renderIARDTab();
+  aumRefresh(input.dataset.row, input.id);
+}
+// Typing a discretionary figure sets the non-discretionary one to the total less it, through the same keys as the
+// non-discretionary boxes. A blank box gives back the default (all discretionary); a figure outside 0 to the total the
+// page shows (rounded to the unit, as fmtMoney shows it) is refused, and the figure written is within 0 to the total to the cent.
+function discEnter(name, currency, text, total) {
+  const base = name === DISC_AMOUNT ? parseMoney : parseCount;
+  const within = t => { const r = base(t); return r.ok && r.value != null && (r.value < 0 || r.value > Math.round(total)) ? readBad(DISCRETIONARY_OUTSIDE_NOTE) : r; };
+  const r = editRead(FIRM_EDITS_ID, nonDiscKey(name, currency), text, within);
+  if (!r.ok) return r;
+  const nd = r.value == null ? 0 : Math.max(0, round2(total - r.value));
+  return nonDiscEnter(name === DISC_AMOUNT ? NON_DISC_AMOUNT : NON_DISC_ACCOUNTS, currency, String(nd));
+}
+function discInput(input) {
+  const rollup = computeFirmRollups()[Number(input.dataset.row)];
+  if (!rollup) return;
+  const amount = input.dataset.name === DISC_AMOUNT;
+  discEnter(input.dataset.name, rollup.currency, input.value, amount ? rollup.regulatory_aum : rollup.fund_count);
+  aumRefresh(input.dataset.row, input.id);
+}
+function discBoxText(name, currency, shown) { return editBoxText(FIRM_EDITS_ID, nonDiscKey(name, currency), shown); }
+function discBoxHtml(name, currency, i, label, shown) {
+  return aumBoxHtml('disc', 'discInput', name, currency, i, label, discBoxText(name, currency, shown));
 }
 function nonDiscEnter(name, currency, text) {
   const key = nonDiscKey(name, currency);
@@ -1548,12 +1593,18 @@ function nonDiscBoxText(name, currency) {
   return editBoxText(FIRM_EDITS_ID, key, v == null ? (name === NON_DISC_AMOUNT ? fmtMoney(0, currency) : '0') : name === NON_DISC_AMOUNT ? fmtMoney(v, currency) : fmtNum(v));
 }
 function nonDiscBoxHtml(name, currency, i, label) {
-  const key = nonDiscKey(name, currency), problem = cardProblems[fundKey(FIRM_EDITS_ID, key)], id = `aum-nd-${name === NON_DISC_AMOUNT ? 'amount' : 'accounts'}-${i}`;
-  return `<input type="text" class="kv-input aum-box" id="${id}" data-name="${name}" data-row="${i}" inputmode="${name === NON_DISC_AMOUNT ? 'decimal' : 'numeric'}" value="${escRaw(nonDiscBoxText(name, currency))}" aria-label="${escRaw(label)}" aria-describedby="aum-check-${i}"${problem ? ' aria-invalid="true"' : ''} oninput="nonDiscInput(this)">`;
+  return aumBoxHtml('nd', 'nonDiscInput', name, currency, i, label, nonDiscBoxText(name, currency));
 }
-// Under a currency's rows: the reason a box was not read, and the note that a figure outside 0 to the total is not used.
+// The reason a held Item 5.F box was not read or was refused, from the card problems the box shares with its partner.
+function aumBoxProblem(name, currency) { return cardProblems[fundKey(FIRM_EDITS_ID, nonDiscKey(name, currency))]; }
+// One Item 5.F box of the four (discretionary or non-discretionary, amount or accounts): `prefix` and `handler` say which pair it is.
+function aumBoxHtml(prefix, handler, name, currency, i, label, text) {
+  const amount = name === DISC_AMOUNT || name === NON_DISC_AMOUNT;
+  return `<input type="text" class="kv-input aum-box" id="aum-${prefix}-${amount ? 'amount' : 'accounts'}-${i}" data-name="${name}" data-row="${i}" inputmode="${amount ? 'decimal' : 'numeric'}" value="${escRaw(text)}" aria-label="${escRaw(label)}" aria-describedby="aum-check-${i}"${aumBoxProblem(name, currency) ? ' aria-invalid="true"' : ''} oninput="${handler}(this)">`;
+}
+// Under a currency's rows: the reason a box was not read or was refused, and the note that a figure outside 0 to the total is not used.
 function nonDiscCheckHtml(r) {
-  const parts = [NON_DISC_AMOUNT, NON_DISC_ACCOUNTS].map(name => cardProblems[fundKey(FIRM_EDITS_ID, nonDiscKey(name, r.currency))])
+  const parts = [NON_DISC_AMOUNT, NON_DISC_ACCOUNTS, DISC_AMOUNT, DISC_ACCOUNTS].map(name => aumBoxProblem(name, r.currency))
     .filter(Boolean).map(p => `<span class="kv-problem">${esc(p.message)}</span>`);
   if (nonDiscSplit(r).outside) parts.push(`<span class="kv-check">${esc(NON_DISCRETIONARY_OVER_NOTE)}</span>`);
   return parts.join(' ');
@@ -2320,7 +2371,7 @@ function renderFirmTab() {
   const aumRows = rollups.map((r, i) => {
     const split = nonDiscSplit(r);
     return `
-            <tr><td>Discretionary regulatory AUM${sfx(r)}</td><td class="num" id="aum-disc-amount-${i}">${fmtMoney(split.discAmount, r.currency)}</td><td class="num" id="aum-disc-accounts-${i}">${fmtNum(split.discAccounts)}</td></tr>
+            <tr><td>${DISC_LABEL}${sfx(r)}</td><td class="num">${discBoxHtml(DISC_AMOUNT, r.currency, i, DISC_LABEL + sfx(r), fmtMoney(split.discAmount, r.currency))}</td><td class="num">${discBoxHtml(DISC_ACCOUNTS, r.currency, i, DISC_LABEL + sfx(r) + ': accounts', fmtNum(split.discAccounts))}</td></tr>
             <tr><td>${NON_DISC_LABEL}${sfx(r)} ${badge('flag','Verify')}</td><td class="num">${nonDiscBoxHtml(NON_DISC_AMOUNT, r.currency, i, NON_DISC_LABEL + sfx(r))}</td><td class="num">${nonDiscBoxHtml(NON_DISC_ACCOUNTS, r.currency, i, NON_DISC_LABEL + sfx(r) + ': accounts')}</td></tr>
             <tr class="total-row"><td>Total Regulatory AUM${sfx(r)}</td><td class="num">${fmtMoney(r.regulatory_aum, r.currency)}</td><td class="num">${fmtNum(r.fund_count)}</td></tr>
             <tr><td colspan="3" class="aum-check" id="aum-check-${i}" role="status">${nonDiscCheckHtml(r, i)}</td></tr>`;

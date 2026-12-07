@@ -651,7 +651,7 @@ def build_firm_overview(wb, rollups, funds, demos, firm_aggregates, lp_nav_by_cu
         earlier = f'&"; {saved_answers.earlier_label(data)}"' if saved_marks else ""
         # What the formula below returns: the over-the-total note appears when a box is outside 0..total (the same bounds
         # as `within`, so a negative total warns here too).
-        out_of_range = not all(0 <= typed <= total for typed, total in
+        out_of_range = not all(saved_answers.non_discretionary_in_range(typed, total) for typed, total in
                                ((typed_amount, r["regulatory_aum"]), (typed_accounts, r["fund_count"])))
         shown = f"{VERIFY_LABEL}. {NON_DISCRETIONARY_OVER_NOTE}" if out_of_range else VERIFY_LABEL
         if saved_marks:
