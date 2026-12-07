@@ -60,7 +60,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.127.12</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.0</carta-plugin>
 
 # Issue Securities
 
@@ -81,10 +81,10 @@ From raw input to issued securities on a Carta cap table. These nine types, and 
 | Cash bonus unit (CBU) | "1,000 phantom cash bonus units to Jane." |
 | Warrant | "A warrant for 20,000 shares to Jane under the Series A warrant block." |
 
-One run issues all nine ([§ The run](#the-run)), from a typed request, an award document
-or board consent (`.pdf`, `.docx`), or an image of one (a screenshot, photo or scan). A spreadsheet sources certificates, option grants and PIUs
-(a sheet for any other type goes to the Drafts UI, as the out-of-scope rule below says), and
-*"resume draft set 472"* re-enters a saved set of any of the nine types. To **fix** or cancel an already-issued
+One run issues all nine ([§ The run](#the-run)), from a typed request, a spreadsheet
+(`.xlsx`, `.csv`), an award document or board consent (`.pdf`, `.docx`), or an image of one (a
+screenshot, photo or scan), and *"resume draft set 472"* re-enters a saved set of any of the nine
+types. To **fix** or cancel an already-issued
 security, use `carta-manage-securities`.
 
 **Out of scope** — route to the Drafts UI for anything **custom**: a legend, acceleration or

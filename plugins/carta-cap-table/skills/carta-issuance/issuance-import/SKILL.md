@@ -3,16 +3,15 @@ name: carta-cap-table:issuance-import
 description: >-
   Internal file-ingest sub-skill for carta-issuance. Turns an uploaded
   spreadsheet (.xlsx/.xlsm/.csv/.tsv), document (.pdf/.docx) or image into the
-  prefilled rows the carta-issuance run consumes: a spreadsheet for
-  certificates, option grants and profits interest units, a document
-  for any of the nine types. Not invocable directly —
+  prefilled rows the carta-issuance run consumes, for any of the nine
+  types. Not invocable directly —
   dispatched by carta-issuance Phase 0.25.
 owner: carta-cap-table maintainers
 allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.127.12</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.0</carta-plugin>
 
 # issuance-import
 
@@ -51,11 +50,14 @@ saves, checks, reviews and issues as [companion-surface.md](../references/compan
 ## Usage
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<sheet name>"] [--reference "<scratchpad>/_reference.json"] --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<sheet name>"] [--security-type <type>] [--reference "<scratchpad>/_reference.json"] --out-dir "<scratchpad>"
 ```
 
 - `--sheet` — only needed when the workbook has more than one importable sheet
   (the script exits 2 with `CANDIDATES=[…]`; ask which, then re-run).
+- `--security-type` — reads only the rows of that type from a sheet whose `Type` column names
+  several (Step 2). One of `option_grant`, `certificate`, `piu`, `rsu`, `rsa`, `sar`, `cbu`,
+  `warrant`, `convertible_note`.
 - `--reference` — the `issuance_init` payload written to a file: its raw section
   envelopes plus `stakeholders`. Pass it to get ids resolved in the same
   run. Omit it and every name comes back as an `import_notes` entry with the
@@ -67,10 +69,11 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/pars
 | File | Contents |
 |---|---|
 | `_import_knowns.json` | `{security_type, rows, equity_plan_id?, batch_errors?}` — its `rows` are the batch |
-| `_import_report.json` | `{mode, source_file, sheet, row_count, unmapped_columns, skipped_rows, plan_name, batch_errors, notes_by_row}` |
+| `_import_records.json` | In place of `_import_knowns.json` for an RSU, RSA, SAR, CBU, warrant or convertible note sheet: `{security_type, source_file, sheet, records: [{row, cells: {<header>: <text>}}]}` — [Sheet records](#sheet-records) builds the rows |
+| `_import_report.json` | `{mode, source_file, sheet, row_count, unmapped_columns, skipped_rows, plan_name, batch_errors, other_types, notes_by_row}` (`mode` `spreadsheet_records`: `{mode, source_file, sheet, security_type, row_count, skipped_rows, other_types}`) |
 | `_import_text.txt` | Document mode only — extracted text |
 
-stdout is `KEY=value` lines (`IMPORT_KNOWNS`, `IMPORT_REPORT`, `ROW_COUNT`,
+stdout is `KEY=value` lines (`IMPORT_KNOWNS` or `IMPORT_RECORDS`, `IMPORT_REPORT`, `ROW_COUNT`,
 `SECURITY_TYPE`). Exit 0 parsed, exit 2 nothing usable — the stderr line says
 which (`ERROR:` or `AMBIGUOUS:` plus `CANDIDATES=`).
 
@@ -125,6 +128,18 @@ prints `SECURITY_TYPE=`, `ROW_COUNT=`, and the paths it wrote.
 **Reconcile `security_type` with the prompt.** File and prompt disagreeing is a real fork →
 `AskUserQuestion`. The file wins only when the prompt never said.
 
+**A sheet of several types.** A draft set holds one type, so the parser reads the sheet's own type
+and skips each row of another type; `_import_report.json`'s `other_types` counts them by type
+(`{"rsu": 3}`). Issue each type as its own set, as
+[companion-surface.md § 9](../references/companion-surface.md#9-several-types-in-one-run) says:
+re-run this step for that type with `--security-type <type>` (and the same `--sheet`). The flag
+carries into Step 4: every parser run for one set passes the same `--sheet` and
+`--security-type`. A prompt that names one of the types reads that type first.
+
+**`SECURITY_TYPE` is `rsu`, `rsa`, `sar`, `cbu`, `warrant` or `convertible_note`** → the parser
+wrote `_import_records.json`, not `_import_knowns.json`. Run Step 3, then go to
+[Sheet records](#sheet-records).
+
 ### Step 3 — Resolve the names to ids
 
 Run [Phase
@@ -146,7 +161,7 @@ gate says to stop — the parsed rows cost nothing and the file is still there a
 ### Step 4 — Re-run the parser with that payload
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<name>"] --reference "<scratchpad>/_reference.json" --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<name>"] [--security-type <type>] --reference "<scratchpad>/_reference.json" --out-dir "<scratchpad>"
 ```
 
 `--reference` is the `issuance_init` payload you just wrote to a file. The
@@ -180,10 +195,11 @@ Read `_import_report.json` and report totals — never silently drop a column or
 > *"Read 38 rows from Q3-grants.xlsx. State of Residency and Employee ID aren't fields this
 > flow sets, and I couldn't match 3 values — I'll ask for those. Everything else is filled in."*
 
-**Name the skipped rows and the unmapped columns, not just their counts.** Rows the import
-doesn't read (RSUs, SARs, CBUs, warrants, RSAs, convertibles) are skipped with the parser's
-`reason` — an admin who thinks a 40-row sheet issued 40 securities when it issued 37 has been
-misled. `unmapped_columns` holds the headers this skill has no field for;
+**Name the skipped rows and the unmapped columns, not just their counts.** Rows of another type
+are skipped with the parser's `reason` — an admin who thinks a 40-row sheet issued 40 securities
+when it issued 37 has been misled. Say how many of each type `other_types` counts, and that each
+goes in a set of its own next. A row whose Type names no type this import reads is not counted in
+`other_types`: no set reads it until its Type cell is changed. `unmapped_columns` holds the headers this skill has no field for;
 several — `state_exemption`, `state_of_residency`, `employee_id`, `cost_center`, `job_title`,
 `salary`, `convertible_note` — are dropped by design, and *"2 columns I couldn't map"* leaves an
 admin who deliberately filled one in believing it landed. Say which: *"State of Residency and Employee ID aren't fields this flow
@@ -205,12 +221,20 @@ Deterministic end to end.
   most known columns. Carta's importer template puts a paragraph of instructions
   in row 1 and the real headers in row 2, so assuming row 1 reads prose as
   column names. Needs ≥3 recognizable headers to count as a header row at all.
-- **`security_type`** — decided by header signature first (`Exercise Price` /
+- **`security_type`** — decided by the `Type` cells first, when every filled one
+  names one type (`ISO` → `option_grant`, `RSU` → `rsu`, `SAFE` →
+  `convertible_note`, …). A filled cell that names no type (`3(i)`, `Common`) is of
+  the type the headers and sheet name decide. When they decide no type, the row is
+  skipped and reported in every run. A blank cell is of the sheet's own type.
+  Only that type's run reads such a row, never a `--security-type` run of another type. Then by header signature (`Exercise Price` /
   `Equity Plan Name` / `Document Set` → `option_grant`; `Share Class` /
   `Legend` / `Rule 144 Date` → `certificate`), sheet name only as a tiebreak.
   A **threshold** column decides `piu` outright, before that comparison: the PIU
   template also carries an equity plan and a document set, which would otherwise
-  tie it with the grant signals.
+  tie it with the grant signals. `Principal`, `Warrant Block` and `Base Price`
+  decide `convertible_note`, `warrant` and `sar` the same way, and a sheet name of
+  RSUs, RSAs, SARs, CBUs, warrants or convertible notes decides before the header
+  comparison ([column-map.md § Security types](references/column-map.md#security-types)).
   Generic headers (`Quantity`, `Email`) are deliberately not signals.
 - **Multiple importable sheets** → `AmbiguousInput`, never a guess and never a
   merge. A batch is one security type (carta-issuance hard rule 1).
@@ -221,13 +245,37 @@ Deterministic end to end.
   as `INDIVIDUAL`);
   relationship, option type and grant reason matched exactly against
   [payload-reference.md § Picklists](../references/payload-reference.md#picklists).
-- **Out-of-scope rows skipped, not coerced.** An importer sheet can carry RSUs,
-  SARs, CBUs, warrants, RSAs, convertibles: rows the import doesn't read. Those rows
-  are skipped with the parser's `reason`. Never reshape them into a grant of a
-  different type.
+- **Rows of another type skipped, not coerced.** An importer sheet can mix option
+  grants with RSUs, RSAs and other types. Rows of another type than the sheet's are
+  skipped with the parser's `reason` and counted in `other_types`, for a run of their
+  own (Step 2). Never reshape them into a grant of a different type.
 - **Multiple equity plans in one sheet** → a `batch_errors` entry. A draft set
   is locked to one plan server-side, so this has to surface before the first save
   rather than failing at it.
+
+## Sheet records
+
+For an RSU, RSA, SAR, CBU, warrant or convertible note sheet, the parser reads the cells and
+builds no rows: `ROW_KEYS` holds only certificate, option grant and PIU fields. Each record is one
+sheet row, `cells` keyed by the sheet's own headers. Never reshape a record into an option grant.
+In this order:
+
+1. Run Step 3 with that type and the names in the records. Its `field_spec` is what the rows are
+   built from, and the type's account gate in
+   [other-types.md](../references/other-types.md#per-type-values) applies: stop where it stops.
+2. Build one row per record, as
+   [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) builds a
+   typed request's, each value from the cell whose header names that `field_spec` field (the
+   headers in [column-map.md](references/column-map.md) count, and a header that is the field's
+   label or key). Its source is the file, page `1`, with the row's cells as its quote, as § 5 step
+   3 says for a table's row.
+3. A cell that names a Carta record (a plan, a vesting schedule, a note or warrant block, a share
+   class, a document set) takes that record only on an exact match, case- and
+   punctuation-insensitively, as the parser matches: no match leaves the field unset with an
+   `import_notes` entry. So does a cell you can't read as its field's value (a date, a number, a
+   choice in `field_spec` `values`). Step 5 applies to these notes.
+4. A header that names no `field_spec` field is an unmapped column for Step 6. Skip Step 4: the
+   parser resolves nothing for these types. Then Step 5 and Step 6.
 
 ## Document mode (`.pdf` / `.docx`)
 
@@ -260,7 +308,7 @@ an option grant. In this order:
 3. Build the rows as
    [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) builds a
    typed request's. Each value read from the document is saved with its document source, its
-   page and exact words, as for the three types above. A value the document does not give is
+   page and exact words, as for a certificate, option grant or PIU above. A value the document does not give is
    what [§ 5](../references/companion-surface.md#5-build-the-draft-set) step 1 makes it (a
    `needs_input` cell only where step 1 says so), so § 6 asks only for those.
 4. Skip Step 4: the parser resolves nothing for these types. Then Step 6.

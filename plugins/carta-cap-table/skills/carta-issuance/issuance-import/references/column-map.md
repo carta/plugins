@@ -27,7 +27,7 @@ Synonyms beyond those two are the obvious hand-rolled variants (`Grantee`,
 
 | Header (and synonyms) | Row field |
 |---|---|
-| Name · Shareholder · Stakeholder · Holder · Grantee · Recipient · Full Name · Legal Name · Employee Name · Stakeholder Name | `name` |
+| Name · Shareholder · Stakeholder · Holder · Grantee · Recipient · Full Name · Legal Name · Employee Name · Stakeholder Name · Investor · Investor Name | `name` |
 | Email · Email Address · Stakeholder Email · Work Email | `email` |
 | Relationship · Relationship To Company · Issue Date Relationship | `relationship` |
 | Holder Type · Stakeholder Type · Entity Type · Individual Or Non Individual | `stakeholder_kind` |
@@ -139,6 +139,12 @@ are reported as columns this flow does not set.
 `Currency` — informational. Real payload `currency` comes from the per-`so_type`
 autofill, not the sheet (carta-issuance Phase 0.5).
 
+`Principal` · `Principal Amount` (a convertible note), `Warrant Block` (a warrant) and
+`Base Price` · `SAR Base Price` (a SAR) — they only decide the sheet's type
+([§ Security types](#security-types)). The run reads their cells from `_import_records.json`.
+`Purchase Amount` and `Investment Amount` are not on this list: certificate and grant sheets
+carry them too, so they stay unmapped and reported.
+
 ## Value picklists
 
 Matched exactly against Carta's own choices, case- and
@@ -171,21 +177,48 @@ Board · Performance bonus · Boxcar grant
 **Booleans** — true from *yes, y, true, t, 1, x, checked*; false from
 *no, n, false, f, 0*, blank. Anything else is a note, not a guess.
 
-## Out-of-scope security types
+## Security types
 
-A row whose `Type` names one of these is a row the import doesn't read. It is
-**skipped** with the parser's `reason`. It is never coerced into a certificate, grant
-or profits interest unit:
+The parser decides a sheet's type in this order:
 
-RSU · SAR · CBU · Warrant · RSA · Convertible Note · SAFE
+1. **The `Type` cells.** When every filled `Type` cell names one type, that is the sheet's type:
+   an option type (`OPTION_TYPES`) for an option grant, or one of the names below.
+2. **The headers and the sheet name**, as the sections above say. A threshold column decides a
+   PIU, then a principal, warrant block or base price column decides its type (above), then
+   the grant and certificate headers. A sheet name decides RSUs,
+   RSAs, SARs, CBUs, warrants and convertible notes on whole words only (`RSUs`, `Restricted
+   Stock Units`, `Warrants`, `SAFEs`, `Convertible Notes`, `Convertibles`, …), so `Anniversary`
+   is not an RSA sheet. Bare `Warrant`, `SAFE` and `Convertible` decide nothing: they also name
+   certificate and grant sheets (`Warrant Exercise Certificates`, `Safe Harbor Option Grants`,
+   `Convertible Preferred Certificates`).
 
-The importer template's `Type` column also lists Israeli types (`3(i)`,
-`102 Capital Gains Track`, `102 Ordinary Income Track`, `Non-Trustee`). Those
-aren't in `OPTION_TYPES` and aren't in the skip list either, so they land as an
-unmatched `option_type` note — the row imports and the admin picks a type the
-skill can actually issue. If Carta adds them to the issuance flow, add them to
-`OPTION_TYPES`; if they should be refused outright, add them to
-`OUT_OF_SCOPE_TYPES`.
+| `Type` cell | `security_type` |
+|---|---|
+| RSU · Restricted Stock Unit | `rsu` |
+| RSA · Restricted Stock Award | `rsa` |
+| SAR · Stock Appreciation Right | `sar` |
+| CBU · Cash Bonus Unit | `cbu` |
+| Warrant | `warrant` |
+| Convertible Note · SAFE | `convertible_note` |
+
+A row whose `Type` names another type than the sheet's is **skipped** with the parser's
+`reason` and counted in the report's `other_types`; `--security-type` reads those rows as their
+own set. A row is never coerced into another type. An RSU, RSA, SAR, CBU, warrant or
+convertible note sheet goes out as its cells per row (`_import_records.json`), not through the
+tables above.
+
+A row with a **blank** `Type` cell is of the sheet's own type. A `--security-type` run of another
+type skips it, so each row is read by one run only.
+
+A **filled** `Type` cell that names none of the types above and no `OPTION_TYPES` value is of
+the type the sheet's headers and name decide (step 2). When they decide no type, every run
+skips the row and reports it in `skipped_rows`. A certificate sheet whose `Type` column
+holds share classes (`Common`, `Preferred`) stays a certificate sheet. The importer template's
+`Type` column also lists Israeli types (`3(i)`, `102 Capital Gains Track`,
+`102 Ordinary Income Track`, `Non-Trustee`). Those aren't in `OPTION_TYPES`, so on a sheet whose
+headers decide option grants the row imports as an option grant with an unmatched
+`option_type` note, and the admin picks a type the skill can issue. If Carta adds them to the
+issuance flow, add them to `OPTION_TYPES`.
 
 ## Dates
 

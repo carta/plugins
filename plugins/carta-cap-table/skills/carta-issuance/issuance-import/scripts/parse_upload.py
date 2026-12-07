@@ -19,7 +19,10 @@ Two modes, picked by extension:
                           row (Carta's importer template puts instruction prose
                           in row 1), maps headers via COLUMN_SYNONYMS, coerces
                           values, and resolves names to ids against the
-                          reference payload.
+                          reference payload. Certificates, option grants and
+                          PIUs become rows; a sheet of any other type goes out
+                          as its cells per row (_import_records.json), and the
+                          model builds the rows from the type's field_spec.
   .pdf .docx              document — extracts text to _import_text.txt and
                           STOPS. Prose has no fixed layout, so building rows
                           from it is the model's job; doing it here would mean
@@ -41,14 +44,20 @@ Two rules the rest of the file exists to uphold:
    to notice.
 
 Usage:
-  uv run parse_upload.py --file <path> [--sheet <name>] \
+  uv run parse_upload.py --file <path> [--sheet <name>] [--security-type <type>] \
       [--reference <ref.json>] --out-dir <OUT_DIR>
+
+`--security-type` reads only the rows of one type from a sheet whose Type
+column holds several; _import_report.json's `other_types` names the rest.
 
 `--reference` is the `issuance_init` payload written to a file (raw MCP
 section envelopes plus `stakeholders`). Omit it to parse without resolving.
 
 Writes to --out-dir:
   _import_knowns.json  {security_type, rows, equity_plan_id?, batch_errors}
+  _import_records.json {security_type, source_file, sheet, records} — instead of
+                       _import_knowns.json for RSUs, RSAs, SARs, CBUs, warrants
+                       and convertible notes
   _import_report.json  what was read, what wasn't mapped, what was skipped
   _import_text.txt     document mode only — extracted text for the model
 
@@ -84,13 +93,29 @@ OPTION_TYPES = [
 # — the drafts path accepts only these two.
 THRESHOLD_VALUE_TYPES = ["Unit", "Overall"]
 
-# Security types an importer workbook can carry that the import does not read
-# (SKILL.md Out of scope). Rows naming one are skipped and reported — never
-# coerced into a grant of a different type.
-OUT_OF_SCOPE_TYPES = {
-    "RSU": "RSUs", "SAR": "SARs", "CBU": "CBUs", "WARRANT": "warrants",
-    "RSA": "RSAs", "CONVERTIBLE NOTE": "convertible notes", "SAFE": "SAFEs",
+# A `Type` cell that names a security type other than an option grant. Keys are
+# normalized (see _norm). A draft set holds one type, so a row of another type
+# than the sheet's is skipped and reported, never coerced into the sheet's type.
+TYPE_CELL_SECURITY_TYPES = {
+    "rsu": "rsu", "restricted stock unit": "rsu",
+    "rsa": "rsa", "restricted stock award": "rsa",
+    "sar": "sar", "stock appreciation right": "sar",
+    "cbu": "cbu", "cash bonus unit": "cbu",
+    "warrant": "warrant",
+    "convertible note": "convertible_note", "safe": "convertible_note",
 }
+
+SECURITY_TYPE_LABELS = {
+    "option_grant": "option grants", "certificate": "certificates",
+    "piu": "profits interest units", "rsu": "RSUs", "rsa": "RSAs", "sar": "SARs",
+    "cbu": "CBUs", "warrant": "warrants",
+    "convertible_note": "convertible notes and SAFEs",
+}
+
+# Types with no row schema in this file. Their rows go out as the sheet's own
+# cells, and the run builds each row from the type's `field_spec`, as it does
+# for a document of these types.
+RECORD_TYPES = {"rsu", "rsa", "sar", "cbu", "warrant", "convertible_note"}
 
 GRANT_REASON_CHOICES = [
     "New Hire", "Merit", "Promotion", "Refresh", "Corporate transaction",
@@ -147,7 +172,8 @@ def _norm(s: Any) -> str:
 
 # shared
 _syn("name", "Name", "Shareholder", "Stakeholder", "Holder", "Grantee",
-     "Recipient", "Full Name", "Legal Name", "Employee Name", "Stakeholder Name")
+     "Recipient", "Full Name", "Legal Name", "Employee Name", "Stakeholder Name",
+     "Investor", "Investor Name")
 _syn("email", "Email", "Email Address", "Stakeholder Email", "Work Email")
 _syn("relationship", "Relationship", "Relationship To Company",
      "Issue Date Relationship")
@@ -210,6 +236,9 @@ _syn("is_flexible_issue_date", "Flexible Issue Date")
 
 # Headers that identify the flow but carry no payload field of their own.
 _syn("_currency", "Currency")
+_syn("_principal", "Principal", "Principal Amount")
+_syn("_warrant_block", "Warrant Block")
+_syn("_base_price", "Base Price", "SAR Base Price")
 
 # Header signatures that decide security_type. Weighted: a header that only ever
 # appears on one kind of sheet counts, generic ones (Quantity, Email) don't.
@@ -221,6 +250,11 @@ CERT_SIGNALS = {"share_class_prefix", "legend_id", "price_per_share",
 # outright. The PIU template also trips two GRANT_SIGNALS (equity plan,
 # document set), which would tie the grant/cert comparison below.
 PIU_SIGNALS = {"threshold_value", "threshold_value_type"}
+# Each appears on one type's sheet only. Checked before the grant/cert
+# comparison for the same reason as PIU_SIGNALS: a SAR sheet carries the equity
+# plan and document set columns too.
+RECORD_SIGNALS = {"_principal": "convertible_note", "_warrant_block": "warrant",
+                  "_base_price": "sar"}
 
 SHEET_NAME_HINTS = [
     # PIU first: "pius draft set" would otherwise never be reached.
@@ -236,6 +270,18 @@ SHEET_NAME_HINTS = [
     ("preferred certificates", "certificate"),
     ("certificates", "certificate"),
 ]
+
+# Matched on whole words, so "rsa" does not match "anniversary". Checked before
+# the header signals: an RSU sheet also carries the equity plan and document set
+# columns that make a sheet read as option grants. Bare "warrant" and "safe" also
+# name certificate and grant sheets ("Warrant Exercise Certificates", "Safe
+# Harbor Option Grants"), so only their plurals are hints.
+RECORD_SHEET_NAME_HINTS = [
+    (form, security_type)
+    for name, security_type in TYPE_CELL_SECURITY_TYPES.items()
+    for form in (name + "s", name)
+    if form not in {"warrant", "safe"}
+] + [("convertibles", "convertible_note")]
 
 SPREADSHEET_SUFFIXES = {".xlsx", ".xlsm", ".xltx", ".xltm", ".csv", ".tsv"}
 DOCUMENT_SUFFIXES = {".pdf", ".docx"}
@@ -278,9 +324,13 @@ class Parsed:
         plan_name: Optional[str] = None,
         equity_plan_id: Optional[str] = None,
         batch_errors: Optional[List[str]] = None,
+        records: Optional[List[Dict[str, Any]]] = None,
+        other_types: Optional[Dict[str, int]] = None,
     ) -> None:
         self.security_type = security_type
         self.rows = rows
+        self.records = records or []
+        self.other_types = other_types or {}
         self.source_file = source_file
         self.sheet = sheet
         self.unmapped_columns = unmapped_columns or []
@@ -801,10 +851,58 @@ def _records(sheet: Sheet, mapping: Dict[int, str], header_idx: int) -> List[Dic
     return out
 
 
-def _detect_security_type(fields: Iterable[str], sheet_name: str) -> Optional[str]:
+def _row_security_type(
+    record: Dict[str, Any], sheet_type: Optional[str]
+) -> Optional[str]:
+    """The security type a row's `Type` cell names.
+
+    A cell in OPTION_TYPES is an option grant. A filled cell that names no type
+    (such as "3(i)" or the share class "Common") is of `sheet_type`, the type
+    the sheet's headers and name decide. None when the cell is blank, or when
+    it names no type and `sheet_type` is None.
+    """
+    raw = _cell(record, "option_type")
+    if not _text(raw):
+        return None
+    if _match_choice(raw, OPTION_TYPES):
+        return "option_grant"
+    return TYPE_CELL_SECURITY_TYPES.get(_norm(raw), sheet_type)
+
+
+def _types_in_rows(
+    records: Iterable[Dict[str, Any]], sheet_type: Optional[str]
+) -> List[str]:
+    """Each type the rows' `Type` cells name, in the order they first appear."""
+    seen: List[str] = []
+    for record in records:
+        security_type = _row_security_type(record, sheet_type)
+        if security_type and security_type not in seen:
+            seen.append(security_type)
+    return seen
+
+
+def _detect_security_type(
+    fields: Iterable[str], sheet_name: str, row_types: Sequence[str] = ()
+) -> Optional[str]:
+    if len(row_types) == 1:
+        return row_types[0]
+    by_sheet = _detect_from_headers_and_name(fields, sheet_name)
+    if row_types and by_sheet not in row_types:
+        return row_types[0]
+    return by_sheet
+
+
+def _detect_from_headers_and_name(fields: Iterable[str], sheet_name: str) -> Optional[str]:
     present = set(fields)
     if present & PIU_SIGNALS:
         return "piu"
+    for field, security_type in RECORD_SIGNALS.items():
+        if field in present:
+            return security_type
+    words = " {} ".format(_norm(sheet_name))
+    for hint, security_type in RECORD_SHEET_NAME_HINTS:
+        if " {} ".format(hint) in words:
+            return security_type
     grant_hits = len(present & GRANT_SIGNALS)
     cert_hits = len(present & CERT_SIGNALS)
     if grant_hits != cert_hits:
@@ -816,8 +914,26 @@ def _detect_security_type(fields: Iterable[str], sheet_name: str) -> Optional[st
     return None
 
 
-def _candidate_sheets(path: Path) -> List[Tuple[Sheet, int, Dict[int, str], List[str], str]]:
-    """Every sheet with a header row, data rows, and a decidable security_type."""
+def _sheet_types(
+    sheet: Sheet, header_idx: int, mapping: Dict[int, str]
+) -> Tuple[Optional[str], List[str], Optional[str]]:
+    """(the sheet's security_type, every type its `Type` cells name, the type
+    its headers and name decide)."""
+    by_sheet = _detect_from_headers_and_name(mapping.values(), sheet.name)
+    row_types = _types_in_rows(_records(sheet, mapping, header_idx), by_sheet)
+    detected = _detect_security_type(mapping.values(), sheet.name, row_types)
+    return detected, row_types, by_sheet
+
+
+def _candidate_sheets(
+    path: Path, wanted: Optional[str] = None
+) -> List[Tuple[Sheet, int, Dict[int, str], List[str], str, Optional[str], Optional[str]]]:
+    """Every sheet with a header row, data rows, and a decidable security_type.
+
+    With `wanted`, only the sheets that hold rows of that type. Each entry ends
+    with the type to read, the sheet's own detected type, and the type its
+    headers and name decide.
+    """
     sheets = (
         [read_sheet(path)] if path.suffix.lower() in {".csv", ".tsv"}
         else _read_xlsx_sheets(path)
@@ -830,14 +946,62 @@ def _candidate_sheets(path: Path) -> List[Tuple[Sheet, int, Dict[int, str], List
         mapping, unmapped = map_headers(sheet.rows[header_idx])
         if not _records(sheet, mapping, header_idx):
             continue
-        security_type = _detect_security_type(mapping.values(), sheet.name)
+        detected, row_types, by_sheet = _sheet_types(sheet, header_idx, mapping)
+        security_type = detected
+        if wanted is not None:
+            if wanted != detected and wanted not in row_types:
+                continue
+            security_type = wanted
         if security_type is None:
             continue
-        out.append((sheet, header_idx, mapping, unmapped, security_type))
+        out.append((sheet, header_idx, mapping, unmapped, security_type, detected, by_sheet))
     return out
 
 
-def parse_file(path: Path, sheet: Optional[str] = None) -> Parsed:
+def _other_type_reason(security_type: str) -> str:
+    label = SECURITY_TYPE_LABELS[security_type]
+    return "{} go in a draft set of their own: a set holds one type.".format(
+        label[:1].upper() + label[1:]
+    )
+
+
+def _skip_other_type(
+    record: Dict[str, Any],
+    security_type: str,
+    sheet_type: Optional[str],
+    by_sheet: Optional[str],
+    line: int,
+    skipped: List[Dict[str, Any]],
+    other_types: Dict[str, int],
+) -> bool:
+    """Skip and report a row of another type than `security_type`.
+
+    A blank `Type` cell is of `sheet_type`, the sheet's detected type. A filled
+    cell that names no type is of `by_sheet`, the type the sheet's headers and
+    name decide. When they decide none, the row is skipped in every run.
+    """
+    raw = _text(_cell(record, "option_type"))
+    row_type = _row_security_type(record, by_sheet) if raw else sheet_type
+    if row_type == security_type:
+        return False
+    if row_type is None:
+        reason = ("Type `{}` is not a type this import reads. Set the row's Type to the "
+                  "type to issue (for example ISO or RSU) and upload again.".format(raw))
+    else:
+        other_types[row_type] = other_types.get(row_type, 0) + 1
+        reason = _other_type_reason(row_type)
+    skipped.append({"row": line, "name": _text(_cell(record, "name")), "reason": reason})
+    return True
+
+
+def parse_file(
+    path: Path, sheet: Optional[str] = None, security_type: Optional[str] = None
+) -> Parsed:
+    """Read one sheet of one security type.
+
+    `security_type` reads only the rows of that type, for a sheet whose `Type`
+    column holds several: each type is its own draft set and its own run.
+    """
     path = Path(path)
     if not path.is_file():
         raise ParseError("No file at {}".format(path))
@@ -846,6 +1010,12 @@ def parse_file(path: Path, sheet: Optional[str] = None) -> Parsed:
         raise ParseError(
             "{} isn't a spreadsheet this parser reads ({})".format(
                 suffix or path.name, ", ".join(sorted(SPREADSHEET_SUFFIXES))
+            )
+        )
+    if security_type is not None and security_type not in SECURITY_TYPE_LABELS:
+        raise ParseError(
+            "unknown security_type {!r}; known: {}".format(
+                security_type, sorted(SECURITY_TYPE_LABELS)
             )
         )
 
@@ -858,20 +1028,29 @@ def parse_file(path: Path, sheet: Optional[str] = None) -> Parsed:
                 "template headers (e.g. Name, Quantity, Type).".format(target.name)
             )
         mapping, unmapped = map_headers(target.rows[header_idx])
-        security_type = _detect_security_type(mapping.values(), target.name)
-        if security_type is None:
+        detected, row_types, by_sheet = _sheet_types(target, header_idx, mapping)
+        wanted = detected
+        if security_type is not None:
+            if security_type != detected and security_type not in row_types:
+                raise ParseError("{!r} holds no {}.".format(
+                    target.name, SECURITY_TYPE_LABELS[security_type]
+                ))
+            wanted = security_type
+        if wanted is None:
             raise ParseError(
-                "Couldn't tell whether {!r} holds certificates, option grants or "
-                "profits interest units.".format(target.name)
+                "Couldn't tell which security type {!r} holds.".format(target.name)
             )
-        candidates = [(target, header_idx, mapping, unmapped, security_type)]
+        candidates = [(target, header_idx, mapping, unmapped, wanted, detected, by_sheet)]
     else:
-        candidates = _candidate_sheets(path)
+        candidates = _candidate_sheets(path, security_type)
 
     if not candidates:
         raise ParseError(
             "Nothing to import from {} — no sheet had both a recognizable header "
-            "row and at least one data row.".format(path.name)
+            "row and at least one data row{}.".format(
+                path.name,
+                " of {}".format(SECURITY_TYPE_LABELS[security_type]) if security_type else "",
+            )
         )
     if len(candidates) > 1:
         names = [c[0].name for c in candidates]
@@ -882,23 +1061,23 @@ def parse_file(path: Path, sheet: Optional[str] = None) -> Parsed:
             names,
         )
 
-    target, header_idx, mapping, unmapped, security_type = candidates[0]
+    target, header_idx, mapping, unmapped, security_type, sheet_type, by_sheet = candidates[0]
+    if security_type in RECORD_TYPES:
+        return _parse_records(
+            path, target, header_idx, mapping, security_type, sheet_type, by_sheet
+        )
+
     quantity_is_amount = _quantity_header_is_amount(target.rows[header_idx], mapping)
     rows: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
+    other_types: Dict[str, int] = {}
     plan_names: List[str] = []
 
     for offset, record in enumerate(_records(target, mapping, header_idx)):
         line = header_idx + 2 + offset  # 1-based sheet row
-        out_of_scope = _out_of_scope(record)
-        if out_of_scope:
-            skipped.append({
-                "row": line,
-                "name": _text(_cell(record, "name")),
-                "reason": "{} are rows the import doesn't read: issue them "
-                          "in this run from the chat, or in the Drafts "
-                          "UI.".format(out_of_scope),
-            })
+        if _skip_other_type(
+            record, security_type, sheet_type, by_sheet, line, skipped, other_types
+        ):
             continue
         row = build_row(record, security_type)
         # Staged like the other pre-resolution names: resolve() checks it against
@@ -942,16 +1121,63 @@ def parse_file(path: Path, sheet: Optional[str] = None) -> Parsed:
         skipped_rows=skipped,
         plan_name=plan_names[0] if plan_names else None,
         batch_errors=batch_errors,
+        other_types=other_types,
     )
 
 
-def _out_of_scope(record: Dict[str, Any]) -> Optional[str]:
-    raw = _text(_cell(record, "option_type")).upper()
-    if not raw:
-        return None
-    if _match_choice(raw, OPTION_TYPES):
-        return None
-    return OUT_OF_SCOPE_TYPES.get(raw)
+def _parse_records(
+    path: Path,
+    target: Sheet,
+    header_idx: int,
+    mapping: Dict[int, str],
+    security_type: str,
+    sheet_type: Optional[str],
+    by_sheet: Optional[str],
+) -> Parsed:
+    """Each row as {header: cell text}, for a type with no row schema here.
+
+    Every labelled column is kept, mapped or not: these types have columns
+    (principal, base price, warrant block) that COLUMN_SYNONYMS does not know,
+    and the run reads them by their header.
+    """
+    labels = {
+        i: str(cell).strip() for i, cell in enumerate(target.rows[header_idx])
+        if cell is not None and str(cell).strip()
+    }
+    records: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
+    other_types: Dict[str, int] = {}
+    for offset, raw in enumerate(target.rows[header_idx + 1:]):
+        line = header_idx + 2 + offset  # 1-based sheet row
+        cells: Dict[str, str] = {}
+        for i, label in labels.items():
+            text = _text(raw[i]) if i < len(raw) else ""
+            if text and label not in cells:
+                cells[label] = text
+        if not cells:
+            continue
+        record = {field: (raw[i] if i < len(raw) else None) for i, field in mapping.items()}
+        if _skip_other_type(
+            record, security_type, sheet_type, by_sheet, line, skipped, other_types
+        ):
+            continue
+        records.append({"row": line, "cells": cells})
+
+    if not records:
+        raise ParseError(
+            "Read {} row(s) from {!r} but none could be imported.".format(
+                len(skipped), target.name
+            )
+        )
+    return Parsed(
+        security_type,
+        [],
+        source_file=str(path),
+        sheet=target.name,
+        skipped_rows=skipped,
+        records=records,
+        other_types=other_types,
+    )
 
 
 # ── Resolution against the reference payload ──
@@ -1128,7 +1354,26 @@ def build_import_knowns(parsed: Parsed) -> Dict[str, Any]:
     return knowns
 
 
+def build_import_records(parsed: Parsed) -> Dict[str, Any]:
+    return {
+        "security_type": parsed.security_type,
+        "source_file": parsed.source_file,
+        "sheet": parsed.sheet,
+        "records": parsed.records,
+    }
+
+
 def build_report(parsed: Parsed) -> Dict[str, Any]:
+    if parsed.security_type in RECORD_TYPES:
+        return {
+            "mode": "spreadsheet_records",
+            "source_file": parsed.source_file,
+            "sheet": parsed.sheet,
+            "security_type": parsed.security_type,
+            "row_count": len(parsed.records),
+            "skipped_rows": list(parsed.skipped_rows),
+            "other_types": dict(parsed.other_types),
+        }
     return {
         "mode": "spreadsheet",
         "source_file": parsed.source_file,
@@ -1139,6 +1384,7 @@ def build_report(parsed: Parsed) -> Dict[str, Any]:
         "skipped_rows": list(parsed.skipped_rows),
         "plan_name": parsed.plan_name,
         "batch_errors": list(parsed.batch_errors),
+        "other_types": dict(parsed.other_types),
         "notes_by_row": {
             row["row_key"]: row.get("import_notes", [])
             for row in parsed.rows
@@ -1163,6 +1409,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     p.add_argument("--file", required=True, type=Path)
     p.add_argument("--sheet", help="Sheet to import when the workbook has several")
+    p.add_argument("--security-type", choices=sorted(SECURITY_TYPE_LABELS),
+                   help="Read only the rows of this type, for a sheet of several types")
     p.add_argument("--reference", type=Path,
                    help="JSON of raw MCP reference sections (the issuance_init payload)")
     p.add_argument("--out-dir", required=True, type=Path)
@@ -1199,7 +1447,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("IMPORT_REPORT={}".format(report_path))
             return 0
 
-        parsed = parse_file(path, args.sheet)
+        parsed = parse_file(path, args.sheet, args.security_type)
+        if parsed.security_type in RECORD_TYPES:
+            records_path = _write(args.out_dir, "_import_records.json",
+                                  build_import_records(parsed))
+            report_path = _write(args.out_dir, "_import_report.json", build_report(parsed))
+            print("IMPORT_RECORDS={}".format(records_path))
+            print("IMPORT_REPORT={}".format(report_path))
+            print("ROW_COUNT={}".format(len(parsed.records)))
+            print("SECURITY_TYPE={}".format(parsed.security_type))
+            return 0
         if args.reference:
             parsed = resolve(parsed, json.loads(args.reference.read_text(encoding="utf-8")))
         else:

@@ -308,9 +308,10 @@ come back at [Phase 0.5](#phase-05--configure-the-issuance).
 exercise-price field — it is the failure this whole phase exists to prevent, and it is not a
 fallback when the parser is unavailable.
 
-Carta's own import template has sheets for out-of-scope types, so an uploaded workbook
-routinely contains rows the import doesn't read. This phase skips them with the parser's
-`reason` and reports the count. Never reshape an RSU row into an option grant to make it fit.
+A sheet can hold rows of several types, and a draft set holds one. The parser reads one type at
+a time, skips the other rows with its `reason` and counts them by type; the import sub-skill's
+Step 2 issues each type as its own set. Never reshape an RSU row into an option grant to make it
+fit.
 
 ---
 

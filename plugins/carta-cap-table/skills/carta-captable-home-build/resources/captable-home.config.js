@@ -62,7 +62,7 @@ const WHATS_NEW = [
     tag: 'New',
     title: 'Issue from a spreadsheet',
     skill: 'carta-issuance',
-    body: 'Upload a spreadsheet of certificates, option grants or profits interest units and have the rows drafted for review, instead of entering each one by hand.',
+    body: 'Upload a spreadsheet of any security type, from option grants and RSUs to SAFEs and warrants, and have the rows drafted for review, instead of entering each one by hand.',
     prompt: 'Draft the option grants in this spreadsheet for {{COMPANY}}',
     output: 'document',
   },
