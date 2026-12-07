@@ -23,10 +23,11 @@ A company error is an error whose `field` is `corporation_id` (or `company`), or
 
 - **`ambiguous`, or `not_found` with companies in `did_you_mean`:** ask with
   `AskUserQuestion`, with up to 4 `label` values from `did_you_mean` as options (the user can
-  type another name). Call again with the `id` of the pick, or with the typed name. Say the
-  company by that `label`: `meta.company.name` is empty when you send an id. If the user
-  dismisses the question, stop: make no further read, and ask them to name the company when
-  they're ready.
+  type another name). Ask this way also when `did_you_mean` holds many companies, as when Carta
+  returned only part of the account list: offer its first 4, and never ask in plain text. Call
+  again with the `id` of the pick, or with the typed name. Say the company by that `label`:
+  `meta.company.name` is empty when you send an id. If the user dismisses the question, stop:
+  make no further read, and ask them to name the company when they're ready.
 - **`not_found` with an empty `did_you_mean`:** call `list_accounts(search="<name>")` once.
   If it finds nothing, call `list_accounts()` once with no `search`. If that lists only a
   personal portfolio (no company, firm or fund account), follow *No company account*. Else

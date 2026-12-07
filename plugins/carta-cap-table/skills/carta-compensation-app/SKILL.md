@@ -62,7 +62,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.1</carta-plugin>
 
 <!-- [PATTERN carta-writing-style v0.0.2] [PATTERN etiquette v0.0.6] [PATTERN text v0.0.8] [PATTERN tables v0.0.12] [PATTERN carta-watermark v0.0.10] [PATTERN base v0.1.0] -->
 
@@ -76,6 +76,13 @@ JSON + the app source.
 **Read-only.** The `compensation:*` MCP namespace exposes no write commands. This console
 displays CTC data and (in later tabs) models scenarios locally. Plan activation, payband edits,
 employee edits, offer letters, HRIS resync and every other mutation stay in the CTC product.
+
+**A count needs no console.** To answer how many employees are eligible for an equity refresh,
+or how many are paid below market, call `compensation__get__reports-insights` with only
+`corporation_id`. Answer from `equity_refresh.num_employees` or `cost_to_market.num_employees`.
+A null count is unknown, not 0.
+Do not use the equity refresh report for these counts: it lists the refresh rows for the
+console.
 
 > **Plugin root in reference files.** Reference files write the plugin root as a `CLAUDE_PLUGIN_ROOT` variable in braces. Bash does not set that variable, so never run it as written: replace it with the literal plugin root `${CLAUDE_PLUGIN_ROOT}`, keep every quote, and keep the command on one line.
 

@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.1</carta-plugin>
 
 # Vesting
 
@@ -59,7 +59,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | The user wants to | `name` |
 |---|---|
 | See vesting | `cap_table__list__vesting` |
-| Find a holder's securities | `cap_table__list__ownership` |
+| Find a holder's securities | `cap_table__list__securities`, `cap_table__list__ownership` |
 | See the company's schedules, acceleration terms or performance conditions | `cap_table__list__vesting_templates`, `cap_table__get__vesting_template`, `cap_table__list__acceleration_templates`, `cap_table__list__performance_conditions` |
 | Apply a schedule, set a custom schedule, or remove vesting | `cap_table__compute__change_vesting_preview` |
 | Accelerate vesting | `cap_table__compute__accelerate_vesting_preview` |
@@ -110,14 +110,14 @@ read, *Writes* for a change. `list_accounts` returns `id: "corporation_pk:<n>"`;
 1. **Labels.** Call `cap_table__list__vesting` with `securities` (labels or ids, comma-separated,
    at most 100) and `size: 100`. Send `as_of` (`YYYY-MM-DD`) for a date other than today, also a
    future one. When the result has `next`, call again with `after` set to it.
-2. **A holder.** Call `cap_table__list__ownership` with `group_by: "stakeholder"`,
-   `include_securities: true` and `search` (the name as the user wrote it). Send all their labels
-   to `cap_table__list__vesting`, at most 100 per call. Send the labels, not the ids. When the user
-   named a type, keep only the rows of that `type` from `cap_table__list__vesting`:
-   `cap_table__list__ownership` gives RSUs, SARs and CBUs the type `option_grant`. Show and name
-   only the securities of that type. Do not name the other securities, and do not say that the
-   holder has other securities. When 2+ holders match, ask
-   which in one `AskUserQuestion`.
+2. **A holder.** When the user named a type, call `cap_table__list__securities` with `holder`
+   (the name as the user wrote it) and `type` set to that type (`option`, `rsu`, `sar`, `cbu`,
+   `certificate`, `rsa`, `piu` or `warrant`), one call for each type the user named, and no
+   other type. When the result has `next`, call again with `after` set to it. With no type, call `cap_table__list__ownership` with
+   `group_by: "stakeholder"`, `include_securities: true` and `search` (the name as the user wrote
+   it). Send all their labels to `cap_table__list__vesting`, at most 100 per call. Send the
+   labels, not the ids. For a type, show only the securities of that type. When 2+ holders match,
+   or Carta answers `ambiguous` on `holder`, ask which in one `AskUserQuestion`.
 3. **Show it.** For one security, lead with one sentence: how much has vested, what vests next
    and when, and when it is fully vested. Then show its tranches by date in a table with these 4
    columns: `| Date | Quantity | Vested | Running total |` (`vest_date`, `quantity`,
