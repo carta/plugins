@@ -1,6 +1,8 @@
 # Expense account → section map
 
-Case-insensitive **substring** match against `ACCOUNT_NAME`. **Order
+Case-insensitive **substring** match against `ACCOUNT_NAME`, except a
+keyword in backticks, which matches only as a whole word (`IT` matches "IT
+support", not the letters inside "Charitable" or "Website"). **Order
 matters** — first match wins. Every non-zero expense account must land in
 exactly one section. `Other` is the catch-all and is always included even
 if empty (so misclassifications surface for review).
@@ -12,7 +14,7 @@ if empty (so misclassifications surface for review).
 | Occupancy & Office Expenses | rent, office suppl, business insurance, communication, shipping, postage, utilities |
 | Professional Services | tax prep, legal, professional, bank charge, bank fee, audit, compliance, fund admin, licenses and permits |
 | Travel & Marketing | travel, meals, entertainment, marketing, branding, fundraising, industry assoc, dues, membership |
-| Technology & Data | software, technology, subscription, data, it |
+| Technology & Data | software, technology, subscription, data, `IT` |
 | Other | catch-all (always include, even if empty) |
 
 ## Within-section sort
