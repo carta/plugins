@@ -44,7 +44,7 @@ are under each type's `traits`.
 | Interest Type | `typeName` (joined) / `prefix` | row label                                        |
 | OIP           | `originalIssuePrice`        | original issue price                                |
 | Conv. ratio   | `equityConversionValue`     | conversion *price* is corp-only → `—` on LLC        |
-| Multiplier    | `liquidationMultiplierValue`| e.g. `1.5×`; `—` if none                            |
+| Multiplier    | `liquidationMultiplierValue`| e.g. `1.5x`; `—` if none                            |
 | Participating | `participatingValue`        | Yes / No                                            |
 | Cap           | `participationCapValue`     | `—` if none                                         |
 | Threshold     | `thresholdValue`            | LLC PIU hurdle; blank for capital interests         |
