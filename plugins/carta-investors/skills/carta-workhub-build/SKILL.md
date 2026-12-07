@@ -25,7 +25,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.12</carta-plugin>
+<carta-plugin>carta-investors:7.95.13</carta-plugin>
 
 # Carta Workhub
 

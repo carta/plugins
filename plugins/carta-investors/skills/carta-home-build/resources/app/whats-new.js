@@ -524,7 +524,7 @@ const WHATS_NEW_PREVIEWS = {
     <div class="wn-prev-fm-grid">
       <div class="wn-prev-fm-inputs">
         <span class="wn-prev-label wn-prev-label--link">MOIC &#8964;</span>
-        <span class="wn-prev-metric">23.40&times;</span>
+        <span class="wn-prev-metric">23.40x</span>
         <div class="wn-prev-slider">
           <div class="wn-prev-slider-fill" style="width:22%"></div>
           <div class="wn-prev-slider-thumb" style="left:calc(22% - 3px)"></div>
@@ -608,8 +608,8 @@ function skillPreviewHtml(it) {
       <div class="wn-prev-slide-text">
         <span class="wn-prev-slide-title">Fund I performance</span>
         <span class="wn-prev-slide-kpi"><b>22.6%</b> Net IRR</span>
-        <span class="wn-prev-slide-kpi"><b>2.76&times;</b> TVPI</span>
-        <span class="wn-prev-slide-kpi"><b>1.38&times;</b> DPI</span>
+        <span class="wn-prev-slide-kpi"><b>2.76x</b> TVPI</span>
+        <span class="wn-prev-slide-kpi"><b>1.38x</b> DPI</span>
       </div>
       <div class="wn-prev-columns wn-prev-columns--slide">
         <div class="wn-prev-column" style="height:30%"></div><div class="wn-prev-column" style="height:45%"></div>
@@ -628,7 +628,7 @@ function skillPreviewHtml(it) {
       <div class="wn-prev-column" style="height:40%"></div><div class="wn-prev-column" style="height:52%"></div>
       <div class="wn-prev-column" style="height:61%"></div><div class="wn-prev-column wn-prev-column--accent" style="height:80%"></div>
     </div>
-    ${rows(["Fund II position", ""], [["Invested", "$12.0M"], ["Fair value", "$28.8M"], ["MOIC", "2.40&times;"]])}`);
+    ${rows(["Fund II position", ""], [["Invested", "$12.0M"], ["Fair value", "$28.8M"], ["MOIC", "2.40x"]])}`);
     case "spreadsheet":
       return frame("Consolidated balance sheet", "As of Sep 30, 2026 &middot; Excel", `
     <div class="wn-prev-sheet">

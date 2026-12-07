@@ -4,7 +4,7 @@
     "headline": "Fund Performance now reads Carta through its current tools. Rebuild it so it keeps loading as Carta's connector changes."
   },
   "carta-home-build": {
-    "version": "1.26.0",
+    "version": "1.26.1",
     "headline": "Home now has a Peer gallery tab of workflows other firms are building."
   },
   "carta-lp-summary": {
