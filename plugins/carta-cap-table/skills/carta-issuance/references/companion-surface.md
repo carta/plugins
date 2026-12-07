@@ -144,7 +144,7 @@ Once each:
    [a guardrail](#what-the-fill-order-never-fills) covers the field. A new holder whose name
    ends in Trust, LLC, LP, Inc., Corp., Ltd or Fund, or whom a document names as an entity,
    takes `stakeholder_kind` `ORGANIZATION` (*Non-individual*). An `issue_date` no file or the prompt gives
-   is `knowns_seed.today_iso`, never asked (none on a row waiting for the board), with the source
+   is `knowns_seed.today_iso`, never asked (none on an option grant pending board approval), with the source
    `{kind: "company_setup", basis: "today"}`, or `{kind: "default_used", basis: "today"}` when
    the set is built from documents. A value engine.md § Phase 1 pushes back on,
    such as a non-ZEPO `0` exercise price, goes back to the user before any save, on every host:

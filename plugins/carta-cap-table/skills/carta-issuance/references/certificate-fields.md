@@ -91,8 +91,9 @@ the files and prompt do not give:
 - **Outside the US, a price below the class's `par_value`** is a check before the save: *"Shares
   cannot be issued below their nominal value of <par_value>."* Ask for another price.
 - **Holder type** (`stakeholder_kind`) of a new holder of a preferred class: fill
-  `ORGANIZATION` (*"Non-individual"*), since funds buy most preferred shares, with the *I assumed*
-  line `- Holder type Non-individual — funds buy most preferred shares`. A new holder named
+  `ORGANIZATION` (*"Non-individual"*) with no question before the save, since funds buy most
+  preferred shares, with the *I assumed* line
+  `- Holder type Non-individual — funds buy most preferred shares`. A new holder named
   as an entity takes it as [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
   step 1 says. A matched holder keeps their record's kind.
 - **Rule 144 date**, when `field_spec` requires it, on a certificate or an RSA at a US company:

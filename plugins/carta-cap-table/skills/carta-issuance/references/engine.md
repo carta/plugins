@@ -72,7 +72,7 @@ The incidents behind these rules are in
 ## Voice & defaults
 
 <!-- No [PATTERN carta-writing-style] block: the rules below are what this skill's
-     user-facing text actually needs (Carta's date, no raw ids, jargon explained
+     user-facing text needs (Carta's date, no raw ids, jargon explained
      on first use), and the shared pattern does not cover them. -->
 
 - **Today is Carta's date, never the session clock.** Every issue date or board approval date
@@ -555,9 +555,9 @@ price line, with the warning below in place of its "from the [409A](<article>) o
   expired 409A counts as no 409A: `latest_409a` is not null, and the save's check gives *"There is
   no fair market value on file for share class …"* on the issue date. Say, word for word, *"Your
   [409A](<article>) of <effective_date> expired."* and make the 409A offer for it, not an item.
-  `latest_409a` null → *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs
+  `latest_409a` null → word for word *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs
   one on its grant date."*,
-  and ask whether the company has one. Only when the user says it has none, make the 409A offer
+  and ask in that line whether the company has one. Only when the user says it has none, make the 409A offer
   [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) gives: a
   null can also mean the user may not see valuations.
 

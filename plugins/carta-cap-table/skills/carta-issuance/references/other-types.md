@@ -47,8 +47,8 @@ the chat too; its next step is the issue result's `rule_701_disclosure`, as
 
 A signed RSU award agreement approves the grant as
 [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
-says; for an RSU, send `board_approval_date` and `issue_date` also when `field_spec` does not
-list them.
+says; for an RSU, send `needs_board_approval` false, `board_approval_date` and `issue_date` also
+when `field_spec` does not list them.
 
 An RSU, SAR or CBU row's expiration date (save key `grant_expiration_date`) that no file or the
 prompt gives comes from its plan, as Carta's Drafts pages fill it: the RSU, SAR, CBU row result of
@@ -56,7 +56,7 @@ prompt gives comes from its plan, as Carta's Drafts pages fill it: the RSU, SAR,
 from the set's plan, or from a dilutive CBU row's `option_plan`. Its source is
 `{kind: "company_setup", basis: "plan"}`, or `default_used` with `basis` `plan` when the set is
 built from documents, and its *I assumed* line is `- Expiration date <date> — the <plan name>
-term`. A row waiting for the board (`needs_board_approval` true, also an RSU row with an
+term`. A row waiting for the board (`needs_board_approval` true; an RSU row keeps its
 `issue_date`), a phantom CBU (no plan), or a plan with
 no `expiration_years` gets no date: the field is a `needs_input` cell only when `field_spec`
 requires it.
@@ -72,7 +72,8 @@ RSU row that has an `issue_date`.
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
 required. The base price is the one the files or the prompt give, else the
 `issuance_defaults.latest_409a` price, which the summary names with its date. An old 409A, or
-one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks). The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
+one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks).
+Else, for a base price that the files or the prompt give, say nothing about a 409A. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
 There Carta calls SARs UARs: say UARs, and use the LLC `set_label` and Issue button.
 

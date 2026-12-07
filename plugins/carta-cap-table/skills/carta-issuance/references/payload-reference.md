@@ -3,7 +3,7 @@
 Authoritative shape for the `drafts` payload on `save_drafts`. Read this before constructing any payload — no invented keys.
 Unknown keys fail with `Unknown draft field` or are dropped silently.
 
-This is the **final mutate** contract: the keys below are what actually goes on the wire.
+This is the **final mutate** contract: the keys below are what goes on the wire.
 
 Contents: [Common fields](#common-fields-all-flows) ·
 [Certificate-only](#certificate-only-fields) · [Option-grant-only](#option-grant-only-fields) ·
@@ -98,7 +98,7 @@ issuance. Do not add percentages to unit counts.
 | `ato_notified` | Startup Concessions/Non-Concessional/ZEPO only, optional | bool | |
 | `employment_related` | **`Unapproved` — required** | bool (Yes/No) | UK HMRC "Other ERS" designation. `validate_drafts` rejects a blank one, so **collect it up front**. `No` is a valid answer; only unanswered fails. Not required for `EMI` / `CSOP` (own returns) — omit for every other `so_type`. See [so_type auto-fill rules](#so_type-auto-fill-rules) |
 | `grant_reason` | optional | enum | See [Picklists](#picklists) — schema-enforced, not free text. **Never infer it**; leave unset unless the user or file named one |
-| `employee_id`, `cost_center`, `job_title`, `salary` | optional | string / decimal | Pass-through — **not collected by carta-issuance** (design feedback dropped these from this skill's surfaces entirely; they remain valid server-side for other callers) |
+| `employee_id`, `cost_center`, `job_title`, `salary` | optional | string / decimal | Pass-through — **not collected by carta-issuance** (design feedback dropped these from this skill's surfaces; they remain valid server-side for other callers) |
 
 `equity_plan_id` lives on the draft **set**, not the row — pass on the first mutate only.
 
@@ -274,7 +274,7 @@ explicitly still wins; this rule is only about what the skill stamps unasked.
 
 Yes/No, and **`No` is a real answer** — only "unanswered" fails. Ask plainly: *was this grant acquired by reason of employment?* (HMRC's ITEPA 2003 Part 7 concept; the Other ERS annual return only covers grants flagged as employment related, so a blank silently drops the grant out of the return).
 
-`EMI` and `CSOP` are **not** affected — they are reported on their own HMRC returns and the field stays optional there. Omit it entirely for every `so_type` other than `Unapproved`.
+`EMI` and `CSOP` are **not** affected — they are reported on their own HMRC returns and the field stays optional there. Omit it for every `so_type` other than `Unapproved`.
 
 Server-side the field is gated per-issuer (UK incorporation), so a non-UK issuer never sees the rule. Sending it is harmless for a non-UK issuer, so key the question off `so_type = Unapproved` rather than trying to detect the issuer's country.
 
@@ -302,7 +302,7 @@ Recover in place — the draft set already exists, so never restart the flow:
    paraphrase it or infer the designation on the admin's behalf; the message names a real
    entity match and the answer is theirs to confirm.
 2. Ask only now, and only for the blocked rows, via `AskUserQuestion`.
-3. Re-save just those rows with `save_drafts`, carrying `draft_set_id` **and** each row's
+3. Re-save those rows with `save_drafts`, carrying `draft_set_id` **and** each row's
    `draft_pk` so they update in place instead of duplicating.
 4. Re-run `validate_drafts` and confirm it comes back clean before issuing.
 
@@ -369,7 +369,7 @@ never came back.
 
 | Gotcha | Detail |
 |---|---|
-| Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`). Match → issues to existing; no match → creates new. Include `stakeholder_id` to bypass dup detection entirely. |
+| Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`). Match → issues to existing; no match → creates new. Include `stakeholder_id` to bypass dup detection. |
 | Vesting required for grants | Unlike certs, grants persist `vesting_template` server-side. "No vesting" accepted but atypical — warn. |
 | Exercise periods come from plan | Display only. Custom → Drafts UI. |
 | Document set is server-resolved | Send `document_set_id` only; server populates the 3 doc pks + attachments uuid. |
