@@ -1401,7 +1401,7 @@ def _parser() -> argparse.ArgumentParser:
                            % ", ".join(own_funds.OVERRIDE_WORDS))
             p.add_argument("--own-fund-lps", help="the user's answer about LP records that are the firm's own funds: %s"
                            % ", ".join(own_funds.OVERRIDE_WORDS))
-            p.add_argument("--answers", metavar="FILE", help="the saved answers file the guide's Save my answers button wrote in an earlier run; "
+            p.add_argument("--answers", metavar="FILE", help="the saved answers file the guide's Update Excel Filing Guide button wrote in an earlier run; "
                            "refused with the reason when it is not this firm's or this date's")
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
     return parser

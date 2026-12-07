@@ -98,19 +98,18 @@ ANSWER_CARTA = "Carta"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
 APPLY_ALL_LABEL = "Apply to all funds"
-APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or confirmed."
+APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or confirmed, no different answer from Carta and no Carta note to check."
 APPLY_ALL_FILLED = "Filled {count} funds"
 APPLY_ALL_FILLED_ONE = "Filled 1 fund"
-# "Confirm Carta-sourced data" confirms every answer that holds a value from a real source; the status next to it says what it did.
-CONFIRM_ALL_LABEL = "Confirm Carta-sourced data"
-CONFIRM_ALL_FIRM = "all funds"
+# "Confirm fund data" confirms every answer that holds a value from a real source; the status next to it says what it did.
+CONFIRM_ALL_LABEL = "Confirm fund data"
 CONFIRM_ALL_DONE = "Confirmed {count}"
 CONFIRM_ALL_DONE_ONE = "Confirmed 1"
 CONFIRM_ALL_LEFT = ". {left} left: {reasons}."
 # In the order the status line lists them; the guide reads the keys from `confirm_reasons` in the data file.
 CONFIRM_ALL_REASONS = {"suggestion": "suggestions", "empty": "empty", "carried": "last year's answers to confirm",
                        "choice": "answers waiting for your choice"}
-# A suggestion is not confirmed by "Confirm Carta-sourced data"; its row has this button instead.
+# A suggestion is not confirmed by "Confirm fund data"; its row has this button instead.
 CONFIRM_ROW_LABEL = "Confirm"
 CONFIRM_ALL_OR = " or "
 # What the guide needs to word the boxes; it reads them from the data file so the words live here alone.
@@ -118,15 +117,18 @@ ANSWER_LABELS = {"reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual
                  "domicile_user": SOURCE_LABELS[SOURCE_USER], "apply_all": APPLY_ALL_LABEL,
                  "apply_all_description": APPLY_ALL_DESCRIPTION, "apply_all_filled": APPLY_ALL_FILLED,
                  "apply_all_filled_one": APPLY_ALL_FILLED_ONE,
-                 "confirm_all": CONFIRM_ALL_LABEL, "confirm_all_firm": CONFIRM_ALL_FIRM, "confirm_all_done": CONFIRM_ALL_DONE,
+                 "confirm_all": CONFIRM_ALL_LABEL, "confirm_all_done": CONFIRM_ALL_DONE,
                  "confirm_all_done_one": CONFIRM_ALL_DONE_ONE, "confirm_all_left": CONFIRM_ALL_LEFT, "confirm_all_or": CONFIRM_ALL_OR, "confirm_row": CONFIRM_ROW_LABEL,
                  **{"confirm_all_" + k: v for k, v in CONFIRM_ALL_REASONS.items()}}
 
-# The answers a firm gives the same for every fund: who the general partner or manager is, the auditor and the administrator.
-# The guide shows "Apply to all funds" in the Action column of these rows only (`shared_answer_ids` in the data file). Every other answer is
-# computed from the fund's own data or differs by fund: state or country, master or feeder, Q8, the fund type, Q14 and Q15.
+# The answers a firm often gives the same for every fund: who the general partner or manager is, the master or feeder answer
+# (Q6) and whether a fund is a fund of funds (Q8.(a)), the auditor and the administrator.
+# The guide shows "Apply to all funds" in the Action column of these rows only (`shared_answer_ids` in the data file); it never
+# overwrites a fund's box that is typed, confirmed or holds a different Carta value, nor a fund whose box is a suggestion or whose row
+# has a note under it (Q3, Q23 and Q26 have neither). Every other answer is computed from the
+# fund's own data or differs by fund: state or country, Q8.(b), the fund type, Q14 and Q15.
 # Q26.(a) is Carta's own mark of whether Carta administers this fund, so it stays a per-fund check.
-SHARED_ANSWER_IDS = ("Q3", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
+SHARED_ANSWER_IDS = ("Q3", "Q6", "Q8.(a)", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
 
 # What an empty Manual box says. The only line under a box is the note of a row in ROWS_WITH_NOTES: a warning that keeps
 # a wrong answer out of the filing, or the action a linked Q6 needs.

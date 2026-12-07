@@ -142,12 +142,13 @@
     .req-tag { margin-left: 4px; font-size: 12px; color: var(--text-subtle); }
     .ans-apply { font-size: 12px; }
     .answers-table td:last-child { width: 1%; white-space: nowrap; }
-    .ans-action { display: flex; align-items: center; gap: 8px; }
+    .answers-table td { vertical-align: middle; }
+    .answers-table th:nth-child(n+3), .answers-table td:nth-child(n+3) { text-align: center; }
+    .ans-action { display: flex; align-items: center; justify-content: center; gap: 8px; }
     .ans-hint, .ans-tag { font-size: 12px; color: var(--text-subtle); margin-top: 4px; }
     .ans-tag { font-weight: 600; color: var(--info-strong); }
-    .ans-head, .ans-confirm, .ans-confirm-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .ans-head, .ans-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
     .ans-head { justify-content: space-between; margin-top: 16px; }
-    .ans-confirm-all { justify-content: flex-end; margin-bottom: 12px; }
     .ans-confirm-row { font-size: 12px; }
     .ans-confirm-row[hidden] { display: none; }
     .ans-confirm-status { font-size: 12px; color: var(--text-subtle); }
@@ -2350,10 +2351,7 @@ function renderFundsTab() {
     return;
   }
 
-  const confirmAll = fundsWithAnswers().length > 1
-    ? `<div class="ans-confirm-all"><span class="ans-confirm-status" id="${FIRM_CONFIRM_STATUS_ID}" role="status" aria-live="polite"></span>${answersConfirmButton(null)}</div>` : '';
-  el.innerHTML = `${confirmAll}
-    <div class="fund-list" id="fund-list"></div>`;
+  el.innerHTML = `<div class="fund-list" id="fund-list"></div>`;
 
   const list = document.getElementById('fund-list');
 
@@ -2449,7 +2447,7 @@ function renderFundsTab() {
 const ANSWERS_SOURCES = 'FUNDS, PARTNER_DATA, PARTNER_MONTHLY_NAV_CALCULATIONS, JOURNAL_ENTRIES, AGGREGATE_INVESTMENTS_HISTORY';
 // ── The answers table: one editable box per question ─────────────────────
 // A box starts with the row's prefill: Carta's value for a Verify row that has one (for Q2, the state or country a record named); empty for a Manual row, for Q2 when no record named a state or country (its placeholder says in the US or outside it) and for a Q8.(a) Carta cannot answer yes or no. What the user changes goes through the edit store under
-// the row's id; the confirmation (set by the Confirm Carta-sourced data buttons) is the only state kept apart from it.
+// the row's id; the confirmation (set by the Confirm fund data buttons) is the only state kept apart from it.
 const answersReviewed = Object.create(null);
 // A data file built before the answer boxes has rows without an id or a prefill: such a row gets no box.
 function answerRowsBuilt(fundId) {
@@ -2557,7 +2555,7 @@ function answerApplyUpdate(f, r, i) {
 function requiredTag(tag, marker) {
   return tag ? `<span class="req-tag"><span aria-hidden="true">${esc(tag)}</span><span class="sr-only">${esc(marker)}</span></span>` : '';
 }
-// Confirm Carta-sourced data leaves a suggestion and an answer waiting for the filer's choice, so their rows have their own Confirm button, drawn while the box still holds Carta's value. Pressing it is the filer accepting that value.
+// Confirm fund data leaves a suggestion and an answer waiting for the filer's choice, so their rows have their own Confirm button, drawn while the box still holds Carta's value. Pressing it is the filer accepting that value.
 function answerConfirmRowShown(f, r) { return answerKind(f, r) === 'carta' && ['suggestion', 'choice'].indexOf(answerConfirmState(f, r)) !== -1; }
 function answerConfirmRowHtml(f, r, i) {
   const id = answerRowDomId(f.fund_uuid, i, 'confirm');
@@ -2620,7 +2618,7 @@ function answerInput(input) {
   answerSet(t.f, t.r, input.value);
   answerRefresh(t.f, t.r, Number(input.dataset.row));
 }
-// What the Confirm Carta-sourced data buttons do, for one fund or (no fund id) every fund. A box that holds a value from a real source (Carta data, the
+// What a fund's Confirm fund data button does. A box that holds a value from a real source (Carta data, the
 // filing, Form D) is confirmed; a suggestion, an empty box and an answer carried from last year's file that still waits for its
 // Confirm row are left; an answer the filer typed stays as it is and is not counted. The status line says how many were confirmed and
 // how many are left, and why.
@@ -2642,8 +2640,6 @@ function answerConfirmState(f, r) {
 // The reasons an answer is left, in the order the status line lists them (the build's `confirm_reasons`).
 const CONFIRM_REASONS = (DATA.schedule_d_answers || {}).confirm_reasons || [];
 function confirmLeftEmpty() { return Object.fromEntries(CONFIRM_REASONS.map(k => [k, 0])); }
-// The funds that have answer rows: the ones the firm-wide buttons act on.
-function fundsWithAnswers() { return (DATA.funds || []).filter(g => g.fund_uuid && answerRows(g.fund_uuid).length); }
 function confirmStatusText(confirmed, left) {
   const reasons = CONFIRM_REASONS.filter(k => left[k]).map(k => ANSWER_LABELS['confirm_all_' + k]);
   const why = reasons.length > 1 ? reasons.slice(0, -1).join(', ') + ANSWER_LABELS.confirm_all_or + reasons[reasons.length - 1] : reasons.join('');
@@ -2652,9 +2648,8 @@ function confirmStatusText(confirmed, left) {
     + (total ? ANSWER_LABELS.confirm_all_left.replace('{left}', total).replace('{reasons}', why) : '');
 }
 function confirmStatusSet(domId, text) { const el = document.getElementById(domId); if (el) el.textContent = text; }
-const FIRM_CONFIRM_STATUS_ID = 'answers-confirm-all-status';
-function confirmStatusClear(f) { confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), ''); confirmStatusSet(FIRM_CONFIRM_STATUS_ID, ''); }
-// Confirms one fund's eligible answers and returns { confirmed, left }.
+function confirmStatusClear(f) { confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), ''); }
+// Confirms one fund's eligible answers and writes the status line.
 function answersConfirmFund(f) {
   const left = confirmLeftEmpty();
   let confirmed = 0;
@@ -2664,25 +2659,20 @@ function answersConfirmFund(f) {
     if (state === 'confirmed') { if (answerKind(f, r) === 'reviewed') confirmed += 1; } else left[state] += 1;
   });
   confirmStatusSet(answerDomId(f.fund_uuid, 'confirm-status'), confirmStatusText(confirmed, left));
-  return { confirmed, left };
 }
-// The button's data-fund is the fund to confirm; the firm-wide button has none.
+// The button's data-fund is the fund to confirm.
 function answersConfirm(button) {
-  const funds = button.dataset.fund ? [fundById(button.dataset.fund)].filter(Boolean) : fundsWithAnswers();
-  const total = { confirmed: 0, left: confirmLeftEmpty() };
-  funds.forEach(g => {
-    const one = answersConfirmFund(g);
-    total.confirmed += one.confirmed;
-    Object.keys(total.left).forEach(k => { total.left[k] += one.left[k]; });
-  });
+  const f = fundById(button.dataset.fund);
+  if (!f) return;
+  answersConfirmFund(f);
   renderActionsTab();
-  if (!button.dataset.fund) confirmStatusSet(FIRM_CONFIRM_STATUS_ID, confirmStatusText(total.confirmed, total.left));
 }
 function answersConfirmButton(fund) {
-  const name = fund ? fundLabel(fund) : ANSWER_LABELS.confirm_all_firm;
-  return `<button type="button" class="btn ans-confirm-btn"${fund ? ` data-fund="${escRaw(fund.fund_uuid)}"` : ''} aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + name)}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
+  return `<button type="button" class="btn ans-confirm-btn" data-fund="${escRaw(fund.fund_uuid)}" aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + fundLabel(fund))}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
 }
-// Copy this fund's answer into the same answer of every other fund that has none typed or confirmed, as if the user had typed it there.
+// Copy this fund's answer into the same answer of every other fund that has no signal of its own: a box the filer typed or confirmed, one
+// that holds a different Carta value, a suggestion and a row with a note under its box are left as they are. The copy is entered as if the
+// user had typed it there.
 // Pressing it is the filer confirming the answer for every fund, this one included, so a value equal to a fund's Carta value counts as Reviewed.
 function answerApplyAll(button) {
   const t = answerTarget(button);
@@ -2694,7 +2684,8 @@ function answerApplyAll(button) {
   answerOtherFunds(t.f.fund_uuid, t.r.id).forEach(g => {
     const key = fundKey(g.fund_uuid, t.r.id);
     if (isEdited(g.fund_uuid, t.r.id) || answersReviewed[key]) return;
-    const rows = answerRows(g.fund_uuid), j = rows.findIndex(x => x.id === t.r.id);
+    const rows = answerRows(g.fund_uuid), j = rows.findIndex(x => x.id === t.r.id), row = rows[j];
+    if (answerIsSuggestion(row) || row.hint || (answerKind(g, row) === 'carta' && answerValue(g, row).trim() !== text.trim())) return;
     answerSet(g, rows[j], text);
     if (answerKind(g, rows[j]) === 'carta') answersReviewed[key] = true;
     if (['entered', 'reviewed'].indexOf(answerKind(g, rows[j])) === -1) return;
@@ -3203,7 +3194,8 @@ function savedAnswersFileName() {
   return SAVE_SPEC.file_name.replace('{firm}', safe(DATA.firm_id)).replace('{date}', safe(DATA.reporting_date));
 }
 function saveStatus(msg) { const el = document.getElementById(SAVE_STATUS_ID); if (el) el.textContent = msg; }
-// Download the file; when the page may not download (a sandboxed view), show the same text selected in a box.
+// Start the download and always show the same text selected in a box: a sandboxed view can ignore the download without an
+// error, so the page cannot tell whether a file arrived.
 function saveAnswers() {
   const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
   try {
@@ -3212,12 +3204,13 @@ function saveAnswers() {
     link.setAttribute('href', url); link.download = name;
     document.body.appendChild(link); link.click(); document.body.removeChild(link);
     if (URL.revokeObjectURL) setTimeout(() => URL.revokeObjectURL(url), 1000);
-    saveStatus(SAVE_LABELS.saved);
   } catch (e) {
     showAnswersFile(SAVE_LABELS.blocked);
+    return;
   }
+  showAnswersFile(SAVE_LABELS.saved);
 }
-// Show the file's text selected in the box, with the file name to give it; `status` says why (it may hold {name}).
+// Show the file's text selected in the box; `status` says why (it may hold {name}, replaced by the file name; the blocked status names no file).
 function showAnswersFile(status) {
   const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
   const box = document.getElementById(SAVE_BOX_ID);
@@ -3231,10 +3224,8 @@ function renderSaveBar() {
       <div class="btn-row">
         <span class="save-progress" id="save-progress" role="status">${esc(actionsProgressText())}</span>
         <button type="button" class="btn" onclick="saveAnswers()">${esc(SAVE_LABELS.save)}</button>
-        <button type="button" class="btn" onclick="showAnswersFile(SAVE_LABELS.shown)">${esc(SAVE_LABELS.show)}</button>
         <span class="btn-status" id="${SAVE_STATUS_ID}" role="status" aria-live="polite"></span>
       </div>
-      <div class="section-sub">${esc(SAVE_LABELS.explain)}</div>
       <textarea class="file-box" id="${SAVE_BOX_ID}" rows="8" readonly hidden aria-label="${escRaw(SAVE_LABELS.save)}"></textarea>` : '';
   el.innerHTML = `<div class="save-bar">${savedBannerHtml()}${buttons}</div>`;
 }

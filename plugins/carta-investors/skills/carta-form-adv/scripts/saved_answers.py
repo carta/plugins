@@ -5,7 +5,7 @@
 """Saved answers: what the user typed or ticked in the guide, kept in a small JSON file and carried into the next build.
 
 The guide keeps every edit in memory (`pageEdits` in the template), so a reload starts again from Carta's values. The
-guide's Save my answers button writes this file; `build_form_adv_data.py build --answers FILE` reads it back, checks it,
+guide's Update Excel Filing Guide button writes this file; `build_form_adv_data.py build --answers FILE` reads it back, checks it,
 and writes what it applied into the data file as `saved_answers`, which the guide (it starts with its store filled in) and
 the Excel generator (it shows the saved answers in place of Carta's values) both read.
 
@@ -74,19 +74,18 @@ CLIENT_TYPES = [
 
 EARLIER_LABEL = "You entered earlier"
 EARLIER_LAST_YEAR_LABEL = "You entered earlier (last year's file)"
-SAVE_LABEL = "Save my answers"
-SHOW_LABEL = "Show the answers file"
+SAVE_LABEL = "Update Excel Filing Guide"
 # Said in the chat acknowledgement right after the two file lines (SKILL.md Step 5 has the model repeat the line
 # `generate_form_adv_artifact.py` prints).
 FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work through the interactive guide, or use the Excel "
                        "workbook (its Actions sheet has the same rows with a Status to set to Done).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
-GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, use {save} "
-                    "and ask me to rebuild (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel file."
+GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, press {save} "
+                    "and attach the file it saves in the chat (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel file."
                     ).format(save=SAVE_LABEL)
-SAVE_EXPLAIN = "Keep the file private. Give it to the next run to start from your answers."
-SAVED_STATUS = "Saved. Look for the file in your downloads."
-SHOWN_STATUS = "The text below is selected: copy it into a file named {name} on your own computer."
+# The page cannot confirm a download arrived, so the status says it started and the file's text is always in the box below it.
+SAVED_STATUS = "Download started for {name}. Attach it in the chat and I will update the Excel file. If no file appears, copy the text below and paste it in the chat."
+SHOWN_STATUS = "The text below is selected: copy it and paste it in the chat, and I will update the Excel file."
 SAVE_BLOCKED = "Saving a file was blocked here. " + SHOWN_STATUS
 BANNER_TEMPLATE = "Saved answers from {file}: {summary}"
 # The sentence for a saved answer whose Carta value changed: the guide shows it under the value, the Choose row repeats it.
@@ -441,7 +440,7 @@ def spec() -> Dict[str, Any]:
     """What the guide needs of this module: the file's format, key names and words."""
     return {"kind": FILE_KIND, "format_version": FORMAT_VERSION, "keys": KEYS, "file_name": FILE_NAME,
             "firm_edits_id": FIRM_EDITS_ID, "firm_keys": list(FIRM_KEYS), "q11_key": Q11_KEY,
-            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "show": SHOW_LABEL, "explain": SAVE_EXPLAIN, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED, "shown": SHOWN_STATUS}}
+            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED}}
 
 
 def earlier_label(data: Dict[str, Any]) -> str:
