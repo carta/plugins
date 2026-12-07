@@ -20,7 +20,7 @@ file decides what to do with them.
 | `revision` | draft set results | the revision the page shows |
 | `companion_url` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | the page's address. Never open or post it: the page is the app |
 | `dropped` | `draft_set_sources` results | the cells not stored, each with the key to use, for [§ 11](#11-when-a-command-is-refused) |
-| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, and the `cap_table:get:draft_set_companion` read of [an existing draft set](#an-existing-draft-set) | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
+| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, and the `cap_table:get:draft_set_companion` reads of [§ 5](#5-build-the-draft-set) step 5 and [an existing draft set](#an-existing-draft-set) | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
 | `how_to_reply` | `cap_table:get:issuance_companion`, draft set results | with `companion.issuance_app`, Carta's rules for how a reply shows the app: do what it says. Without it, text from Carta describing the same flow; the steps in this file are the ones to carry out |
 | `instructions`, `how_to_open` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | text from Carta describing the same flow; the steps in this file are the ones to carry out |
 
@@ -44,7 +44,8 @@ loads `view_remote_inline`, `view_remote_panel` and the named `cap_table__mutate
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
 calls before the first wait, and 3 more for each further type in the run. Source, filing and
-`company_profile` calls never count, nor check calls over 25 rows.
+`company_profile` calls never count, nor check calls over 25 rows, nor the read of
+[§ 5](#5-build-the-draft-set) step 5.
 
 ## 2. Per-type values
 
@@ -64,6 +65,16 @@ The steps below say "the type's" where these differ.
 
 A value a board consent approves overrides the *Never recommend* row: a `documents_disagree`
 item recommends it for every field ([the card](#the-card)).
+
+**The company's name for the type.** When the `cap_table:get:draft_set_companion` read gives
+`type_name` ([§ 5](#5-build-the-draft-set) step 5 reads it for a new set, before its card and first
+reply), Carta calls the type by that name at this company: say its `singular` or `plural` in every
+card and reply after the read, never the type's own name, not even in brackets (say phantom
+equities, never CBUs), even when the user typed it. It overrides the `set_label` and Issue button rows here and in
+[other-types.md](other-types.md): `set_label` is the `plural` with a capital first letter and
+` #<draft_set_id>` (`Profits interests #412`), and the Issue button is **Issue \<plural\>**. When
+`is_custom` is true, give no sentence that says what the type is: the company's own name can mean
+something else. With no `type_name`, use the rows here.
 
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 [other-types.md](other-types.md): its columns add to this table, its
@@ -266,7 +277,11 @@ Once each:
    included, and after a Documents change `edited_in_drafts` reports: that save can replace the
    draft's files with the document set's. A refused call
    changes nothing: carry on, and [§ 10](#10-follow-through) names the file.
-5. Reply as [§ 6](#6-ask-whats-missing-once) says.
+5. Read `cap_table:get:draft_set_companion` once with `corporation_id`, `security_type` and
+   `draft_set_id`, before the card and the reply: its `type_name` names the type from here on
+   ([§ 2](#2-per-type-values)). Follow its `next_step` as [What Carta returns](#what-carta-returns)
+   says.
+6. Reply as [§ 6](#6-ask-whats-missing-once) says.
 
 ### What the fill order never fills
 
@@ -673,7 +688,7 @@ When the files and prompt hold two or more of the types with an issuance page, b
 this run, not one type with the others as follow-ups.
 
 1. `cap_table:get:issuance_init` once per type, with that type's `security_type`.
-2. Build one draft set per type with that type's § 5 steps 1 to 4. Never start a second set of
+2. Build one draft set per type with that type's § 5 steps 1 to 5. Never start a second set of
    one type. The company check of § 5 covers the documents of every type: the documents on hand
    are checked together before the first type's save, and a later document before the save that
    uses it.
