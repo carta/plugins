@@ -121,8 +121,8 @@ and no `board_approval_date`. An option row also drops `issue_date`; an RSU row 
 With none: save the rows pending board approval, and ask nothing before the save:
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
-document or user word for it. *I assumed* has the line "- Board approval pending — tell me the
-date if the board approved", and *What I drafted* says the grants wait for board approval in
+document or user word for it. *I assumed* has its [board approval
+line](companion-surface.md#i-assumed-lines), and *What I drafted* says the grants wait for board approval in
 Carta, and offers once to draft a board consent for them. When `field_spec` requires
 `board_approval_date` also on a pending row, the date is a `needs_input` cell in the card.
 
@@ -136,17 +136,17 @@ Render the review's Board approval cell as `Pending — needs board approval` wh
 ### Grant type
 
 `so_type` comes from the files or the prompt first. Else, at a US company: `ISO` for a row
-whose `issue_date_relationship` is `Employee`, `NSO` for every other row, with the *I assumed*
-line `- Grant type ISO — <holder> is an employee` (`NSO — <holder> is not an employee`). A row
+whose `issue_date_relationship` is `Employee`, `NSO` for every other row, with its
+[*I assumed* line](companion-surface.md#i-assumed-lines). A row
 with no known relationship, and a grant outside the US, keeps the grant type that no file or
 the prompt gives as a `needs_input` cell in the card.
 
 ### Vesting start date
 
 On a schedule that is not milestone-based, `vesting_start_date` is the vesting start or vesting
-commencement date the files or the prompt give. Else it is the row's `issue_date`, with the
-*I assumed* line `- Vesting start date <date> — the grant date. Change it if vesting starts on
-another date.` A row waiting for the board gets no start date from this rule.
+commencement date the files or the prompt give. Else it is the row's `issue_date`, with its
+[*I assumed* line](companion-surface.md#i-assumed-lines). A row waiting for the board gets no
+start date from this rule.
 
 ### Tax note
 

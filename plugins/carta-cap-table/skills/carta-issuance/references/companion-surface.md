@@ -105,9 +105,9 @@ or text pasted in the chat), that names the company that grants or issues (a boa
 this run's company, `knowns_seed.corporation_name`. A spreadsheet, or a document that names no
 company, needs no check. Compare them without case, punctuation or a suffix such as Inc., LLC,
 Ltd. or GmbH. When a document names another company, ask one `AskUserQuestion` for every such
-document on hand at once, with the options `Use it anyway` and `Stop`: *"SPA – Northwind.pdf names
-Northwind Labs, Inc., not Acme Inc. Do you want to use it anyway?"* `Stop` saves nothing: ask for
-the right file.
+document on hand at once, with two options labelled word for word, in this order and
+neither recommended: `Use it anyway`, then `Stop`. *"SPA – Northwind.pdf names Northwind
+Labs, Inc., not Acme Inc. Do you want to use it anyway?"* `Stop` saves nothing: ask for the right file.
 
 When the user names a saved draft set of this type, or gives files (rows pasted in the chat
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
@@ -118,7 +118,8 @@ pushes back on, a gate or warning engine.md § Phase 0.5 or the type's fields fi
 the first save, the certificate plan question of step 1, the currency when no source gives it,
 and a note or warrant block ([other-types.md](other-types.md)). Put them in one
 `AskUserQuestion` when you can. Each other question is a card item after the save
-([§ 6](#6-ask-whats-missing-once)).
+([§ 6](#6-ask-whats-missing-once)). Check no other value before the save, such as an ISO for a consultant: its
+check error is a card item ([hard rule 4](../SKILL.md#hard-rules)).
 
 Once each:
 
@@ -157,7 +158,7 @@ Once each:
    board approval in the files or the prompt is saved pending board approval, with no question
    before the save, as
    [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
-   says).
+   says; a `board_approval_date` that `field_spec` requires is a card item).
    `field_spec` comes from the § 3 `issuance_init` call: make no
    `cap_table:get:issuable_field_manifest` call.
    The save's check finds missing required fields first, and the fields below only on a later
@@ -360,24 +361,9 @@ answers, the reply is these parts, in this order, and no other text:
    on it ("the date you gave" is no assumption), nor a price from a valuation, which the summary
    gives. Before each
    line, look for its column in the items: when an item asks about that cell, write no line. The
-   values: each value that [§ 5](#5-build-the-draft-set) step 1's fill order took from the
-   company or the market default, such as the issue date, the expiry date, a vesting start date
-   taken from the grant date, the exemption, the currency, the grant type, the board approval,
-   the Rule 144 date, the dividend accrual start date, a preferred class price, an RSA in place
-   of a certificate, a new holder's type, a plan, block, vesting schedule, legend or document set
-   picked as the only one, the newest or the company default, and a legend picked because its
-   name names the class. The
-   source is plain words: "today in Carta" (on a set built from documents, "not in the documents,
-   so today in Carta"), "the <plan name> term", "the grant date", "the issue date", for the vesting pick "most used at your company"
-   or "the most common schedule", as its `label` says, then "Change it if this grant is
-   different.", for the exemption its `field_spec` `default_rule` (`compensatory_grant`: "equity
-   pay for employees, directors, consultants and advisors of a private company";
-   `non_us_company`: "your company is outside the US"; `investor_security`: "your company's
-   exemption for investor securities"), else "Carta's default", "your company is in <country
-   name>", "the <class> original issue price", "the newest live plan with room left", "the only
-   one in your account", "your default legend", "the legend that names <class>", "a person,
-   Carta's default", "<name> is an entity". The board approval line is word for word: "- Board
-   approval pending — tell me the date if the board approved". A value
+   values are those [§ 5](#5-build-the-draft-set) step 1's fill order took from the company or the
+   market default. Write each line word for word as [I assumed lines](#i-assumed-lines)
+   gives it, with only the `<…>` parts filled in, with ` — `, never a colon. A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
@@ -420,6 +406,28 @@ When you issue: Dana Cole signs each grant, then 100 holders get an email to acc
 
 With no item, there is no card: go on to [§ 8](#8-issue).
 
+#### I assumed lines
+
+| Value | Line |
+|---|---|
+| Issue date | `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
+| Expiration date | `- Expiration date <date> — the <plan name> term` |
+| Vesting schedule | `- Vesting <name> — most used at your company. Change it if this grant is different.` (or `the most common schedule`, as its `label` says) |
+| Vesting start date | `- Vesting start date <date> — the grant date. Change it if vesting starts on another date.` |
+| Exemption | `- Exemption <value> — <reason>`, also for a `default_value` you send none for, by `default_rule`: `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
+| Currency | `- Currency <code> — your company is in <country name>` |
+| Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
+| Board approval | `- Board approval pending — tell me the date if the board approved` |
+| Rule 144 date | `- Rule 144 date <date> — the issue date` |
+| Dividend accrual start date | `- Dividend accrual start date <date> — the issue date` |
+| RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
+| Preferred class price | `- Price per share <price> — the <class> original issue price` |
+| Plan | `- Plan <name> — the newest live plan with room left` |
+| Note or warrant block | `- Block <name> — the only block the files fit` |
+| Legend | `- Legend <name> — your default legend` (or `the legend that names <class>`) |
+| New holder's type | `- Holder type Individual — a person, Carta's default`, `- Holder type Non-individual — <name> is an entity`, or for a preferred class `- Holder type Non-individual — funds buy most preferred shares` |
+| The only pick | `- <column label> <name> — the only one in your account` |
+
 ### The card
 
 On a card host, one `view_remote_inline` with `name: cap_table:view:draft_set_card`. With items on
@@ -428,6 +436,8 @@ one set, the params are `corporation_id`,
 `{id, set_label, kind, title, body, row_key, field, input, options, documents, term}`.
 `options`: `[{value, label, recommended, detail}]`, every candidate; company columns are matched
 to the company's. Each `body` says why the item needs the user and what Carta needs it for.
+A `body` ends with the sentence of each term it names ([engine.md § Voice & defaults](engine.md#voice--defaults)),
+also after a fix.
 
 With items on two or more sets, one card for all of them, after the last set is saved and sourced:
 params `corporation_id`, `card: need_input` and `sets`, one `{security_type, draft_set_id, revision,
@@ -625,15 +635,15 @@ close on it with § 10; otherwise say Issue is not pressed yet.
 
 **Elsewhere**, read `cap_table:get:draft_set_companion`, then preview the issue as
 [issue-and-close.md § The preview](issue-and-close.md#the-preview) says. Unless the preview is
-blocked, ask one `AskUserQuestion` naming the preview's `revision`: "Issue revision 7?". Its Issue
+blocked, ask one `AskUserQuestion` naming the preview's `revision`, word for word: "Issue revision
+7?", one per set, led by its `set_label` when there are several sets. Its Issue
 option's `preview` holds the review, with `issue_summary`'s agreement, signatories and holders to
 email from the read, and the preview's `summary`. Never print the review as prose before the
 question: the host shows that prose only as a one-line summary. Once confirmed, apply the plan,
 read its job with `cap_table:get:task`, and on success read the set with the job's `task_id` as
 `issue_id`, as [issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan) says. Not
-confirmed: say "The draft set is still a draft. Nothing is issued yet.", then the close, as
-[§ 12](#12-end-every-turn-that-wrote) says; outside the turn that built the set, add no *What I
-drafted* block.
+confirmed: in the turn that built the set, part 1 of [The reply](#the-reply) first; then "The draft set is still a draft. Nothing is issued yet." and the close
+([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
 
 **Asked what Issue does** (who signs, who gets an email): answer with the latest `on_issue` or
 `issue_summary.sentence`. Asked to issue securities whose documents the holders already signed,
@@ -670,6 +680,7 @@ this run, not one type with the others as follow-ups.
 3. One card for all the sets with items ([The card](#the-card)), then one reply for every set, as
    § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
    then each set's own *When you issue* line, N counting the items of every set, then the close.
+   Each set has its own line, also when the signers are the same.
    With no card host, each question starts with its `set_label`.
 
 The app shows an Overview and one tab per type: each pending tab becomes its set's tab as
