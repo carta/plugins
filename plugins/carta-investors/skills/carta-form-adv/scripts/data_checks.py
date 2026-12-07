@@ -314,19 +314,23 @@ def _composition_funds(funds: List[Dict[str, Any]], held: Dict[str, float]) -> L
 
 
 def _positions_sentence(row: Dict[str, Any], share: str = "") -> str:
-    """Positions against the ledger value, for one fund or one currency's total. `share` follows the positions amount."""
+    """Positions against the ledger value, for one fund or one currency's total, only when the positions fall below the
+    threshold: an agreeing total needs no line. `share` follows the positions amount."""
+    if not row["below_threshold"]:
+        return ""
     cur = row["currency"]
     return "Positions add up to %s%s; the ledger value (cost plus unrealized gain or loss) is %s; the gap is %s." % (
         money(cur, row["positions_fmv"]), share, money(cur, row["ledger_fmv"]), money(cur, row["gap"]))
 
 
 def fund_line(row: Dict[str, Any]) -> str:
-    """The reconciliation line shown under a fund's asset composition."""
+    """The line shown under a fund's asset composition: the gap when positions fall short, then what is held through own
+    funds. Empty when positions agree with the ledger value and nothing is held through own funds."""
     share = "" if row["ratio"] is None else " (%s of the ledger value)" % _pct(row["positions_fmv"], row["ledger_fmv"])
     cur = row["currency"]
     text = _positions_sentence(row, share)
     if row["held_through_own_funds"] > 0:
-        text += " " + held_line(cur, row["held_through_own_funds"])
+        text = (text + " " + held_line(cur, row["held_through_own_funds"])).strip()
     return text
 
 

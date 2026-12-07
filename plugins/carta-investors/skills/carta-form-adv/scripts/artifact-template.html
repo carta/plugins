@@ -398,24 +398,31 @@ function q11FigureInput(input) {
   if (again.focus) again.focus();
   if (again.setSelectionRange && caret != null) again.setSelectionRange(caret, caret);
 }
-// The total rows: one per currency (codes A-Z, no currency last), each adding that currency's funds as the rows show them.
-// A column with a fund that has no figure shows a dash.
-function q11TotalLabel(code, mixed) { return Q11_TOTAL_LABEL + currencySuffix(code, mixed || !code); }
-function q11TotalRows(funds) {
+// The Q11 funds grouped by currency, codes A-Z and no currency last.
+function q11CurrencyGroups(funds) {
   const groups = new Map();
   funds.forEach(f => {
     const code = normCurrency(cardCurrency(f));
     if (!groups.has(code)) groups.set(code, []);
     groups.get(code).push(f);
   });
-  const sorted = [...groups].map(([currency, members]) => ({ currency, members })).sort(byCurrency);
-  return sorted.map(g => {
+  return [...groups].map(([currency, members]) => ({ currency, members })).sort(byCurrency);
+}
+// The Q11 table names a fund's currency only when the table spans several currencies or a fund has none: with one
+// currency every amount already carries it.
+function q11NamesCurrency(groups) { return groups.length > 1 || groups.some(g => !g.currency); }
+function q11CurrencyHeader(namesCurrency) { return namesCurrency ? 'Currency and notes' : 'Notes'; }
+function q11TotalLabel(code, mixed) { return Q11_TOTAL_LABEL + currencySuffix(code, mixed || !code); }
+// The total rows: one per currency group, each adding that currency's funds as the rows show them.
+// A column with a fund that has no figure shows a dash.
+function q11TotalRows(groups, namesCurrency) {
+  return groups.map(g => {
     const cells = [GROSS_METHOD, Q11_OTHER_METHOD].map(method => {
       const figures = g.members.map(f => q11Figures(f)[method]);
       const missing = figures.some(v => v == null);
       return `<td class="num ${q11ColumnClass(method)}">${missing ? '—' : fmtMoney(figures.reduce((a, b) => a + b, 0), g.currency)}</td>`;
     });
-    return `<tr class="total-row"><td>${esc(q11TotalLabel(g.currency, sorted.length > 1))}</td>${cells.join('')}<td></td><td class="src">${esc(currencyLabel(g.currency))}</td></tr>`;
+    return `<tr class="total-row"><td>${esc(q11TotalLabel(g.currency, groups.length > 1))}</td>${cells.join('')}<td></td><td class="src">${namesCurrency ? esc(currencyLabel(g.currency)) : ''}</td></tr>`;
   }).join('');
 }
 // The section badges: the build's figures need checking until the user picks; after that the answer is theirs.
@@ -425,8 +432,7 @@ function q11SectionBadges() {
 // What the Excel file holds against what the user picked; the build's method is the one in the file.
 function q11ExcelNote() {
   const built = Q11_COLUMN_LABELS[GROSS_METHOD].toLowerCase();
-  if (q11Choice === null) return `The Excel file was built with ${built}. If you pick the other one here, tell me and I will rebuild the Excel file to match.`;
-  if (q11Choice === GROSS_METHOD) return '';
+  if (q11Choice === null || q11Choice === GROSS_METHOD) return '';
   return `The Excel file was built with ${built}, not ${Q11_COLUMN_LABELS[q11Choice].toLowerCase()}. Tell me and I will rebuild the Excel file to match your pick.`;
 }
 // The Q11 amount for one fund as the box shows it: the user's own text once they typed one, else the chosen method's
@@ -637,7 +643,6 @@ const DOMICILE_CONFIRMED_SOURCES = ['user', 'warehouse_incorporation', 'adv', 'f
 const DOMICILE_MISSING_WARNING = 'Fund domicile is not in the data file, so the figure is not shown. Run the filing again and confirm which funds are organized outside the US.';
 // ── Items 5.D, 5.C.(2) and 5.F.(3): one row per fund ──
 const CLIENTS_OUTSIDE_US_TITLE = 'Items 5.C.(2) and 5.F.(3) — clients and assets outside the US';
-const CLIENT_RAUM_NOTE = "Enter the regulatory AUM of the other clients in IARD yourself.";
 const CLIENT_RAUM_HEADER = 'Regulatory AUM';
 const CLIENT_RAUM_INLINE = 'regulatory AUM';  // the same words inside a sentence of the IARD checklist
 const CLIENT_TYPE_POOLED = 'Pooled Investment Vehicles (other than registered investment companies or BDCs)';
@@ -669,7 +674,6 @@ const EACH_FUND_IS_ONE_CLIENT = 'each fund is one client';
 const ITEM_5C2 = 'Item 5.C.(2)';
 const ITEM_5C2_TITLE = ITEM_5C2 + ' — ' + NON_US_CLIENTS_LABEL + ' (% of clients)';
 const TOTAL_CLIENTS_LABEL = 'Total clients';
-const EXCEL_AS_BUILT_NOTE = "The Excel file has the build's values here. To carry your answers into it, save them and ask me to rebuild.";
 // The store's id for what belongs to the firm and not to one fund, and the answer row Q2 holds a fund's state or country.
 const FIRM_EDITS_ID = '__firm__';
 const OTHER_CLIENTS_KEY = 'other_clients', OTHER_CLIENTS_NON_US_KEY = 'other_clients_non_us';
@@ -2134,7 +2138,6 @@ function clientTypeTableHtml() {
   const rows = b.rows.map(r => `<tr><td>${esc(r.type)}</td><td class="num">${fmtPct(r.pct)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${raumCellHtml(r.raum)}</td></tr>`).join('')
     + (b.other ? `<tr><td>${esc(OTHER_CLIENTS_ROW_LABEL)}</td><td class="num">${fmtPct(b.otherPct)}</td><td class="num">${fmtNum(b.other)}</td><td class="num">—</td></tr>` : '');
   return `
-      <div class="section-sub">${CLIENT_RAUM_NOTE}</div>
       <div class="tbl-wrap">
         <table>
           <thead><tr><th>Client Type</th><th class="num">% of Clients</th><th class="num"># Accounts</th><th class="num">${CLIENT_RAUM_HEADER}</th></tr></thead>
@@ -2234,9 +2237,10 @@ function renderFirmTab() {
   });
 
   // Schedule D 7.B.(1) Q11: each fund's gross asset value in its own currency, chosen method first. The total rows add one currency's funds.
+  const q11Groups = q11CurrencyGroups(funds), namesCurrency = q11NamesCurrency(q11Groups);
   const q11Rows = funds.map((f, i) => {
     return `<tr><td>${esc(f.fund_name)}</td>${q11Cell(f, i, GROSS_METHOD)}${q11Cell(f, i, Q11_OTHER_METHOD)}${q11BoxCell(f, i)}
-            <td class="src">${esc(currencyLabel(cardCurrency(f)))}${q11Unknown(f) ? ' · ' + esc(UNCALLED_UNKNOWN_NOTE) : ''}</td></tr>`;
+            <td class="src">${[namesCurrency ? esc(currencyLabel(cardCurrency(f))) : '', q11Unknown(f) ? esc(UNCALLED_UNKNOWN_NOTE) : ''].filter(Boolean).join(' · ')}</td></tr>`;
   }).join('');
 
   // Balance sheet components: one table per currency.
@@ -2299,9 +2303,9 @@ function renderFirmTab() {
       ${q11Controls()}
       <div class="tbl-wrap">
         <table class="q11-table">
-          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>${esc(Q11_BOX_HEADER)}</th><th>Currency and notes</th></tr></thead>
+          <thead><tr><th>Fund</th>${q11ColumnHeader(GROSS_METHOD, Q11_COLUMN_LABELS[GROSS_METHOD])}${q11ColumnHeader(Q11_OTHER_METHOD, Q11_COLUMN_LABELS[Q11_OTHER_METHOD])}<th>${esc(Q11_BOX_HEADER)}</th><th>${q11CurrencyHeader(namesCurrency)}</th></tr></thead>
           <tbody>
-            ${q11TotalRows(funds)}${q11Rows}
+            ${q11TotalRows(q11Groups, namesCurrency)}${q11Rows}
           </tbody>
         </table>
       </div>
@@ -2318,7 +2322,6 @@ function renderFirmTab() {
       ${otherClientsHtml()}
       <div class="cl-check" id="clients-check" role="status">${clientsCheckHtml()}</div>
       <div id="clients-totals">${clientsTotalsHtml()}</div>
-      <div class="section-sub">${esc(EXCEL_AS_BUILT_NOTE)}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
       <div class="tbl-wrap">
@@ -2433,7 +2436,7 @@ function renderFundsTab() {
             </tbody>
           </table>
         </div>
-        ${compositionCheck(f) ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
+        ${compositionCheck(f) && compositionCheck(f).line ? `<p class="section-sub">${esc(compositionCheck(f).line)}</p>` : ''}
         `}
 
         ${isPIT ? '' : `<div class="pit-note">⚠ ${pitNote}</div>`}
@@ -2801,15 +2804,15 @@ function renderEraIARDTab() {
       ${editsBanner()}
       <ol class="checklist">
         ${step(1,  'Log into IARD (iard.com) and open your Form ADV Part 1A report.')}
-        ${step(2,  `Items 1, 2.B, 2.C, 3, 6, 7, 10 and 11 — enter these directly in IARD: identifying information, your basis for reporting as an exempt reporting adviser, state notice filings, form of organization and fiscal year end, other business activities, affiliations (7.A) and private fund reporting (7.B), control persons, and disclosure information. ${badge('manual','Manual')}`)}
-        ${step(3,  `Schedules A, B and C — direct owners, executive officers and indirect owners of the adviser. ${badge('manual','Manual')}`)}
-        ${step(4,  `Schedule D Section 2.B private fund assets for 203(m) advisers — only if you report as a private fund adviser under 203(m). Carta's figure is on the Firm Overview tab. ${cartaBadge()} ${badge('flag','Verify')}`)}
+        ${step(2,  `Items 1, 2.B, 2.C, 3, 6, 7, 10 and 11 — enter these directly in IARD. ${badge('manual','Manual')}`)}
+        ${step(3,  `Schedules A, B and C — enter these directly in IARD. ${badge('manual','Manual')}`)}
+        ${step(4,  `Schedule D Section 2.B private fund assets for 203(m) advisers. Carta's figure is on the Firm Overview tab. ${cartaBadge()} ${badge('flag','Verify')}`)}
         ${step(5,  `Schedule D §7.B.(1) Q1 — For each private fund, enter the fund name and IARD fund ID. ${cartaBadge()} ${badge('flag','Verify legal names')}`)}
-        ${step(6,  `Schedule D §7.B.(1) Q10 and Q11 — Fund type and current gross asset value for each fund. ${esc(q11ChecklistNote())} The Firm Overview tab lists Q11 per fund. ${cartaBadge()} ${badge('flag','Verify fund type')}${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''}`)}
+        ${step(6,  `Schedule D §7.B.(1) Q10 and Q11 — Fund type and current gross asset value for each fund. ${esc(q11ChecklistNote())} ${cartaBadge()} ${badge('flag','Verify fund type')}${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''}`)}
         ${step(7,  `Schedule D §7.B.(1) Q13 — Enter beneficial owner counts (LP + GP) for each fund. ${cartaBadge()}`)}
         ${step(8,  `Schedule D §7.B.(1) Q14 and Q16 — Enter the percentage owned by the adviser and its related persons (Q14) and by non-US persons (Q16) for each fund. ${cartaBadge()} ${badge('flag','Verify')}`)}
         ${step(9,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${cartaBadge()}`)}
-        ${step(10, `Schedule D §7.B.(1) — Beneficial owner types: select checkboxes for individual, corporate, pension, fund-of-funds, etc. ${cartaBadge()} ${badge('manual','% estimates')}`)}
+        ${step(10, `Schedule D §7.B.(1) — Select the beneficial owner types. ${cartaBadge()} ${badge('manual','% estimates')}`)}
         ${step(11, `Review all orange-flagged fields, confirm fiscal year ends, then submit the report. ${badge('manual','Manual')}`)}
       </ol>
     </div>
@@ -2829,11 +2832,11 @@ function renderIARDTab() {
         ${step(2,  `Item 5.D — Client Type: ${clientTypeChecklistText()} ${cartaBadge()}`)}
         ${step(3,  `Item 5.F — Regulatory AUM: enter ${aumChecklistText()}.${computeFirmRollups().length > 1 ? ` Amounts are shown per currency. ${MIXED_CURRENCY_ACTION}` : ''} ${cartaBadge()} ${badge('flag','Verify')}`)}
         ${step(4,  `${NON_US_RAUM_TITLE}: ${nonUsChecklistText()} ${cartaBadge()} ${badge('manual','Verify')}`)}
-        ${step(5,  `Schedule D §7.B.(1) — For each private fund, complete: fund identification (name, IARD fund ID, formation date, legal structure). ${esc(q11ChecklistNote())} ${cartaBadge()} ${badge('flag','Verify legal names')}`)}
+        ${step(5,  `Schedule D §7.B.(1) — Enter fund identification (name, IARD fund ID, formation date, legal structure) for each private fund. ${esc(q11ChecklistNote())} ${cartaBadge()} ${badge('flag','Verify legal names')}`)}
         ${step(6,  `Schedule D §7.B.(1) Q.13 — Enter beneficial owner counts (LP + GP) for each fund. ${cartaBadge()}`)}
         ${step(7,  `Schedule D §7.B.(1) — Enter annual subscriptions, distributions, and ITD contributions/distributions for each fund. ${cartaBadge()}`)}
-        ${step(8,  `Schedule D §7.B.(1) — Beneficial owner types: select checkboxes for individual, corporate, pension, fund-of-funds, etc. ${cartaBadge()} ${badge('manual','% estimates')}`)}
-        ${step(9,  `Schedule D §5.K.(1) — Asset composition: enter asset class FMV breakdowns from the Per-Fund Detail tab. ${cartaBadge()}`)}
+        ${step(8,  `Schedule D §7.B.(1) — Select the beneficial owner types. ${cartaBadge()} ${badge('manual','% estimates')}`)}
+        ${step(9,  `Schedule D §5.K.(1) — Enter the asset class FMV breakdowns. ${cartaBadge()}`)}
         ${step(10, `Review all orange-flagged fields, confirm fiscal year ends, then submit amendment. ${badge('manual','Manual')}`)}
       </ol>
     </div>
