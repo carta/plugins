@@ -205,6 +205,9 @@ Call:
 read_tool({
   "name": "portfolio_valuations__search__tickers",
   "arguments": {
+    "ownerId": <ownerId>,
+    "project_id": <project_id>,
+    "candidate_id": <candidate_id>,
     "query": "<user input>"
   }
 })

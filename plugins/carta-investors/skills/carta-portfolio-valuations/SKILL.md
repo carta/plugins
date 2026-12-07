@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.26</carta-plugin>
+<carta-plugin>carta-investors:7.95.27</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -156,11 +156,12 @@ never be treated as an access or health signal.
 
 ```
 read_tool({"name": "portfolio_valuations__search__tickers",
-           "arguments": {"query": "aapl"}})
+           "arguments": {}})
 ```
 
-Its only parameter is one you supply, so it needs no firm, project, or
-candidate — which is why it can run before firm selection, and why it is
+Send it with **no arguments**. The server checks access before arguments,
+so a caller with access gets a missing-params validation error, and no Carta
+data is read — which is why it can run before firm selection, and why it is
 cheap. **The payload doesn't matter; only whether the call got through.**
 
 Never show the probe or its output to the user, and never mention tickers —
