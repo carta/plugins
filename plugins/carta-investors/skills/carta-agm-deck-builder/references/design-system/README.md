@@ -66,7 +66,7 @@ Every slide, every chart, every label, every chart axis updates.
 | `.ds-label`      | Caption / metric label         |
 | `.ds-num`        | Big number (96px)              |
 | `.ds-num--sm`    | Mid number (56px)              |
-| `.ds-num__unit`  | Trailing unit (×, %, M) — auto-colored via `--ds-accent` |
+| `.ds-num__unit`  | Trailing unit (x, %, M) — auto-colored via `--ds-accent` |
 
 Color modifiers: `.ds-on-accent`, `.ds-on-accent-2`, `.ds-on-mute`.
 Use `<em>` inside `.ds-display` / `.ds-h1` / `.ds-h2` for highlighted phrases — color comes from `--ds-em` automatically.
@@ -128,11 +128,11 @@ Three primitives. Render declaratively:
   "padding": { "top": 20, "right": 30, "bottom": 40, "left": 60 },
   "gridLines": 4,
   "xLabels": ["2020","2021","2022","2023","2024","2025"],
-  "yLabels": ["2.5×","2.0×","1.5×","1.0×"],
+  "yLabels": ["2.5x","2.0x","1.5x","1.0x"],
   "yDomain": [1.0, 2.5],
   "series": [
     { "values": [1.06, 1.18, 1.5, 1.7, 1.9, 2.4],
-      "area": true, "dots": true, "highlightLast": true, "endLabel": "2.4×" },
+      "area": true, "dots": true, "highlightLast": true, "endLabel": "2.4x" },
     { "values": [1.04, 1.1,  1.32, 1.4, 1.5, 1.6], "dashed": true }
   ]
 }

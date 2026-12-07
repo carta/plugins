@@ -56,7 +56,7 @@
        width, height,                     // svg viewBox (default 920x300)
        padding: {top,right,bottom,left},  // default {20,20,40,60}
        xLabels: ["2020","2021",...],      // strings on x axis
-       yLabels: ["1.0×","1.5×",...],      // top→bottom strings on y axis
+       yLabels: ["1.0x","1.5x",...],      // top→bottom strings on y axis
        gridLines: 4,                      // number of horizontal gridlines
        series: [
          {
@@ -67,7 +67,7 @@
            area: true,                          // optional fill under
            dots: true,                          // optional point dots
            highlightLast: true,                 // optional bigger end-dot
-           endLabel: "2.4×"                     // optional callout at end
+           endLabel: "2.4x"                     // optional callout at end
          },
          ...
        ],

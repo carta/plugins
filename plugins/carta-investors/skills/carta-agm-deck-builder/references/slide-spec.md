@@ -61,8 +61,8 @@ Skip a slide only when its **Required content** is completely absent from the qu
 
 **Chart (TVPI hbar):**
 - One row per fund, sorted by TVPI descending
-- `"valueLabel"`: format as `"X.XX×"`
-- `"series"`: 1 if TVPI ≥ 5×, 2 if 2–5×, 3 if 1–2×, 4 if < 1×
+- `"valueLabel"`: format as `"X.XXx"`
+- `"series"`: 1 if TVPI ≥ 5x, 2 if 2–5x, 3 if 1–2x, 4 if < 1x
 - `"max"`: highest TVPI value in the set
 
 **Checksums:**
@@ -151,8 +151,8 @@ Skip a slide only when its **Required content** is completely absent from the qu
 
 **Table rules:**
 - Sorted by vintage ascending (oldest first)
-- `.hi` class: apply when TVPI ≥ 2×, DPI ≥ 1×, or IRR ≥ 20%
-- `.mute` class: apply to Vintage, Committed, Called, and DPI when DPI = 0.00×
+- `.hi` class: apply when TVPI ≥ 2x, DPI ≥ 1x, or IRR ≥ 20%
+- `.mute` class: apply to Vintage, Committed, Called, and DPI when DPI = 0.00x
 - Missing Distributions → `<td class="mute">—</td>`
 
 **Checksums:**
@@ -309,20 +309,20 @@ These are pre-signed AWS S3 URLs containing embedded auth credentials (`AWSAcces
 **Bucket definitions (MOIC thresholds applied to total MOIC = (FMV + proceeds) / cost):**
 | Bucket | MOIC range |
 |---|---|
-| 10×+ | ≥ 10.0 |
-| 3–10× | ≥ 3.0 and < 10.0 |
-| 1–3× | ≥ 1.0 and < 3.0 |
-| < 1× | > 0 and < 1.0 |
-| 0× (written off) | FMV = 0 and proceeds = 0 |
+| 10x+ | ≥ 10.0 |
+| 3–10x | ≥ 3.0 and < 10.0 |
+| 1–3x | ≥ 1.0 and < 3.0 |
+| < 1x | > 0 and < 1.0 |
+| 0x (written off) | FMV = 0 and proceeds = 0 |
 
-**Card colors:** 10×+ → `ds-kpi-highlight`, 3–10× → `ds-kpi-highlight--2`, 1–3× → plain, < 1× → plain, 0× → plain.
+**Card colors:** 10x+ → `ds-kpi-highlight`, 3–10x → `ds-kpi-highlight--2`, 1–3x → plain, < 1x → plain, 0x → plain.
 
 **Headline guidance:**
-- `{{BUCKETS_HEADLINE_EM}}` — "N companies returning 10× or more — from just $XXM invested." (focus on the highest-performing bucket)
+- `{{BUCKETS_HEADLINE_EM}}` — "N companies returning 10x or more — from just $XXM invested." (focus on the highest-performing bucket)
 
 **Checksums:**
 - Sum of all bucket counts = `{{BUCKETS_TOTAL_COUNT}}`
-- `{{BUCKETS_OUTPERFORM_COUNT}}` = count(10×+) + count(3–10×)
+- `{{BUCKETS_OUTPERFORM_COUNT}}` = count(10x+) + count(3–10x)
 - `{{BUCKETS_CHART_MAX}}` = the largest single bucket count
 
 ---
@@ -331,14 +331,14 @@ These are pre-signed AWS S3 URLs containing embedded auth credentials (`AWSAcces
 
 **Data source:** `Top Performing Investments` query (AGGREGATE_INVESTMENTS — highest MOIC positions).
 
-**Required content:** At least 3 investments with MOIC ≥ 5×.
+**Required content:** At least 3 investments with MOIC ≥ 5x.
 
 **Headline guidance:**
 - `{{TOP_PERF_HEADLINE_PLAIN}}` — "N investments" where N = number of investments with MOIC ≥ threshold
-- `{{TOP_PERF_HEADLINE_EM}}` — "returning XX× or better." (threshold = lowest MOIC shown in the chart)
+- `{{TOP_PERF_HEADLINE_EM}}` — "returning XXx or better." (threshold = lowest MOIC shown in the chart)
 
 **Callout blocks (right column):**
-- Callout 1 (`ds-accent-1` border): #1 or #2 company by MOIC — label = "Fund N standout", title = company name, body = "$XXXM remaining value · XX.XX× MOIC on $X.XM invested"
+- Callout 1 (`ds-accent-1` border): #1 or #2 company by MOIC — label = "Fund N standout", title = company name, body = "$XXXM remaining value · XX.XXx MOIC on $X.XM invested"
 - Callout 2 (`ds-accent-2` border): another top company from a different fund
 - Callout 3 (rgba border): disclosure note if any investments are labeled "Undisclosed"
 
@@ -386,7 +386,7 @@ The grid column is `420px` wide. A larger donut will overflow and clip content.
 
 **Headline guidance:**
 - `{{SPV_HEADLINE_PLAIN}}` — "[Top SPV name] at"
-- `{{SPV_HEADLINE_EM}}` — "X.XX× TVPI leads SPV returns."
+- `{{SPV_HEADLINE_EM}}` — "X.XXx TVPI leads SPV returns."
 
 **Checksums:**
 - `{{SPV_TOP_TVPI}}` must equal the first row's value in `{{SPV_CHART_ROWS}}`
@@ -482,11 +482,11 @@ The grid column is `420px` wide. A larger donut will overflow and clip content.
 
 **Headline guidance:**
 - `{{DEEPDIVE_HEADLINE_PLAIN}}` — "[Company with highest MOIC] leads on MOIC at"
-- `{{DEEPDIVE_HEADLINE_EM}}` — "XX× — [Company with highest FMV] at $XXXM FMV."
+- `{{DEEPDIVE_HEADLINE_EM}}` — "XXx — [Company with highest FMV] at $XXXM FMV."
 
 **Table rules:**
 - Sorted by current FMV descending (not by MOIC)
-- `.hi` class on MOIC column when MOIC ≥ 5×
+- `.hi` class on MOIC column when MOIC ≥ 5x
 - `.mute` on Invested, Fund, and First Investment columns
 - Proceeds: show "—" if no proceeds yet
 
@@ -539,7 +539,7 @@ The grid column is `420px` wide. A larger donut will overflow and clip content.
 | $100M–$999M | `$XXXM` (no decimals unless needed for precision) |
 | $10M–$99.9M | `$XX.XM` (1 decimal) |
 | < $10M | `$X.XM` (1 decimal) |
-| MOIC | `X.XX×` (2 decimal places, × suffix) |
+| MOIC | `X.XXx` (2 decimal places, lowercase x suffix) |
 | IRR | `XX.X%` (1 decimal, % suffix) |
 | Percentages | `XX.X%` |
 
@@ -575,7 +575,7 @@ The grid column is `420px` wide. A larger donut will overflow and clip content.
 | 12 | Portfolio Company Logo Grid | ds-alt | < 5 companies |
 | 13 | Asset Type Breakdown | paper | < 2 asset types |
 | 14 | Performance Buckets | ds-alt | < 3 non-empty buckets |
-| 15 | Top Performing Investments | ds-dark | < 3 investments with MOIC ≥ 5× |
+| 15 | Top Performing Investments | ds-dark | < 3 investments with MOIC ≥ 5x |
 | 18 | Geographic Portfolio Mix | paper | No geography data |
 | 19 | SPV Performance | ds-alt | < 2 SPVs with TVPI |
 | 21 | Profitability Tracker | paper | < 3 profitable companies |

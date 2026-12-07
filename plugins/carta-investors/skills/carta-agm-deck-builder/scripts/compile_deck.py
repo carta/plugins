@@ -175,7 +175,7 @@ def fmt_currency(dollars: float, precision: int = 3) -> str:
 
 
 def fmt_moic(v: float) -> str:
-    return f"{v:.2f}×"
+    return f"{v:.2f}x"
 
 
 def fmt_pct(v: float, d: int = 1) -> str:
@@ -626,7 +626,7 @@ def build_slide06(funds: list[dict], irr_rows: list[dict], currency: str = "USD"
 
         dist_cell = dash_if_zero(dist, fmt_currency) if dist == 0 else f'<td>{fmt_currency(dist)}</td>'
         dpi_class = hi_td(dpi, 1.0) or (mute_td() if dpi < 0.01 else "")
-        dpi_cell = f'<td style="color:rgba(255,255,255,0.4);">0.00×</td>' if dpi < 0.001 else f'<td{hi_td(dpi,1.0)}>{fmt_moic(dpi)}</td>'
+        dpi_cell = f'<td style="color:rgba(255,255,255,0.4);">{fmt_moic(0)}</td>' if dpi < 0.001 else f'<td{hi_td(dpi,1.0)}>{fmt_moic(dpi)}</td>'
 
         rows_html.append(
             f"<tr>"
@@ -926,7 +926,7 @@ def build_slide13(asset_rows: list[dict]) -> dict:
 
 
 def build_slide14(bucket_rows: list[dict]) -> dict:
-    """14 Performance Buckets · 5 MOIC tiers (10×+/3–10×/1–3×/<1×/0×) — count + hbar."""
+    """14 Performance Buckets · 5 MOIC tiers (10x+/3–10x/1–3x/<1x/0x) — count + hbar."""
     if not bucket_rows:
         return {}
 
@@ -962,16 +962,16 @@ def build_slide14(bucket_rows: list[dict]) -> dict:
     b0_cos, b0_inv, b0_val = bucket_data("0x (Written Off)")
 
     chart_rows = json.dumps([
-        {"label": "10×+",             "value": b10_cos, "valueLabel": f"{b10_cos} companies", "series": 1},
-        {"label": "3–10×",            "value": b3_cos,  "valueLabel": f"{b3_cos} companies",  "series": 2},
-        {"label": "1–3×",             "value": b1_cos,  "valueLabel": f"{b1_cos} companies",  "series": 3},
-        {"label": "<1×",              "value": blt_cos, "valueLabel": f"{blt_cos} companies", "series": 4},
-        {"label": "0× (written off)", "value": b0_cos,  "valueLabel": f"{b0_cos} companies",  "series": 5},
+        {"label": "10x+",             "value": b10_cos, "valueLabel": f"{b10_cos} companies", "series": 1},
+        {"label": "3–10x",            "value": b3_cos,  "valueLabel": f"{b3_cos} companies",  "series": 2},
+        {"label": "1–3x",             "value": b1_cos,  "valueLabel": f"{b1_cos} companies",  "series": 3},
+        {"label": "<1x",              "value": blt_cos, "valueLabel": f"{blt_cos} companies", "series": 4},
+        {"label": "0x (written off)", "value": b0_cos,  "valueLabel": f"{b0_cos} companies",  "series": 5},
     ])
 
     return {
         "BUCKETS_HEADLINE_COUNT":   f"{b10_cos} companies",
-        "BUCKETS_HEADLINE_SUFFIX":  f"returning 10× or more — from just {fmt_currency(b10_inv)} invested.",
+        "BUCKETS_HEADLINE_SUFFIX":  f"returning 10x or more — from just {fmt_currency(b10_inv)} invested.",
         "BUCKET_10X_COUNT":         str(b10_cos),
         "BUCKET_10X_DETAIL":        f"{fmt_currency(b10_inv)} cost → {fmt_currency(b10_val)} value",
         "BUCKET_3_10X_COUNT":       str(b3_cos),

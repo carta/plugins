@@ -65,7 +65,7 @@ Every slide is a `<section>` with optional surface class and chrome:
 | `.ds-label--sm` | 12px uppercase | Compact labels |
 | `.ds-num` | 96px | Hero KPI numbers |
 | `.ds-num--sm` | 56px | Mid-size KPI numbers |
-| `.ds-num__unit` | 0.45em | Trailing unit (×, %, $M) — auto-colored via `--ds-accent` |
+| `.ds-num__unit` | 0.45em | Trailing unit (x, %, $M) — auto-colored via `--ds-accent` |
 
 **Emphasis**: wrap text in `<em>` inside `.ds-display`, `.ds-h1`, `.ds-h2` — it renders in `--ds-em` color (brand accent-2) with no italic.
 
@@ -112,7 +112,7 @@ These classes make brand colors visible throughout the deck — use them liberal
 
 ### KPI highlight (color the number itself)
 ```html
-<div class="ds-num ds-kpi-highlight">2.4<span class="ds-num__unit">×</span></div>
+<div class="ds-num ds-kpi-highlight">2.4<span class="ds-num__unit">x</span></div>
 <div class="ds-num ds-kpi-highlight--2">$142<span class="ds-num__unit">M</span></div>
 ```
 
@@ -150,10 +150,10 @@ Three declarative primitives. Add the element and `charts.js` renders SVG on DOM
   "padding": {"top": 20, "right": 30, "bottom": 40, "left": 60},
   "gridLines": 4,
   "xLabels": ["2020","2021","2022","2023","2024","2025"],
-  "yLabels": ["2.5×","2.0×","1.5×","1.0×"],
+  "yLabels": ["2.5x","2.0x","1.5x","1.0x"],
   "yDomain": [1.0, 2.5],
   "series": [
-    {"values": [1.06,1.18,1.5,1.7,1.9,2.4], "area": true, "dots": true, "highlightLast": true, "endLabel": "2.4×"},
+    {"values": [1.06,1.18,1.5,1.7,1.9,2.4], "area": true, "dots": true, "highlightLast": true, "endLabel": "2.4x"},
     {"values": [1.04,1.1,1.32,1.4,1.5,1.6], "dashed": true}
   ]
 }'></div>

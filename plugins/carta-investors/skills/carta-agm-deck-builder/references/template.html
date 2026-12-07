@@ -172,9 +172,9 @@ Global tokens used on every slide:
        {{AS_OF_DATE}}           "December 31, 2025"
        {{TVPI_CHART_MAX}}       number — max TVPI value across all funds
        {{TVPI_CHART_ROWS}}      JSON array — 🚨 MAX 5 ROWS HARD LIMIT:
-         [{"label":"Fund Name (Vintage)","value":X.XX,"valueLabel":"X.XX×","series":1}, ...]
+         [{"label":"Fund Name (Vintage)","value":X.XX,"valueLabel":"X.XXx","series":1}, ...]
          sorted descending by value
-         series: 1=TVPI≥5×, 2=TVPI 2-5×, 3=TVPI 1-2×, 4=TVPI<1×
+         series: 1=TVPI≥5x, 2=TVPI 2-5x, 3=TVPI 1-2x, 4=TVPI<1x
          HARD CAP: 5 rows max. Each hbar row is ~52-58px (14px vertical padding × 2 +
          content), and the chart's container is max-height:300px — 6+ rows overflow
          and get silently clipped by `overflow: hidden`. Do not raise this cap without
@@ -464,8 +464,8 @@ Global tokens used on every slide:
          <td class="mute">$XXX.XM</td>
          <td>$XXX.XM</td>
          <td>$XXX.XM (or <td class="mute">—</td> if none)</td>
-         <td class="hi">XX.XX×</td>  (hi if TVPI≥2×, plain otherwise)
-         <td class="hi">XX.XX×</td>  (hi if DPI≥1×, mute if 0.00×)
+         <td class="hi">XX.XXx</td>  (hi if TVPI≥2x, plain otherwise)
+         <td class="hi">XX.XXx</td>  (hi if DPI≥1x, mute if 0.00x)
          <td class="hi">XX.X%</td>   (hi if IRR≥20%, plain otherwise)
        </tr>
      ============================================================ -->
@@ -492,7 +492,7 @@ Global tokens used on every slide:
         </tbody>
       </table>
     </div>
-    <div class="ds-body ds-body--sm" style="margin-top:16px; opacity:0.4;">All values {{CURRENCY}} · DPI = 0.00× means no capital returned to LPs yet (normal for recent vintage funds)</div>
+    <div class="ds-body ds-body--sm" style="margin-top:16px; opacity:0.4;">All values {{CURRENCY}} · DPI = 0.00x means no capital returned to LPs yet (normal for recent vintage funds)</div>
   </div>
 </section>
 
@@ -647,16 +647,16 @@ Global tokens used on every slide:
      SLIDE 11b — INVESTMENT DETAIL & PERFORMANCE (realized + unrealized MOIC)
      Surface: ds-alt
      Tokens:
-       {{INVEST_HEADLINE}}           pre-rendered HTML headline sentence; 1-company: "Name returned <em>X.XX×</em>."; 2-company: "Name returned <em>X.XX×</em> &amp; Name returned <em>Y.YY×</em>. Both fully realized."
+       {{INVEST_HEADLINE}}           pre-rendered HTML headline sentence; 1-company: "Name returned <em>X.XXx</em>."; 2-company: "Name returned <em>X.XXx</em> &amp; Name returned <em>Y.YYx</em>. Both fully realized."
        {{REALIZED_CHART_MAX}}       number — max MOIC across realized positions only
        {{REALIZED_CHART_ROWS}}      JSON array (sorted desc by MOIC, max 8):
-         [{"label":"Company · Fund","value":XXX,"valueLabel":"XXX×","series":1}, ...]
-         series: 1=100×+, 2=50-100×, 3=10-50×, 4=<10×
+         [{"label":"Company · Fund","value":XXX,"valueLabel":"XXXx","series":1}, ...]
+         series: 1=100x+, 2=50-100x, 3=10-50x, 4=<10x
        {{REALIZED_KPI1_LABEL}}  {{REALIZED_KPI1_VALUE}}  {{REALIZED_KPI1_NOTE}}  (ds-kpi-highlight)
        {{REALIZED_KPI2_LABEL}}  {{REALIZED_KPI2_VALUE}}  {{REALIZED_KPI2_NOTE}}  (ds-kpi-highlight--2)
        {{UNREALIZED_CHART_MAX}} max MOIC across unrealized positions only (independent scale from REALIZED_CHART_MAX)
        {{UNREALIZED_CHART_ROWS}} JSON array (sorted desc by MOIC, max 8):
-         [{"label":"Company · Fund (currency)","value":XX.XX,"valueLabel":"XX.XX×","series":2}, ...]
+         [{"label":"Company · Fund (currency)","value":XX.XX,"valueLabel":"XX.XXx","series":2}, ...]
        {{UNREALIZED_NOTE}}      "Unrealized MOIC = remaining FMV ÷ cost basis." — no source attribution
      ============================================================ -->
 <section data-screen-label="11b Investment Performance" class="ds-alt">
@@ -797,7 +797,7 @@ Global tokens used on every slide:
      Surface: ds-alt
      Tokens:
        {{BUCKETS_HEADLINE_COUNT}}  "N companies" — count + "companies" in em/accent color
-       {{BUCKETS_HEADLINE_SUFFIX}} "returning 10× or more — from just $XXM invested." — plain text after em
+       {{BUCKETS_HEADLINE_SUFFIX}} "returning 10x or more — from just $XXM invested." — plain text after em
        {{BUCKET_10X_COUNT}}        "N"   (ds-kpi-highlight in ds-card--flat)
        {{BUCKET_10X_DETAIL}}       "$XXM cost → $X.XXB value"
        {{BUCKET_3_10X_COUNT}}      "N"   (ds-kpi-highlight--2 in ds-card--2)
@@ -812,11 +812,11 @@ Global tokens used on every slide:
        {{BUCKETS_OUTPERFORM_COUNT}} "NNN"
        {{BUCKETS_CHART_MAX}}       max count across all buckets
        {{BUCKETS_CHART_ROWS}}      JSON array — always 5 rows, this exact order:
-         [{"label":"1–3×","value":N,"valueLabel":"N companies","series":3},
-          {"label":"10×+","value":N,"valueLabel":"N companies","series":1},
-          {"label":"<1×","value":N,"valueLabel":"N companies","series":4},
-          {"label":"0× (written off)","value":N,"valueLabel":"N companies","series":5},
-          {"label":"3–10×","value":N,"valueLabel":"N companies","series":2}]
+         [{"label":"1–3x","value":N,"valueLabel":"N companies","series":3},
+          {"label":"10x+","value":N,"valueLabel":"N companies","series":1},
+          {"label":"<1x","value":N,"valueLabel":"N companies","series":4},
+          {"label":"0x (written off)","value":N,"valueLabel":"N companies","series":5},
+          {"label":"3–10x","value":N,"valueLabel":"N companies","series":2}]
      ============================================================ -->
 <section data-screen-label="14 Performance Buckets" class="ds-alt">
   <div class="ds-chrome-logo"></div>
@@ -830,27 +830,27 @@ Global tokens used on every slide:
 
     <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:40px; margin-bottom:44px;">
       <div>
-        <div class="ds-label" style="margin-bottom:8px;">10×+</div>
+        <div class="ds-label" style="margin-bottom:8px;">10<span style="text-transform:none">x</span>+</div>
         <div class="ds-num ds-kpi-highlight" style="font-size:72px;">{{BUCKET_10X_COUNT}}</div>
         <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{BUCKET_10X_DETAIL}}</div>
       </div>
       <div>
-        <div class="ds-label" style="margin-bottom:8px;">3–10×</div>
+        <div class="ds-label" style="margin-bottom:8px;">3–10<span style="text-transform:none">x</span></div>
         <div class="ds-num ds-kpi-highlight--2" style="font-size:72px;">{{BUCKET_3_10X_COUNT}}</div>
         <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{BUCKET_3_10X_DETAIL}}</div>
       </div>
       <div>
-        <div class="ds-label" style="margin-bottom:8px;">1–3×</div>
+        <div class="ds-label" style="margin-bottom:8px;">1–3<span style="text-transform:none">x</span></div>
         <div class="ds-num" style="font-size:72px;">{{BUCKET_1_3X_COUNT}}</div>
         <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{BUCKET_1_3X_DETAIL}}</div>
       </div>
       <div>
-        <div class="ds-label" style="margin-bottom:8px;">&lt;1×</div>
+        <div class="ds-label" style="margin-bottom:8px;">&lt;1<span style="text-transform:none">x</span></div>
         <div class="ds-num" style="font-size:72px;">{{BUCKET_LT1X_COUNT}}</div>
         <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{BUCKET_LT1X_DETAIL}}</div>
       </div>
       <div>
-        <div class="ds-label" style="margin-bottom:8px;">0× (written off)</div>
+        <div class="ds-label" style="margin-bottom:8px;">0<span style="text-transform:none">x</span> (written off)</div>
         <div class="ds-num" style="font-size:72px;">{{BUCKET_0X_COUNT}}</div>
         <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{BUCKET_0X_DETAIL}}</div>
       </div>
@@ -860,7 +860,7 @@ Global tokens used on every slide:
 
     <div style="display:grid; grid-template-columns:200px 1fr; gap:40px; align-items:start;">
       <div>
-        <div class="ds-body ds-body--sm ds-on-mute">{{BUCKETS_TOTAL_COUNT}} total investments. {{BUCKETS_OUTPERFORM_COUNT}} companies delivering 3× or better.</div>
+        <div class="ds-body ds-body--sm ds-on-mute">{{BUCKETS_TOTAL_COUNT}} total investments. {{BUCKETS_OUTPERFORM_COUNT}} companies delivering 3x or better.</div>
       </div>
       <div data-ds-chart="hbar" data-config='{"max":{{BUCKETS_CHART_MAX}},"rows":{{BUCKETS_CHART_ROWS}}}'></div>
     </div>
@@ -873,17 +873,17 @@ Global tokens used on every slide:
      Surface: ds-dark
      Tokens:
        {{TOP_PERF_HEADLINE_PLAIN}}    "N investments"
-       {{TOP_PERF_HEADLINE_EM}}       "returning XX× or better."
+       {{TOP_PERF_HEADLINE_EM}}       "returning XXx or better."
        {{TOP_PERF_CHART_MAX}}         number — highest MOIC in the set
        {{TOP_PERF_CHART_ROWS}}        JSON array (sorted desc by MOIC, max 8):
-         [{"label":"Company Name (Fund, Vintage)","value":XX.XX,"valueLabel":"XX.XX×","series":1}, ...]
+         [{"label":"Company Name (Fund, Vintage)","value":XX.XX,"valueLabel":"XX.XXx","series":1}, ...]
          series: 1=top tier, 2=second tier, 3=third tier, 4=fourth
        {{TOP_PERF_CALLOUT1_LABEL}}    "Fund N standout"
        {{TOP_PERF_CALLOUT1_TITLE}}    "Company Name" (ds-h2)
-       {{TOP_PERF_CALLOUT1_BODY}}     "$XXXM remaining value · XX.XX× MOIC on $X.XM invested"
+       {{TOP_PERF_CALLOUT1_BODY}}     "$XXXM remaining value · XX.XXx MOIC on $X.XM invested"
        {{TOP_PERF_CALLOUT2_LABEL}}    "Fund N+1 standout"
        {{TOP_PERF_CALLOUT2_TITLE}}    "Company Name"
-       {{TOP_PERF_CALLOUT2_BODY}}     "$XXXM remaining · XX.XX× MOIC on $X.XM invested"
+       {{TOP_PERF_CALLOUT2_BODY}}     "$XXXM remaining · XX.XXx MOIC on $X.XM invested"
        {{TOP_PERF_CALLOUT3_BODY}}     disclosure about undisclosed companies (if any)
      ============================================================ -->
 <section data-screen-label="15 Top Performers" class="ds-dark">
@@ -987,14 +987,14 @@ Global tokens used on every slide:
      Surface: ds-alt
      Tokens:
        {{SPV_HEADLINE_PLAIN}}    "SPV Name (Company SPV) at"
-       {{SPV_HEADLINE_EM}}       "X.XX× TVPI leads SPV returns."
+       {{SPV_HEADLINE_EM}}       "X.XXx TVPI leads SPV returns."
        {{SPV_TOP_TVPI}}          "X.XX"
        {{SPV_TOP_NAME_NAV}}      "SPV Name (Company) · NAV $XX.XM"
        {{SPV_TOTAL_COUNT}}       "N"
        {{SPV_CHART_MAX}}         number — max TVPI
        {{SPV_CHART_ROWS}}        JSON array (sorted desc by TVPI, max 12):
-         [{"label":"SPV Name","value":7.88,"valueLabel":"7.88×","series":1}, ...]
-         series: 1=TVPI≥2×, 2=TVPI 1-2×, 3=TVPI 0.5-1×, 4=<0.5×, 5=0×
+         [{"label":"SPV Name","value":7.88,"valueLabel":"7.88x","series":1}, ...]
+         series: 1=TVPI≥2x, 2=TVPI 1-2x, 3=TVPI 0.5-1x, 4=<0.5x, 5=0x
      ============================================================ -->
 <section data-screen-label="19 SPV Performance" class="ds-alt">
   <div class="ds-chrome-logo"></div>
@@ -1010,7 +1010,7 @@ Global tokens used on every slide:
       <div>
         <div>
           <div class="ds-label" style="margin-bottom:8px;">Top SPV</div>
-          <div class="ds-num--sm ds-kpi-highlight" style="font-size:52px;">{{SPV_TOP_TVPI}}<span class="ds-num__unit">×</span></div>
+          <div class="ds-num--sm ds-kpi-highlight" style="font-size:52px;">{{SPV_TOP_TVPI}}<span class="ds-num__unit">x</span></div>
           <div class="ds-body ds-body--sm ds-on-mute" style="margin-top:8px;">{{SPV_TOP_NAME_NAV}}</div>
         </div>
         <div style="margin-top:32px;">
@@ -1301,7 +1301,7 @@ Global tokens used on every slide:
      Surface: ds-dark
      Tokens:
        {{DEEPDIVE_HEADLINE_PLAIN}}   "Company A leads on MOIC at"
-       {{DEEPDIVE_HEADLINE_EM}}      "XX× — Company B at $XXXM FMV."
+       {{DEEPDIVE_HEADLINE_EM}}      "XXx — Company B at $XXXM FMV."
        {{DEEPDIVE_TABLE_ROWS}}       HTML <tr> blocks — 🚨 MAX 8 ROWS HARD LIMIT (sorted by current FMV desc):
          The table container has max-height:560px + overflow:hidden.
          Each row is ~52px at font-size:20px. 8 rows = 416px + header 50px = 466px → safe.
@@ -1312,7 +1312,7 @@ Global tokens used on every slide:
            <td class="mute">$XX.XM (or £XX.XM)</td>
            <td>$XX.XM (or £XX.XM)</td>
            <td class="mute">$XX.XM (or <td class="mute">—</td>)</td>
-           <td [class="hi" if MOIC≥5×]>XX.XX×</td>
+           <td [class="hi" if MOIC≥5x]>XX.XXx</td>
            <td class="mute">Mon YYYY</td>
          </tr>
        {{DEEPDIVE_CURRENCY_NOTE}}    "FMV in each position's reporting currency (GBP for X & Y, USD for others)."
