@@ -29,6 +29,7 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+import fund_domicile
 import prior_filing
 import schedule_d_answers as answers
 from prior_filing import Q11_FIGURE_KEY as Q11_CARD_KEY, to_number
@@ -57,6 +58,17 @@ NON_DISCRETIONARY_AMOUNT = "non_discretionary_aum"
 NON_DISCRETIONARY_ACCOUNTS = "non_discretionary_accounts"
 NON_DISCRETIONARY_NAMES = (NON_DISCRETIONARY_AMOUNT, NON_DISCRETIONARY_ACCOUNTS)
 CURRENCY_KEY_SEPARATOR = ":"
+# The look-through's investor edits, kept under FIRM_EDITS_ID too: `lp_country:<partner_id>` holds a listed country and
+# `lp_nav:<partner_id>:<currency code>` an LP NAV (never below LP_NAV_MIN); both carry Carta's value they were made over,
+# so a value that changed since gets a Choose row. The guide reads the two names, the NAV floor and its refusal from `spec()`.
+# The edits apply to the guide only: the Excel file keeps Carta's values for them.
+LP_COUNTRY = "lp_country"
+LP_NAV = "lp_nav"
+LP_NAV_MIN = 0
+LP_NAV_NEGATIVE = "An LP NAV cannot be negative."
+LP_COUNTRY_LABEL = "Country on file: {name}"
+LP_NAV_LABEL = "LP NAV: {name}"
+LP_EDITS_GUIDE_ONLY = "Investor countries and LP NAVs you change here stay in this guide; the Excel file keeps Carta's values for them."
 Q11_KEY = "Q11"
 Q2_ROW = answers.Q2_ROW
 Q11_LABEL = "Q11 amount to enter"
@@ -81,7 +93,7 @@ FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work throug
                        "workbook (its Actions sheet has the same rows with a Status to set to Done).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
 GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, press {save} "
-                    "and attach the file it saves in the chat (a typed Q11 amount stays in the guide only); a rebuild replaces the Excel file."
+                    "and attach the file it saves in the chat (a typed Q11 amount, the firm's other clients, a client type and an investor's country or LP NAV stay in the guide only); a rebuild replaces the Excel file."
                     ).format(save=SAVE_LABEL)
 # The page cannot confirm a download arrived, so the status says it started and the file's text is always in the box below it.
 SAVED_STATUS = "Download started for {name}. Attach it in the chat and I will update the Excel file. If no file appears, copy the text below and paste it in the chat."
@@ -440,7 +452,10 @@ def spec() -> Dict[str, Any]:
     """What the guide needs of this module: the file's format, key names and words."""
     return {"kind": FILE_KIND, "format_version": FORMAT_VERSION, "keys": KEYS, "file_name": FILE_NAME,
             "firm_edits_id": FIRM_EDITS_ID, "firm_keys": list(FIRM_KEYS), "q11_key": Q11_KEY,
-            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED}}
+            "lp_country": LP_COUNTRY, "lp_nav": LP_NAV, "lp_nav_min": LP_NAV_MIN, "lp_nav_negative": LP_NAV_NEGATIVE,
+            "lp_countries": {"list": fund_domicile.investor_countries(), "refusal": fund_domicile.INVESTOR_COUNTRY_REFUSAL},
+            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED,
+                       "lp_country": LP_COUNTRY_LABEL, "lp_nav": LP_NAV_LABEL, "lp_edits_guide_only": LP_EDITS_GUIDE_ONLY}}
 
 
 def earlier_label(data: Dict[str, Any]) -> str:
@@ -567,7 +582,7 @@ def _entry(v: Any) -> Optional[Tuple[Any, Any]]:
 class _Counts:
     def __init__(self) -> None:
         self.applied = self.reviewed = self.actions = self.conflicts = self.ignored = 0
-        self.same_as_carta = self.stale_ticks = self.unmatched_funds = 0
+        self.same_as_carta = self.stale_ticks = self.unmatched_funds = self.investor_edits = 0
 
 
 def _read_card(key: str, value: Any) -> Tuple[bool, Any]:
@@ -689,12 +704,71 @@ def _firm_reader(key: str, currencies: set, era: bool) -> Optional[Callable[[Any
     return parse_money if name == NON_DISCRETIONARY_AMOUNT else parse_count
 
 
+def lp_country_key(partner_id: Any) -> str:
+    return LP_COUNTRY + CURRENCY_KEY_SEPARATOR + str(partner_id)
+
+
+def lp_nav_key(partner_id: Any, currency: Optional[str]) -> str:
+    return LP_NAV + CURRENCY_KEY_SEPARATOR + str(partner_id) + CURRENCY_KEY_SEPARATOR + (currency or "")
+
+
+def parse_lp_nav(v: Any) -> Read:
+    """A typed LP NAV: an amount of at least LP_NAV_MIN; blank is no value."""
+    ok, value = parse_money(v)
+    return (ok and (value is None or value >= LP_NAV_MIN)), value
+
+
+def _lp_index(data: Dict[str, Any]) -> Dict[Any, Any]:
+    """Carta's value now for each investor edit key the build has a box for: {key: (name, country or amount, currency)}."""
+    index = {}  # type: Dict[Any, Any]
+    for row in data.get("lp_detail") or []:
+        name, currency = str(row.get("partner_name") or "").strip(), prior_filing.norm_currency(row.get("reporting_currency"))
+        index.setdefault(lp_country_key(row.get("partner_id")), (name, row.get("firm_partner_country") or None, None))
+        ok, nav = parse_money(row.get("lp_nav"))
+        index[lp_nav_key(row.get("partner_id"), currency)] = (name, nav if ok else None, currency)
+    return index
+
+
+def _apply_investor(key: str, raw: Any, lp: Dict[Any, Any], counts: _Counts, out: Dict[str, Any]) -> None:
+    """One investor edit of a saved file: applied, equal to Carta's value now, a Choose row (Carta's value changed since),
+    or ignored (an investor this build has no box for, or text that cannot be read)."""
+    pair, built = _entry(raw), lp.get(key)
+    country = key.startswith(LP_COUNTRY + CURRENCY_KEY_SEPARATOR)
+    if pair is None or built is None:
+        counts.ignored += 1
+        return
+    name, now, currency = built
+    if country:
+        # Carta's country is hand-entered text ("USA"), so it is compared as text, never as a listed country.
+        value, then = fund_domicile.investor_country(pair[0]), _text(pair[1]).strip() or None
+        ok, same = value is not None, (lambda a, b: _text(a).strip().casefold() == _text(b).strip().casefold())
+        label, shown = LP_COUNTRY_LABEL.format(name=name), lambda x: x or "no country"
+    else:
+        (ok_value, value), (ok_then, then) = parse_lp_nav(pair[0]), parse_money(pair[1])
+        ok, same = ok_value and ok_then and value is not None, (lambda a, b: same_value(MONEY, a, b))
+        label, shown = LP_NAV_LABEL.format(name=name), (lambda x: show_value(MONEY, x, currency))
+    if not ok:
+        counts.ignored += 1
+    elif same(value, now):
+        counts.same_as_carta += 1
+    elif not same(then, now):
+        counts.conflicts += 1
+        out["conflicts"].append({"fund_uuid": FIRM_EDITS_ID, "key": key, "label": label, "value": value, "carta_then": then,
+                                 "carta_now": now, "text": shown(value), "carta_text": shown(now)})
+    else:
+        counts.investor_edits += 1
+        out["applied"].append({"fund_uuid": FIRM_EDITS_ID, "key": key, "value": value, "carta_value": now})
+
+
 def _firm_overrides(saved: Dict[str, Any], counts: _Counts, out: Dict[str, Any], last_year: bool,
-                    currencies: set, era: bool) -> None:
+                    currencies: set, era: bool, lp: Optional[Dict[Any, Any]] = None) -> None:
     firm = saved.get(K["firm"])
     firm = firm if isinstance(firm, dict) else {}
     overrides = firm.get(K["overrides"])
     for key, raw in (overrides.items() if isinstance(overrides, dict) else []):
+        if key.partition(CURRENCY_KEY_SEPARATOR)[0] in (LP_COUNTRY, LP_NAV) and not era:
+            _apply_investor(key, raw, lp or {}, counts, out)
+            continue
         pair = _entry(raw)
         read = _firm_reader(key, currencies, era)
         ok, value = read(pair[0]) if pair and read else (False, None)
@@ -726,7 +800,8 @@ def apply(data: Dict[str, Any], saved: Dict[str, Any], file_name: str, q11_flag_
            "carried": []}  # type: Dict[str, Any]
     era = data.get("adviser_type") == "era"
     method = data.get("gross_method") or prior_filing.GROSS_PLUS_UNCALLED
-    _firm_overrides(saved, counts, out, last_year, {prior_filing.norm_currency(f.get("reporting_currency")) for f in funds}, era)
+    _firm_overrides(saved, counts, out, last_year, {prior_filing.norm_currency(f.get("reporting_currency")) for f in funds}, era,
+                    _lp_index(data))
     if out["q11_method"] and q11_flag_given:
         out["q11_method"] = None
         counts.applied -= 1
@@ -759,6 +834,8 @@ def apply(data: Dict[str, Any], saved: Dict[str, Any], file_name: str, q11_flag_
 def summary_text(block: Dict[str, Any]) -> str:
     c = block["counts"]
     parts = ["%d answer%s applied" % (c["applied"], "" if c["applied"] == 1 else "s")]
+    if c["investor_edits"]:
+        parts.append("%d investor edit%s applied to the guide only" % (c["investor_edits"], "" if c["investor_edits"] == 1 else "s"))
     if c["reviewed"]:
         parts.append("%d confirmed as reviewed" % c["reviewed"])
     if c["actions"]:

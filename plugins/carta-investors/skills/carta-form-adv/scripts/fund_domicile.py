@@ -136,6 +136,48 @@ def normalize_country(raw: Any) -> Optional[Dict[str, Any]]:
     return None
 
 
+INVESTOR_COUNTRY_REFUSAL = "Pick a country from the list."
+
+# The ISO 3166-1 countries and territories that `sec_adviser_lookup.COUNTRY_TABLE` (fund domiciles, which drives adviser-name
+# matching) leaves out, so every country can be an investor's country. None of them is the US or a US territory.
+OTHER_ISO_COUNTRIES = (
+    "Afghanistan", "Aland Islands", "Algeria", "Angola", "Antarctica", "Benin", "Bhutan", "Bolivia",
+    "Bonaire, Sint Eustatius and Saba", "Botswana", "Bouvet Island", "British Indian Ocean Territory", "Brunei",
+    "Burkina Faso", "Burundi", "Cambodia", "Cameroon", "Cape Verde", "Central African Republic", "Chad",
+    "Christmas Island", "Cocos (Keeling) Islands", "Comoros", "Cook Islands", "Cote d'Ivoire", "Cuba",
+    "Democratic Republic of the Congo", "Djibouti", "Dominica", "Ecuador", "El Salvador", "Equatorial Guinea",
+    "Eritrea", "Eswatini", "Ethiopia", "Falkland Islands", "Faroe Islands", "French Guiana", "French Polynesia",
+    "French Southern Territories", "Gabon", "Gambia", "Greenland", "Grenada", "Guadeloupe", "Guatemala", "Guinea",
+    "Guinea-Bissau", "Guyana", "Haiti", "Heard Island and McDonald Islands", "Honduras", "Iran", "Iraq", "Jordan",
+    "Kiribati", "Kyrgyzstan", "Laos", "Lebanon", "Lesotho", "Liberia", "Libya", "Madagascar", "Malawi", "Maldives",
+    "Mali", "Martinique", "Mauritania", "Mayotte", "Micronesia", "Mongolia", "Montserrat", "Mozambique", "Myanmar",
+    "Namibia", "Nauru", "Nepal", "New Caledonia", "Nicaragua", "Niger", "Niue", "Norfolk Island", "North Korea",
+    "Palau", "Palestine", "Papua New Guinea", "Paraguay", "Pitcairn Islands", "Republic of the Congo", "Reunion",
+    "Rwanda", "Saint Barthelemy", "Saint Helena", "Saint Kitts and Nevis", "Saint Martin",
+    "Saint Pierre and Miquelon", "Sao Tome and Principe", "Senegal", "Sierra Leone", "Sint Maarten",
+    "Solomon Islands", "Somalia", "South Georgia and the South Sandwich Islands", "South Sudan", "Sudan", "Suriname",
+    "Svalbard and Jan Mayen", "Syria", "Tajikistan", "Tanzania", "Timor-Leste", "Togo", "Tokelau", "Tonga",
+    "Trinidad and Tobago", "Tunisia", "Turkmenistan", "Tuvalu", "Uganda", "Uzbekistan", "Vanuatu", "Vatican City",
+    "Venezuela", "Wallis and Futuna", "Western Sahara", "Yemen", "Zambia", "Zimbabwe",
+)
+
+
+def investor_countries() -> List[Dict[str, Any]]:
+    """The countries an investor's country can be set to: the United States first, then every other ISO 3166-1 country
+    (the table's and `OTHER_ISO_COUNTRIES`) and the US territories A-Z. `in_us` says whether the place counts as the US in
+    the look-through: the United States and its territories do, no other country does."""
+    names = ({name for _, _, name, _ in sec.COUNTRY_ROWS} | set(OTHER_ISO_COUNTRIES)
+             | {US_PLACES[code] for code in set(_US_TERRITORY_CODES.values())}) - {UNITED_STATES}
+    return [{"name": name, "in_us": bool((normalize_country(name) or {}).get("in_us"))}
+            for name in [UNITED_STATES] + sorted(names, key=str.casefold)]
+
+
+def investor_country(text: Any) -> Optional[str]:
+    """The listed country a typed text names (any case), else None."""
+    key = str(text or "").strip().casefold()
+    return next((c["name"] for c in investor_countries() if c["name"].casefold() == key), None) if key else None
+
+
 def place_from_filing(state: Any, country: Any) -> Optional[Dict[str, Any]]:
     """Q2 of Schedule D 7.B.(1) gives a state and a country. A US country with a state is that state; a country alone
     is that country; a state alone is a US state. Text this module does not know comes back as filed, with `in_us`

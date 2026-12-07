@@ -441,7 +441,8 @@ def _saved(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         fund = funds.get(c["fund_uuid"])
         text = CHOOSE_TEXT.format(label=c["label"], conflict=saved_answers.CONFLICT_TEXT.format(earlier=c["text"], now=c["carta_text"]))
         out[GROUP_CHOOSE].append(_row("choose|%s|%s" % (c["fund_uuid"], c["key"]), GROUP_CHOOSE, fund, c["label"], text,
-                                      _fund_where(fund), _target(TAB_FUNDS, c["fund_uuid"]), c["key"], "saved_choice",
+                                      _fund_where(fund) if fund else WHERE[TAB_FIRM],
+                                      _target(TAB_FUNDS, c["fund_uuid"]) if fund else _target(TAB_FIRM), c["key"], "saved_choice",
                                       requirement=required_fields.of("choose")))
     for uuid in block.get("carried") or []:
         n = sum(1 for a in block.get("applied") or [] if a["fund_uuid"] == uuid)

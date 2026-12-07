@@ -90,7 +90,7 @@ MIXED_CURRENCY_NOTE = (
 NO_COUNTRY_LABEL = "No country on file"
 # The LP residency groups, named the same on Firm Overview, Investor List and in the HTML guide
 # (its RESIDENCY map). NO_COUNTRY_LABEL is the group of LPs whose partner_country is empty.
-RESIDENCY_LABELS = {"us": "US persons", "non_us": "Non-US persons", "no_country": NO_COUNTRY_LABEL}
+RESIDENCY_LABELS = {"us": "US", "non_us": "Non-US", "no_country": NO_COUNTRY_LABEL}
 RESIDENCY_ORDER = {key: i for i, key in enumerate(RESIDENCY_LABELS)}
 # Item 5.F.(3) starts from the regulatory AUM of the funds organized outside the US: for a private fund adviser the
 # clients are the funds, and most filers report this figure. The HTML template carries the same wording.

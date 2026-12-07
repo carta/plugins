@@ -33,7 +33,7 @@
 | # LP records (firm) | Query 3 firm_aggregates | distinct partner_id across funds; an investor in several funds usually has a different partner_id in each, so this is an upper bound on distinct investors | Item 5.D, 5.F.(3) — firm-level LP count |
 | RAUM of funds organized outside the US (per currency) | Query 1 `regulatory_aum` of the funds the user confirmed as organized outside the US (`organized_outside_us`), summed within one `reporting_currency` | Item 5.F.(3), the figure to start from. Feeders and funds of funds are counted once when Queries 7 and 8 are saved (the own-fund check); without them they may be counted twice, because Carta does not mark them |
 | Funds organized outside the US, out of all funds | Count of funds with `organized_outside_us` over all funds in Query 1 (the guide divides clients outside the US by the clients Item 5.D shows, each fund being one client) | Item 5.C.(2) |
-| % Non-US Persons (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) investor look-through (Q16-style estimate) |
+| % Non-US (firm) | Query 3 firm_aggregates | partner_country bucketed, distinct partner_id | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | LP NAV, US LP NAV, non-US LP NAV, % non-US LP NAV (per currency) | Query 4 lp_nav_by_currency | partner NAV summed only within one fund reporting currency | Item 5.F.(3) investor look-through (Q16-style estimate) |
 | Fund Formation Date | FUNDS | vintage_date | Sched D §7.B.(1) Q.6 |
 | Funds not placed (name, formation date, reason) | Query 5 | vintage_date after the reporting date, or empty is_onboarding | Named to the user and listed in the Actions tab and sheet; not in the filing figures |

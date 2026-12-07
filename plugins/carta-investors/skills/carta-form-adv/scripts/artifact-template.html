@@ -1334,7 +1334,8 @@ function editNegativeWarning(f) {
 }
 
 // What the user's edits moved of the LP NAV split, per currency: a fund's split leaves the currency it was built in
-// and arrives in the one on its card, whole (US, non-US and no country together).
+// and arrives in the one on its card, whole (US, non-US and no country together); an investor's edits move that
+// investor's NAV between the groups of one currency.
 function lpNavMoves() {
   const out = new Map();
   const add = (code, parts, sign) => {
@@ -1346,6 +1347,7 @@ function lpNavMoves() {
     add(normCurrency(f.reporting_currency), { us: cardBase(f, 'us_lp_nav'), non_us: cardBase(f, 'non_us_lp_nav'), no_country: noCountryLpNav(f) }, -1);
     add(normCurrency(cardValue(f, 'reporting_currency')), { us: cardValue(f, 'us_lp_nav'), non_us: cardValue(f, 'non_us_lp_nav'), no_country: noCountryLpNav(f) }, 1);
   });
+  lpEditMoves().navs.forEach((parts, code) => add(code, parts, 1));
   return out;
 }
 // A built LP NAV row of one currency with its moves added; the shares follow the moved parts.
@@ -1635,8 +1637,10 @@ function renderHeader() {
 function getFirmLpAggregates() {
   const fa = DATA.firm_aggregates;
   // What the user changed on the fund cards moves the built counts by the same amount.
-  const moved = k => firmDelta(k);
-  const countEdited = ['us_lp_investors', 'non_us_lp_investors'].some(k => (DATA.funds || []).some(f => isEdited(f.fund_uuid, k)));
+  // What the user changed about single investors moves the same counts between the groups.
+  const inv = lpEditMoves();
+  const moved = k => firmDelta(k) + (inv.counts[{ us_lp_investors: 'us', non_us_lp_investors: 'non_us', lp_investors_no_country_on_file: 'no_country' }[k]] || 0);
+  const countEdited = inv.countryEdited || ['us_lp_investors', 'non_us_lp_investors'].some(k => (DATA.funds || []).some(f => isEdited(f.fund_uuid, k)));
   if (fa && typeof fa === 'object' && !Array.isArray(fa)) {
     const totalBuilt = fa.total_lp_investors ?? (Object.keys(fa).length ? null : 0);
     const us = (fa.us_lp_investors ?? 0) + moved('us_lp_investors'), nonUs = (fa.non_us_lp_investors ?? 0) + moved('non_us_lp_investors');
@@ -1712,17 +1716,128 @@ function renderMetrics() {
 // `lp_detail` (Query 6) has one row per LP per fund currency. Each US / non-US / no-country row
 // opens to the investors behind it. Without `lp_detail` the rows are plain labels.
 // The Excel generator's RESIDENCY_LABELS uses the same wording.
-const RESIDENCY = { us: 'US persons', non_us: 'Non-US persons', no_country: 'No country on file' };
+const RESIDENCY = { us: 'US', non_us: 'Non-US', no_country: 'No country on file' };
 // The last group of the count table: LP records left out of every count. left_out_records.py's GROUP_LABEL says the same.
 const LEFT_OUT_LABEL = 'Left out (zero commitment and zero NAV)';
 
+// The investors' country and LP NAV as the user has them. An edit is one entry of the store under FIRM_EDITS_ID, keyed by
+// partner id (and currency for an LP NAV); the count table's lists and the NAV table's lists read and write the same
+// entries, so one edit shows in both. A country typed but not yet confirmed is only in `lpPending`.
+const LP_COUNTRY_KEY = (SAVE_SPEC || {}).lp_country, LP_NAV_KEY = (SAVE_SPEC || {}).lp_nav;
+const LP_COUNTRIES = (SAVE_SPEC || {}).lp_countries || { list: [], refusal: '' };
+const LP_COUNTRY_LIST_ID = 'lp-countries';
+const CONFIRM_CHANGES_LABEL = 'Confirm changes';
+const LP_NAV_MIN = (SAVE_SPEC || {}).lp_nav_min, LP_NAV_NEGATIVE = (SAVE_SPEC || {}).lp_nav_negative;
+const LP_COUNTRY_LABEL = SAVE_LABELS.lp_country || '{name}', LP_NAV_LABEL = SAVE_LABELS.lp_nav || '{name}';
+const LP_EDITS_GUIDE_ONLY = SAVE_LABELS.lp_edits_guide_only || '';
+const lpBoxLabel = (label, r) => label.replace('{name}', () => r.name);
+const lpPending = {};
+function lpCountryKey(id) { return LP_COUNTRY_KEY + CURRENCY_KEY_SEPARATOR + id; }
+function lpNavKey(id, currency) { return LP_NAV_KEY + CURRENCY_KEY_SEPARATOR + id + CURRENCY_KEY_SEPARATOR + (currency || ''); }
+function lpEdit(key, built) { return isEdited(FIRM_EDITS_ID, key) ? overrideMap(FIRM_EDITS_ID, false)[key] : built; }
+// Two country texts name the same place when they match ignoring case and surrounding spaces.
+function sameCountryText(a, b) { return String(a == null ? '' : a).trim().toLowerCase() === String(b == null ? '' : b).trim().toLowerCase(); }
+// A listed country's name as typed in any case, else a refusal.
+function parseLpCountry(text) {
+  const s = String(text == null ? '' : text).trim();
+  if (s === '') return readOk(null);
+  const hit = LP_COUNTRIES.list.find(c => sameCountryText(c.name, s));
+  return hit ? readOk(hit.name) : readBad(LP_COUNTRIES.refusal);
+}
+function parseLpNav(text) {
+  const r = parseMoney(text);
+  return r.ok && r.value !== null && r.value < LP_NAV_MIN ? readBad(LP_NAV_NEGATIVE) : r;
+}
+// The group an edited country puts an investor in; the built group when the country is not one of the list.
+function lpResidencyOf(country, built) {
+  const hit = LP_COUNTRIES.list.find(c => c.name === country);
+  return hit ? (hit.in_us ? 'us' : 'non_us') : built;
+}
+
+// `lp_detail` rows with the user's country and LP NAV in them (`residency`, `nav`) beside the built ones (`built*`).
 function getLpDetail() {
   if (!Array.isArray(DATA.lp_detail)) return null;
-  return DATA.lp_detail.map(r => ({
-    id: r.partner_id, name: r.partner_name, country: r.partner_country, residency: r.residency,
-    firmCountry: r.firm_partner_country, firmResidency: r.firm_residency,
-    currency: normCurrency(r.reporting_currency), nav: r.lp_nav,
-  }));
+  return DATA.lp_detail.map(r => {
+    const id = r.partner_id, currency = normCurrency(r.reporting_currency), edited = isEdited(FIRM_EDITS_ID, lpCountryKey(id));
+    const country = lpEdit(lpCountryKey(id), r.partner_country), firmCountry = lpEdit(lpCountryKey(id), r.firm_partner_country);
+    return {
+      id, name: r.partner_name, country, firmCountry, currency,
+      residency: edited ? lpResidencyOf(country, r.residency) : r.residency,
+      firmResidency: edited ? lpResidencyOf(firmCountry, r.firm_residency) : r.firm_residency,
+      nav: numOrNull(lpEdit(lpNavKey(id, currency), r.lp_nav)),
+      builtResidency: r.residency, builtFirmResidency: r.firm_residency, builtNav: numOrNull(r.lp_nav),
+      builtCountry: r.firm_partner_country,
+    };
+  });
+}
+// What the investor edits moved: the LP NAV per currency, from the group an investor was built in to the one they are
+// in now, and the investor counts per group (each partner once). Never across currencies.
+function lpEditMoves() {
+  const navs = new Map(), counts = { us: 0, non_us: 0, no_country: 0 }, seen = new Set(), detail = getLpDetail() || [];
+  const bump = (m, k, n) => { if (k in m) m[k] += n; };
+  detail.forEach(r => {
+    const country = isEdited(FIRM_EDITS_ID, lpCountryKey(r.id)), nav = isEdited(FIRM_EDITS_ID, lpNavKey(r.id, r.currency));
+    if (!country && !nav) return;
+    const m = navs.get(r.currency) || { us: 0, non_us: 0, no_country: 0 };
+    navs.set(r.currency, m);
+    if (r.builtNav !== null) bump(m, r.builtResidency, -r.builtNav);
+    if (r.nav !== null) bump(m, r.residency, r.nav);
+    if (country && !seen.has(r.id)) { seen.add(r.id); bump(counts, r.builtFirmResidency, -1); bump(counts, r.firmResidency, 1); }
+  });
+  return { navs, counts, countryEdited: seen.size > 0 };
+}
+// What an investor's country box shows: the text typed and not yet confirmed, else the text a refusal holds, else the country.
+function lpCountryText(r) {
+  if (Object.prototype.hasOwnProperty.call(lpPending, r.id)) return lpPending[r.id];
+  return editBoxText(FIRM_EDITS_ID, lpCountryKey(r.id), r.country || '');
+}
+function lpCountryType(input) {
+  lpPending[input.dataset.id] = input.value;
+  Array.from(document.querySelectorAll('.lp-country')).filter(b => b !== input && b.dataset.id === input.dataset.id).forEach(b => { b.value = input.value; });
+}
+// Apply every country typed so far: a listed country moves its investor between the groups, a blank box gives back Carta's
+// country, anything else is refused with its reason beside the box. `button` is the Confirm button pressed: the keyboard
+// focus goes back to it after the redraw.
+function lpConfirmChanges(button) {
+  Object.keys(lpPending).forEach(id => {
+    const key = lpCountryKey(id), text = lpPending[id], r = editRead(FIRM_EDITS_ID, key, text, parseLpCountry);
+    delete lpPending[id];
+    if (!r.ok) return;
+    const row = (getLpDetail() || []).find(d => String(d.id) === id);
+    if (r.value === null || (row && sameCountryText(r.value, row.builtCountry))) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value);
+  });
+  redrawPage(button && button.id);
+}
+// A typed LP NAV is read when the box is left. The page is redrawn once the browser has moved the focus, and the control
+// the filer moved to gets it back: the browser fires this before it moves the focus, so redrawing now would put it back
+// in the box the filer just left.
+function lpNavChange(input) {
+  const id = input.dataset.id, currency = input.dataset.currency || null, key = lpNavKey(id, currency);
+  const r = editRead(FIRM_EDITS_ID, key, input.value, parseLpNav);
+  const row = (getLpDetail() || []).find(d => String(d.id) === id && d.currency === currency);
+  if (r.ok) { if (r.value === null || (row && r.value === row.builtNav)) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value); }
+  setTimeout(() => { const to = document.activeElement; redrawPage(to && to.id ? to.id : null); }, 0);
+}
+function lpProblemHtml(key) {
+  const p = cardProblems[fundKey(FIRM_EDITS_ID, key)];
+  return p ? `<div class="kv-problem" role="alert">${esc(p.message)}</div>` : '';
+}
+function lpControlId(kind, panelId, ...parts) { return ['lp', kind, panelId, ...parts].join('-'); }
+function lpCountryCell(r, panelId) {
+  if (r.id == null) return esc(r.country);
+  const key = lpCountryKey(r.id), bad = cardProblems[fundKey(FIRM_EDITS_ID, key)] && !Object.prototype.hasOwnProperty.call(lpPending, r.id);
+  return `<input type="text" class="kv-input lp-country" id="${escRaw(lpControlId('country', panelId, r.id))}" list="${LP_COUNTRY_LIST_ID}" data-id="${escRaw(r.id)}" value="${escRaw(lpCountryText(r))}" aria-label="${escRaw(lpBoxLabel(LP_COUNTRY_LABEL, r))}"${bad ? ' aria-invalid="true"' : ''} oninput="lpCountryType(this)">${lpProblemHtml(key)}`;
+}
+function lpNavCell(r, panelId) {
+  return r.navs.map(n => {
+    if (r.id == null) return fmtMoney(n.amount, n.currency);
+    const key = lpNavKey(r.id, n.currency), problem = cardProblems[fundKey(FIRM_EDITS_ID, key)];
+    return `<input type="text" class="kv-input lp-nav" id="${escRaw(lpControlId('nav', panelId, r.id, n.currency || ''))}" inputmode="decimal" data-id="${escRaw(r.id)}" data-currency="${escRaw(n.currency || '')}" value="${escRaw(editBoxText(FIRM_EDITS_ID, key, n.amount === null ? '' : fmtMoney(n.amount, n.currency)))}" aria-label="${escRaw(lpBoxLabel(LP_NAV_LABEL, r))}"${problem ? ' aria-invalid="true"' : ''} onchange="lpNavChange(this)">${lpProblemHtml(key)}`;
+  }).join(r.id == null ? ' · ' : ' ');
+}
+// The list the country boxes pick from: the United States first, then the other countries A-Z.
+function lpCountryListHtml() {
+  return `<datalist id="${LP_COUNTRY_LIST_ID}">${LP_COUNTRIES.list.map(c => `<option value="${escRaw(c.name)}"></option>`).join('')}</datalist>`;
 }
 
 // A table cell label that opens the panel `panelId`; a plain label when there is nothing to open.
@@ -1795,7 +1910,7 @@ function sortTable(tableId, key) {
 }
 
 // ── Investor drill-down ──
-// Each investor row is { name, country, navs: [{ currency, amount }] }.
+// Each investor row is { id, name, country, navs: [{ currency, amount }] }; the left-out rows have no id and are not edited.
 const INVESTOR_COLUMNS = [
   { key: 'name', label: 'Investor', type: 'text', value: r => r.name },
   { key: 'country', label: 'Country on file', type: 'text', value: r => r.country },
@@ -1806,7 +1921,7 @@ const investorRows = {};
 
 function investorTableHtml(panelId) {
   const body = sortRows(investorRows[panelId], INVESTOR_COLUMNS, sortOf(panelId), r => r.name).map(r =>
-    `<tr><td>${esc(r.name)}</td><td>${esc(r.country)}</td><td class="num">${r.navs.map(n => fmtMoney(n.amount, n.currency)).join(' · ')}</td></tr>`).join('');
+    `<tr><td>${esc(r.name)}</td><td>${lpCountryCell(r, panelId)}</td><td class="num">${lpNavCell(r, panelId)}</td></tr>`).join('');
   return `<table><thead>${sortHeaderRow(panelId, INVESTOR_COLUMNS)}</thead><tbody>${body}</tbody></table>`;
 }
 function redrawInvestorTable(panelId) {
@@ -1817,7 +1932,9 @@ function redrawInvestorTable(panelId) {
 function drillPanel(panelId, colspan, rows) {
   if (!rows.length) return '';
   investorRows[panelId] = rows;
-  return `<tr class="drill-row" id="${panelId}" hidden><td colspan="${colspan}"><div class="drill-scroll" id="${investorTableId(panelId)}">${investorTableHtml(panelId)}</div></td></tr>`;
+  const confirm = rows.some(r => r.id != null)
+    ? `<div class="lp-confirm"><button type="button" class="btn" id="${escRaw(lpControlId('confirm', panelId))}" onclick="lpConfirmChanges(this)">${esc(CONFIRM_CHANGES_LABEL)}</button></div>` : '';
+  return `<tr class="drill-row" id="${panelId}" hidden><td colspan="${colspan}"><div class="drill-scroll" id="${investorTableId(panelId)}">${investorTableHtml(panelId)}</div>${confirm}</td></tr>`;
 }
 
 // One row per investor for the count table, in the one group Query 3 counts it in (its country
@@ -1825,14 +1942,14 @@ function drillPanel(panelId, colspan, rows) {
 function investorsByCount(detail, residency) {
   const byId = new Map();
   detail.filter(r => r.firmResidency === residency).forEach(r => {
-    if (!byId.has(r.id)) byId.set(r.id, { name: r.name, country: r.firmCountry, navs: [] });
+    if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name, country: r.firmCountry, navs: [] });
     byId.get(r.id).navs.push({ currency: r.currency, amount: numOrNull(r.nav) });
   });
   return [...byId.values()];
 }
 function investorsByNav(detail, residency, currency) {
   return detail.filter(r => r.residency === residency && r.currency === currency)
-    .map(r => ({ name: r.name, country: r.country, navs: [{ currency: r.currency, amount: numOrNull(r.nav) }] }));
+    .map(r => ({ id: r.id, name: r.name, country: r.country, navs: [{ currency: r.currency, amount: numOrNull(r.nav) }] }));
 }
 // The investors' LP NAV added up per currency (never across currencies), as { currency, amount } entries.
 function navTotals(rows) {
@@ -2324,6 +2441,8 @@ function renderFirmTab() {
       <div id="clients-totals">${clientsTotalsHtml()}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
+      ${(getLpDetail() || []).length && LP_EDITS_GUIDE_ONLY ? `<div class="section-sub">${esc(LP_EDITS_GUIDE_ONLY)}</div>` : ''}
+      ${lpCountryListHtml()}
       <div class="tbl-wrap">
         ${countTableHtml(countGroupsData)}
       </div>
@@ -3008,7 +3127,7 @@ function actionAnswered(item) {
 }
 // A Choose row is Done once the user has settled it: by picking their earlier answer (it is the one in use), or, for a Schedule D answer, by
 // confirming Carta's new value in the answers table. Its tick is the store, not a tick of its own.
-function actionChoice(item) { return item.closes_with === 'saved_choice' ? ((SAVED || {}).conflicts || []).find(c => c.fund_uuid === item.fund_uuid && c.key === item.answer_id) || null : null; }
+function actionChoice(item) { return item.closes_with === 'saved_choice' ? ((SAVED || {}).conflicts || []).find(c => c.key === item.answer_id && c.fund_uuid === (item.fund_uuid ?? FIRM_EDITS_ID)) || null : null; }
 function actionDone(item) {
   const c = actionChoice(item);
   if (c) return !savedChoicePending(c.fund_uuid, c.key);
@@ -3149,6 +3268,12 @@ function savedCartaValue(f, key) {
   const row = answerRowsBuilt(f.fund_uuid).find(r => r.id === key);
   return row ? String(row.prefill) : null;
 }
+// Carta's value under an investor edit key, as the build had it; null for the firm's other keys, which carry none.
+function lpCartaValue(key) {
+  const [name, id, currency] = key.split(CURRENCY_KEY_SEPARATOR);
+  const row = (name === LP_COUNTRY_KEY || name === LP_NAV_KEY) ? (getLpDetail() || []).find(d => String(d.id) === id && (name === LP_COUNTRY_KEY || d.currency === (currency || null))) : null;
+  return row ? (name === LP_COUNTRY_KEY ? row.builtCountry || null : row.builtNav) : null;
+}
 function savedEntry(value, carta) { return { [SAVE_SPEC.keys.value]: value, [SAVE_SPEC.keys.carta_value]: carta }; }
 // What the user entered, and any saved answer still waiting for a choice, so saving never drops the one for the other.
 // An answer carried from last year's file is this year's only once the user ticks the Confirm row of its fund (or the firm).
@@ -3187,7 +3312,7 @@ function savedAnswersFile() {
     return { [k.fund_id]: f.fund_uuid, [k.fund_name]: f.fund_name, [k.overrides]: savedOverrides(f.fund_uuid, key => savedCartaValue(f, key)),
              [k.reviewed]: reviewed, [k.actions_done]: savedActionsFor(f.fund_uuid) };
   }).filter(e => Object.keys(e[k.overrides]).length || Object.keys(e[k.reviewed]).length || e[k.actions_done].length);
-  const firm = { [k.overrides]: savedOverrides(SAVE_SPEC.firm_edits_id, () => null), [k.actions_done]: savedActionsFor(null) };
+  const firm = { [k.overrides]: savedOverrides(SAVE_SPEC.firm_edits_id, lpCartaValue), [k.actions_done]: savedActionsFor(null) };
   if (q11Choice !== null) firm[k.q11_method] = savedEntry(q11Choice, GROSS_METHOD);
   out[k.firm] = firm;
   return out;
