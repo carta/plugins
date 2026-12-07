@@ -2,7 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Which Actions rows and Schedule D answers the filer must fill: the one table both files read.
+"""Which Actions rows and Schedule D answers the filer must fill: the one table the guide reads for both and the Excel file reads for the answers.
 
 A marker is a plain word or phrase: `REQUIRED`, `required_if(<condition>)`, `OPTIONAL`, or `REQUIRED_UNVERIFIED` for an item
 this skill's references do not give a rule for. The skill never invents a rule: an item is `REQUIRED` only where the
@@ -32,7 +32,7 @@ SECTION_2B_ITEM = "Sched D 2.B"
 # A marker that starts with "Required" and has no condition is required outright; a conditional or optional one is not.
 UNCONDITIONAL = (REQUIRED, REQUIRED_UNVERIFIED)
 # The tag after a row's label: TAG for a required row, TAG and the condition for a conditional one, nothing for an optional one.
-# The legend sits beside the progress text on the guide's Actions tab and above the table on the Excel sheet: the one place that says what the tag means.
+# The legend sits beside the progress text on the guide's Actions tab and in the colour key on the Excel Legend sheet: the one place that says what the tag means.
 TAG = "*"
 LEGEND = TAG + " = required"
 

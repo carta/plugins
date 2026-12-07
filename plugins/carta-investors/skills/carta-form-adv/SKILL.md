@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.96.0</carta-plugin>
+<carta-plugin>carta-investors:7.96.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -67,7 +67,7 @@ allowed-tools:
 Pulls Form ADV Part 1A data from Carta and delivers **two files**:
 
 - **Interactive HTML filing guide** (an Actions tab listing what to enter, verify and confirm before filing, each tagged `*` when Required (`* if` and the condition when it depends on one), then Items 5.C.(2), 5.D and 5.F with the 5.F.(3) RAUM of funds organized outside the US and the investor look-through beside it (each investor's country, picked from a list of countries and applied with Confirm changes, and LP NAV can be edited there, and the counts, shares and NAV table follow), one fund-by-fund table in which the filer can flip a fund's domicile or client type and the totals follow, the firm's own funds counted once, Schedule D §7.B.(1) per fund with an "Apply to all funds" button in the Action column for the answers a firm gives the same for every fund and a "Confirm fund data" button for each fund, IARD checklist; for an exempt reporting adviser, Schedule D §7.B.(1) per fund and the checklist of items to enter by hand). Opens as an artifact in a session that has the `Artifact` tool; otherwise it is a saved file.
-- **Excel filing reference** (same data, with an Actions sheet: what to enter in IARD, verify or confirm, a `*` after each required item, with a Status to set to Done; an entry that is the same for several funds is one row naming them; a saved investor country or LP NAV is written into its Investor List row, green with Carta's value in Notes, and the firm look-through follows). Always a saved file, because an artifact cannot be an Excel workbook.
+- **Excel filing reference** (same data as the guide, with no Actions checklist: that lives in the guide only; a `*` after each required item, explained on its Legend sheet; a saved investor country or LP NAV is written into its Investor List row, green with Carta's value in Notes, and the firm look-through follows). Always a saved file, because an artifact cannot be an Excel workbook.
 
 The guide and the Excel file ARE the deliverable. **Do not render Form ADV data as markdown tables in the chat window.** Chat output is limited to a brief status acknowledgment, applicable caveats, the compliance reminder, and a follow-up question.
 
@@ -109,7 +109,7 @@ Each run records each checkpoint at most once, and exactly one of `skill_finishe
 
 - **Default `reporting_date` to the most recent completed calendar year-end** — `(current year − 1)-12-31` based on today's date. Send this message, with the proposed date filled in, and proceed unless the user gives a different one:
 
-  > "I'll pull your Form ADV Part 1A data from Carta and build an interactive filing guide and Excel reference. I'll use **{YYYY}-12-31** as the reporting date — tell me if you want a different one. Items requiring manual IARD entry (auditor info, fund IDs, firm-level items) will be flagged in both files."
+  > "I'll pull your Form ADV Part 1A data from Carta and build an interactive filing guide and Excel reference. I'll use **{YYYY}-12-31** as the reporting date — tell me if you want a different one. Items requiring manual IARD entry (auditor info, fund IDs, firm-level items) will be flagged in the guide's Actions tab; the Excel file marks Carta's missing fields as manual cells."
 
 - Accept any natural-language override ("December 2023", "end of 2022", "Dec 31, 2024") and resolve to YYYY-12-31. Do not silently use a hardcoded year.
 - If this is the first query, call `list_contexts` then `set_context` to establish the firm context.
@@ -244,7 +244,7 @@ Then run the rest, in order:
 
 2. **Query 2** — per-fund investor demographics (point-in-time membership and NAV from `PARTNER_MONTHLY_NAV_CALCULATIONS`, mutually-exclusive entity-type buckets). It also returns each fund's GP share of committed capital (`pct_gp_commitment`, Q14) and the NAV share held by investors Carta types as a fund of funds (`pct_fund_of_funds_nav`, Q15.(a)); both files show them per fund, for either adviser type, with Q2, Q3, Q6, Q8, Q23 and Q26 marked Verify or Manual.
 
-Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Save it as `q5.json` like the others (`check` and `build` take `--q5`); the build keeps its rows as `funds_not_placed` and each becomes a row of the Actions list in both files. Step 5 and Fund Scope Disambiguation also name each row to the user. No rows is normal and means no fund was left out.
+Both adviser types also run **Query 5** after Query 2 — funds not placed: each Fund/SPV that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`: `formed_after_reporting_date` (`vintage_date` after the reporting date) or `onboarding_status_unknown` (no onboarding status in Carta). Save it as `q5.json` like the others (`check` and `build` take `--q5`); the build keeps its rows as `funds_not_placed` and each becomes a row of the Actions list in the guide. Step 5 and Fund Scope Disambiguation also name each row to the user. No rows is normal and means no fund was left out.
 
 For `registered`, also:
 
@@ -347,7 +347,7 @@ With the `Artifact` tool:
 >
 > {the `fill_in_either_note` line}
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide.
 >
 > {the `guide_excel_note` line}
 >
@@ -362,7 +362,7 @@ Without it, the guide is a saved file:
 >
 > {the `fill_in_either_note` line}
 >
-> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide and the Actions sheet of the Excel file.
+> **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide.
 >
 > {the `guide_excel_note` line}
 >
@@ -380,7 +380,7 @@ Always give each path in full, as the script printed it — never a bare file na
 
 When the data file's `checks.warnings` is not empty, add one sentence saying how many warnings the guide's "Data checks" block (the Excel file's Data Checks sheet) holds, and name the most serious one: a composition gap against the ledger, a negative fund value, a fund with no data, or a difference from the SEC filing the build read. When the build printed a `filing comparison:` line (only when the filing read is the Annual Amendment for the run's reporting period), say it in one sentence (how many funds were compared, how many cannot be compared and how many findings, and "most funds cannot be compared" when the line says so); the guide's "Filing comparison" tab and the Excel file's "Filing comparison" sheet hold the tables and lists. Without that line there is no comparison and nothing to say about one. Do not list the findings in chat.
 
-**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab and Actions sheet, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab and the sheet hold them. When the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
+**Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab holds them. When the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
 
 **What I decided.** Right after the files, give the decision lines the intake printed, verbatim and in order, then one line: "Change any of it on the guide's Actions tab, or tell me and I'll rebuild." When a confirmation was asked, the user has already read these lines: say only the changes they made, then that line (after an adviser-type change, give the new run's lines unless the ERA offshore question showed them). The adviser line names the SEC filing used when all of the firm's fund names matched, so the user can see it and correct it; never present it as something the user already confirmed. If `other_advisers` is not empty, add one line: "The SEC also lists {each name (CRD crd), joined with "and"} under a similar name; none of your funds appear in their filings, so I used {legal_name} (CRD {crd}). If that is not your firm, tell me and I'll rebuild the guide."
 

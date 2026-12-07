@@ -2,9 +2,9 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""The Actions list: everything to enter, verify or confirm before filing, in one list both files show.
+"""The Actions list: everything to enter, verify or confirm before filing, in one list the guide's Actions tab shows.
 
-`attach` writes it into the data file as `actions`; the guide's Actions tab and the Excel file's Actions sheet render
+`attach` writes it into the data file as `actions`; the guide's Actions tab renders
 the rows as they are, so the wording lives in the module that owns each source and here only where a sentence has no
 other home. Rows come from, in the order they hold the filing back:
 
@@ -27,7 +27,7 @@ Every row says whether the filer must fill it (`requirement`, from `required_fie
 the tab shows the legend for that tag beside the progress text.
 
 Within a group the rows that name the whole firm (`fund_uuid` is None, the shared rows included) come first, then the per-fund rows
-in the order of the sources above (`_order_key`); both files read the list in that order.
+in the order of the sources above (`_order_key`); the guide reads the list in that order.
 
 Every row is Open when built. The guide marks a row Done when the user ticks it, or answers the row it points at (the
 `answer_id`), or picks the Q11 method (`closes_with`); a Choose row is Done while the user's earlier answer is the one in use, or (for a Schedule D answer) once the user confirms Carta's new value. A row names a fund and a Form ADV item, never an investor.
@@ -61,7 +61,7 @@ NONE_TEXT = "Nothing to do: no action is open."
 COMPLETED_TOGGLE = {"hide": "Hide completed", "show": "Show completed"}
 WHOLE_FIRM = "Whole firm"
 
-# Where a row's place is; the guide's tab and the Excel file's sheet carry the same words.
+# Where a row's place is; the guide's tab carries these words.
 TAB_FIRM, TAB_FUNDS, TAB_IARD, TAB_PRIOR, TAB_FILING = "firm", "funds", "iard", "prior", "filing"
 WHERE = {TAB_FIRM: "Firm Overview", TAB_FUNDS: "Per-Fund Detail", TAB_IARD: "IARD Checklist (guide)",
          TAB_PRIOR: "Last Year's Filing", TAB_FILING: filing_checks.TITLE}
@@ -483,14 +483,14 @@ def attach(data: Dict[str, Any]) -> None:
 
 
 def ensure(data: Dict[str, Any]) -> None:
-    """Both generators call this: a data file written before the list existed gets it from its own contents."""
+    """The guide generator calls this: a data file written before the list existed gets it from its own contents."""
     if not isinstance(data.get("actions"), dict):
         attach(data)
 
 
 def summary(block: Dict[str, Any], done: Iterable[str] = ()) -> str:
     """The one line the build prints and SKILL.md's closing message quotes: how many actions are open, by group. `done`
-    names the actions a saved answers file closes, which are not open (the guide and the Excel file show them Done)."""
+    names the actions a saved answers file closes, which are not open (the guide shows them Done)."""
     closed = set(done)
     counts = {g["key"]: g["count"] - sum(1 for i in block["items"] if i["group"] == g["key"] and i["id"] in closed)
               for g in block["groups"]}

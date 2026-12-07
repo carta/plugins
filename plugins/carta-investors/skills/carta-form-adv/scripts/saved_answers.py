@@ -90,7 +90,7 @@ SAVE_LABEL = "Update Excel Filing Guide"
 # Said in the chat acknowledgement right after the two file lines (SKILL.md Step 5 has the model repeat the line
 # `generate_form_adv_artifact.py` prints).
 FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work through the interactive guide, or use the Excel "
-                       "workbook (its Actions sheet has the same rows with a Status to set to Done).")
+                       "workbook (the Actions checklist is in the interactive guide only).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
 GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, press {save} "
                     "and attach the file it saves in the chat (a typed Q11 amount, the firm's other clients and a client type stay in the guide only); a rebuild replaces the Excel file."
@@ -107,6 +107,12 @@ NOTES_HEADER = "Notes"
 EXCEL_MARK_NOTE = f"Cells filled green hold your saved answer; Carta's value is in the {NOTES_HEADER} column."
 LAST_YEAR_BANNER = ("This file is last year's ({then}): its answers are marked and each fund has an action to confirm them "
                     "against this year's documents.")
+# Said once in the Excel file's banner when a saved answer was left out because Carta's value changed: the file has no
+# Choose rows, so it says where the earlier answer is.
+EXCEL_CONFLICT_NOTE = "Where Carta's value changed after you saved an answer, this file shows Carta's value and your earlier answer is in the guide."
+# The same sentence for the Excel file, which has no Actions list: the guide has it.
+LAST_YEAR_EXCEL_NOTE = ("This file is last year's ({then}): its answers are marked; confirm them against this year's "
+                        "documents on the guide's Actions tab.")
 
 MESSAGES = {
     "unreadable": "The saved answers file could not be read: {why}.",
@@ -837,25 +843,34 @@ def apply(data: Dict[str, Any], saved: Dict[str, Any], file_name: str, q11_flag_
     data["saved_answers"] = out
 
 
-def summary_text(block: Dict[str, Any]) -> str:
+def summary_text(block: Dict[str, Any], actions: bool = True) -> str:
+    """The counts sentence. `actions=False` (the Excel file) has no Actions list and no Confirm button, so it leaves out the
+    counts that exist only there: ticked actions, answers to choose because Carta's value changed, and ticks not carried. It keeps
+    applied, confirmed as reviewed (the Per-Fund Detail sheet marks those rows Reviewed), now match Carta, ignored and funds not
+    in this build. When some answers are to choose it adds EXCEL_CONFLICT_NOTE, and for a last-year file it ends with the
+    sentence that points at the guide's Actions tab."""
     c = block["counts"]
     parts = ["%d answer%s applied" % (c["applied"], "" if c["applied"] == 1 else "s")]
     if c["reviewed"]:
         parts.append("%d confirmed as reviewed" % c["reviewed"])
-    if c["actions"]:
+    if actions and c["actions"]:
         parts.append("%d action%s ticked" % (c["actions"], "" if c["actions"] == 1 else "s"))
-    if c["conflicts"]:
+    if actions and c["conflicts"]:
         parts.append("%d to choose because Carta's value changed" % c["conflicts"])
     if c["same_as_carta"]:
         parts.append("%d now match Carta" % c["same_as_carta"])
-    if c["stale_ticks"]:
+    if actions and c["stale_ticks"]:
         parts.append("%d tick%s not carried" % (c["stale_ticks"], "" if c["stale_ticks"] == 1 else "s"))
     if c["ignored"]:
         parts.append("%d unknown or unreadable entr%s ignored" % (c["ignored"], "y" if c["ignored"] == 1 else "ies"))
     if c["unmatched_funds"]:
         parts.append("%d fund%s in the file not in this build" % (c["unmatched_funds"], "" if c["unmatched_funds"] == 1 else "s"))
     text = ", ".join(parts) + "."
-    return text + (" " + LAST_YEAR_BANNER.format(then=block["reporting_date_then"]) if block["last_year"] else "")
+    if not actions and c["conflicts"]:
+        text += " " + EXCEL_CONFLICT_NOTE
+    if not block["last_year"]:
+        return text
+    return text + " " + (LAST_YEAR_BANNER if actions else LAST_YEAR_EXCEL_NOTE).format(then=block["reporting_date_then"])
 
 
 def attach_action_ticks(data: Dict[str, Any]) -> None:
@@ -964,7 +979,7 @@ def reviewed_rows(data: Dict[str, Any]) -> set:
 def done_action_ids(data: Dict[str, Any]) -> set:
     """The ids of the actions the saved answers close: ticked ones, the rows whose answer the user entered or reviewed,
     and the Q11 method row once a same-year file saved a method (last year's pick never confirms this year's). The build's
-    open count leaves them out and the Excel file marks them Done."""
+    open count leaves them out and the guide shows them Done."""
     block = data.get("saved_answers") or {}
     ids = set(block.get("actions_done") or [])
     answered = {(a["fund_uuid"], a["key"]) for a in block.get("applied") or []} | reviewed_rows(data)

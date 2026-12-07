@@ -176,7 +176,7 @@ def _warning(code: str, fund: Optional[Dict[str, Any]], currency: Optional[str],
 
 
 def warning_text(warning: Dict[str, Any]) -> str:
-    """A warning on one line, for the Actions sheet. A row names a fund and an item, never an investor, so the related-name
+    """A warning on one line, for the guide's Actions tab. A row names a fund and an item, never an investor, so the related-name
     LP warning gives its instruction without the LP names."""
     return "%s: %s" % (warning["label"], AFFILIATE_CHECK if warning["code"] == "affiliate_lp" else warning["cell"])
 

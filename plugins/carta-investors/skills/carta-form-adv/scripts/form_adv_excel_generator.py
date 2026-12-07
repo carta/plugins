@@ -24,7 +24,6 @@ from form_adv_excel_live import (
     RESIDENCY_COUNT_FIELDS, RESIDENCY_NAV_FIELDS, TYPE_FIELDS, TYPE_LABELS, US_COUNTRY_NAMES, US_NAMES_COLUMN, US_NAMES_HEADER, ListRanges, Tally, key_is_usable,
     list_column, list_index, quote, residency_key, sheet_ref,
 )
-import actions
 import required_fields
 from form_adv_excel_stored_values import store_formula_values
 import saved_answers
@@ -523,6 +522,7 @@ def build_legend(wb, firm_name, reporting_date, era=False):
         (5, None,        CARTA_FONT,  "Carta value",       "Typed-in value from Carta, shown in blue text. Change it and every black figure that depends on it follows."),
         (6, MANUAL_FILL, MANUAL_FONT, "Manual IARD entry", "Not available from Carta. Must be entered in the IARD web portal."),
         (7, None,        CALC_FONT,   "Calculated",        "A formula over the blue values, shown in black text. Do not type over it."),
+        (8, None,        BOLD,        required_fields.TAG, "After a row's label: %s. A condition after the tag says when the row is required." % required_fields.LEGEND),
     ]:
         c = ws.cell(row=row, column=2, value=label)
         if fill:
@@ -530,7 +530,7 @@ def build_legend(wb, firm_name, reporting_date, era=False):
         c.font = font
         ws.cell(row=row, column=3, value=desc)
 
-    caveats_row = 9
+    caveats_row = 10
     ws.cell(row=caveats_row, column=1, value="Data caveats").font = Font(bold=True, color="B45309")
     caveats = [
         "Carta does not convert currencies: firm-level amounts are subtotals per currency, never one cross-currency total.",
@@ -1173,7 +1173,7 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
     row = 1
     saved = (data or {}).get("saved_answers")
     if isinstance(saved, dict):
-        warn_banner(ws, row, f"{saved_answers.BANNER_TEMPLATE.format(file=saved['file_name'], summary=saved['summary'])} "
+        warn_banner(ws, row, f"{saved_answers.BANNER_TEMPLATE.format(file=saved['file_name'], summary=saved_answers.summary_text(saved, actions=False))} "
                              f"{saved_answers.EXCEL_MARK_NOTE}", 5)
         row += 2
     cells = []
@@ -1820,14 +1820,6 @@ def build_asset_composition(wb, rollups, checks=None):
         row += 1
 
 
-ACTIONS_SHEET = "Actions"
-ACTIONS_HEADERS = ["Group", "Fund", "Form ADV item", "What to do", "Where to find it", "Status", "Your answer or notes"]
-ACTIONS_WIDTHS = [16, 30, 26, 70, 40, 10, 40]
-ACTIONS_STATUS_OPTIONS = '"%s,%s"' % (actions.STATUS_OPEN, actions.STATUS_DONE)
-ACTIONS_HEADER_ROW = 5
-ACTIONS_STATUS_COL = ACTIONS_HEADERS.index("Status") + 1
-
-
 def has_data_checks(checks):
     """True when the data file's checks hold a warning or a reconciliation row, so the Data Checks sheet is worth building."""
     checks = checks or {}
@@ -1869,43 +1861,6 @@ def build_data_checks(wb, checks):
             carta_pct(ws, row, 6, r["share"])
             row += 1
     ws.freeze_panes = "A4"
-
-
-def build_actions(wb, block, done_ids=()):
-    """The Actions sheet: `actions.py`'s list as it is, every row Open except those the saved answers close (`done_ids`).
-    The user sets Status in the Status column (the header's filter lists a Status) and types an answer or a note beside it.
-    Returns the number of rows written."""
-    items = block.get("items") or []
-    ws = wb.create_sheet(ACTIONS_SHEET)
-    ncols = len(ACTIONS_HEADERS)
-    sect(ws, 1, block.get("title", ""), ncols)
-    # The legend sits on the row above the header, so it is the last thing read before the table.
-    ws.merge_cells(start_row=ACTIONS_HEADER_ROW - 1, start_column=1, end_row=ACTIONS_HEADER_ROW - 1, end_column=ncols)
-    ws.cell(row=ACTIONS_HEADER_ROW - 1, column=1, value=required_fields.LEGEND).font = BOLD
-    first, last = ACTIONS_HEADER_ROW + 1, ACTIONS_HEADER_ROW + max(len(items), 1)
-    hdr(ws, ACTIONS_HEADER_ROW, ACTIONS_HEADERS, col_widths=ACTIONS_WIDTHS)
-    if not items:
-        ws.merge_cells(start_row=first, start_column=1, end_row=first, end_column=ncols)
-        ws.cell(row=first, column=1, value=block.get("none_text", "")).font = ITALIC
-        return 0
-    validation = DataValidation(type="list", formula1=ACTIONS_STATUS_OPTIONS, allow_blank=False)
-    ws.add_data_validation(validation)
-    for n, item in enumerate(items):
-        row = first + n
-        for col, key in enumerate(("group_label", "fund", "item", "text", "where"), 1):
-            value = required_fields.tagged(item["item"], item["requirement"]) if key == "item" else item.get(key)
-            c = ws.cell(row=row, column=col, value=value)
-            c.alignment = Alignment(wrap_text=True, vertical="top")
-        if item.get("group") == actions.GROUP_ENTER:
-            ws.cell(row=row, column=1).fill = MANUAL_FILL
-            ws.cell(row=row, column=1).font = MANUAL_FONT
-        status = actions.STATUS_DONE if item.get("id") in done_ids else item.get("status")
-        ws.cell(row=row, column=ACTIONS_STATUS_COL, value=status).alignment = Alignment(vertical="top")
-        validation.add(ws.cell(row=row, column=ACTIONS_STATUS_COL))
-        ws.cell(row=row, column=ncols).alignment = Alignment(wrap_text=True, vertical="top")
-    ws.freeze_panes = ws.cell(row=first, column=1)
-    ws.auto_filter.ref = "A%d:%s%d" % (ACTIONS_HEADER_ROW, get_column_letter(ncols), last)
-    return len(items)
 
 
 # ── Layout shared by every sheet ─────────────────────────────────────────────
@@ -2071,7 +2026,6 @@ def main():
         print(f"ERROR: {message}", file=sys.stderr)
         sys.exit(2)
 
-    actions.ensure(data)
     wb = Workbook()
     wb.remove(wb.active)
 
@@ -2106,8 +2060,6 @@ def main():
         build_own_funds(wb, data["own_funds"])
     if not era:
         build_asset_composition(wb, rollups, checks)
-    n_actions = build_actions(wb, data["actions"], saved_answers.done_action_ids(data))
-    wb.move_sheet(ACTIONS_SHEET, offset=2 - len(wb.sheetnames))
     comparison = (data.get("prior_filing") or {}).get("comparison")
     if isinstance(comparison, dict) and comparison.get("funds"):
         build_prior_filing(wb, comparison)
@@ -2128,8 +2080,6 @@ def main():
     stored = {ws.title: dict(ws.__dict__.get("live_formulas", {})) for ws in wb.worksheets}
     with_result, _ = store_formula_values(out_path, stored)
     print(f"Saved: {out_path.resolve()}")
-    print(f"Actions sheet: {ACTIONS_SHEET} (sheet {wb.sheetnames.index(ACTIONS_SHEET) + 1} of {len(wb.sheetnames)}), "
-          f"{n_actions} rows, Status in column {get_column_letter(ACTIONS_STATUS_COL)}")
     print(f"Formula cells with a stored value: {with_result}")
 
 
