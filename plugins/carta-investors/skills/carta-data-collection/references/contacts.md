@@ -1,6 +1,6 @@
 # Manage who is contacted about data collection
 
-Who receives a company's data collection email, and who at the firm is copied on it. Changing a
+Who receives a company's data collection email, at the company and at the firm. Changing a
 contact changes who gets the next request; it does not touch a request already sent, and it emails
 nobody at the moment you change it.
 
@@ -15,7 +15,7 @@ people a company's numbers. Say which one you mean; never say just "contact".
 | | Who they are | What they get |
 |:---|:---|:---|
 | **Recipients** (`points_of_contact`) | People **at the portfolio company** | Asked for the data — they receive the request and upload against it |
-| **Firm contacts** (`firm_contacts`) | People **at the firm** | Copied on that company's email, as a CC |
+| **Firm contacts** (`firm_contacts`) | People **at the firm** | Whatever the audience gives them: the request itself on a firm-only send, a copy on a send to both |
 
 A third distinction sits inside recipients and is not the firm's to change:
 
@@ -32,23 +32,39 @@ company contact per company as primary; the company's other contacts are still t
 reaches is decided by the audience on the send, not by that marker: the `company` audience emails
 the company's contacts, the `firm` audience emails the firm contacts, and both emails both. Read
 Step 1 and show both lists by name before agreeing that anything was removed. If the user wants
-another person at the company asked, add a company contact; a firm-side person who should be
-copied is a firm contact.
+another person at the company asked, add a company contact; a firm-side person who should get that
+company's requests is a firm contact.
+
+## Who a request reaches
+
+The audience on the send decides it, so a list of contacts alone never answers "who receives
+it". The To and CC for each audience are in `references/send-request.md`, "Audience, and what it
+does to the email".
+
+On a firm-only send the firm contacts **are** the recipients: say so, and never call a firm
+contact "not a recipient". When the user asks who *would* receive a request and has not chosen
+an audience, show the people for each audience and say the choice on the send decides it. For a request already sent, the audience is the one that request was sent with, not one
+you choose now.
 
 ## When the setup form sent you here
 
 The request setup form refuses to go on while a selected company has nobody the chosen audience
-reaches. Its "Add contacts" button posts a message into the conversation that opens with
+reaches. Its "Add contacts" button posts a message into the conversation — or, on the companion page,
+which cannot post into the chat, shows that message for the user to paste — that opens with
 "N of the companies I selected for this data request have no ... contacts", names them, and lists
 everything the user picked: companies, one-time or recurring with its date or cadence, and either
 the files and metrics or "each company's saved configuration".
+
+When the user only says the page wanted contacts, ask them to paste the message the page shows:
+it names the companies and every pick they made on the page, which a reopen must carry or it loads
+picks they already changed.
 
 Do two things, in order:
 
 1. Add the missing contacts with Steps 1 to 4 below. Ask for the names and emails; the message
    never carries them and you never invent a recipient.
-2. Reopen the form with `data_collection:view:request_setup`, following
-   `references/request-setup-view.md`, and translate the message into that view's own param names:
+2. Reopen the form following `references/request-setup-view.md`, "Open it" (the setup link
+   first, else `data_collection:view:request_setup`), and translate the message into that view's own param names:
 
 | The message says | Send |
 |:---|:---|
@@ -156,7 +172,7 @@ Show who gains and who loses the emails, and on how many companies:
 | | Gains | Loses |
 |:---|:---|:---|
 | Recipients (at the company) | dana@meetly.example | — |
-| Firm contacts (CC'd) | — | rey@thefirm.example |
+| Firm contacts | — | rey@thefirm.example |
 ```
 
 Name the companies above the table and say how many there are. Then say, in one sentence, that an
@@ -189,8 +205,8 @@ A recipient is one company's person. The same address appearing in `add_recipien
 than a handful of companies is the shape of a paste error, a stale spreadsheet, or a firm-side
 person on the wrong list — the pattern behind a real incident. When one address is being added as
 a **recipient** to more than five companies in a call, say so in the confirmation: name the
-address and the count, and ask whether they meant a **firm contact**, which is the list for someone
-copied across many companies. The same firm contact on many companies is normal and needs no note.
+address and the count, and ask whether they meant a **firm contact**, which is the list for a firm-side person
+across many companies. The same firm contact on many companies is normal and needs no note.
 
 ## Step 4 — Report per company, not per call
 
@@ -213,3 +229,5 @@ all firm-managed does not.
 
 A failure is per company and safe to retry after fixing the payload — the companies that succeeded
 stay written, so a retry should name only the ones that failed.
+
+When any company succeeded, open the companion on the Contacts tab, per `references/companion.md`.

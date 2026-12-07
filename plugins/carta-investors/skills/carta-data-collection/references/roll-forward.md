@@ -49,7 +49,8 @@ which the template branch rejects.
 they're normally asked for"), read `data_collection__get__requirements` instead — at most 50
 `entity_ids` per call, so chunk and merge. Its rows carry sibling `requested_*` /
 `required_*` code lists rather than pairs; the script below reads both shapes, and skips
-rows with `enabled: false`.
+rows with `enabled: false`. Name the companies it skipped and offer to turn their collection back
+on, as `references/data-requirements.md`, "Turning collection back on", says.
 
 ## Step 2 — Resolve any modification against the vocabulary
 
@@ -93,8 +94,9 @@ send endpoints reject duplicates on entity + period + requirements, and it is ch
 know first than to unpick a 409's `duplicate_entities`.
 
 Then confirm exactly as `references/send-request.md` requires — companies by count and
-name, the period, the due date, who gets emailed, and what changed against last period —
-**end the reply**, and on yes make one `data_collection__send__request` call per entry in `sends`. Each
+name, the period, the due date, who gets emailed, what changed against last period, and the
+companion opened on the Send tab per `references/companion.md` — **end the reply**, and on yes make one `data_collection__send__request` call per entry in `sends`. Each
 returns `{sent, requested, results}`, with one `results` entry per request and its company's
 `entity_id`; sum `sent` across the calls, report it against the plan's company count, and name
-the companies from the roster — never their request ids.
+the companies from the roster — never their request ids. Then open the companion on the Requests tab
+for the period, per `references/companion.md`, which also says what stands in for it when the page is not available.

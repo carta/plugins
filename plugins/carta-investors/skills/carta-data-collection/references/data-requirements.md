@@ -8,8 +8,9 @@ The firm is already resolved and its settings already checked — `org_pk` comes
 Steps 1 and 2.
 
 **There is a form for this, and it is usually the right way in.** Read
-`references/requirements-edit-view.md` first: it opens `data_collection:view:requirements_edit`,
-which shows the roster, the firm's metric vocabulary and its own document types, accepts the
+`references/requirements-edit-view.md` first: it opens the requirements editor (the companion
+page when `data_collection__get__requirements_edit_link` answers `enabled: true`, else
+`data_collection:view:requirements_edit`), which shows the roster, the firm's metric vocabulary and its own document types, accepts the
 companies the user already named, and saves the change itself. Follow the steps below only when that
 reference says to skip the form — the user has already stated the complete new set — or when the
 client cannot render a view.
@@ -75,6 +76,42 @@ call once per group and say so rather than implying per-company values are possi
 `enabled: false` is the switch to reach for when a firm wants to stop collecting from a company
 without losing its requirements. It is not the same as removing every file and metric.
 
+### Turning collection back on
+
+A company with `enabled: false` is not on the data collection roster
+(`data_collection__list__companies`), so it can't be sent a request, and the request setup form and
+the requirements editor don't offer it. **A company the user names that a roster read does not
+hold** — a name that matched nothing in a form's `selectedEntityIds`, a send's company lookup, or
+the roster read for "Companies with no request" — may be one of these. Never because a list built
+from the roster leaves it out: a company asked in the window is still on the roster.
+
+Read `data_collection__get__requirements` with its `entity_ids`, never without. The id comes from
+an earlier read in the conversation, such as a `CORPORATION` holding's `corporation_id`. With none
+in hand, search `portfolio_holding__list__holdings` for the company's name and take the one
+match's `corporation_id` as a `CORPORATION` id. When that finds no single `CORPORATION` match, say
+the company isn't on the firm's data collection roster (its collection may be turned off, or it
+has left the portfolio) and stop: do not offer a switch you cannot write.
+
+When the row says `enabled: true`, the company is on the roster: carry on with what the user asked
+(for "Companies with no request", say it was asked in the window). When it says `enabled: false`,
+say its collection is turned off and offer to turn it back on. When it comes back with no row, the
+firm no longer holds the company: say it has left the portfolio, and offer no switch.
+When the user agrees, confirm once, naming the companies, then write only the switch:
+
+```
+call_tool({"name": "data_collection__update__requirements",
+           "arguments": {"organization_pk": "<org_pk>",
+                         "entities": [{"entity_id": "<id>", "entity_type": "<type>"}],
+                         "enabled": true}})
+```
+
+Only for companies whose row has a `configuration_id`. For any other, Step 3's "An omitted field"
+table applies, so send the whole set. Then read `data_collection__get__requirements` for them
+again, report `enabled` as it came back, and go back to what sent you here: from a form, ask for
+its link again with the same arguments (or reopen the view) and open what that returns, since a link
+built before the switch opens the company unticked; from a send or a roll-forward, offer to send to
+those companies as that reference's own steps do.
+
 ## Step 3 — Build the write
 
 ```
@@ -133,3 +170,6 @@ question.
 The response is the firm's full requirements list, in the same shape Step 1 returned. Read the
 companies you changed back out of it and report what they now ask for — do not report the values
 you sent, report what came back.
+
+When `views` names `requirements`, open the companion on the Requirements tab, per
+`references/companion.md`.

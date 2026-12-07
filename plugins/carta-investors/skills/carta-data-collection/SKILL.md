@@ -2,18 +2,21 @@
 name: carta-data-collection
 description: >-
   Data collection for an investment firm's portfolio companies — asking them for financials, KPIs
-  and documents, and managing what has been asked. TRIGGER on collecting financials or KPIs, or
-  requesting or chasing portfolio company reporting: the roster ("which companies do I collect
-  from"), a send ("send this period's requests"), a schedule ("collect financials every quarter"),
-  standing requirements ("always ask Meetly for a board deck") and changes to either ("push back the
-  due date", "stop the recurring requests"), the fiscal year ("why does Q1 cover the wrong months"),
-  status ("who is overdue", "what came in"), reminders, reopening an answered request ("let Meetly
-  resubmit"), the firm's own metrics and document types ("collect monthly active users", "ask for an
-  insurance certificate"), and who is asked or copied ("add Dana to these companies"). NOT FOR:
-  entering, extracting or editing numbers a company has already sent; LP or investor contacts.
+  and documents, managing what has been asked, and the data collection companion page. TRIGGER on
+  data collection, collecting financials or KPIs, or requesting or chasing portfolio company
+  reporting: the roster ("which companies do I collect from"), a send, a schedule ("collect
+  financials every quarter"), standing requirements ("always ask Meetly for a board deck") and
+  changes to either, the fiscal year, status and past requests ("who is overdue", "when did we
+  last request data from Meetly?", "show me the requests page"), reminders, reopening an
+  answered request, whether submitted numbers look right, the firm's own metrics and document
+  types, and who is asked or copied ("add Dana to these companies"). Also a
+  request handed over from the investments companion. NOT FOR: entering, extracting or editing
+  numbers a company has already sent; how a holding is doing or its figures; LP or investor
+  contacts.
 user-invocable: true
 model: inherit
 allowed-tools:
+  - mcp__carta__get_current_user
   - mcp__carta__search_tools
   - mcp__carta__call_tool
   - mcp__carta__read_tool
@@ -23,32 +26,45 @@ allowed-tools:
   - mcp__carta__break_the_glass
   - mcp__carta__view_remote
   - mcp__carta__skill_checkpoint
+  - mcp__claude_ai_Carta__get_current_user
   - mcp__claude_ai_Carta__search_tools
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__list_accounts
   - mcp__claude_ai_Carta__list_contexts
   - mcp__claude_ai_Carta__set_context
+  - mcp__claude_ai_Carta__break_the_glass
   - mcp__claude_ai_Carta__view_remote
   - mcp__claude_ai_Carta__skill_checkpoint
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
-  - mcp__claude_ai_Carta__break_the_glass
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
+  - mcp__remote-devices__Claude_Browser__preview_start
+  - mcp__remote-devices__Claude_Browser__navigate
+  - mcp__remote-devices__Claude_Browser__tabs_context
+  - mcp__remote-devices__Claude_Browser__javascript_tool
+  - mcp__Claude_Browser__preview_start
+  - mcp__Claude_Browser__navigate
+  - mcp__Claude_Browser__tabs_context
+  - mcp__Claude_Browser__get_page_text
+  - mcp__ccd_view__show_pane
+  - enable__mcp__remote-devices__Claude_Browser
   - AskUserQuestion
   - Skill(carta-investors:carta-portco-financials-and-kpis)
+  - Skill(carta-investors:carta-investment-companion)
   - Read
   - ToolSearch
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.27</carta-plugin>
+<carta-plugin>carta-investors:7.96.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -70,15 +86,32 @@ a read can answer. If neither a read nor a form could produce it — which of th
 same name is meant, whether the request is even about data collection — ask for **all** of them
 in one `AskUserQuestion`, before spending calls on the rest of the task.
 
+**"These", "this company", "here" point at the companion page.** When the user refers to what is
+on the page without naming it, read the open companion tab's URL before asking which one —
+`references/companion.md`, "What the page shows now". Ask only when no companion tab is open
+or its URL does not narrow to what the request needs. A tab counts only when its host matches:
+the host of the server the firm is resolved on, or, with no firm yet, of a connected Carta
+server's `base_url` (a firm read from the tab is used only on the server it came from). When the
+tab shows the hub's Investments page or one company's page and the message is about it, the request is not data collection: hand it
+over as that file's "When the tab shows the hub's Investments or a holding page" says.
+
 Two boundaries keep this cheap rather than chatty. Reads that discover what the user did not
 know to say — a document type that does not exist, a company on a different fiscal year — are
 the skill's value; this step never trades them away, it only moves the questions reading cannot
 answer to the front. And when the firm itself is not among the unknowns, fire Step 1's firm
 resolution in the same reply as the question, so the wait costs nothing.
 
+**"Financials" means the balance sheet, P&L and cash flow statement.** Wherever a request says
+it, alone or beside KPIs and metrics, it goes to the form as files, never as metrics alone
+(`references/request-setup-view.md`, "Financials" always goes in `file_names`).
+
 **A form asks better than you do, so never ask for what one collects.** A send or a schedule
-opens `data_collection:view:request_setup`, and a requirements change opens
-`data_collection:view:requirements_edit`. Those forms own **one-off or recurring**,
+opens the request setup form — the companion page when
+`data_collection__get__request_setup_link` answers `enabled: true`, else
+`data_collection:view:request_setup` (see `references/request-setup-view.md`, "Open it") — and a
+requirements change opens the requirements editor — the companion page when
+`data_collection__get__requirements_edit_link` answers `enabled: true`, else
+`data_collection:view:requirements_edit` (see `references/requirements-edit-view.md`, "Open it"). Those forms own **one-off or recurring**,
 the companies, the period and due date, the cadence and date rules, and the files and metrics — and
 they show the firm's actual roster, vocabulary and open periods, which a question cannot. "Set up
 data collection" with nothing more is the form, opened at once with no company params: it comes up
@@ -99,6 +132,17 @@ fund data to work the list out yourself.
 ## Step 1 — Resolve the firm
 
 Every command needs the firm's integer `organization_pk`, so resolve it first.
+
+**Handed over from the investments companion.** When the arguments name the firm with its
+`organization_pk` and an `environment` (the investments companion passes both), call
+`get_current_user` on each Carta server and use the one whose `environment` matches for every
+call from here on. No server matches → say this session isn't connected to that Carta
+environment, and stop: the same `organization_pk` is another firm elsewhere. With the match, that
+`organization_pk` is the firm: skip the lookups below and carry on from Step 2 with it. A company
+the arguments name is the company the request is about. Answer as this skill without saying the
+conversation moved to another skill. The hand-off skips Step 1's lookups only: Step 2's settings
+read and its "Open the companion now" still run, and the investments page the pane shows is not
+the companion tab.
 
 1. Call `list_contexts` to check for an active firm and get its name. Fire
    `search_tools({"query": "data collection"})` in parallel — it has no dependency on the result.
@@ -168,12 +212,16 @@ period rather than only its own cadence. Call it flexible data collection, never
 dashboard". `organization_name` is the firm's own name and is what the standard email wording
 opens with — take it from there rather than from however the user happened to phrase the firm.
 
+**Open the companion now.** When the gates pass and the response carries `_links.companion`,
+follow `references/companion.md`, "The first open", in the same reply: it says when the
+companion opens or moves for this firm, and on which URL.
+
 ## Step 3 — Route to the action
 
 | The user wants to | Read and follow |
 |---|---|
 | Set up data collection, collect from companies, send or schedule — and has not said one-off or recurring | `references/request-setup-view.md`. Do not ask which; the card's Type row offers both. With no companies named, open it with no company params; the roster comes up with every company ticked |
-| Send or schedule to companies picked by a figure the roster cannot filter — amount invested, ownership, stage | Say Carta cannot pick companies by that; it can by name, fund or tag. Open `data_collection:view:request_setup` empty. Never derive the list from fund data |
+| Send or schedule to companies picked by a figure the roster cannot filter — amount invested, ownership, stage | Say Carta cannot pick companies by that; it can by name, fund or tag. Open the request setup form empty, as `references/request-setup-view.md`, "Open it", says. Never derive the list from fund data |
 | Send requests for a period — one-off | `references/request-setup-view.md` first, then `references/send-request.md` |
 | Set up recurring collection | `references/request-setup-view.md` first, then `references/recurring-schedule.md` |
 | Send or schedule, having already dictated the whole request | `references/send-request.md` from Step 1, or `references/recurring-schedule.md` from "The contract" |
@@ -189,6 +237,9 @@ opens with — take it from there rather than from however the user happened to 
 | Read or change a company's fiscal year | `references/fiscal-year.md` |
 | Ask why a period covers the wrong months | `references/fiscal-year.md`, reading alone |
 | Know who has answered and who has not | `references/status-and-overdue.md`, Steps 1 to 3 |
+| Know who a request already sent went to — "who was the recipient", "who did we email" | `references/status-and-overdue.md`, "Who a sent request went to" |
+| Know which companies have not been asked — "who didn't we request data from recently", "who has no request this year" | `references/status-and-overdue.md`, "Companies with no request" |
+| Send to, or change the requirements of, a company whose collection is turned off — or turn it back on | `references/data-requirements.md`, "Turning collection back on", first |
 | Know what each company sent for a period and what is missing — "which documents came in", "who has not sent their board deck", a document submission tracker | `references/submissions.md` |
 | See the files a company uploaded — names, dates, download | `references/submissions.md`, Step 4 alone |
 | Chase the companies that have not answered | `references/status-and-overdue.md`, from Step 1 |
@@ -199,6 +250,7 @@ opens with — take it from there rather than from however the user happened to 
 | Know who is contacted about a company | `references/contacts.md`, Step 1 alone |
 | Ask why a contact seems to be missing, or who a company's request is addressed to | `references/contacts.md`, Step 1 alone |
 | Change who is contacted, on any number of companies | `references/contacts.md`, from Step 1 |
+| Know whether the submitted numbers look right — "does anything look wrong", "check the numbers" | `references/period-comparison.md` |
 | Get numbers out of a newsletter, deck or email a company already sent, or upload a document the firm has for a company | Hand it over — see "A document the firm already has goes to its skill" below |
 | Extract a file a company uploaded to its request | Hand it over — see "A submitted file goes to its session" below |
 
@@ -220,8 +272,9 @@ in one sentence that uploading a document isn't available in this chat.
 **A submitted file goes to its session, without asking.** Carta can open an extraction session
 for the files a company submits to its request. When the user asks to extract one ("extract the
 balance sheet LiveKindly submitted") and `carta-investors:carta-portco-financials-and-kpis` is listed, invoke it with
-`review org-id=<organization_pk>`, the company and the user's words, e.g.
-`review org-id=3849 LiveKindly — "extract the balance sheet LiveKindly submitted"`. That skill
+`review org-id=<organization_pk> environment=<environment>`, the `environment` the companion handed
+over; leave `environment=` out when this run read none. Add the company and the user's words, e.g.
+`review org-id=3849 environment=sandbox LiveKindly — "extract the balance sheet LiveKindly submitted"`. That skill
 lists the sessions ready to review, the company's first, and opens the one the user picks, or says
 the submission has no session to review there. When
 it is not listed, say in one sentence that extracting a submitted file isn't available in this
@@ -258,12 +311,18 @@ diverge immediately; there it is already in what they said.
 
 ### Shared references
 
-Two are read alongside an action's own reference rather than instead of it:
+Three are read alongside an action's own reference rather than instead of it:
 
 - `references/files-and-metrics.md` — the eight file codes, their user-facing labels, and how to
   read a firm's metric vocabulary. Any action that touches data requirements needs it.
 - `references/deep-link.md` — read before offering any link into Carta. The links come ready-made
   from the firm settings response; a URL written by hand sends the user to the wrong sign-in page.
+- `references/companion.md` — read when Step 2's settings carry `_links.companion` ("The first
+  open"), at each moment its "When to open it" table lists whether or not `_links.companion` is
+  present (it also says what stands in for the page without it), and when the user points at the page
+  ("What the page shows now"). It says which companion tab to open, how to open it in a browser
+  beside the chat, how to read what the open tab shows, and the only query params the skill may
+  add to its link.
 
 **Read the action's reference before asking the user for anything.** It carries the field shapes,
 the rules the API enforces, and what the confirmation must contain — none of which are repeated
@@ -287,6 +346,26 @@ authorization, and Carta records the grant in its audit trail. Say in one line t
 break-the-glass access to the firm or company. When the elevation or the retry fails, say they don't
 have access to it in Carta and stop. Never elevate before a call has failed with that error.
 
+**Open the companion page yourself; a link alone is the last resort.** When the firm settings
+response carries `_links.companion`, every reply at a moment `references/companion.md` lists — before
+a send, after a request write, after a schedule or contacts change, after a requirements change,
+after a status read, after a period comparison — opens the page in a browser beside the chat **before** the reply, without
+asking. Read `references/companion.md` for the URL and its params, then open it in Claude's
+browser pane as its "Opening it" says, reusing the companion tab when one is open, and fall back to
+the link alone only when it does not open. Either way, print the link after the data as its "The
+link in the reply" says. The same holds for the setup form's and the requirements editor's
+`companion_url`.
+
+**Read the current state before answering or confirming.** Requests, schedules, contacts and data
+requirements can change outside this chat — in Carta, on the companion page, or by someone else at
+the firm — and the chat does not see it. So before answering about any of them, and before any
+write (before the confirmation that gates it, so the user approves what is there now), read it
+again through the MCP. Never answer from a list read in an earlier turn, and write only what the
+confirmation showed: the read just before it is the one the write uses, so do not read again
+between the user's yes and the write. When the state changed since the last read, say so in one
+plain sentence — *"Two reminders were sent since we last looked."* — and do not say who made the
+change: the read does not tell you.
+
 **A send emails people outside Carta and cannot be recalled.** Ask the confirmation question, end
 your reply, and wait. Never write in the same reply as the question — the action's reference says
 where its own gate sits.
@@ -298,6 +377,11 @@ it reaches the same people and cannot be recalled either. It takes the same gate
 feels lighter than a send — it is not. It keeps firing until someone stops it
 (`references/edit-requests.md`, part B). Say the first send date and that it repeats, before
 creating anything.
+
+**Lead with one sentence, then the table.** The sentence says what was read and for whom, with its
+headline count or figure in bold — *"**4 of 12 companies** still owe **Q2 2026** data."* — and
+nothing else: no analysis, no ranking, no cause the read did not give. The tables follow, then the
+sentences a reference asks for below them.
 
 **Report what the reads returned, never a reason they do not carry.** Give the status, the dates, the
 audience and who the contacts are now. Never say why a company has not answered or why a request is
@@ -331,10 +415,19 @@ user is checking before an irreversible send is the wrong place to hide one.
 
 Write dates as `Mmm DD, YYYY` — "Nov 15, 2026".
 
+A value a read leaves out shows as `—`, and the sentence under the table says Carta shows no figure
+for it. Numbers keep their thousands separators, and a figure the company reported keeps the units it
+came with. Never add up, average or convert what a company reported: a reported figure is shown
+as it came back. Counting the rows you show ("4 of 12 companies") is fine.
+
 Values are names and labels — never an id, a file code or a `period_index`. The action's own
 reference lists the rows it needs. Exceptions and consequences go in a sentence below the table
 rather than a row of their own: a dropped company, or "it repeats until someone stops it", is not
 a setting the user chose.
+
+**Never name the machinery.** No command or field name, no MCP tool, and never this skill, its
+references or its rules ("per the skill's rule"). Say what Carta shows, in the companion page's
+words: "Carta has no contact for Meetly", not "`contacts` came back empty".
 
 **Never print an `entity_id`, an `organization_pk` or a `firm_id`.** Use company and firm names.
 Ids are for the commands.
@@ -355,7 +448,8 @@ reference lists rather than assuming an absent field takes a default.
 `send_follow_up: false` means no reminders.
 
 **Never write a Carta URL yourself.** Use the `_links` the firm settings response carries, per
-`references/deep-link.md`.
+`references/deep-link.md`. The companion link alone takes query params, and only the ones
+`references/companion.md` lists.
 
 ## If something goes wrong
 

@@ -35,7 +35,7 @@ One row per sent request:
 
 | Field | What it is |
 |---|---|
-| `company` | The company's name. Absent when the firm no longer lists the company — its collection was disabled after the send, or it left the portfolio. Report it as "No longer in the portfolio"; never show the id |
+| `company` | The company's name. Absent when the firm no longer lists the company. Keep the row and say what `references/data-requirements.md`, "Turning collection back on", says about a company the roster lacks; never show the id |
 | `entity_id`, `entity_type` | The company's id, for the files drill-down in Step 4 only |
 | `status` | The request's overall status — the same vocabulary as `references/status-and-overdue.md` Step 2 |
 | `received` | What arrived: file codes (`BS`, `PL`, `CFS`, `CAP`, `AOI`, `FCST`, `DECK`, `KPI`), metric mnemonics, and `doc:<id>` for a firm-defined document type |

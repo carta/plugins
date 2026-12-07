@@ -216,6 +216,9 @@ custom document type, which this action does not create.
 | `["company", "firm"]` | company primary contact | company CCs + firm contacts |
 | `[]` | nobody — creates the requests and emails no one | |
 
+The extra addresses a send carries (`cc_emails`) are added to the CC for every audience that emails
+someone, `["firm"]` included.
+
 **Both audiences means one email per company**, addressed to the company with the firm contacts on
 CC, so everyone sees the whole recipient list. It is not a separate internal copy — say so before
 the user chooses it, or a CC to their own team reads as a mistake.
@@ -288,7 +291,8 @@ The last two rows matter even when the user never raised them. Both have default
 silently, and the summary is the only place to change one before it goes out.
 
 Labels are the ones the file and metric lists carry — "Balance sheet", not "Balance Sheet" or
-"BS". Close with **`Send this?`** on its own line, that exact question: it is what the user's
+"BS". Before the closing question, open the companion on the Send tab for the period, per
+`references/companion.md`, so the user can see what each company will be asked for. Close with **`Send this?`** on its own line, that exact question: it is what the user's
 "yes" answers, and a different closing line ("Confirm to send", "let me know") leaves the reply
 open-ended about what happens next.
 
@@ -366,16 +370,15 @@ in plain words, never an exception name, and offer to drop the named companies a
 The response gives `sent` and `requested` counts:
 
 - **They differ** — some companies were dropped because data collection is off in their own
-  configuration. Say which.
+  configuration. Say which, and offer to turn it back on as `references/data-requirements.md`,
+  "Turning collection back on", says.
 - **`sent` is 0** — nothing was created. Do not report it as sent.
 
 The response also carries `results`, one entry per request created, each with the `entity_id` of
 the company it went to. Match those to the roster you read in Step 2 and **report the companies by
 name** — a table with one row per company, or a sentence when there are two or three. Never print
 a request id, and never bridge rows with a range or an arrow: the user knows their companies, not
-Carta's ids, and the dashboard link below is where the ids live. An older server returns
+Carta's ids, and the link after the report is where the ids live. An older server returns
 `request_ids` alone; then name the companies from the send you just made and say nothing about ids.
 
-Then offer the sent-requests dashboard, using the link the firm settings response carries — see
-`references/deep-link.md`. A URL written by hand lands the user on the wrong environment's sign-in
-page.
+Then open the companion on the Requests tab for the period sent, per `references/companion.md`, which also says what stands in for it when the page is not available.

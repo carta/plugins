@@ -62,8 +62,8 @@ When the prompt does pick companies, pass them, so the form opens with the right
 
 **Say what came back.** After `recent_companies`, the response carries `recentCompaniesFound` and,
 when some of those companies have since left the roster, `recentCompaniesDropped`. Say both in
-one line — "Preselected 38 of the 40 companies from your last send; 2 are no longer in the
-portfolio" — so the user knows what to check. A `recentCompaniesFound` of 0 means the firm has
+one line — "Preselected 38 of the 40 companies from your last send; 2 are no longer on the data
+collection roster" — so the user knows what to check, and for the dropped ones say what `references/data-requirements.md`, "Turning collection back on", says about a company the roster lacks. A `recentCompaniesFound` of 0 means the firm has
 never sent anything: say so, and the form is open with nothing ticked.
 
 **Ask a bare question only for a single missing field, and only the audience.** Two or more missing
@@ -71,6 +71,38 @@ fields go to the form, because it shows them together on one card — as does an
 that the form asks for beside another field.
 
 ## Open it
+
+**First ask for the companion link.** With the same params you would pass the view, read the
+setup link:
+
+```
+read_tool({"name": "data_collection__get__request_setup_link",
+           "arguments": {"organization_pk": "<org_pk>",
+                         "kind": "recurring",
+                         "company_names": ["Acme, Inc.", "Meetly"],
+                         "cadence": "quarters",
+                         "due_date": "2026-11-15",
+                         "file_names": ["balance sheet"],
+                         "metric_names": ["headcount"],
+                         "required_names": ["balance sheet"]}})
+```
+
+| It answers | Do this |
+|---|---|
+| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says, following its `next_step`. Do **not** also call `view_remote`: two open forms could each send. What the form collects, the rule about saying what it actually shows, and "What comes back: nothing" hold for the page the same way. On the companion page the form's contacts message arrives only as a paste; `references/contacts.md`, "When the setup form sent you here", says what to do when it does not. |
+| `enabled: false`, or the command is not found | Call `view_remote` as below. This is the normal path for most firms |
+
+When the user named a company that the response's `selectedEntityIds` does not cover, link or
+view, follow `references/data-requirements.md`, "Turning collection back on": the company may have
+its collection turned off, and the form cannot offer it until it is back on.
+
+Open `companion_url` exactly as returned (`references/companion.md`, "A form's
+`companion_url` is opened exactly as returned"). The response carries the same `selectedEntityIds`, `selectedFiles`
+and `selectedMetrics` the view reports, so the rule below about saying what the form actually
+shows applies to it unchanged. A selection too long for a link answers `enabled: false`, so the
+view opens instead and carries it.
+
+Otherwise, open the view:
 
 ```
 view_remote({"name": "data_collection:view:request_setup",
@@ -171,6 +203,13 @@ selects nothing rather than a subset that looks like everything.
 flow statement, and the view expands it to all three. Pass the phrase as the user said it; do not
 split it up yourself.
 
+**"Financials" always goes in `file_names`, even beside metrics.** "Latest financials & KPIs" is
+`file_names: ["financials", "KPIs"]`; "financials and headcount" is `file_names: ["financials"]`,
+`metric_names: ["headcount"]`; "financials (revenue, cash, burn)" is `file_names: ["financials"]`,
+`metric_names: ["revenue", "cash", "burn"]`. Never trade "financials" for `KPI` or for a list of
+metrics, whatever a hand-off or an earlier question said the financials hold; the user narrows the
+statements on the form.
+
 **The eight file types match on any of their usual names**, because their vocabulary is fixed and
 the view knows it. Pass what the user said and it resolves:
 
@@ -258,9 +297,10 @@ cannot see what they did in it. Three rules for that turn:
    it. Rows come newest `sent_date` first, so the first page holds what was just sent; pick those
    whose `sent_date` is after the moment you opened the form. Report
    them — how many companies, which period, the due date — in the same shape as
-   `references/send-request.md` Step 5's table, and offer the sent-requests link per
-   `references/deep-link.md`. A schedule shows in `data_collection__list__schedules` instead, by
-   its `created` time. If the read shows nothing new, say that a send did not reach Carta and
+   `references/send-request.md` Step 5's table, and open the companion on the Requests tab for the
+   period, per `references/companion.md`, which also says what stands in for it when the page is not available. A schedule shows in `data_collection__list__schedules`
+   instead, by its `created` time; report it as `references/recurring-schedule.md`'s last step
+   does, and open the companion on the Schedules tab, per `references/companion.md`, which also says what stands in for it when the page is not available. If the read shows nothing new, say that a send did not reach Carta and
    offer to open the form again; never say it before reading, and never on the strength of a read
    with a later `look_back_date`: widen it first.
 2. **Never say that nothing was sent because no message arrived.** None is expected. That
@@ -339,20 +379,25 @@ roster, a vocabulary or a set of open periods behind it, which a question cannot
 
 ## Where it will not render
 
-A terminal client cannot render a view. Do not decide that in advance: call `view_remote` first,
-every time. When the host cannot render it, the call returns a text list of what to ask for
+The companion page opens in a browser, so a client that cannot render a view can still show it
+when the setup link answers `enabled: true` and a browser route in `references/companion.md` works.
+
+A terminal client cannot render a view. Do not decide that in advance: whenever the setup link
+did not answer `enabled: true`, call `view_remote` first, every time. When the host cannot render it, the call returns a text list of what to ask for
 instead, and that list — nothing else — is your signal to fall back to the questions in
 `references/send-request.md` Step 4 or the single batched question in
 `references/recurring-schedule.md`, "The contract". Never skip the call because a tool looks
 missing, and never open with questions "instead of" a form you have not tried to open.
 
-If the host renders the form but cannot post the reply, the form shows the user the text to send and
-they paste it. Either way the answers reach you as a message, so handle it the same.
+If the host renders the view but cannot post the reply, the form shows the user the text to send and
+they paste it. Either way the answers reach you as a message, so handle it the same. The companion
+page sends from inside itself, and its contacts message arrives only as a paste; `references/contacts.md`, "When the setup form sent you here", says what to do when it does not.
 
 ## When the form asks for contacts
 
 The form also posts a message when a selected company has nobody to send to: "N of the companies I
-selected ... have no company contacts", with everything picked so far. Add the contacts with
-`references/contacts.md`, then reopen this view with the picks under the param names in the table
+selected ... have no company contacts", with everything picked so far. The view posts it into the
+chat. On the companion page the message arrives only as a paste; `references/contacts.md`, "When the setup form sent you here", says what to do when it does not. Add the contacts with `references/contacts.md`, then reopen the form as "Open it"
+says — the setup link first, else this view — with the picks under the param names in the table
 above — `company_names`, `kind`, `due_date` or `cadence`, and the file and metric names. The
 message's own wording ("Companies:", "one-time") is for the user; the params are not.

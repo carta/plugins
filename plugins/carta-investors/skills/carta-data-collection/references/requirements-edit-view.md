@@ -1,7 +1,8 @@
 # Change data requirements with the interactive form
 
-An MCP App view that changes what a group of companies is **always** asked for, across four steps,
-and saves it itself. Use it in place of asking for the requirements one group at a time.
+A form that changes what a group of companies is **always** asked for, across four steps, and
+saves it itself: on the companion page's Requirements tab where the firm has it, else as an MCP App
+view. Use it in place of asking for the requirements one group at a time.
 
 This is the standing configuration, not one send. Read `references/data-requirements.md` for what
 the fields mean and what the write does; this file only decides whether the form opens.
@@ -34,6 +35,27 @@ turn it into a full set without knowing what Meetly asks for today. Either open 
 the current requirements first and confirm the resulting full set.
 
 ## Open it
+
+**Try the companion page first.** With the same params the view takes, read the editor's link:
+
+```
+read_tool({"name": "data_collection__get__requirements_edit_link",
+           "arguments": {"organization_pk": "<org_pk>",
+                         "company_names": ["Meetly", "KJMW"]}})
+```
+
+| It answers | Do this |
+|---|---|
+| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says, following its `next_step`, and follow its `how_to_reply`. Do **not** also call `view_remote`: two open editors could each save. The rules below about the params, what prefills and "Only the selection prefills" hold for the page the same way |
+| `enabled: false`, or the command is not found | Call `view_remote` as below. This is the normal path for most firms |
+
+When the user named a company that the response's `selectedEntityIds` does not cover, link or
+view, follow `references/data-requirements.md`, "Turning collection back on": the company may have
+its collection turned off, and the form cannot offer it until it is back on.
+
+Open `companion_url` exactly as returned (`references/companion.md`, "A form's
+`companion_url` is opened exactly as returned"). The response's `selectedEntityIds` are the companies that open ticked; say plainly which
+names matched nothing.
 
 ```
 view_remote({"name": "data_collection:view:requirements_edit",
@@ -86,6 +108,11 @@ rather than after the save.
 
 **The form saves the change itself.** Stop after opening it and wait. Do not call
 `data_collection__update__requirements` as well — that would write twice.
+
+**The companion page sends nothing back.** When the editor opened there, no message arrives: do
+not wait for one. When the user says they saved, believe them and verify with
+`data_collection__get__requirements` for those companies, then report what each now asks for. After
+the save the page's **Back to requirements** shows the Requirements tab, which lists the change.
 
 Do not ask for any of the requirements yourself once it is open; the form is asking.
 

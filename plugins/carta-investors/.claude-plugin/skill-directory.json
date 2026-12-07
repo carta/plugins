@@ -322,5 +322,14 @@
       "body": "Shows each LP's subscription progress live in a Closings view beside the chat, and invites, reminds and updates commitments only after you confirm."
     }
   },
-  "financial-package-companion": null
+  "financial-package-companion": null,
+  "carta-investment-companion": {
+    "category": "portfolio",
+    "name": "Investment companion",
+    "order": 10,
+    "prompts": [
+      "Show me **{{FIRM}}'s investments** at Carta",
+      "What's our ownership in **[portfolio company]**, and how is it calculated?"
+    ]
+  }
 }
