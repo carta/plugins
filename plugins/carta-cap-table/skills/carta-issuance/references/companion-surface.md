@@ -365,7 +365,9 @@ answers, the reply is these parts, in this order, and no other text:
 
 1. **What I drafted**: that heading, then 4 short lines or fewer: the files read and how many
    values they gave, each with its page ("Read 9 values from Option agreement – Ana.pdf, each
-   with its page"), the holders matched ("2 existing, 5 new"), what you drafted and the board
+   with its page"), the holders matched ("2 existing, 5 new"), what you drafted (named by the set's
+   `type_name` when the read gave one, with no other name in brackets: "1,000 phantom
+   equities") and the board
    consent that covers it ("no [board consent](<article>) covers it yet" when none does), the type's summary
    items. A value read from a document is never asked only to confirm it: it is on the page
    with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
