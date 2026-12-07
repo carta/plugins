@@ -376,7 +376,7 @@ standalone command, except `valuations_409a`, which is `{count, current_409a, hi
   `is_409a_required` (true only for option grants, RSUs and SARs), `latest_409a` (`price`
   `{amount, currency}`, `effective_date`, `is_stale`: expired or over 12 months old,
   `has_financing_after`: a priced round, SAFE or note after it; null when there is none or the
-  user cannot see it) and `default_vesting_template`. Read each key only when it is present:
+  user cannot see it), `default_vesting_template` and `setup_urls`. Read each key only when it is present:
   an older Carta sends none. [§ 409A checks](#409a-checks) reads it.
 
 Every section is fetched server-side in parallel, so `stakeholder_names` and
@@ -438,7 +438,7 @@ skipped entirely for `certificate`.
 | `piu` | `document_sets` | **Soft** — a PIU needs one only when the issuer's own properties demand it, and no MCP command exposes those. Ask no document set when the list is empty and say the one-liner below; `validate_drafts` decides ([SKILL.md hard rule 4](../SKILL.md#hard-rules)) |
 | `certificate` | — | skipped |
 
-Hard stop, before saving anything:
+Hard stop, before saving anything (no unit class: see [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it)):
 
 > *"Your corporation doesn't have any option-grant document templates set up yet. Create one in the Carta app, then come back."*
 > *"Your corporation doesn't have any unit classes set up yet. Create one in the Carta app, then come back."*
@@ -508,8 +508,8 @@ mutate, so a corporation with no plan this grant could issue from cannot issue a
 nothing downstream says so. The account-setup gate reads `document_sets` and passes, the admin
 answers every field, and the run dies at `save_drafts` after that.
 `option_plan.none_selectable` is the mechanism: it catches expired plans **and** plans with no
-available shares. For an expired plan, stop with its message, naming the plan and its date so
-the admin knows what to fix:
+available shares. For no plan or an expired plan (named, with its date), stop with its message and
+end it as [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says:
 
 > *"\<Company\>'s only [equity plan](<article>), \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an
 > option grant without a live plan — adopt a new one or extend that one in the Carta app, then
@@ -517,7 +517,7 @@ the admin knows what to fix:
 
 **If `blockers` is absent** — the bootstrap extras failed, or `include_bootstrap` was omitted —
 run that one check by hand before the first save: count the `option_plans` rows whose `is_expired` is
-**false**, and stop on zero with the same message. The expiry also caps
+**false**, and stop on zero the same way. The expiry also caps
 `grant_expiration_date` ([option-grant-fields.md](option-grant-fields.md#option-grant-row)), so
 a plan that expired years ago produces an expiry before the issue date too.
 
