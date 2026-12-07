@@ -640,7 +640,9 @@ there are, name the set's empty optional columns by `label`, in one line, and as
 open and the check is clean, say these words, with the type's Issue button from § 2 in place of
 `<Issue button>`, and no other sentence about the check or the issue: "All set. Review the draft
 set in the app and issue it there with **<Issue button>** at the bottom of the page." Never
-issue it from the chat there.
+issue it from the chat there. For each set where [mutate-recovery.md § Missing
+signatory](mutate-recovery.md#missing-signatory) applies, the app holds Issue: say that section's
+words for that set in place of its All set line. Other sets keep theirs.
 
 **Once you told them to issue in the app**, call `cap_table:get:draft_set_companion` once with
 `wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the **What
@@ -652,8 +654,9 @@ close on it with § 10; otherwise say Issue is not pressed yet.
 
 **Elsewhere**, read `cap_table:get:draft_set_companion`, then preview the issue as
 [issue-and-close.md § The preview](issue-and-close.md#the-preview) says. Unless the preview is
-blocked, ask one `AskUserQuestion` naming the preview's `revision`, word for word: "Issue revision
-7?", one per set, led by its `set_label` when there are several sets. Its Issue
+blocked or [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies,
+ask one `AskUserQuestion` naming the preview's `revision`, word for word: "Issue revision 7?", one
+per set, led by its `set_label` when there are several sets. Its Issue
 option's `preview` holds the review, with `issue_summary`'s agreement, signatories and holders to
 email from the read, and the preview's `summary`. Never print the review as prose before the
 question: the host shows that prose only as a one-line summary. Once confirmed, apply the plan,
@@ -708,7 +711,8 @@ check is clean. Name the set's tab when you say it is ready. After each set issu
 `{security_type, draft_set_id}` per set in the order you built them:
 
 - `suggested_next` names a set: say "Next: <that set's `label` in `sets`> is ready to issue on
-  its tab."
+  its tab.", unless [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory)
+  applies to that set: then say that section's words for it.
 - `suggested_next` is null and a set has `open_inputs`: ask for them, as above.
 - Every set's `state` is `issued` or `pending_board`: close once for the run.
 

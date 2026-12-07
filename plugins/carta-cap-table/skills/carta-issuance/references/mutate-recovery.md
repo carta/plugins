@@ -138,6 +138,34 @@ failed row's `error` word for word. Never apply the same plan again.
 
 ---
 
+## Missing signatory
+
+This applies to a set when, in this turn, its issue preview blocks with a `signatory` check, its
+check result (`prepare_drafts`, `validate_drafts`) gives `signatories_url`, or its
+`cap_table:get:draft_set_companion` read says `issue_summary.missing_signatory` is true. A result
+from an earlier turn does not count: setting a signatory changes no row, so an old check result
+still gives the link. Before you say a set is ready to issue in a turn that has none of these
+results for it, read its `cap_table:get:draft_set_companion` once; that read decides. The company
+has no signatory for the set's type, so Carta issues nothing. No row change fixes it. Change no
+row and ask no approval, then:
+
+1. **With no app, preview the issue once now**, unless this set's issue preview already ran
+   ([issue-and-close.md § The preview](issue-and-close.md#the-preview)). Its `signatory` check
+   holds Carta's message. Whatever it answers, ask no approval.
+2. **Say these words**, led by the set's `set_label` when there are several sets, with each
+   `signatory` check's `message` copied word for word, in its quotes, in place of `<message>`.
+   With no such check, leave out the "Carta says" sentence:
+
+   > *"Nothing was issued. Carta says: "<message>". A company admin sets the signatory on the
+   > Signatories tab in Carta: <signatories_url>. Then ask me to issue the draft set again."*
+
+Take `signatories_url` from this turn's check result or `cap_table:get:draft_set_companion` read.
+When neither has one, say "on the Signatories tab in Carta" with no link. Once the user says it is
+set, give the review again as [companion-surface.md § The review](companion-surface.md#the-review)
+says; its new read and preview decide.
+
+---
+
 ## 403
 
 > *"This account can draft but not issue. Have someone with Full access on \<company\> run the
