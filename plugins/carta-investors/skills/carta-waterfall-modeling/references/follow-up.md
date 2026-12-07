@@ -13,6 +13,9 @@ to save its optional inputs when it had any, and the cached saved inputs (`SKILL
 inputs they differ from or `saved_inputs_not_found` (`references/inputs.md` §Saved inputs). Otherwise —
 including when the Step 3 read failed any other way — go straight to the menu.
 
+`VALUE_TYPE` is not one of these optional inputs: never list or count it, and ignore a saved one
+when comparing (`references/inputs.md` §`VALUE_TYPE`).
+
 Ask **one** `AskUserQuestion` — options "Save inputs" / "Not now" — listing each optional input as
 `**{label}:** {value}` (an ENUM by its `choices[].label`, a `NESTED_LIST` by each row's `label`):
 
@@ -31,8 +34,8 @@ call_tool({"name": "waterfall_modeling__mutate__saved_inputs", "arguments": {
 ```
 
 Success → _"Saved — your firm's next waterfall for **{company}** will offer these inputs."_ Set the
-cached saved inputs to the optional entries of the `options` sent, with `saved_at` now, `saved_by`
-null and no `dropped`. Then the menu.
+cached saved inputs to the optional entries of the `options` sent other than `VALUE_TYPE`, with
+`saved_at` now, `saved_by` null and no `dropped`. Then the menu.
 
 - `409 saved_inputs_conflict` → "Someone else just saved inputs for **{company}** — save these
   instead?" Retry the same call.
@@ -167,12 +170,13 @@ bulleted block — the same shape as the `SKILL.md` §Step 5 pre-run review — 
 user re-reads exactly what gets written:
 
 - **Company:** {company name}{when `is_multi_entity` and `root` is not null: ` (via top-level entity {root display name})`}
-- **Equity value:** {`EQUITY_VALUE` as **full** currency — e.g. `$99,000,000.00`,
+- **{the `VALUE_TYPE` choice's `label` when listed, else "Equity value"}:** {`EQUITY_VALUE` as **full** currency — e.g. `$99,000,000.00`,
   the `$X,XXX.XX` table style per `SKILL.md` §Formatting rules, not the compact BLUF style}
   — with several start entities, one line per start entity instead, **{row label}:** its `VALUE` in
-  the same style (and its value type's `label` when not the default), then **Total:** the sum
+  the same style (and, without a listed `VALUE_TYPE`, its row's value type's `label` when not the
+  default), then **Total:** the sum (**Total ({the `VALUE_TYPE` choice's `label`}):** with a listed `VALUE_TYPE`)
 - **Waterfall date:** {`WATERFALL_DATE` as ISO}
-- {one line per input option: `**{label}:** {choices[].label}`, appending
+- {one line per input option other than `VALUE_TYPE`: `**{label}:** {choices[].label}`, appending
   ` (default)` when the chosen value is that option's default}
 
 Source every value from the Step 4 inputs cached this session (the results

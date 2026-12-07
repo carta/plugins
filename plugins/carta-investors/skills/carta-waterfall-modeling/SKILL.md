@@ -43,7 +43,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.96.2</carta-plugin>
+<carta-plugin>carta-investors:7.97.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -382,11 +382,13 @@ value), then go to Step 5.
 **Pre-run review.** Before dispatching, echo the resolved inputs back once
 and confirm via `AskUserQuestion` ("Run it" vs "Change a value"): the
 company name, `EQUITY_VALUE` as formatted currency (with several start entities, each
-start entity's `label` with its value, then the total), `WATERFALL_DATE` as
-ISO, any non-default optionals by their `choices[].label`, and each chosen
+start entity's `label` with its value, then the total) under the `VALUE_TYPE` choice's `label` when
+listed (_"Enterprise value: $100,000,000"_, _"Total (Enterprise value): $100,000,000"_),
+`WATERFALL_DATE` as ISO, any other non-default optionals by their `choices[].label`, and each chosen
 `NESTED_LIST` row by its `label` with its values (a value picked from the row's `choices` by
 that choice's `label`). If the user
-changes a value, re-collect just that input (Step 4) and re-confirm.
+changes a value, re-collect just that input (Step 4) and re-confirm; a type changed there wins over
+named cash or debt and follows `references/inputs.md` §`VALUE_TYPE`.
 
 On confirm, dispatch via the `run_command` from Step 3:
 
@@ -403,7 +405,8 @@ read_tool({"name": "<run_command with all ':' replaced by '__'>", "arguments": {
 `owner_kind`, `owner_id`, `target_kind`, `target_id`, and `options` are the
 required arguments — never omit `options` (its inputs vary, but the key is
 always sent). With several start entities, `options` carries `ENTITY_VALUES` with every row and
-never `EQUITY_VALUE` or `START_ENTITIES`; the server then runs the default start entities.
+never `EQUITY_VALUE` or `START_ENTITIES`; the server then runs the default start entities. A listed
+`VALUE_TYPE` is sent once, beside the value (`references/inputs.md` §`VALUE_TYPE`).
 
 Response: `{"execution_id": "<string>"}`. Lock `execution_id` for the
 rest of the flow.

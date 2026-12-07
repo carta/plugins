@@ -15,7 +15,7 @@ access to {label} for this company, so this run goes without it."_; `ERROR` → 
 prose message, and never fold a later input into `EQUITY_VALUE`'s prose ask — a bare
 free-text value (a date, a number) is not a reason to skip the widget. `EQUITY_VALUE`,
 `ENTITY_VALUES` and `NESTED_LIST` rows are the only prose asks; every other input, required or
-optional, gets its own widget.
+optional, gets its own widget, except `VALUE_TYPE`, which the value ask covers (§`VALUE_TYPE`).
 
 ## Order & method
 
@@ -125,7 +125,8 @@ prose** and stop.
 
 Name the entity the value applies to — **{root display name}**: _"What equity value
 should I run the waterfall at for **{root display name}**? Enter the total exit or
-liquidity value in USD (e.g. 10,000,000)."_ When `is_multi_entity`, tag it **(the
+liquidity value in USD (e.g. 10,000,000)."_ When `available_inputs` lists `VALUE_TYPE`,
+follow §`VALUE_TYPE`. When `is_multi_entity`, tag it **(the
 top-level entity)** so the user enters the top-level exit value, not the picked
 sub-entity's — Step 3 already announced the structure, so don't re-explain it.
 
@@ -147,26 +148,61 @@ However the value arrives — typed, picked from earlier, or read from a spreads
 as a `DECIMAL` (§Formatting by `input_type`): **round to at most 6 decimal places** and send a
 plain decimal string, never a number.
 
+## `VALUE_TYPE` — one value type per run
+
+An optional `ENUM` that `available_inputs` lists beside `EQUITY_VALUE` or `ENTITY_VALUES`: whether
+the run's values are equity or enterprise values. A `VALUE_TYPE` listed only in `ENTITY_VALUES`'
+`row_fields` is not this one: it goes on each row (§`ENTITY_VALUES`), and this section does not apply.
+
+- **Ask with the value, never on its own.** No `AskUserQuestion`; leave it out of the optionals
+  count and the "Use defaults" label. The value questions (§`EQUITY_VALUE`, §`ENTITY_VALUES`) open
+  with _"What value"_ instead of _"What equity value"_. The one-company question ends with _", and
+  say if it's an enterprise value."_ in place of its closing period; with `ENTITY_VALUES`, only the
+  first row's ends with _", and say if this run's values are enterprise values."_
+- **Settle it before the optionals**, since it decides whether cash and debt are offered. Ask any
+  follow-up about the type itself in prose, never `AskUserQuestion`: the one-type question below, or
+  which type a "Change a value" answer means when it names none.
+- **Send it once**, beside the value and never on a row: Enterprise value when the user names an
+  amount of cash or debt, whatever type they name with it (_"100M equity, no cash or debt"_ stays an
+  equity value); else the `choices[].value` whose `label` they name in their answer or request (e.g.
+  "100M enterprise" → Enterprise value); else the option's `default`. A value reused from earlier
+  this session (e.g. "run it again as of <date>", or an earlier value picked) keeps the type it ran
+  at. A type changed at the pre-run review wins over all of these.
+- **One type per run.** Values of one run that name different types → ask once in prose: _"A run
+  takes one value type. Are these all enterprise values, or all equity values?"_ Each scenario of a
+  batch is its own run, with its own type.
+- **Cash and debt need an enterprise value.** On any other type, skip `CASH_AND_DEBT_ADJUSTMENTS`:
+  leave it out of every prompt, the "Use defaults" label, the optionals count, the saved inputs used
+  and the `options` sent. When the saved inputs hold it, say once, before the optionals: _"Your saved
+  cash and debt apply only to an enterprise value, so this equity-value run goes without them."_ A
+  type changed at the pre-run review drops it, even when the user named it, or, on a change to an
+  enterprise value, offers it as an optional (§Order & method) before re-confirming.
+- **Saved inputs never fill it.** Ignore a saved `VALUE_TYPE` everywhere, including the save offer's
+  comparison with the saved inputs (`references/follow-up.md` §Save inputs).
+
 ## `ENTITY_VALUES` — one value per start entity
 
 A required `NESTED_LIST` that stands in for `EQUITY_VALUE` when the run has several start entities
 (`SKILL.md` §Step 3). Each row is one start entity: `id` (send) and `label` (its company; show).
-Its row fields are `VALUE` (required) and `VALUE_TYPE` (optional, an ENUM with a default).
+Its row fields are `VALUE` (required) and, when listed, `VALUE_TYPE` (optional, an ENUM with a
+default).
 
 - **Ask, don't offer.** The `NESTED_LIST` table and "Use defaults" prompt do not apply: never show
   the rows as a table and never offer defaults or a saved value, since no row carries one. Ask in
   plain prose, one question per row in row order, each named for its company and never
   `AskUserQuestion`: _"What equity value should I run the waterfall at for **{row label}**? Enter the
-  total exit or liquidity value (e.g. 10,000,000)."_ The user replies in their next message; that
-  reply is the row's `VALUE`. Never suggest a value, as for `EQUITY_VALUE`, with the same one
-  exception: values for this same company that surfaced earlier this session.
+  total exit or liquidity value (e.g. 10,000,000)."_ When `available_inputs` lists `VALUE_TYPE`,
+  follow §`VALUE_TYPE`. The user replies in their next message; that reply is the row's `VALUE`.
+  Never suggest a value, as for `EQUITY_VALUE`, with the same one exception: values for this same
+  company that surfaced earlier this session.
 - **Every row is required.** Ask for each row; a row never goes unasked, left out or defaulted. A
   user who gives all the values in one message has answered every question that message covers.
-- **Send every row**: `{"id": "<row id>", "VALUE": "<decimal string>", "VALUE_TYPE": "<value>"}` in
-  row order, each `VALUE` formatted as for `EQUITY_VALUE` (§Formatting by `input_type`).
-  `VALUE_TYPE` is the row field's `default`, which is an equity value, unless the user names
-  another of its `choices` for a row (e.g. an enterprise value): then send that choice's `value`
-  and show its `label` in the review.
+- **Send every row**: `{"id": "<row id>", "VALUE": "<decimal string>"}` in row order, each `VALUE`
+  formatted as for `EQUITY_VALUE` (§Formatting by `input_type`), with `VALUE_TYPE` beside
+  `ENTITY_VALUES` when `available_inputs` lists it (§`VALUE_TYPE`). When it is only a row field, add
+  `"VALUE_TYPE": "<value>"` to each row instead: the row field's `default`, which is an equity value,
+  unless the user names another of its `choices` for a row (e.g. an enterprise value): then send
+  that choice's `value` and show its `label` in the review.
 - **Never send `EQUITY_VALUE` or `START_ENTITIES`** with it. Carta takes the default start
   entities from the rows.
 - **Saved inputs never fill it.** Step 3's saved-inputs read leaves required inputs out, so no row
