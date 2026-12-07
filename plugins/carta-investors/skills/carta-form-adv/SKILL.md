@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.95.15</carta-plugin>
+<carta-plugin>carta-investors:7.95.17</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -334,7 +334,11 @@ If any sub-step fails, see **Error Handling** — do not silently skip.
 
 ### Step 5 — Acknowledge in chat (no figure tables)
 
-Send a brief message. Substitute the resolved values. With the `Artifact` tool:
+Send a brief message. Substitute the resolved values.
+
+Publishing the guide is the delivery, not an option: never ask whether to publish the guide, never offer to keep it local and never end on a question about the artifact, because with the `Artifact` tool the guide is published and its link is in the acknowledgment, and without it the saved path is.
+
+With the `Artifact` tool:
 
 > Pulled your Form ADV Part 1A data for **{reporting_date}** across **{N} funds**. Two files are ready:
 >
@@ -403,7 +407,7 @@ For a `formed_after_reporting_date` row: "Left out [fund] (formed {vintage_date}
 
 For an `onboarding_status_unknown` row: "[fund] has no onboarding status in Carta, so it is not in this filing. If your firm advises it, confirm its status in Carta, then run the filing again." Never add one to the filing yourself.
 
-Also name every fund in Query 1 whose `formation_date` is null, one line per fund, because Carta cannot say when it was formed and it is kept in the filing. For one with no balance sheet, NAV or investor data (every amount `—`): "[fund] has no formation date and no data as of {reporting_date}. It is included in this filing: its Schedule D section, one of the Item 5.F accounts and one of the Item 5.D clients. If your firm does not advise it, leave its Schedule D section out and enter one fewer account in Item 5.F and one fewer client in Item 5.D." For `era`, drop the Item 5.F and 5.D parts: "It is included in this filing as one of the Schedule D sections. If your firm does not advise it, leave its Schedule D section out." For one with data: "[fund] has no formation date. Add it in Carta, then run the filing again." Never drop it.
+Also name every fund in Query 1 whose `formation_date` is null, one line per fund, because Carta cannot say when it was formed and it is kept in the filing. For one with no balance sheet, NAV or investor data (every amount `—`): "[fund] has no formation date and no data as of {reporting_date}. It is included in this filing: its Schedule D section, one of the Item 5.F accounts and one of the Item 5.D clients." For `era`, drop the Item 5.F and 5.D parts: "It is included in this filing as one of the Schedule D sections." For one with data: "[fund] has no formation date. Add it in Carta, then run the filing again." Never drop it.
 
 Then close with the Response Closing.
 

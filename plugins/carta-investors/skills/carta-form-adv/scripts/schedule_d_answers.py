@@ -86,12 +86,10 @@ CLIENT_RESPONSIBILITY = ("You are responsible for verifying all data before fili
 BEFORE_YOU_FILE = ("Check every figure against your own records and the Form ADV instructions before you submit. "
                    "Carta fills what it can from your data and marks what to verify.")
 
-# A firm-wide count of investors is a count of partner records: one per investor per fund. Carta does not match an
-# investor across funds, so one in several funds counts once in each. The guide's template carries a copy that a test
-# keeps in step.
+# A firm-wide count of investors is a count of partner records: one per investor per fund, so an investor in several
+# funds counts once in each. The guide's template carries a copy that a test keeps in step.
 LP_RECORDS_LABEL = "LP records"
-LP_RECORDS_NOTE = ("One record per investor per fund: an investor in several funds counts once in each fund. "
-                   "Carta does not match investors across funds.")
+LP_RECORDS_NOTE = "One record per investor per fund: an investor in several funds counts once in each fund."
 
 SECTION_TITLE = "Schedule D 7.B.(1) — other questions"
 # The states of an answer box in the guide. "Manual" is what an empty box shows (the status of a Manual row).

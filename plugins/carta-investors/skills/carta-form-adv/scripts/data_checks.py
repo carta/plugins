@@ -72,14 +72,14 @@ COUNTS_IN = {"registered": "Items 5.D and 5.F", "era": "Schedule D 7.B.(1)"}
 NO_NAV_TEXTS = {
     "count": {"one": "{missing} of {total} funds has no NAV", "many": "{missing} of {total} funds have no NAV"},
     "empty": {"one": " ({empty} has no data at all)", "many": " ({empty} have no data at all)"},
-    "tail": {"registered": {"one": "It still counts in {where}; remove any your firm does not advise.",
-                            "many": "They still count in {where}; remove any your firm does not advise."},
-             "era": {"one": "It still needs a {where} section; remove any your firm does not advise.",
-                     "many": "They still need a {where} section; remove any your firm does not advise."}},
+    "tail": {"registered": {"one": "It still counts in {where}.",
+                            "many": "They still count in {where}."},
+             "era": {"one": "It still needs a {where} section.",
+                     "many": "They still need a {where} section."}},
     "where": COUNTS_IN,
     "ledger_keys": list(LEDGER_KEYS),
 }
-NO_DATA_DETAIL = "{names}. Counts in {where}; remove if not advised"
+NO_DATA_DETAIL = "{names}. Counts in {where}"
 AFFILIATE_CHECK = "check related persons: Item 5.D, Q14"
 AFFILIATE_DETAIL = "{names}; " + AFFILIATE_CHECK
 

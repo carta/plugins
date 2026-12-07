@@ -1799,9 +1799,9 @@ def build_actions(wb, block, done_ids=()):
     ws = wb.create_sheet(ACTIONS_SHEET)
     ncols = len(ACTIONS_HEADERS)
     sect(ws, 1, block.get("title", ""), ncols)
-    # The count line sits on the row above the header, so it is the last thing read before the table.
+    # The legend sits on the row above the header, so it is the last thing read before the table.
     ws.merge_cells(start_row=ACTIONS_HEADER_ROW - 1, start_column=1, end_row=ACTIONS_HEADER_ROW - 1, end_column=ncols)
-    ws.cell(row=ACTIONS_HEADER_ROW - 1, column=1, value=required_fields.summary_line(items, done_ids)).font = BOLD
+    ws.cell(row=ACTIONS_HEADER_ROW - 1, column=1, value=required_fields.LEGEND).font = BOLD
     first, last = ACTIONS_HEADER_ROW + 1, ACTIONS_HEADER_ROW + max(len(items), 1)
     hdr(ws, ACTIONS_HEADER_ROW, ACTIONS_HEADERS, col_widths=ACTIONS_WIDTHS)
     if not items:

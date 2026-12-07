@@ -23,8 +23,8 @@ A row that reads the same for two or more funds is one firm-level row naming the
 with its fund count; a fund with no data at all has no per-fund rows but one by-hand row, and the Check row for funds with no data
 asks once whether they belong in the filing.
 
-Every row says whether the filer must fill it (`requirement`, from `required_fields.py`, the one table; `required_tag` is the tag beside the row's item and `is_required` its count flag), and
-the tab opens with a line counting the open rows that are required.
+Every row says whether the filer must fill it (`requirement`, from `required_fields.py`, the one table; `required_tag` is the tag beside the row's item), and
+the tab shows the legend for that tag beside the progress text.
 
 Within a group the rows that name the whole firm (`fund_uuid` is None, the shared rows included) come first, then the per-fund rows
 in the order of the sources above (`_order_key`); both files read the list in that order.
@@ -55,8 +55,10 @@ GROUP_HELP = {
 }
 STATUS_OPEN, STATUS_DONE = "Open", "Done"
 TITLE = "Actions"
-PROGRESS_TEMPLATE = "{done} of {total} actions done"
+PROGRESS_TEMPLATE = "{done} of {total} actions completed"
 NONE_TEXT = "Nothing to do: no action is open."
+# The button above the tables: its label names what a press does.
+COMPLETED_TOGGLE = {"hide": "Hide completed", "show": "Show completed"}
 WHOLE_FIRM = "Whole firm"
 
 # Where a row's place is; the guide's tab and the Excel file's sheet carry the same words.
@@ -164,8 +166,7 @@ def _row(id: str, group: str, fund: Optional[Dict[str, Any]], item: str, text: s
     return {"id": id, "group": group, "group_label": GROUP_LABELS[group], "fund_uuid": (fund or {}).get("fund_uuid"),
             "fund": name or (WHOLE_FIRM if fund is None else "—"), "item": item, "text": text, "where": where,
             "target": target, "answer_id": answer_id, "closes_with": closes_with, "status": STATUS_OPEN,
-            "requirement": requirement, "required_tag": required_fields.tag(requirement),
-            "is_required": required_fields.counts_as_required(requirement)}
+            "requirement": requirement, "required_tag": required_fields.tag(requirement)}
 
 
 def _fund_where(fund: Dict[str, Any]) -> str:
@@ -470,8 +471,7 @@ def build(data: Dict[str, Any]) -> Dict[str, Any]:
             "progress": PROGRESS_TEMPLATE, "none_text": NONE_TEXT,
             "groups": [{"key": g, "label": label, "help": GROUP_HELP.get(g, ""), "count": counts[g]} for g, label in GROUPS],
             "where": WHERE, "total": len(items), "items": items,
-            # The guide fills the count line from the rows still open as the user ticks; the Excel file prints it as built.
-            "required_template": required_fields.COUNT_LINE_TEMPLATE,
+            "legend": required_fields.LEGEND, "toggle_completed": COMPLETED_TOGGLE,
             # The guide words a Q2 row again from this template when the user changes the fund's yes or no.
             "enter_text": ENTER_TEXT}
 
