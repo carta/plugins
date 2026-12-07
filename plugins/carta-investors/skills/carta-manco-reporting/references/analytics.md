@@ -103,7 +103,7 @@ Every row spells the full id, prefix included.
 | `MancoReporting.Dashboard.CashUnavailable` | render | The Cash Balance tile has no balance to show. |
 | `MancoReporting.Dashboard.VendorSpendHidden` | render | Top Vendors left out: no vendor spend. |
 | `MancoReporting.Dashboard.FeeIncomeHidden` | render | Management Fee Income left out: no fee schedule. |
-| `MancoReporting.Dashboard.BudgetChartHidden` | render | YTD Budget vs Actuals chart left out: no budget totals. |
+| `MancoReporting.Dashboard.BudgetChartHidden` | render | YTD Budget vs Actuals chart left out: no ledger totals (a firm with no budget still shows it, against zero budget). |
 | `MancoReporting.Dashboard.SpendByGLHidden` | render | No variance chart and no GL spend to stand in for it. |
 | `MancoReporting.Dashboard.FundSelectorOpen` | click | Fee-income fund filter opened (not when closed). |
 | `MancoReporting.Dashboard.SelectFunds` | click | A fund ticked or unticked in that filter. |

@@ -3,10 +3,14 @@ import { InkBarChart, escapeHtml } from "../ui/components.jsx";
 import { fmtVariance, varianceColor } from "../ui/variance.js";
 
 export default function BudgetVsActuals({ budget, ops, title, sub, compact }) {
-  // budget?.income, not just budget: a firm with only reports shared with it (no own or
-  // Carta-sourced budget of its own) can end up with a `budget` object that carries
-  // `budgets[]` entries but none of the scalar income/expenses/net totals this chart reads.
-  if (!budget?.income || !ops) return null;
+  if (!ops) return null;
+  // A firm with no budget (hosted sends `budget: null`; one with only shared-in reports has
+  // `budgets[]` but no scalar totals) charts its actuals against zero budget bars, as the
+  // local build does.
+  const none = { annual: 0, ytd: 0 };
+  const income = budget?.income ?? none;
+  const expenses = budget?.expenses ?? none;
+  const net = budget?.net ?? none;
   const { total_income, total_expenses } = ops;
   const net_actual = total_income - total_expenses;
 
@@ -14,8 +18,8 @@ export default function BudgetVsActuals({ budget, ops, title, sub, compact }) {
   // Which side of the P&L each group sits on: spending under an expense
   // budget is favourable, earning under an income one is not.
   const POLARITY = ["income", "expense", "income"];
-  const annual = [budget.income.annual, budget.expenses.annual, budget.net.annual];
-  const ytdBudget = [budget.income.ytd, budget.expenses.ytd, budget.net.ytd];
+  const annual = [income.annual, expenses.annual, net.annual];
+  const ytdBudget = [income.ytd, expenses.ytd, net.ytd];
   const ytdActual = [total_income, total_expenses, net_actual];
 
   return (

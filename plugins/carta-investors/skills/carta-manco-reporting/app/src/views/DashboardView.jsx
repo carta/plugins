@@ -341,7 +341,7 @@ export default function DashboardView({ snapshot, accountsData, drilldown, dark,
   useEffect(() => {
     if (!(vendorSpend?.vendors?.length > 0)) trackRender("MancoReporting.Dashboard.VendorSpendHidden");
     if (!feeSchedule) trackRender("MancoReporting.Dashboard.FeeIncomeHidden");
-    if (!budget || !ops) trackRender("MancoReporting.Dashboard.BudgetChartHidden");
+    if (!ops) trackRender("MancoReporting.Dashboard.BudgetChartHidden");
     // SpendByGL only stands in when there is no variance chart.
     if (!varianceByCategory?.budgets?.length && !spendByGL?.accounts?.length) {
       trackRender("MancoReporting.Dashboard.SpendByGLHidden");
