@@ -61,14 +61,14 @@ CURRENCY_KEY_SEPARATOR = ":"
 # The look-through's investor edits, kept under FIRM_EDITS_ID too: `lp_country:<partner_id>` holds a listed country and
 # `lp_nav:<partner_id>:<currency code>` an LP NAV (never below LP_NAV_MIN); both carry Carta's value they were made over,
 # so a value that changed since gets a Choose row. The guide reads the two names, the NAV floor and its refusal from `spec()`.
-# The edits apply to the guide only: the Excel file keeps Carta's values for them.
 LP_COUNTRY = "lp_country"
 LP_NAV = "lp_nav"
 LP_NAV_MIN = 0
 LP_NAV_NEGATIVE = "An LP NAV cannot be negative."
 LP_COUNTRY_LABEL = "Country on file: {name}"
 LP_NAV_LABEL = "LP NAV: {name}"
-LP_EDITS_GUIDE_ONLY = "Investor countries and LP NAVs you change here stay in this guide; the Excel file keeps Carta's values for them."
+# How an investor with no country on file is shown beside Carta's value.
+NO_COUNTRY_TEXT = "no country"
 Q11_KEY = "Q11"
 Q2_ROW = answers.Q2_ROW
 Q11_LABEL = "Q11 amount to enter"
@@ -93,7 +93,7 @@ FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work throug
                        "workbook (its Actions sheet has the same rows with a Status to set to Done).")
 # Said in the chat acknowledgement (SKILL.md Step 5 has the model repeat the line `generate_form_adv_artifact.py` prints).
 GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, press {save} "
-                    "and attach the file it saves in the chat (a typed Q11 amount, the firm's other clients, a client type and an investor's country or LP NAV stay in the guide only); a rebuild replaces the Excel file."
+                    "and attach the file it saves in the chat (a typed Q11 amount, the firm's other clients and a client type stay in the guide only); a rebuild replaces the Excel file."
                     ).format(save=SAVE_LABEL)
 # The page cannot confirm a download arrived, so the status says it started and the file's text is always in the box below it.
 SAVED_STATUS = "Download started for {name}. Attach it in the chat and I will update the Excel file. If no file appears, copy the text below and paste it in the chat."
@@ -455,7 +455,7 @@ def spec() -> Dict[str, Any]:
             "lp_country": LP_COUNTRY, "lp_nav": LP_NAV, "lp_nav_min": LP_NAV_MIN, "lp_nav_negative": LP_NAV_NEGATIVE,
             "lp_countries": {"list": fund_domicile.investor_countries(), "refusal": fund_domicile.INVESTOR_COUNTRY_REFUSAL},
             "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED,
-                       "lp_country": LP_COUNTRY_LABEL, "lp_nav": LP_NAV_LABEL, "lp_edits_guide_only": LP_EDITS_GUIDE_ONLY}}
+                       "lp_country": LP_COUNTRY_LABEL, "lp_nav": LP_NAV_LABEL}}
 
 
 def earlier_label(data: Dict[str, Any]) -> str:
@@ -582,7 +582,7 @@ def _entry(v: Any) -> Optional[Tuple[Any, Any]]:
 class _Counts:
     def __init__(self) -> None:
         self.applied = self.reviewed = self.actions = self.conflicts = self.ignored = 0
-        self.same_as_carta = self.stale_ticks = self.unmatched_funds = self.investor_edits = 0
+        self.same_as_carta = self.stale_ticks = self.unmatched_funds = 0
 
 
 def _read_card(key: str, value: Any) -> Tuple[bool, Any]:
@@ -742,7 +742,7 @@ def _apply_investor(key: str, raw: Any, lp: Dict[Any, Any], counts: _Counts, out
         # Carta's country is hand-entered text ("USA"), so it is compared as text, never as a listed country.
         value, then = fund_domicile.investor_country(pair[0]), _text(pair[1]).strip() or None
         ok, same = value is not None, (lambda a, b: _text(a).strip().casefold() == _text(b).strip().casefold())
-        label, shown = LP_COUNTRY_LABEL.format(name=name), lambda x: x or "no country"
+        label, shown = LP_COUNTRY_LABEL.format(name=name), lambda x: x or NO_COUNTRY_TEXT
     else:
         (ok_value, value), (ok_then, then) = parse_lp_nav(pair[0]), parse_money(pair[1])
         ok, same = ok_value and ok_then and value is not None, (lambda a, b: same_value(MONEY, a, b))
@@ -756,7 +756,7 @@ def _apply_investor(key: str, raw: Any, lp: Dict[Any, Any], counts: _Counts, out
         out["conflicts"].append({"fund_uuid": FIRM_EDITS_ID, "key": key, "label": label, "value": value, "carta_then": then,
                                  "carta_now": now, "text": shown(value), "carta_text": shown(now)})
     else:
-        counts.investor_edits += 1
+        counts.applied += 1
         out["applied"].append({"fund_uuid": FIRM_EDITS_ID, "key": key, "value": value, "carta_value": now})
 
 
@@ -834,8 +834,6 @@ def apply(data: Dict[str, Any], saved: Dict[str, Any], file_name: str, q11_flag_
 def summary_text(block: Dict[str, Any]) -> str:
     c = block["counts"]
     parts = ["%d answer%s applied" % (c["applied"], "" if c["applied"] == 1 else "s")]
-    if c["investor_edits"]:
-        parts.append("%d investor edit%s applied to the guide only" % (c["investor_edits"], "" if c["investor_edits"] == 1 else "s"))
     if c["reviewed"]:
         parts.append("%d confirmed as reviewed" % c["reviewed"])
     if c["actions"]:
@@ -886,6 +884,22 @@ def marks(data: Dict[str, Any]) -> Dict[Tuple[str, str], Any]:
     """{(fund id, key): Carta's value now} for every answer the build applied, for the Excel notes."""
     block = data.get("saved_answers") or {}
     return {(a["fund_uuid"], a["key"]): a["carta_value"] for a in block.get("applied") or []}
+
+
+def investor_edits(data: Dict[str, Any]) -> Tuple[Dict[str, Tuple[str, Any]], Dict[Tuple[str, str], Tuple[float, Any]]]:
+    """The investor edits the build applied, for the Excel Investor List: ({partner id: (country, Carta's country)},
+    {(partner id, currency code): (LP NAV, Carta's LP NAV)}). The code is empty for a fund with no currency on file."""
+    countries, navs = {}, {}  # type: Dict[str, Tuple[str, Any]], Dict[Tuple[str, str], Tuple[float, Any]]
+    for a in (data.get("saved_answers") or {}).get("applied") or []:
+        if a.get("fund_uuid") != FIRM_EDITS_ID:
+            continue
+        kind, _, rest = str(a["key"]).partition(CURRENCY_KEY_SEPARATOR)
+        if kind == LP_COUNTRY:
+            countries[rest] = (a["value"], a["carta_value"])
+        elif kind == LP_NAV:
+            partner, _, currency = rest.rpartition(CURRENCY_KEY_SEPARATOR)
+            navs[(partner, currency)] = (a["value"], a["carta_value"])
+    return countries, navs
 
 
 def overrides_of(data: Dict[str, Any], fund_uuid: str) -> Dict[str, Any]:

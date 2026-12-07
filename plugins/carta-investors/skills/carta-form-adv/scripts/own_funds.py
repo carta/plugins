@@ -45,7 +45,7 @@ record is removed.
 import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, TYPE_FIELDS
+from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, RESIDENCY_NAV_FIELDS, TYPE_FIELDS
 from prior_filing import format_amount, to_number
 from sec_adviser_lookup import LEGAL_FORMS, NON_US_LEGAL_FORMS, distinctive_name, normalize_fund
 
@@ -94,7 +94,6 @@ Q16_RULE = ("An own-fund LP record leaves the investor counts and Q13, but its N
             "US. A suggested domicile places it as a suggestion. When the holding fund has no domicile answer, or the "
             "record fits two funds, its NAV is left out of Q16. Its commitment still counts toward Q14.")
 
-_NAV_BY_RESIDENCY = {"us": "us_lp_nav", "non_us": "non_us_lp_nav", "no_country": "no_country_lp_nav"}
 
 
 class BadOverride(Exception):
@@ -611,10 +610,10 @@ def _apply_lp_records(data, found, lps, lp_answer):
         _subtract(demo, RESIDENCY_COUNT_FIELDS.get(r.get("residency"), ""), 1)
         _subtract(demo, TYPE_FIELDS.get(r.get("entity_bucket"), ""), 1)
         nav = _num(r.get("lp_nav"))
-        _subtract(demo, _NAV_BY_RESIDENCY.get(r.get("residency"), ""), nav, 2)
+        _subtract(demo, RESIDENCY_NAV_FIELDS.get(r.get("residency"), ""), nav, 2)
         if r["q16_residency"]:
             # The NAV moves to the holding fund's place and stays in the fund's total LP NAV.
-            _subtract(demo, _NAV_BY_RESIDENCY[r["q16_residency"]], -nav, 2)
+            _subtract(demo, RESIDENCY_NAV_FIELDS[r["q16_residency"]], -nav, 2)
         else:
             _subtract(demo, "total_lp_nav", nav, 2)
         for key in ("total_lp_committed", "total_committed_all_partners"):
@@ -673,9 +672,9 @@ def _currency_nav(data, dropped, placed_by_partner):
             continue
         nav = _num(row.get("lp_nav"))
         placed = placed_by_partner.get(str(row.get("partner_id")))
-        _subtract(target, _NAV_BY_RESIDENCY.get(row.get("residency"), ""), nav, 2)
+        _subtract(target, RESIDENCY_NAV_FIELDS.get(row.get("residency"), ""), nav, 2)
         if placed:
-            _subtract(target, _NAV_BY_RESIDENCY[placed], -nav, 2)
+            _subtract(target, RESIDENCY_NAV_FIELDS[placed], -nav, 2)
         else:
             _subtract(target, "total_lp_nav", nav, 2)
         touched.add(code)

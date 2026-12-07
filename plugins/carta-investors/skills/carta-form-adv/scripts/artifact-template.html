@@ -1190,8 +1190,10 @@ function cardCheckLine(f, key) {
 }
 // The US, non-US and no-country parts of the LP records or the LP NAV, against the total they split. Said once the user
 // changed one of them or the total, when they no longer add up.
+const LP_COUNT_RESIDENCY = { us_lp_investors: 'us', non_us_lp_investors: 'non_us', lp_investors_no_country_on_file: 'no_country' };
+const LP_COUNT_KEYS = Object.keys(LP_COUNT_RESIDENCY);
 const SPLIT_CHECKS = {
-  lp_investors: { keys: ['us_lp_investors', 'non_us_lp_investors', 'lp_investors_no_country_on_file'], extra: () => [] },
+  lp_investors: { keys: LP_COUNT_KEYS, extra: () => [] },
   lp_nav: { keys: ['us_lp_nav', 'non_us_lp_nav'], extra: f => [noCountryLpNav(f)] },
 };
 function splitCheckLine(f, key) {
@@ -1639,7 +1641,7 @@ function getFirmLpAggregates() {
   // What the user changed on the fund cards moves the built counts by the same amount.
   // What the user changed about single investors moves the same counts between the groups.
   const inv = lpEditMoves();
-  const moved = k => firmDelta(k) + (inv.counts[{ us_lp_investors: 'us', non_us_lp_investors: 'non_us', lp_investors_no_country_on_file: 'no_country' }[k]] || 0);
+  const moved = k => firmDelta(k) + (inv.counts[LP_COUNT_RESIDENCY[k]] || 0);
   const countEdited = inv.countryEdited || ['us_lp_investors', 'non_us_lp_investors'].some(k => (DATA.funds || []).some(f => isEdited(f.fund_uuid, k)));
   if (fa && typeof fa === 'object' && !Array.isArray(fa)) {
     const totalBuilt = fa.total_lp_investors ?? (Object.keys(fa).length ? null : 0);
@@ -1729,7 +1731,6 @@ const LP_COUNTRY_LIST_ID = 'lp-countries';
 const CONFIRM_CHANGES_LABEL = 'Confirm changes';
 const LP_NAV_MIN = (SAVE_SPEC || {}).lp_nav_min, LP_NAV_NEGATIVE = (SAVE_SPEC || {}).lp_nav_negative;
 const LP_COUNTRY_LABEL = SAVE_LABELS.lp_country || '{name}', LP_NAV_LABEL = SAVE_LABELS.lp_nav || '{name}';
-const LP_EDITS_GUIDE_ONLY = SAVE_LABELS.lp_edits_guide_only || '';
 const lpBoxLabel = (label, r) => label.replace('{name}', () => r.name);
 const lpPending = {};
 function lpCountryKey(id) { return LP_COUNTRY_KEY + CURRENCY_KEY_SEPARATOR + id; }
@@ -2441,7 +2442,6 @@ function renderFirmTab() {
       <div id="clients-totals">${clientsTotalsHtml()}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
-      ${(getLpDetail() || []).length && LP_EDITS_GUIDE_ONLY ? `<div class="section-sub">${esc(LP_EDITS_GUIDE_ONLY)}</div>` : ''}
       ${lpCountryListHtml()}
       <div class="tbl-wrap">
         ${countTableHtml(countGroupsData)}

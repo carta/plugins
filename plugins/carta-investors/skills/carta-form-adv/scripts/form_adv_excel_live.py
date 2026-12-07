@@ -36,6 +36,8 @@ TYPE_LABELS = {
 # workbook's checks read the same names).
 RESIDENCY_COUNT_FIELDS = {
     "us": "us_lp_investors", "non_us": "non_us_lp_investors", "no_country": "lp_investors_no_country_on_file"}
+# Query 2's LP NAV field for each residency key.
+RESIDENCY_NAV_FIELDS = {"us": "us_lp_nav", "non_us": "non_us_lp_nav", "no_country": "no_country_lp_nav"}
 TYPE_FIELDS = {
     "individual": "individual_investors", "corporate": "corporate_investors", "trust_foundation": "trust_foundation_investors",
     "pension_plan": "pension_plan_investors", "other_fund": "fund_investors", "uncategorized": "uncategorized_investors"}
@@ -52,7 +54,7 @@ LIST_COLUMNS = [
     ("commitment", "LP commitment", 20), ("nav", "LP NAV", 20), ("own", "Own fund? (Yes/No)", 18),
     ("partner", "Carta investor ID", 18), ("counts_once", "Counts once for the firm", 18),
     ("q16", "Own fund: counts in Q16 as", 22), ("q16_basis", "Own fund: Q16 place is", 22),
-    ("counted", "Counted (Yes/No)", 16),
+    ("counted", "Counted (Yes/No)", 16), ("notes", "Notes", 48),
 ]
 US_NAMES_COLUMN = len(LIST_COLUMNS) + 2
 
