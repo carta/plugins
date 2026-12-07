@@ -21,6 +21,7 @@ from manco_mapping_store import (
     ambiguous_bare_addrs, assign_row_addresses, mapping_section,
 )
 from shapes import formula_infer, vocab
+from shapes.gl_column import GL_SOURCE_KEYS
 
 _LABEL_GL_RX = re.compile(r"\s*(\d{3,5})\b")
 
@@ -80,21 +81,52 @@ def drop_foreign_gl_codes(rows, account_name_by_type):
     not agree: that firm's 4001 is a management fee, Carta's is bank
     interest. Joining anyway reports one account's spend against another,
     which no one can see on the page.
+
+    The same risk applies whichever cell the number came from — a leading
+    code in the label, a dedicated GL-header column, or a closing
+    "Total <code> <name>" subtotal row — so a row carrying `gl_source`
+    (`pnl_outline.py`'s own record of which of those it was) is checked
+    against `gl_stated_name`, the workbook's own name for that code,
+    rather than re-reading the label. A row the operator has already
+    decided (`gl_decided`, set by `apply_budget_mapping`) is never judged
+    here at all, even when its code happens to equal `gl_stated_code`: an
+    operator confirming the workbook's own reading ("yes, 7131 is
+    Salaries") is still their answer, not a number to second-guess on the
+    next build, and one that comes out differently every time is an
+    answer that never sticks. For an undecided row, this is checked only
+    while its `gl_codes` still equals `gl_stated_code`: a later pass — a
+    fee rehome — can overwrite `gl_codes` with an answer that has nothing
+    to do with what the workbook itself stated, and that answer is not
+    this check's business either. A row with no `gl_source` (a shape that
+    records none) is checked only when its label states the same code. A
+    mapping-matched code carries no `gl_source` at all and is never
+    checked: it names a Carta account the operator's own mapping already
+    vetted, not a number the workbook states about itself.
     """
     for row in rows or []:
+        if row.get("gl_decided"):
+            continue    # the operator's own answer, never re-judged
         gls = row.get("gl_codes") or []
         if len(gls) != 1:
             continue
-        label = str(row.get("label") or "")
-        m = _LABEL_GL_RX.match(label)
-        if not m or int(m.group(1)) != gls[0]:
-            continue        # the code came from a mapping, not the label
+        if row.get("gl_source") is not None:
+            if row.get("gl_stated_code") != gls[0]:
+                continue    # a later pass (a fee rehome) replaced the workbook's code
+            stated_text = row.get("gl_stated_name") or ""
+        else:
+            label = str(row.get("label") or "")
+            m = _LABEL_GL_RX.match(label)
+            if not m or int(m.group(1)) != gls[0]:
+                continue        # the code came from a mapping, not the label
+            stated_text = label[m.end():]
         carta = account_name_by_type.get(gls[0])
-        stated = _label_tokens(label[m.end():]) - _GL_NAME_STOPWORDS
+        stated = _label_tokens(stated_text) - _GL_NAME_STOPWORDS
         known = _label_tokens(carta) - _GL_NAME_STOPWORDS if carta else set()
         # Carta has no such account, or calls it something else entirely.
         if not known or not (stated & known):
             row["gl_codes"] = []
+            for key in GL_SOURCE_KEYS:
+                row.pop(key, None)
 
 
 def autolink_exact_accounts(rows, account_names):

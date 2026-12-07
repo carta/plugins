@@ -390,12 +390,28 @@ build script tells the primary from the rest.
 ```
 
 Pass back every answer the ref (2.75c) records for that sheet —
-`--period-start`, `--period-year`, `--stop-label` — so an answer the
-operator gave once survives the re-parse every invocation performs.
-Losing one doesn't degrade quietly: a multi-year tab with no
+`--period-start`, `--period-year`, `--stop-label`, `--budget-column` — so
+an answer the operator gave once survives the re-parse every invocation
+performs. Losing one doesn't degrade quietly: a multi-year tab with no
 `--period-year` refuses outright, and a sheet that needs `--stop-label`
 gets refused by the credibility gate on every run until it is supplied
 again.
+
+**`--budget-column`** only ever pins `--period-year`'s own bare-year/
+fund-life column — never a quarterly or monthly one. It's needed when a
+`pnl-outline` tab's own qualifier search can't place that column on its
+own: an annual total column reads "Total" (mixing actual and budget)
+while the real figure sits, unlabeled, in a column beside it. The
+parser's refusal names the disqualified column's own label and qualifier
+(e.g. the year's own header cell reading "Total"); when it fires, ask the
+operator which column actually holds the budget (a plain question, not
+an `AskUserQuestion` with guessed options — there is nothing here to
+offer but the sheet itself), re-run with `--budget-column <letter>`, and
+record the answer in `.workbook-ref.json` so the next run doesn't ask
+again. Passing it on a tab with no bare-year/fund-life column for that
+year at all (a purely quarterly or monthly sheet) refuses outright,
+naming `--budget-column` itself — there is nothing there for it to
+override.
 
 `--label` is what appears in the sidebar sub-nav, so make it read like
 something a person would say — "Dept View · YTD Q2 2026" rather than the
@@ -628,7 +644,7 @@ budget produced in this ingest — one entry per selected sheet:
     {"sheet": "<SHEET_NAME>", "shape": "<SHAPE_ADAPTER>", "file": "budget.json"},
     {"sheet": "<SHEET_NAME>", "shape": "<SHAPE_ADAPTER>", "file": "budget-<slug>.json",
      "period_start": "2026-04-01", "period_year": 2026,
-     "stop_label": "Total Expenses"}
+     "stop_label": "Total Expenses", "budget_column": "Q"}
   ]
 }
 ```
@@ -650,11 +666,17 @@ later invocations:
 | `period_start` | `--period-start` | 2.75b-ii settled an ambiguous start |
 | `period_year` | `--period-year` | the tab states several years |
 | `stop_label` | `--stop-label` | 2.75b-iii found where the budget ends |
+| `budget_column` | `--budget-column` | the operator named which column is the real budget |
 
 Each is an answer the sheet cannot give about itself, so an unrecorded one
 is given once and lost. The failures are not subtle: the window silently
 reverts to January, a multi-year tab refuses outright, and a sheet needing
 a stop label is refused by the credibility gate on every run.
+
+Also record `gl_sources_announced: true` on the entry the first time 2.75e's
+one-line GL-column/subtotal-rollup announcement is made for that sheet —
+not a parser flag, since there's nothing to pass back; just a note so a
+later re-ingest of the same sheet doesn't say it again.
 
 **List every sheet, not just the first.** The build script renders exactly
 the files the ref names. A budget left over from an earlier ingest is then
@@ -754,7 +776,32 @@ one.** The mapping tab is one of three things this build combines —
 alongside the workbook's own formulas (a bucket line's Actual/Budget cell
 that sums other rows, or a `SUMIF`/`SUMIFS` naming a literal GL code — see
 [budget-unresolved.md](budget-unresolved.md)) and any GL code a line
-already states about itself. Proceed to 2.75b/2.75c with no mapping in
+already states about itself. The `pnl-outline` adapter reads that last
+source three ways: a leading 4-7xxx code in the line's own label ("4100 -
+Client Fees"), a dedicated account-number column the tab carries instead
+(a header like "GL #"/"Account #", detected the same way `tag-crosstab`
+and `monthly-crosstab` already find theirs), and a closing "Total
+<4-7xxx code> <name>" subtotal row, whose code is then applied to the
+leaf lines it sums — the only place some tabs state an account at all.
+Every code from any of these three — never one a mapping already matched
+— is checked against Carta's own name for that number before it's
+trusted (`manco_gl_matching.drop_foreign_gl_codes`): the workbook's own
+numbering need not agree with Carta's, and a line silently joined to the
+wrong account is worse than one left unmapped. **The first time a parse
+relies on either of the last two,** say so in one line before Step 4.7's
+mapping gate runs (*"Found account numbers in `<column>` [/ the closing
+subtotal rows]; using them to map `<n>` line(s)."*) — `<column>` is the
+parsed budget's own `workbook_meta.gl_column`, and `<n>` counts rows in
+the **built** datadir (after Step 4's own `drop_foreign_gl_codes` pass,
+not the raw `budget.json`) whose `gl_source` is `"column"` or
+`"subtotal"` **and** whose `gl_codes` still equals `[gl_stated_code]` —
+a code that pass rejected as foreign loses `gl_source` along with its
+`gl_codes`, and a row an operator's decision or a fee rehome later gave
+a different code keeps `gl_source` but no longer reflects the workbook's
+own reading, so neither counts as mapped by the workbook's numbers. So
+the operator can object before it's treated as settled, and once stated,
+record it so a rerun doesn't say it again (2.75c). Proceed to 2.75b/2.75c
+with no mapping in
 hand; **the question of whether that combination was enough is asked once,
 after Step 4 has actually tried it — Step 4.6 in
 [budget-unresolved.md](budget-unresolved.md).** Asking here, before a

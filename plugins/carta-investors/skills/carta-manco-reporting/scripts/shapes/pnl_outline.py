@@ -108,7 +108,9 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils import column_index_from_string, get_column_letter
 
+from .gl_column import GL_SOURCE_KEYS, find_gl_header_column
 from .quarter_label import match_quarter_label
 from .vocab import tag_value_for_section, match_section, is_comment_header
 from .vocab import SECTION_INCOME as _SECTION_INCOME
@@ -703,6 +705,103 @@ def _resolve_budget_col(ws, qualifier_row, label_col, last_col):
     return None
 
 
+def _bare_year_pairs_for_row(ws, r, max_col):
+    """The raw (col, year) pairs a candidate header row `r` states in its
+    bare-year and fund-life-band cells, unresolved — (year_cols,
+    yearn_cols). Shared by `_detect_layout`'s own per-row scan and its
+    upfront check of whether `--budget-column` has anything to override at
+    all, so the two never drift on what counts as "found"."""
+    year_cols, yearn_cols = [], []
+    for c in range(1, max_col + 1):
+        bare = _bare_year_or_ordinal(ws.cell(r, c).value)
+        if bare:
+            (year_cols if bare[0] == "year" else yearn_cols).append((c, bare[1]))
+    return year_cols, yearn_cols
+
+
+def _resolve_bare_year_columns(ws, qualifier_row, max_col, pairs, want_year, override_col):
+    """`want_year`'s own (col, year) pair, resolved to its real budget
+    column — its own qualifier first, then its nearest Budget/Proposal/
+    Plan/Projection/Forecast neighbor, the same disambiguation
+    `_resolve_budget_col` already gives a quarterly or monthly label's
+    column, applied here too since a workbook can anchor its annual total
+    on a column qualified "Total" (mixing actual and budget) right beside
+    the real "Proposal"/"Budget" one.
+
+    Every OTHER year's pair is returned exactly as found. Only the year
+    actually being read is ever moved or dropped: resolving every bare
+    year's column this way, not just `want_year`'s, can send a
+    disqualified lone column to a NEIGHBORING year's own column (e.g.
+    2024 Actual sitting right beside 2025 Budget) — `_resolve_period_axis`
+    then sees 2024 and 2025 sharing one column and still calls that a
+    valid axis, so `--period-year 2024` silently returns 2025's figures.
+    A year nobody asked for is also never dropped for being disqualified:
+    only `want_year`'s own absence has to make the final axis refuse.
+
+    `override_col` (from `--budget-column`) forces `want_year`'s own
+    column outright, for the run where an operator has confirmed which
+    column is the real one rather than leaving it to qualifier search.
+    `_detect_layout` checks upfront, before any row here is tried, that
+    `want_year` has a bare-year/fund-life pair somewhere to override —
+    this is a no-op on a row missing it only because another row (the
+    real header) has it.
+
+    `want_year` appearing on more than one column (a repeat) is left
+    untouched: `_resolve_period_axis`'s own repeat-handling already
+    disambiguates that case, and resolving it here first could send two
+    of that year's own repeat columns to the same neighbor.
+
+    A lone `want_year` column is dropped — never just left as its own
+    stated qualifier's figures — when its own qualifier disqualifies it
+    and either no neighbor resolves, or the one that does is a column
+    another year's header already names (moving it there would silently
+    report that year's figures as `want_year`'s instead).
+
+    Returns `(pairs, dropped_col)`: `dropped_col` is that dropped column,
+    else None, so `_detect_layout` can name it when the read refuses.
+    """
+    if want_year is None:
+        return pairs, None
+    want_year_pairs = [p for p in pairs if p[1] == want_year]
+    if override_col is not None:
+        if not want_year_pairs:
+            return pairs, None
+        # Collapsed to exactly one pair for want_year, even when it
+        # appeared on several columns (a repeat) — otherwise
+        # `_resolve_period_axis`'s own repeat-handling would see several
+        # identical columns and could refuse if override_col's own
+        # qualifier isn't one of its recognized precedence words (e.g.
+        # "Total", the very case the override exists to fix).
+        others = [(c, y) for c, y in pairs if y != want_year]
+        return others + [(override_col, want_year)], None
+    if qualifier_row is None or len(want_year_pairs) != 1:
+        return pairs, None
+    col, _ = want_year_pairs[0]
+    own_qual = _normalize_qualifier(ws.cell(qualifier_row, col).value)
+    if not own_qual or own_qual in _BUDGET_QUALIFIERS:
+        return pairs, None
+    resolved = _resolve_budget_col(ws, qualifier_row, col, max_col)
+    other_cols = {c for c, y in pairs if y != want_year}
+    if resolved is None or resolved in other_cols:
+        # Drop want_year's own pair: no budget column reachable for it
+        # that isn't already another year's own column.
+        return [p for p in pairs if p[1] != want_year], col
+    return [(resolved, y) if y == want_year else (c, y) for c, y in pairs], None
+
+
+def _parse_budget_column(value, sheet_label):
+    """`--budget-column`'s spreadsheet letter ("Q"), as a 1-based column
+    index. Raises with the sheet's own name when it isn't one, rather than
+    letting openpyxl's own ValueError name just the letter."""
+    try:
+        return column_index_from_string(str(value).strip().upper())
+    except ValueError:
+        raise ValueError(
+            f"{sheet_label}: --budget-column {value!r} is not a valid "
+            "spreadsheet column letter."
+        )
+
+
 def _bare_year_or_ordinal(v):
     """("year", 2025) for a bare fiscal-year header cell, ("yearn", 3) for
     a fund-life band ("Year 3"), else None.
@@ -786,7 +885,8 @@ def _resolve_period_axis(pairs, qualifier_row, ws):
 
 
 def parse(workbook_path, sheet_name, mapping_records=None,
-          value_aliases=None, stop_label=None, period_year=None, **_):
+          value_aliases=None, stop_label=None, period_year=None,
+          budget_column=None, **_):
     wb_path = Path(workbook_path)
     wb = load_workbook(wb_path, data_only=True, read_only=False)
     if sheet_name not in wb.sheetnames:
@@ -799,8 +899,14 @@ def parse(workbook_path, sheet_name, mapping_records=None,
     # line needs the formula, which a data_only load never keeps.
     wsf = load_workbook(wb_path, data_only=False, read_only=False)[sheet_name]
     mapping = mapping_records or []
-    layout = _detect_layout(ws, want_year=period_year, sheet_label=repr(sheet_name))
+    layout = _detect_layout(ws, want_year=period_year, sheet_label=repr(sheet_name),
+                             budget_column=budget_column)
     any_indented = _any_label_indented(ws, layout["label_col"], layout["first_data_row"], ws.max_row)
+    # A dedicated "GL #"/"Account #" column, when the workbook keeps each
+    # leaf row's account number there rather than folded into its label —
+    # scanned up through the row just above the data, the same span a
+    # title band or a qualifier row can occupy.
+    gl_header_col = find_gl_header_column(ws, range(1, layout["first_data_row"]))
 
     # The formula-derived totals tree, bounded to the rows `parse`'s own
     # loop below will actually read — a scenario block past the outline's
@@ -1128,14 +1234,20 @@ def parse(workbook_path, sheet_name, mapping_records=None,
             key_seq += 1
             key = f"r{key_seq}"
             is_net_income = bool(_NET_INCOME_RX.match(text))
-            gls = [] if is_net_income else _gl_codes_for(mapping, None, text,
-                                                         value_aliases)
+            gl_source = gl_stated_name = gl_stated_code = None
+            if is_net_income:
+                gls = []
+            else:
+                gls, gl_source, gl_stated_name, gl_stated_code = _gl_codes_with_source(
+                    mapping, None, text, value_aliases,
+                    column_gl=_gl_from_column(ws, row_ix, gl_header_col))
             row = {"row_kind": "summary" if is_net_income else "line",
                    "key": key, "label": text,
                    "section": section, "depth": 0 if is_net_income else 1,
                    "annual": annual, "monthly": monthly,
                    "comment": comment,
                    "gl_codes": gls}
+            _stamp_gl_source(row, gl_source, gl_stated_name, gl_stated_code)
             if is_net_income:
                 # Net Income is derived, not summed from constituents: its
                 # formula's own signed `children` (income minus expenses,
@@ -1167,9 +1279,13 @@ def parse(workbook_path, sheet_name, mapping_records=None,
         # --- Line item --------------------------------------------------
         key_seq += 1
         key = f"r{key_seq}"
-        gls = (_gl_codes_for(mapping, None, text, value_aliases)
-               if section == _SECTION_INCOME
-               else _gl_codes_for(mapping, subsection_section, text, value_aliases))
+        column_gl = _gl_from_column(ws, row_ix, gl_header_col)
+        gls, gl_source, gl_stated_name, gl_stated_code = (
+            _gl_codes_with_source(mapping, None, text, value_aliases, column_gl=column_gl)
+            if section == _SECTION_INCOME
+            else _gl_codes_with_source(mapping, subsection_section, text, value_aliases,
+                                        column_gl=column_gl)
+        )
         mapped_sub = _sub_account_for(mapping, subsection_section, text, value_aliases)
         mapped_vendor = _vendor_for(mapping, subsection_section, text, value_aliases)
 
@@ -1188,6 +1304,7 @@ def parse(workbook_path, sheet_name, mapping_records=None,
             row["tag_value"] = subsection
         if gls:
             row["gl_codes"] = gls
+            _stamp_gl_source(row, gl_source, gl_stated_name, gl_stated_code)
             if mapped_sub:
                 row["sub_account"] = mapped_sub
             if mapped_vendor:
@@ -1204,6 +1321,8 @@ def parse(workbook_path, sheet_name, mapping_records=None,
         pending_subsection.append(key)
         pending_section.append(key)
 
+    _apply_subtotal_gl_codes(rows)
+
     return {
         "period_year": layout["period_year"],
         "period_kind": "annual",
@@ -1215,6 +1334,11 @@ def parse(workbook_path, sheet_name, mapping_records=None,
             "sheet": sheet_name,
             "shape_adapter": "pnl-outline",
             "parsed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            # The dedicated GL-header column this parse read account
+            # numbers from (see `_gl_from_column`), when the sheet has
+            # one — lets a caller announce it once, by name, the first
+            # time a run relies on it.
+            "gl_column": get_column_letter(gl_header_col) if gl_header_col else None,
         },
         # Outline shape — rendered as the workbook's own P&L, not a dept
         # crosstab. The dept crosstab view is deliberately NOT offered for
@@ -1277,7 +1401,8 @@ def _used_col_bound(ws, max_row, max_col, scan_rows):
     return last_used or max_col
 
 
-def _detect_layout(ws, want_year=None, sheet_label="this sheet") -> dict:
+def _detect_layout(ws, want_year=None, sheet_label="this sheet",
+                    budget_column=None) -> dict:
     """Locate the budget columns, the comment column, and the period.
 
     Scans the top of the sheet for a row carrying period labels: quarterly,
@@ -1285,6 +1410,16 @@ def _detect_layout(ws, want_year=None, sheet_label="this sheet") -> dict:
     ("Budget"/"Proposal"/"Plan"/"Projection"/"Forecast" vs. "Actual")
     resolves each period to its own budget sub-column, wherever the label
     itself happens to sit.
+
+    `budget_column` (`--budget-column`'s spreadsheet letter, e.g. "Q")
+    pins `want_year`'s own annual/fund-life column directly, for a rerun
+    after an operator has confirmed which column is the real one — never
+    a quarterly or monthly column, which this never lets win in its place
+    even when one of those fully resolves on its own. Either it finds a
+    bare-year/fund-life pair for `want_year` to pin (checked upfront,
+    across every header-row candidate, before any row is actually parsed)
+    and the parse reads that column, or it raises naming the flag — it is
+    never silently ignored.
     """
     # Captured once: openpyxl grows max_row/max_column on any out-of-range
     # read, so the qualifier search below must not chase a moving target.
@@ -1293,97 +1428,182 @@ def _detect_layout(ws, want_year=None, sheet_label="this sheet") -> dict:
     # below out to where it sits.
     max_row = ws.max_row
     max_col = _used_col_bound(ws, max_row, ws.max_column, _HEADER_SCAN_ROWS)
-    for r in range(1, min(_HEADER_SCAN_ROWS, max_row) + 1):
+    last_header_row = min(_HEADER_SCAN_ROWS, max_row)
+    override_col = _parse_budget_column(budget_column, sheet_label) if budget_column else None
+    # `--budget-column` is either applied or the parse refuses naming it —
+    # never silently ignored — so this is settled up front, before any
+    # axis is tried: it names a year's own bare-year/fund-life column, so
+    # it needs a year to pin, and that year's column needs to exist
+    # somewhere in the header for it to override at all.
+    if override_col is not None:
+        if want_year is None:
+            raise ValueError(
+                f"{sheet_label}: --budget-column pins --period-year's own "
+                "annual column, and no --period-year was given to pin."
+            )
+        found_want_year_column = False
+        for r in range(1, last_header_row + 1):
+            year_cols_r, yearn_cols_r = _bare_year_pairs_for_row(ws, r, max_col)
+            if any(y == want_year for _, y in year_cols_r + yearn_cols_r):
+                found_want_year_column = True
+                break
+        if not found_want_year_column:
+            raise ValueError(
+                f"{sheet_label}: --budget-column pins {want_year}'s own annual "
+                f"column, and no header column states {want_year} as a bare "
+                "fiscal year or fund-life band — there is nothing here for it "
+                "to override."
+            )
+
+    def dropped_want_year_error(r, qualifier_row, col):
+        return ValueError(
+            f"{sheet_label}: the {ws.cell(r, col).value!r} column for {want_year} "
+            f"reads qualifier {ws.cell(qualifier_row, col).value!r} and no Budget "
+            "column of its own sits near enough to use instead; re-run with "
+            "--budget-column <letter> naming the column that holds the budget."
+        )
+
+    # The first header row's dropped want_year column, raised in place of
+    # the generic "could not locate" refusal if no row answers want_year.
+    first_drop = None
+    for r in range(1, last_header_row + 1):
         by_year_q: dict[int, dict[int, int]] = {}
         by_year_m: dict = {}
         totals: dict[int, int] = {}
-        year_cols: list[tuple[int, int]] = []
-        yearn_cols: list[tuple[int, int]] = []
-        comment_col = None
         qualifier_row = _find_qualifier_row(ws, r, max_col, max_row)
-        for c in range(1, max_col + 1):
-            v = ws.cell(r, c).value
-            bare = _bare_year_or_ordinal(v)
-            if bare:
-                (year_cols if bare[0] == "year" else yearn_cols).append((c, bare[1]))
-            if isinstance(v, date):
-                label = v
-            elif isinstance(v, str):
-                label = v.strip()
-            else:
-                continue
-            if is_comment_header(label) and comment_col is None:
-                comment_col = c
-                continue
-            mq = match_quarter_label(label) if isinstance(label, str) else None
-            mt = _TOTAL_PERIOD_RX.match(label) if isinstance(label, str) else None
-            mm = None if (mq or mt) else _month_index(label)
-            if not (mq or mt or mm):
-                continue
-            label_year = (
-                mq[1] if mq else
-                int(mt.group(1)) if mt else
-                mm[1]
-            )
+        # Found in its own pass, independent of whether `--budget-column`
+        # later skips the quarterly/monthly pass below — a comment column
+        # is part of the sheet's layout, not something only that pass
+        # happens to notice.
+        comment_col = next(
+            (c for c in range(1, max_col + 1)
+             if isinstance(ws.cell(r, c).value, str)
+             and is_comment_header(ws.cell(r, c).value.strip())),
+            None,
+        )
 
-            own_qualifier = _normalize_qualifier(
-                ws.cell(qualifier_row, c).value if qualifier_row else None
-            )
-            period_col = _resolve_budget_col(ws, qualifier_row, c, max_col)
-            if period_col is None:
-                # A non-budget qualifier with no budget sibling is safe to
-                # drop unless it's the year being read — then it's ambiguous.
-                if own_qualifier and own_qualifier not in _BUDGET_QUALIFIERS:
-                    if want_year is not None and label_year in (None, want_year):
-                        raise ValueError(
-                            f"{sheet_label}: the {label!r} column's own "
-                            f"qualifier reads {own_qualifier!r}, and no "
-                            "Budget column sits near enough to use instead — "
-                            "reading it as the budget would silently report "
-                            "that qualifier's figures as the plan."
-                        )
-                    continue
-                period_col = c
-
-            if mq:
-                suffix = (mq[2] or "").strip().lower()
-                if qualifier_row is None and suffix in _ACTUAL_SUFFIX_TOKENS:
-                    # No separate qualifier row to arbitrate, and the label
-                    # states its own actuals suffix (e.g. "1Q25A") — never
-                    # the budget axis. Leaving this column out lets an
-                    # explicitly non-actuals sibling (e.g. "1Q25P") win the
-                    # (year, quarter) slot below instead of whichever of the
-                    # two happened to be read first.
-                    continue
-                by_year_q.setdefault(label_year, {}).setdefault(mq[0], period_col)
-            elif mt:
-                totals.setdefault(label_year, period_col)
-            else:
-                midx, _ = mm
-                by_year_m.setdefault(label_year if label_year is not None else _YEARLESS, {}) \
-                    .setdefault(midx, period_col)
-
-        full_q = sorted(y for y, q in by_year_q.items() if len(q) == 4)
-        full_m = sorted(y for y, m in by_year_m.items()
-                        if y is not _YEARLESS and len(m) == 12)
-        yearless_full = len(by_year_m.get(_YEARLESS, {})) == 12
+        # Bare-year/fund-life columns are resolved to their own budget
+        # column in a pass of their own, BEFORE the quarterly/monthly pass
+        # below has to decide whether a disqualified column's year is a
+        # real refusal or one the annual axis already answers instead.
+        year_cols, yearn_cols = _bare_year_pairs_for_row(ws, r, max_col)
+        year_cols, year_drop = _resolve_bare_year_columns(
+            ws, qualifier_row, max_col, year_cols, want_year, override_col)
+        yearn_cols, band_drop = _resolve_bare_year_columns(
+            ws, qualifier_row, max_col, yearn_cols, want_year, override_col)
+        drop_col = year_drop or band_drop
+        if drop_col is not None and first_drop is None:
+            first_drop = (r, qualifier_row, drop_col)
+        covered_years = {y for _, y in year_cols} | {y for _, y in yearn_cols}
 
         # A missing total column means the periods should be summed.
         base = {
             "comment_col":    comment_col,
             "label_col":      _label_col(ws, r),
             "max_col":        max_col,
+            "header_row":     r,
         }
         base["first_data_row"] = _first_data_row(ws, r, base["label_col"])
 
+        if override_col is not None and want_year in covered_years:
+            # The operator's own pin is the confirmation that this is a
+            # real budget column — `_resolve_period_axis`'s own "is this a
+            # coincidental number" heuristic (which a lone bare year with
+            # no sibling years, or no confirmed repeat, fails) doesn't
+            # apply to an answer the operator already gave.
+            return {**base, "granularity": "annual", "period_year": want_year,
+                    "total_col": None, "period_cols": [override_col]}
+
+        # `--budget-column` names a year's own annual/fund-life column —
+        # never a quarterly or monthly one — so with it set, only those
+        # two paths below may answer `want_year`; a quarterly/monthly
+        # column of its own, even a fully resolved one, is never read in
+        # its place (the override would otherwise have no effect on a
+        # sheet that also carries one).
+        if override_col is None:
+            for c in range(1, max_col + 1):
+                if c == comment_col:
+                    continue
+                v = ws.cell(r, c).value
+                if isinstance(v, date):
+                    label = v
+                elif isinstance(v, str):
+                    label = v.strip()
+                else:
+                    continue
+                mq = match_quarter_label(label) if isinstance(label, str) else None
+                mt = _TOTAL_PERIOD_RX.match(label) if isinstance(label, str) else None
+                mm = None if (mq or mt) else _month_index(label)
+                if not (mq or mt or mm):
+                    continue
+                label_year = (
+                    mq[1] if mq else
+                    int(mt.group(1)) if mt else
+                    mm[1]
+                )
+
+                own_qualifier = _normalize_qualifier(
+                    ws.cell(qualifier_row, c).value if qualifier_row else None
+                )
+                period_col = _resolve_budget_col(ws, qualifier_row, c, max_col)
+                if period_col is None:
+                    # A non-budget qualifier with no budget sibling is safe
+                    # to drop — including for the year being read, as long
+                    # as its own annual/fund-life column already covers it
+                    # (resolved above); only a year with no such fallback
+                    # is genuinely unanswerable here.
+                    if own_qualifier and own_qualifier not in _BUDGET_QUALIFIERS:
+                        if (want_year is not None and label_year in (None, want_year)
+                                and want_year not in covered_years):
+                            if drop_col is not None:
+                                raise dropped_want_year_error(r, qualifier_row, drop_col)
+                            raise ValueError(
+                                f"{sheet_label}: the {label!r} column's own "
+                                f"qualifier reads {own_qualifier!r}, and no "
+                                "Budget column sits near enough to use instead — "
+                                "reading it as the budget would silently report "
+                                "that qualifier's figures as the plan."
+                            )
+                        continue
+                    period_col = c
+
+                if mq:
+                    suffix = (mq[2] or "").strip().lower()
+                    if qualifier_row is None and suffix in _ACTUAL_SUFFIX_TOKENS:
+                        # No separate qualifier row to arbitrate, and the
+                        # label states its own actuals suffix (e.g.
+                        # "1Q25A") — never the budget axis. Leaving this
+                        # column out lets an explicitly non-actuals sibling
+                        # (e.g. "1Q25P") win the (year, quarter) slot below
+                        # instead of whichever of the two happened to be
+                        # read first.
+                        continue
+                    by_year_q.setdefault(label_year, {}).setdefault(mq[0], period_col)
+                elif mt:
+                    totals.setdefault(label_year, period_col)
+                else:
+                    midx, _ = mm
+                    by_year_m.setdefault(label_year if label_year is not None else _YEARLESS, {}) \
+                        .setdefault(midx, period_col)
+
+        full_q = sorted(y for y, q in by_year_q.items() if len(q) == 4)
+        full_m = sorted(y for y, m in by_year_m.items()
+                        if y is not _YEARLESS and len(m) == 12)
+        yearless_full = len(by_year_m.get(_YEARLESS, {})) == 12
+
+        def pick_year(years, granularity):
+            if drop_col is not None and want_year not in years:
+                raise dropped_want_year_error(r, qualifier_row, drop_col)
+            return _resolve_year(years, want_year, sheet_label, granularity)
+
         if full_q:
-            year = _resolve_year(full_q, want_year, sheet_label, "quarterly")
+            year = pick_year(full_q, "quarterly")
             return {**base, "granularity": "quarterly", "period_year": year,
                     "total_col": totals.get(year),
                     "period_cols": [by_year_q[year][q] for q in (1, 2, 3, 4)]}
 
         if full_m:
-            year = _resolve_year(full_m, want_year, sheet_label, "monthly")
+            year = pick_year(full_m, "monthly")
             return {**base, "granularity": "monthly", "period_year": year,
                     "total_col": totals.get(year),
                     "period_cols": [by_year_m[year][m] for m in range(12)]}
@@ -1402,7 +1622,7 @@ def _detect_layout(ws, want_year=None, sheet_label="this sheet") -> dict:
         resolved_years = _resolve_period_axis(year_cols, qualifier_row, ws)
         if resolved_years:
             years = sorted(n for _, n in resolved_years)
-            year = _resolve_year(years, want_year, sheet_label, "annual")
+            year = pick_year(years, "annual")
             col = next(c for c, n in resolved_years if n == year)
             return {**base, "granularity": "annual", "period_year": year,
                     "total_col": None, "period_cols": [col]}
@@ -1410,11 +1630,13 @@ def _detect_layout(ws, want_year=None, sheet_label="this sheet") -> dict:
         resolved_bands = _resolve_period_axis(yearn_cols, qualifier_row, ws)
         if resolved_bands:
             bands = sorted(n for _, n in resolved_bands)
-            band = _resolve_year(bands, want_year, sheet_label, "fund-life")
+            band = pick_year(bands, "fund-life")
             col = next(c for c, n in resolved_bands if n == band)
             return {**base, "granularity": "annual", "period_year": band,
                     "total_col": None, "period_cols": [col]}
 
+    if first_drop is not None:
+        raise dropped_want_year_error(*first_drop)
     raise ValueError(
         f"Could not locate the budget header row in {sheet_label} — expected "
         "a row carrying quarterly period labels ('Q1 <year>' … 'Q4 <year>'), "
@@ -1545,6 +1767,86 @@ def _native_gl_code(label):
     return int(m.group(1)) if m else None
 
 
+def _gl_from_column(ws, row_ix, gl_col):
+    """The account number a leaf row's own dedicated GL-header column
+    states, when the column carries one.
+
+    A label isn't the only place a workbook keeps its account number —
+    some give it its own column ("GL #", "Account #") and leave the label
+    to read as a plain name ("Gross Wages", no code at all). `gl_col` is
+    `find_gl_header_column`'s answer, found once for the whole sheet; this
+    reads one row of it, a code typed as text ("7131") or as a number
+    alike. Unlike `_native_gl_code`, not restricted to Carta's leading
+    4-7 income/expense range: the column is explicitly the workbook's own
+    account-number field, so any 3-5 digit code it carries is read as
+    one, including a balance-sheet or firm-specific code.
+    """
+    if not gl_col:
+        return None
+    v = ws.cell(row_ix, gl_col).value
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    if isinstance(v, int):
+        return v if 100 <= v <= 99999 else None
+    if isinstance(v, str):
+        s = v.strip()
+        if s.isdigit() and 3 <= len(s) <= 5:
+            return int(s)
+    return None
+
+
+_SUBTOTAL_GL_RX = re.compile(r"^Total\s+", re.IGNORECASE)
+
+
+def _stamp_gl_source(row, source, stated_name, stated_code):
+    """Record on `row` where its GL code came from (`GL_SOURCE_KEYS`), or
+    clear that record when `source` is empty."""
+    if source:
+        row.update(zip(GL_SOURCE_KEYS, (source, stated_name, stated_code)))
+    else:
+        for key in GL_SOURCE_KEYS:
+            row.pop(key, None)
+
+
+def _apply_subtotal_gl_codes(rows):
+    """Backfill a leaf line's `gl_codes` from the account number stated on
+    its own closing "Total <code> <name>" row, when nothing stronger
+    already named one.
+
+    Some workbooks state an account only once, on the subtotal that closes
+    it — "Total 7131 Wages and salaries" summing "Gross Wages" and
+    "Overtime", neither of which names 7131 itself, in its own label or in
+    a GL column. The code after "Total " is read the same way
+    `_native_gl_code` reads a line's own label — leading 4-7, income/
+    expense's own range — so a firm-wide "Total 2026 Expenses" summary
+    (a year, not an account) never gets misread as one. Run once every
+    row is emitted: a total/subtotal's own `constituents` (the leaf keys
+    it rolls up, including through a nested subtotal — see
+    `_apply_tree_rollup`) are only final at that point.
+    """
+    by_key = {r["key"]: r for r in rows if r.get("key")}
+    for row in rows:
+        if row.get("row_kind") not in ("total", "subtotal", "summary"):
+            continue
+        label = (row.get("label") or "").strip()
+        m = _SUBTOTAL_GL_RX.match(label)
+        if not m:
+            continue
+        rest = label[m.end():]
+        code_match = _NATIVE_GL_RX.match(rest)
+        if not code_match:
+            continue
+        code = int(code_match.group(1))
+        stated_name = _name_after_code(rest[code_match.end():])
+        for key in row.get("constituents") or []:
+            line = by_key.get(key)
+            if line is not None and line.get("row_kind") == "line" and not line.get("gl_codes"):
+                line["gl_codes"] = [code]
+                _stamp_gl_source(line, "subtotal", stated_name, code)
+
+
 def _section_matches(rec_section, section, aliases):
     """Whether a mapping row and a budget row describe the same department.
 
@@ -1603,13 +1905,60 @@ def _vendor_for(mapping, section, label, aliases=None):
     return vendors.pop() if len(vendors) == 1 else None
 
 
-def _gl_codes_for(mapping, section, label, aliases=None):
-    """Match a workbook line label to Carta GL codes: try the coa-mapping
-    first (strict — equals the category, carries its leading code, or is
-    one "+"-joined component; a loose substring match would pull "Salaries,
-    Benefits, and Payroll Taxes (shared)"'s GL onto every "Salaries" line).
-    With no mapping hit, fall back to a GL code the label states about
-    itself — see `_native_gl_code`.
+def _gl_codes_for(mapping, section, label, aliases=None, column_gl=None):
+    """Match a workbook line label to Carta GL codes — see
+    `_gl_codes_with_source` for the matching rules and precedence. A thin
+    wrapper exposing just the codes, for the common case callers don't
+    need to tell a mapping match from a workbook-stated one.
+    """
+    return _gl_codes_with_source(mapping, section, label, aliases, column_gl)[0]
+
+
+_LEADING_SEPARATOR_RX = re.compile(r"^[\s\-–—:.]*")
+
+
+def _name_after_code(rest):
+    """The account name that follows a code once its own leading
+    separator run is stripped — "Wages and salaries" from either " -
+    Wages and salaries" (a label's own leading code) or " Wages and
+    salaries" (a subtotal's "Total <code>" prefix), so the two sources
+    name an account the same way for `drop_foreign_gl_codes` to compare.
+    """
+    return _LEADING_SEPARATOR_RX.sub("", rest).strip()
+
+
+def _gl_codes_with_source(mapping, section, label, aliases=None, column_gl=None):
+    """(codes, gl_source, gl_stated_name, gl_stated_code): match a
+    workbook line label to Carta GL codes, and say where a non-mapping
+    code came from.
+
+    Tries the coa-mapping first (strict — equals the category, carries its
+    leading code, or is one "+"-joined component; a loose substring match
+    would pull "Salaries, Benefits, and Payroll Taxes (shared)"'s GL onto
+    every "Salaries" line). A mapping hit's `gl_source` is `None`: it names
+    a Carta account the operator's own mapping already vetted, not a
+    number the workbook states about itself, so it carries no foreign-code
+    risk for `drop_foreign_gl_codes` to check.
+
+    With no mapping hit, falls back to `column_gl` — this line's own
+    account number, read from a dedicated GL-header column (see
+    `_gl_from_column`) when the workbook keeps it there instead of in the
+    label (`gl_source="column"`) — and failing that, a GL code the label
+    states about itself (`gl_source="label"`); see `_native_gl_code`.
+    `column_gl` is trusted over the label's own leading digits because the
+    column is explicitly the workbook's account-number field, where a
+    label's leading number could just as easily be a year or a plan code.
+
+    `gl_stated_name` is the workbook's own name for a `column`/`label`
+    code — the label with any leading code of its own stripped off, "Gross
+    Wages" either way — the text `drop_foreign_gl_codes` checks against
+    Carta's own account name for that code, since a number lifted from a
+    column or a label is the workbook's numbering and need not agree with
+    Carta's. `gl_stated_code` is that same code, carried alongside so a
+    later pass overwriting `gl_codes` (an operator's recorded decision, a
+    fee rehome) can be told apart from the workbook's own, unreplaced one:
+    `drop_foreign_gl_codes` checks a row only while its code still matches
+    this.
     """
     # Income and summary lines are commonly written as "4100 - <name>"; the
     # mapping's category cell carries the same code, so match on that first —
@@ -1618,6 +1967,11 @@ def _gl_codes_for(mapping, section, label, aliases=None):
     m = re.match(r"(\d{3,5})\b", label)
     if m:
         code = m.group(1)
+    # A label opening with a number states the workbook's own chart of
+    # accounts, which need not be Carta's. The mapping names the line
+    # without it, so compare both forms — and this doubles as the name a
+    # workbook-stated (not mapping-matched) code is checked against.
+    bare = _name_after_code(label[m.end():]) if m else label.strip()
 
     out, seen = [], set()
     for rec in (mapping or []):
@@ -1628,10 +1982,6 @@ def _gl_codes_for(mapping, section, label, aliases=None):
         if not cat:
             continue
         components = [c.strip() for c in cat.split("+")]
-        # A label opening with a number states the workbook's own chart of
-        # accounts, which need not be Carta's. The mapping names the line
-        # without it, so compare both forms.
-        bare = re.sub(r"^\s*\d{3,5}\s*[-–—:.]?\s*", "", label).strip()
         hit = (
             (code and code in cat)
             or cat == label
@@ -1646,7 +1996,10 @@ def _gl_codes_for(mapping, section, label, aliases=None):
             seen.add(gl)
             out.append(gl)
     if out:
-        return sorted(out)
+        return sorted(out), None, None, None
+
+    if column_gl is not None:
+        return [column_gl], "column", bare, column_gl
 
     native = _native_gl_code(label)
-    return [native] if native is not None else []
+    return ([native], "label", bare, native) if native is not None else ([], None, None, None)

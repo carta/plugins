@@ -840,6 +840,24 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--budget-column",
+        default=None,
+        help=(
+            "Outline shape only. Spreadsheet letter (e.g. 'Q') of "
+            "--period-year's own bare-year/fund-life budget column, pinned "
+            "directly instead of left to qualifier search — never a "
+            "quarterly or monthly column. Needed only when a tab's own "
+            "qualifier-column search can't place it on its own — e.g. an "
+            "annual total column reads 'Total' (mixing actual and budget) "
+            "while the real Proposal/Budget figure sits in a neighboring, "
+            "unlabeled column. Refuses if --period-year has no bare-year/ "
+            "fund-life column at all (a purely quarterly or monthly tab) — "
+            "there is nothing there for it to override. Persist an "
+            "operator's answer in .workbook-ref.json so a rerun doesn't "
+            "ask again."
+        ),
+    )
+    parser.add_argument(
         "--skip-validation",
         "--force",
         action="store_true",
@@ -905,6 +923,7 @@ def main() -> int:
                 value_aliases=value_aliases,
                 stop_label=args.stop_label,
                 period_year=args.period_year,
+                budget_column=args.budget_column,
             )
         except TypeError:
             budget = module.parse(str(workbook), args.sheet)

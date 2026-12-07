@@ -23,6 +23,10 @@ _GL_HEADER_SUBSTRINGS = (
 # "single" or "angle".
 _GL_HEADER_EXACT = ("gl", "gl #", "account", "acct")
 
+# The keys recording where a row's GL code came from in the workbook itself,
+# as (source, stated name, stated code). They are set and cleared together.
+GL_SOURCE_KEYS = ("gl_source", "gl_stated_name", "gl_stated_code")
+
 
 def find_gl_header_column(ws, header_rows: int | Iterable[int],
                            max_col: int | None = None) -> int | None:

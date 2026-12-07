@@ -159,7 +159,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.96.1</carta-plugin>
+<carta-plugin>carta-investors:7.96.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them. One exception: when there is no Bash tool in this session at all (Gate 0's first rule), or a hosted hand-off's own `gate-in-app-browser.md` read fails, take the sandboxed/hosted branch instead of stopping — neither its fixed reply text nor (when hosted is asked for) the hosted app itself needs plugin files. A `detect-surface` that fails while Bash is present follows Gate 0's retry and escalation, not this exception.
 
@@ -372,8 +372,13 @@ datadir build runs silently. Speak only at:
 - Step 2.75 — the budget questions, on a firm never asked before. Custom
   categories (2.75e) are matched natively — a mapping tab in the workbook
   (whatever it pairs), the workbook's own formulas, and any GL code a line
-  already states — and stay silent whenever that combination is found; no
-  question here about a mapping file
+  already states, whether in its own label, a dedicated account-number
+  column, or a closing "Total <code> <name>" subtotal row — and stay
+  silent whenever that combination is found; no question here about a
+  mapping file. **Exception:** the first time a sheet's parse relies on
+  the account-number column or the subtotal rollup (not yet recorded as
+  `gl_sources_announced` on that sheet's ref entry), say so in the one
+  line 2.75e names before Step 4.7 runs
 - Step 4.6 ([budget-unresolved.md](references/budget-unresolved.md)) — a
   mapping-file ask, due only when none of its skip conditions hold: no
   `--coa-mapping` passed this run, no mapping or decline already recorded
