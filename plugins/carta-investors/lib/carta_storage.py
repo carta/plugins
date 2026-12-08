@@ -22,6 +22,10 @@ CARTA_BUCKETS = frozenset({
     "carta-cds-test",
     "carta-cds-dev-test",
     "carta-cds-dev-demo",
+    # carta-web's user uploads (helm values: prod, and the default every other environment keeps), where the bulk
+    # entity update review page's template and review files are presigned.
+    "production.eshares.user.uploads",
+    "testing.eshares.user.uploads",
 })
 S3_HOST = re.compile(r"^(?:(?P<bucket>[a-z0-9.-]+)\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$")
 
