@@ -1,14 +1,14 @@
 ---
 name: carta-manage-securities
 description: >-
-  Edit, cancel, transfer or buy back (repurchase) an issued security, with a preview before
-  anything changes. Covers fixing, correcting, amending, cancelling, partly cancelling, uncancelling or
+  Edit, cancel, transfer or buy back (repurchase) an issued security, with a preview first.
+  Covers fixing, correcting, amending, cancelling, partly cancelling, uncancelling or
   undoing the termination of a certificate, option grant, SAFE, note, RSU, RSA, SAR, CBU, PIU or
   warrant; transferring shares, an RSA, a PIU, a warrant or a note; buying back shares;
-  recording an option exercise or a warrant exercise; changing the post-termination exercise
-  periods of option grants, RSUs, SARs or CBUs; approving or rejecting exercise requests; and
-  completing a linked PIU's pending request.
-  Also shows one security, or a list of one security type, in an app.
+  recording an option or warrant exercise; changing the post-termination exercise
+  periods of option grants, RSUs, SARs or CBUs; approving or rejecting exercise requests;
+  completing a linked PIU's pending request; and entering an RSA's payment details.
+  Also shows one security, or a list of one type, in an app.
   For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
   A grant whose holder is already terminated in Carta can get a new exercise period here.
   Not for a holder who exercises their own options: here an admin records an exercise on a
@@ -23,7 +23,7 @@ when_to_use: >-
   "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
   shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
   1,000 shares", "extend the exercise window on ES-12 to 12 months", "give Jane, who
-  is still employed, until 06/30/2027 to exercise", "approve the pending exercise requests", "complete the pending repurchase request"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
+  is still employed, until 06/30/2027 to exercise", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
   issue new equity, use carta-issuance. "I want to exercise my options",
   from a holder, is not this skill.
 owner: carta-cap-table maintainers
@@ -54,12 +54,13 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.19</carta-plugin>
+<carta-plugin>carta-cap-table:6.129.0</carta-plugin>
 
 # Manage securities
 
 Edit, cancel, partly cancel, uncancel, transfer or buy back an issued security, undo its termination, record an
-option or warrant exercise, change post-termination exercise periods, or approve or reject an exercise request.
+option or warrant exercise, change post-termination exercise periods, approve or reject an exercise request, or
+enter an RSA's payment details.
 Carta checks each change in a
 **preview** and saves it as a plan; nothing changes until the user approves and you apply it. To
 issue new equity, use `carta-issuance`. This skill is not for a departure: when someone left and
@@ -93,8 +94,9 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Reject an exercise request | `cap_table__compute__reject_exercise_request_preview` |
 | Complete a pending repurchase request | `cap_table__compute__complete_repurchase_request_preview` |
 | Complete a pending termination request | `cap_table__compute__complete_termination_request_preview` |
+| Enter an RSA's payment details | `cap_table__compute__record_rsa_payment_preview` |
 
-The inputs of the transfer, buyback, exercise and exercise request previews are in
+The inputs of the transfer, buyback, exercise, exercise request and RSA payment previews are in
 [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). Read it also
 for a forfeiture, before you answer: a forfeiture is a buyback or a cancel, and you ask which one
 in one `AskUserQuestion`. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
@@ -111,8 +113,8 @@ the Carta web app, and offer the fields the bootstrap marks `eligible`. Then sto
 `security_type` is one of `certificate`, `option_grant`, `convertible_note`, `rsu`, `rsa`, `sar`,
 `cbu`, `piu` or `warrant`. The action narrows it: a transfer or buyback of shares is
 `certificate`, `rsa` or `piu`, a warrant or note transfer is `warrant` or `convertible_note`, a
-recorded exercise is `option_grant`, a warrant exercise is `warrant`, and an exercise period change
-is `option_grant`, `rsu`, `sar` or `cbu`. Offer only those types for that action. Take it from the
+recorded exercise is `option_grant`, a warrant exercise is `warrant`, an RSA payment is `rsa`, and an
+exercise period change is `option_grant`, `rsu`, `sar` or `cbu`. Offer only those types for that action. Take it from the
 user's words first: "RSU" or "restricted stock unit" is
 `rsu`, "RSA" or "restricted stock award" is `rsa`, "SAR", "UAR" or "stock appreciation right" is
 `sar`, "CBU", "cash bonus unit" or "phantom equity" is `cbu`, "PIU", "profits interest" or
@@ -354,8 +356,8 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
    - **Reverse cancel:** `security` and `reason`. `notes` is required when the reason is
      `Other - describe below`.
    - **Undo termination:** `security` only.
-   - **Transfer, buy back, record an option or warrant exercise, or an exercise request:** see
-     [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md).
+   - **Transfer, buy back, record an option or warrant exercise, an exercise request, or an RSA
+     payment:** see [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md).
    - **Change exercise periods:** see [references/exercise-periods.md](references/exercise-periods.md).
 4. **Preview.** Every change goes through the preview in [§ Actions](#actions), never
    `cap_table__mutate__modify_issuable`, which keeps no Change page. Send the bootstrap's
@@ -445,8 +447,8 @@ One approval applies one change: one action and one reason. An edit can change s
 several types, each with its own values, in one preview with `changes`, up to
 `limits.max_securities` securities
 ([change-flow.md § Several securities](references/change-flow.md#several-securities)). Cancels,
-partial cancels, reverse cancels, undone terminations, transfers, buybacks and option and warrant
-exercises take one security each, and an approval or a rejection one exercise request. An exercise
+partial cancels, reverse cancels, undone terminations, transfers, buybacks, RSA payments and option
+and warrant exercises take one security each, and an approval or a rejection one exercise request. An exercise
 period change takes grants of one type, up to the cap in
 [exercise-periods.md § Inputs](references/exercise-periods.md#inputs). Different
 reasons are separate changes. Run each change as its own pass through steps 1 to 8, and say the
@@ -471,7 +473,8 @@ End the run with one short message and nothing after it:
   or exercise: label, what happened and the quantity, for example `CS-12 · 100 shares
   transferred to the Smith Family Trust`. For an exercise period change: label, termination
   reason, before → after, for example `ES-12 · Voluntary termination 3 months → 12 months`. For an exercise request: the holder, the grant label
-  and approved or rejected.
+  and approved or rejected. For an RSA payment: label and the payment date, for example
+  `RSA-3 · payment recorded on 03/02/2026`.
 - One bullet per change that was not applied.
 - One line only for something that cannot be undone or is still running, such as an email to a
   holder or a job still in progress.
