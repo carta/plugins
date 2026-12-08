@@ -178,6 +178,13 @@ export function hasSecondaryPlan(company) {
   return secondarySales(company).length > 0;
 }
 
+/** True when this company's terminal exit (the Realize toggle) counts in the fund
+ *  waterfall: toggled on, and not a realized exit (frozen at Carta's books),
+ *  archived, defunct or held at the Carta mark (`includeInNav` off). */
+export function hasModeledExit(company) {
+  return !!company.exited && !company.realized && !company.archived && !company.defunct && !!company.includeInNav;
+}
+
 /** A sale's own price, falling back to the company's mark on either field, so an
  *  untouched sale sells at the mark in whichever mode the company is in. */
 export function salePrice(company, sale) {
@@ -377,7 +384,7 @@ export function deriveRealizedExitHorizons(snapshot, portfolio) {
   if (!navAsOf) return {};
   const wSum = {}, wq = {}; // per-fund proceeds sum and proceeds×quarter sum
   for (const c of portfolio?.companies || []) {
-    if (!c.exited || c.realized || c.archived || c.defunct || !c.includeInNav) continue;
+    if (!hasModeledExit(c)) continue;
     const q = Math.max(0, Math.round(c.exitTimingQ ?? 0));
     const retained = retainedFraction(c);
     for (const p of c.positions) {

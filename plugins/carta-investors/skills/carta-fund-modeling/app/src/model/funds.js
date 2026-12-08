@@ -3,7 +3,7 @@
 // live fund states. All pure — UI and persistence live elsewhere.
 
 import { upliftByFund, fundReprice, waterfallCfgFor, positionReprice, BOOKED_CARRY_RATE,
-         secondaryEvents, hasSecondaryPlan, retainedFraction } from "./reprice.js";
+         secondaryEvents, hasSecondaryPlan, hasModeledExit, retainedFraction } from "./reprice.js";
 import { splitProfit } from "./waterfall.js";
 import { cohortPercentile, hasCohortSpread } from "./benchmarks.js";
 import { fundNameOnly } from "../ui/format.js";
@@ -157,7 +157,8 @@ export function computeFundStates(snapshot, portfolio) {
           (secondaries[p.fundId] = secondaries[p.fundId] || []).push(e);
         }
       }
-      if (!c.exited) continue;
+      // Also skips realized exits; their Carta FV is zeroed at build, so they never added here.
+      if (!hasModeledExit(c)) continue;
       const { repricedFv } = positionReprice(c, p, { live: true });
       exits[p.fundId] = (exits[p.fundId] || 0) + repricedFv * retained;
     }

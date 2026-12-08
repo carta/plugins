@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { tightSans, sans, inkNum, FS, MICRO, NOTICE, SMALL_1, SMALL_2 } from "../ui/theme.js";
 import { fmt$, fmtM, fmtB, fmtX, fmtPct, fmtAsOf, fmtOwn, parseAmount, fmtAmountInput, roundLabel, DELTA_MONEY } from "../ui/format.js";
@@ -8,10 +8,10 @@ import RepriceControl from "../ui/RepriceControl.jsx";
 import ConfirmDialog from "../ui/ConfirmDialog.jsx";
 import { repricePosition, positionReprice, carryRateFor, companyRepriceState, exitHorizonFor,
   companyIsWaterfall, valuationModeOffered, companyHasCapTable, companyReferenceExit, companyExitValueAbs, quarterOffsetDate, quartersBetween,
-  secondarySales, secondaryEvents, retainedFraction, saleRepriceConfig, repricesByValuation } from "../model/reprice.js";
+  secondarySales, secondaryEvents, retainedFraction, saleRepriceConfig, repricesByValuation, hasModeledExit } from "../model/reprice.js";
 import { fundExitProceeds, fundProceedsCurve, normClass } from "../model/liqpref.js";
 import { scenarioDealIrr } from "../model/dealIrr.js";
-import { isStaleMark, daysBetween, fundIdsOf, ownFundHeldAs, fundCurrency, scopeFundIds, scopeName, isFamilyScope, scopeMixedCurrency } from "../model/funds.js";
+import { computeFundStates, isStaleMark, daysBetween, fundIdsOf, ownFundHeldAs, fundCurrency, scopeFundIds, scopeName, isFamilyScope, scopeMixedCurrency } from "../model/funds.js";
 import { zeroOutFund, resetFundToCarta, zeroOutAll, resetAllToCarta, companiesInFund, crossFundCompanies, applyReserveDilution } from "../model/slices.js";
 import { FULL_RESERVE_DILUTION, companyBaseReserve, dilutionDefended, reserveForDilution, dilutionForReserve } from "../model/reserves.js";
 import { useFirmData } from "../state/FirmData.jsx";
@@ -43,7 +43,7 @@ function companyStatus(c) {
   if (c.defunct) return "defunct";
   const live = c.includeInNav && !c.archived;
   if (live && (c.secondaries || []).some((s) => s && s.pct > 0)) return "partly-sold";
-  if (c.exited && live) return "exited-dpi";
+  if (hasModeledExit(c)) return "exited-dpi";
   const cartaFv = c.positions.reduce((s, p) => s + (p.cartaFv || 0), 0);
   if (cartaFv > 0 && (
     (c.markMultiple != null && Math.abs(c.markMultiple - 1) > 1e-6) ||
@@ -756,6 +756,23 @@ function companyFvState(company, { canReprice }) {
   return { live, totalFv, totalCost, totalProceeds, curFv, stakes };
 }
 
+// What a modeled exit (the Realize toggle) pays out for this one company, as the
+// fund waterfall sees it: each of its funds' LP distributions and banked carry with
+// the exit on (`fundStates`, what Fund impact shows), less the same fund with it off.
+// Reuses computeFundStates so the make-whole and carry split can't drift from Fund
+// impact. Null when the toggle isn't in effect (`hasModeledExit`, the rule
+// computeFundStates uses to count the exit).
+function companyExitCash(company, snapshot, portfolio, fundStates) {
+  if (!fundStates || !hasModeledExit(company)) return null;
+  const fundIds = new Set(company.positions.map((p) => p.fundId));
+  const on = fundStates.filter((f) => fundIds.has(f.id));
+  const off = computeFundStates(snapshot, {
+    ...portfolio, companies: portfolio.companies.map((x) => (x.id === company.id ? { ...company, exited: false } : x)),
+  }).filter((f) => fundIds.has(f.id));
+  const total = (key) => on.reduce((s, f, i) => s + f[key] - off[i][key], 0);
+  return { lpDistributed: total("lpDistributed"), carryBanked: total("carryBanked") };
+}
+
 // A company on the map: companyFvState's per-fund stakes (its boxes) and their
 // sum `curFv` (the value its table row shows). `delta` is null when the stake
 // isn't repriced. A realized company has no current value, so no stakes to draw.
@@ -813,7 +830,7 @@ function CompanyRow({ company, updateCompany, assumptions, snapshot, onToggle, o
     ? <StatusChip variant="fb-info">{`Partly sold · ${fmtPct(soldPct, 0)}`}</StatusChip>
     : repriced
     ? <StatusChip variant="flex-yellow-light">Repriced</StatusChip>
-    : company.exited && live
+    : hasModeledExit(company)
     ? <StatusChip variant="fb-info">Exited · in DPI</StatusChip>
     : <span style={{ ...inkNum, color: "var(--ink-color-global-text-subtle)" }}>—</span>;
 
@@ -992,6 +1009,9 @@ function CompanyModal({ company, onClose, updateCompany, refDate, staleDays, ass
   // hurdle) that ties out to FV exactly: curLp + curCarry === curFv.
   const curLp = baseLp + lpSplit;
   const curCarry = baseCarry + carrySplit;
+  // A modeled exit converts the whole holding to cash on the exit date: none of it is
+  // left as NAV, and the proceeds are distributions (the same move Fund impact shows).
+  const exitCash = useMemo(() => companyExitCash(company, snapshot, portfolio, fundStates), [company, snapshot, portfolio, fundStates]);
   const hasBasis = company.positions.some((p) => p.markBasisB);
   // Firm fully-diluted ownership + the forward "dilution guard" (ownership after
   // the company's modeled future dilution). ownInfo.pct is null when Carta has no
@@ -1028,14 +1048,21 @@ function CompanyModal({ company, onClose, updateCompany, refDate, staleDays, ass
   });
   const companyDealIrrDelta = company.dealIrr != null && companyDealIrr != null
     ? companyDealIrr - company.dealIrr : null;
+  const exitYear = companyExitDate ? companyExitDate.slice(0, 4) : "—";
+  // Realized (booked) exits show no row at all; a modeled exit shows $0 left after the
+  // exit, against the Baseline holding, with the proceeds as distributions below.
+  const holdRow = (key, label, cur, delta, baseVal) => (company.realized ? { key, label, value: null, delta: null, fmt: fmtM, eps: DELTA_MONEY.eps }
+    : exitCash ? { key, label: `${label} · after exit ${exitYear}`, value: 0, delta: -baseVal, fmt: fmtM, eps: DELTA_MONEY.eps }
+    : { key, label, value: cur, delta, fmt: fmtM, eps: DELTA_MONEY.eps });
   const companyImpactRows = [
-    { key: "fv", label: "Fair value", value: company.realized ? null : curFv, fmt: fmtM,
-      delta: company.realized ? null : uplift, eps: DELTA_MONEY.eps },
-    { key: "lpnav", label: "LP NAV", value: company.realized ? null : curLp, fmt: fmtM,
-      delta: company.realized ? null : lpSplit, eps: DELTA_MONEY.eps },
-    { key: "carry", label: "Carry", value: company.realized ? null : curCarry, fmt: fmtM,
-      delta: company.realized ? null : carrySplit, eps: DELTA_MONEY.eps },
-    { key: "dealIrr", label: `Deal IRR · exit ${companyExitDate ? companyExitDate.slice(0, 4) : "—"}`,
+    holdRow("fv", "Fair value", curFv, uplift, totalFv),
+    holdRow("lpnav", "LP NAV", curLp, lpSplit, baseLp),
+    holdRow("carry", "Carry", curCarry, carrySplit, baseCarry),
+    exitCash && { key: "exitDist", label: `LP distributions · exit ${exitYear}`, value: exitCash.lpDistributed, fmt: fmtM,
+      delta: exitCash.lpDistributed, eps: DELTA_MONEY.eps },
+    exitCash && { key: "exitCarry", label: `Carry realized · exit ${exitYear}`, value: exitCash.carryBanked, fmt: fmtM,
+      delta: exitCash.carryBanked, eps: DELTA_MONEY.eps },
+    { key: "dealIrr", label: `Deal IRR · exit ${exitYear}`,
       value: companyDealIrr, fmt: fmtPct, delta: companyDealIrrDelta, eps: 0.001 },
     // The delta is computed from pct/postDilution rounded to fmtOwn's OWN display
     // precision first, not the raw difference — otherwise "3.6% → 2.5%" (each
