@@ -214,7 +214,7 @@ exactly once — same shape.
 - `400 invalid_request` (e.g. entity index out of range) → stop and surface the message. Do not retry.
 - `response too large` on a **lean allocation page** → a signal, not truncation (no rows
   lost): halve `page_size` and re-page that entity from page 1, discarding partials;
-  stop at `page_size: 1`; `log()` each drop. **Never drop data to fit** — no group-level
+  stop at `page_size: 1`. **Never drop data to fit** — no group-level
   only, no omitting sub-rows/holders/tiers; shrinking `page_size` is the only answer.
 - `response too large` on the **breakpoints-only bootstrap** (too many tiers) → skip breakpoints:
   run the lean loop from page 1 as usual (`include_breakpoints: false`) — its first page still

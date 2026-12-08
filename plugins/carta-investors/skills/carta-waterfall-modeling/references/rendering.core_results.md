@@ -30,7 +30,7 @@ multiple` (moic), `IRR` (pct).
 `irr` `—`. Render it like any other row (it sorts with the rest). Not a firm holding —
 see `results.core_results.md` §Firm-holders filter. BY_HOLDER only.
 
-**Total row** — final row, bolded. Pull from `grand_totals`:
+**Total row** — final row, bolded. Pull from the `BY_HOLDER` page 1's `grand_totals`:
 
 | Column | Source |
 | --- | --- |
@@ -57,7 +57,7 @@ class` (text), `Outstanding` (qty), `Value per share` (currency), `Cost` (curren
 | Projected proceeds | `allocations[i].value_of_share_class` |
 | Return multiple | `allocations[i].return_multiple` (render `—` if `null`) |
 
-**Total row** — bolded, from `grand_totals`:
+**Total row** — bolded, from the `BY_TYPE` page 1's `grand_totals`:
 
 | Column | Source |
 | --- | --- |

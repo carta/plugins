@@ -43,7 +43,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.97.3</carta-plugin>
+<carta-plugin>carta-investors:7.97.16</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -492,6 +492,7 @@ write it here**, hold it and write it with the results in the single write (the 
 
 - `NESTED_LIST` row facts (Step 4): `*_quantity` and `*_value` follow [`references/inputs.md`](references/inputs.md) §`NESTED_LIST` (keeps fractions, sub-cent digits and Step 3's currency); every other table uses the rules below.
 - Currency (tables): `$X,XXX.XX` — two decimals, thousands separator.
+- Value per share (tables): `$X,XXX.XXXX` — four decimals, thousands separator.
 - Currency (Excel cells): see [`references/excel-output.md`](references/excel-output.md) (USD-locked accounting format). The Carta formulas tabs use the same format in the spec's currency.
 - Currency (BLUF only): compact, two decimals — `$1.00B` (≥1B),
   `$500.00M` (≥1M), `$12.50K` (≥1K), `$999.99` (<1K).

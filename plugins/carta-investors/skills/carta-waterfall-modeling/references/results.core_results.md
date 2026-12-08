@@ -62,9 +62,10 @@ read_tool({"name": "<get_command with all ':' replaced by '__'>", "arguments": {
 
 The results call always sends `owner_kind`, `owner_id`, `target_kind`, `target_id`,
 and `execution_id`. `grouping` is only ever `BY_HOLDER` or `BY_TYPE` — never send
-another value. **Cache** page 1's `breakpoints` + `grand_totals` for this execution
-— static per run, so they ride this mandatory compute-waiting call with no separate
-fetch. Plan the page loop off `total_count`, not `total_pages`.
+another value. **Cache** page 1's `breakpoints` for this execution — static per run,
+so they ride this mandatory compute-waiting call with no separate fetch. `grand_totals`
+is a sum for the grouping sent, so a Total row takes its own grouping's page-1
+`grand_totals`. Plan the page loop off `total_count`, not `total_pages`.
 
 The cap table (`SKILL.md` §Step 6a.5) is shown after page 1, before the remaining
 pages.
@@ -90,11 +91,11 @@ ride each page but stay inert.
 - `400 invalid_request` → stop and surface the message. Do not retry.
 - `response too large` on a **lean allocation page** → a signal, not truncation (no rows
   lost): halve `page_size` and re-page from page 1, discarding partials; stop at
-  `page_size: 1`; `log()` each drop. **Never drop data to fit** — shrinking `page_size` is
-  the only answer.
+  `page_size: 1`. **Never drop data to fit** — shrinking `page_size` is the only answer.
 - `response too large` on **page 1** (a very large breakpoint tier list) → retry page 1 with
   `include_breakpoints: false`, run the loop lean, and tell the user breakpoints are
-  unavailable this run.
+  unavailable this run. No breakpoints are cached, so the follow-up menu leaves out
+  `Show breakpoints`.
 - Shared: `403`, `404 target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
 
 ## BLUF lead
@@ -112,9 +113,9 @@ Render per `rendering.core_results.md` §Allocations table (always — grouping
 The shared follow-up menu is in `follow-up.md`; these are the `core_results`
 cut handlers it dispatches to.
 
-- `"Group results by security type"` → re-run the page loop above with
-  `grouping: "BY_TYPE"`. Render the share-class table per `rendering.core_results.md`
-  §Allocations table (grouping `BY_TYPE`).
+- `"Group results by security type"` → re-page from page 1 with `grouping: "BY_TYPE"`,
+  every page lean (`include_breakpoints: false`). Render the share-class table per
+  `rendering.core_results.md` §Allocations table (grouping `BY_TYPE`).
 
 - `"Show only my firm's holdings"` → no fetch needed. Filter the cached
   allocations by the firm's `org_pk` and re-render. See "Firm-holders filter"

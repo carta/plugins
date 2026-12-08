@@ -65,9 +65,12 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
   exploration**: an **LLC** cap table (non-empty `holders` → holder drill, plus liquidation preferences),
   or **any corp** cap table. Subtext: _"Look deeper into this cap table."_
 - **The cuts** — `Group results by security type` · `Show only my firm's holdings` · `Show breakpoints`
-  (**chat only** — the **Waterfall** tab already prints each entity's breakpoints). Shown individually
+  (**chat only** — the **Waterfall** tab already prints each entity's breakpoints — and only when this
+  run's breakpoints are cached). Shown individually
   when they fit, else collapsed into a single **See a different cut** (subtext: _"Group by security
-  type, filter to firm holdings, or show breakpoints for this same waterfall."_) — see **4-option cap**.
+  type, filter to firm holdings, or show breakpoints for this same waterfall."_; when its sub-menu
+  drops `Show breakpoints`: _"Group by security type or filter to firm holdings for this same
+  waterfall."_) — see **4-option cap**.
 - **Update holding values** — conditional: only when Step 3 returned `save_command` AND this run isn't
   saved yet (never show one the backend didn't offer; never re-offer once saved). Subtext: _"Update
   your firm's current holdings values using these waterfall results."_
@@ -84,12 +87,13 @@ sub-menu action renders, return to the top menu.
   `Show liquidation preferences` · `Back`; **corp** → `Show ownership by stakeholder` · `Drill into a
   holder` · `Show rights & preferences` · `Back`.
 - **See a different cut** → the surface's cuts + `Back` — chat: `Group results by security type` ·
-  `Show only my firm's holdings` · `Show breakpoints` · `Back`; excel drops `Show breakpoints`.
+  `Show only my firm's holdings` · `Show breakpoints` · `Back`; excel, or a run with no cached
+  breakpoints, drops `Show breakpoints`.
 
 **4-option cap.** `AskUserQuestion` accepts at most 4 options. Count what's in scope: `Explore the cap
-table` + the cuts (3 chat / 2 excel) + `Update holding values` + `Download Carta's waterfall export`
+table` + the cuts (3 chat / 2 excel or with no cached breakpoints) + `Update holding values` + `Download Carta's waterfall export`
 (only with no cap table prompt for the run or its batch) + `No, I'm done`. **If the total exceeds 4, collapse the cuts into
-`See a different cut`**; the other entries stay. Never collapse a list that already fits (≤4). The resulting top menus (each ≤4):
+`See a different cut`**; the other entries stay. Never collapse a list that already fits (≤4). The resulting top menus (each ≤4) for a run with cached breakpoints; a chat run without them has 2 cuts, so each `no` row shows `Group results by security type` · `Show only my firm's holdings` in place of `See a different cut` (as the excel `no` rows do) and each `yes` row stays the same:
 
 | Surface | Cap table | `save_command` | Top menu |
 |---|---|---|---|
