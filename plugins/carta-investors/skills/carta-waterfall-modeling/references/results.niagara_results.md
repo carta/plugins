@@ -429,4 +429,5 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    ```
 
    Then print the highest run's breakpoint holders per `rendering.niagara_results.md` §Breakpoint
-   drill table. If the script fails, render the tables inline from the runs already held.
+   drill table. Never render the tables by hand unless the script fails; then render them inline from
+   the runs already held.

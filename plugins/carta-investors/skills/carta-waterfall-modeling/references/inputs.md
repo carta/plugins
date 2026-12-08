@@ -219,7 +219,7 @@ Render `rows` as a numbered table — `#`, the row `label`, then one column per 
 `100.00%`; a fact whose key ends in `_quantity` is a unit count — show it with thousands
 separators, dropping zero decimals but keeping real fractions and the sign, so `"781707.0"` →
 `781,707`, `"12.5"` → `12.5`, `"-50"` → `-50`; a fact whose key ends in `_value` is money — show
-it as currency in Step 3's `currency` (`$` when absent), with thousands separators and at least
+it as currency in Step 3's `currency` (no symbol when absent), with thousands separators and at least
 two decimals, keeping any more the value has, so `"1.25"` → `$1.25`, `"0.0045"` → `$0.0045`,
 `"1000"` → `$1,000.00`, or `£1.25` for GBP). Never show row `id`s, a fact whose key ends in
 `_id`, or a fact column where any row's value is an underscore-joined UPPER_SNAKE_CASE code (e.g.

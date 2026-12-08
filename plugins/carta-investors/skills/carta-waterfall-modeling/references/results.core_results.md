@@ -186,4 +186,5 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" --config "<outputs-directory>/sensitivity-<slug>.json"
    ```
 
-   If the script fails, render the tables inline from the runs already held.
+   Never render the tables by hand unless the script fails; then render them inline from the runs
+   already held.
