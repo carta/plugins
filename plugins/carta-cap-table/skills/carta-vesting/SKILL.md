@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.17</carta-plugin>
 
 # Vesting
 
@@ -216,8 +216,8 @@ For every change, find the company as [§ Calls](#calls) says.
 **Several securities.** One preview changes one security. Say the split first ("These are 3
 changes, one per grant. I'll apply them one at a time, starting with ES-12."), then do steps 3
 to 7 for each security, each with its own approval. For schedule changes, ask about
-`notify_holder` one time for all. On "Not now" for one security, ask whether to go on with the
-next.
+`notify_holder` one time for all. On "Not now" for one security, ask in one
+`AskUserQuestion` whether to go on with the next.
 
 ## Error Handling
 

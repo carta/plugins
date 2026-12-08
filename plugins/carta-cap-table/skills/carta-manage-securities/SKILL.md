@@ -54,7 +54,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.17</carta-plugin>
 
 # Manage securities
 
@@ -458,7 +458,8 @@ before a tool call is hidden, so a split said there does not count. Say it also 
 or a preview blocks one of the changes, before the block: *"These are two changes, a transfer of
 certificate PA-24 and a transfer of certificate CS-24. CS-24 can't be transferred: ..."*. Each pass
 has its own bootstrap and its own thread, as [§ Flow](#flow) step 4 says, never an earlier
-pass's. Each exercise request is its own pass too, from the same list.
+pass's. Each exercise request is its own pass too, from the same list. On "Not now" for one
+change, ask in one `AskUserQuestion` whether to go on with the next change.
 
 ## Closing
 
