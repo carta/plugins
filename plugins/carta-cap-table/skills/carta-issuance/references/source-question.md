@@ -69,7 +69,7 @@ Slack"*. The source question does not fire. Before the run's first Carta call:
    what the source and the request do not give.
 
 The run records the message and its values as
-[companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 3 says, also when
+[companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 4 says, also when
 the user picked *Find it in my email* or *Find it in cloud storage* above.
 
 > *"I found "Offer – Ana Silva" (Nov 12) in Gmail: 10,000 options, 4 years with a 1-year cliff,

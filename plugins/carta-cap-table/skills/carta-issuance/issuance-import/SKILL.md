@@ -11,7 +11,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.15</carta-plugin>
 
 # issuance-import
 
@@ -268,7 +268,7 @@ In this order:
    typed request's, each value from the cell whose header names that `field_spec` field (the
    headers in [column-map.md](references/column-map.md) count, and a header that is the field's
    label or key). Its source is the file, page `1`, with the row's cells as its quote, as § 5 step
-   3 says for a table's row.
+   4 says for a table's row.
 3. A cell that names a Carta record (a plan, a vesting schedule, a note or warrant block, a share
    class, a document set) takes that record only on an exact match, case- and
    punctuation-insensitively, as the parser matches: no match leaves the field unset with an
@@ -286,11 +286,17 @@ is a judgement call — doing it in the script would mean guessing silently, whi
 is rule 2 inverted. So: read `_import_text.txt` and write the rows yourself **in
 this script's own row schema**, with only what the document states. Keep each value's page and
 the document's exact words for it: the run records them as the value's document source
-([companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 3), so
+([companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 4), so
 the admin sees where each value came from, and a misread is something they see before it issues.
-A value with its source is not asked to be confirmed. Add an `import_notes` entry only for a value the
-document gives that you can't read for sure or match to a Carta record (a smudged date, a plan
-name Carta does not have): Step 5 leaves that field unanswered, and the run asks for it.
+A value the document states in full, with its source, is not asked to be confirmed. Add an
+`import_notes` entry only for a value the document gives that you can't read for sure or match
+to a Carta record (a smudged date, a plan name Carta does not have): Step 5 leaves that field
+unanswered, and the run asks for it.
+
+**Several documents, and dates with no year.** Write each value on the rows of the holders its
+document names, follow a clause that points to another document, and give a date with no year
+its year, as [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set)
+step 1 says. A yearless date is not an `import_notes` entry.
 
 If the text comes back empty the file is a scan — the script exits 2 saying so.
 Read its pages yourself, as [Image mode](#image-mode) says; it is still a
@@ -333,7 +339,7 @@ attached in the chat) needs no parser and no Bash: read it yourself. Open a file
   rows. Ask for the file itself (`.xlsx`, `.csv`) — **never hand-read a workbook**, a picture of
   one included. Up to 5 rows, read them as above.
 - **Sources**: record the image as
-  [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 3
+  [companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 4
   says.
 
 Then run Step 3 with the names the image shows, and build the rows yourself as

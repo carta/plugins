@@ -61,9 +61,9 @@ term`. A row waiting for the board (`needs_board_approval` true; an RSU row keep
 no `expiration_years` gets no date: the field is a `needs_input` cell only when `field_spec`
 requires it.
 
-An RSA, warrant, RSU, SAR, CBU or PIU row with a vesting schedule that is not milestone-based takes the vesting
-start or vesting commencement date a file or the prompt gives, else its `issue_date`, as `vesting_start_date`
-(MM/DD/YYYY), as an option grant does. A start date from the `issue_date` has the source `company_setup` (`default_used` when the set
+An RSA, warrant, RSU, SAR, CBU or PIU row with a vesting schedule that is not milestone-based takes its
+`vesting_start_date` (MM/DD/YYYY) as [option-grant-fields.md § Vesting start date](option-grant-fields.md#vesting-start-date)
+says. A start date from the `issue_date` has the source `company_setup` (`default_used` when the set
 is built from documents) with `label` `The grant date`, and its *I assumed* line is `- Vesting
 start date <date> — the grant date. Change it if vesting starts on another date.` A row waiting
 for the board (`needs_board_approval` true) gets no `vesting_start_date` from this rule, also an

@@ -28,7 +28,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "currency":                <"USD", or outside the US companion-surface.md § 5>,  # always
     "threshold_value":         <user>,                            # always — never the last PIU's; see § Threshold value and type
     "threshold_value_type":    "Unit" | "Overall",                # always — user, else the last PIU's
-    "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
+    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
     "exemption":               <field_spec default_value>,        # always — Rule 701, or Non-U.S. outside the US; see § Exemption
     "option_plan":             <plan.id as str or OMIT>,          # optional — omit = off the unit class
     "board_approval_date":     <user, YYYY-MM-DD, or omit>,       # optional — no pending state

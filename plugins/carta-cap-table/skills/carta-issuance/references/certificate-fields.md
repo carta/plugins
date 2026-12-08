@@ -217,7 +217,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
     "law_firm_price":          <user>,                            # paid issuances; 0 only for LLC corps; offers: § Price
     "board_approval_date":     <user, YYYY-MM-DD>,                # always
-    "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
+    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
     "rule_144_date":           <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
     "legend_id":               <legend.id>,                       # US — NEVER body
     "exemption":               <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption

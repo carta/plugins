@@ -34,9 +34,9 @@ holds a value before review, and a `None` or empty is a skill bug.
     "currency":                <autofill per so_type>,            # always
     "needs_board_approval":    <bool>,                            # always — true=pending, false=approved
     "board_approval_date":     <user, YYYY-MM-DD>,                # omit when needs_board_approval=true
-    "issue_date":              <file/user, else knowns_seed.today_iso, YYYY-MM-DD>,  # always — OMIT when needs_board_approval is true
+    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always — OMIT when needs_board_approval is true
     "vesting_template":        <template.id | null>,              # always — null only after explicit "No vesting"
-    "vesting_start_date":      <the file's start or commencement date, else issue_date, as MM/DD/YYYY>,  # non-milestone template (CharField)
+    "vesting_start_date":      <the start date this holder's documents give, else issue_date, as MM/DD/YYYY>,  # non-milestone template (CharField) — § Vesting start date
     # A pending grant has no issue date: the server refuses one before the board approves.
     "grant_expiration_date":   <plan term from issue_date, capped at the plan's own expiration, as MM/DD/YYYY>,  # always — silent default; CharField (MM/DD/YYYY only)
     "exemption":               <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
@@ -104,6 +104,9 @@ fields](#review-only-fields-option-grant--never-sent-to-the-mutate)).
 ### Board approval resolution
 
 A board approval date the files or prompt give: `needs_board_approval = false` and that date.
+Each row's date comes from the consent that lists its holder, never from another consent in the
+files. When two consents give one holder different dates, the cell is a `documents_disagree`
+item, its source with `alternatives`.
 
 **A signed agreement's grant date is a board approval date the files give.** With no board
 consent for the grant and no other board approval date in the files or prompt, a signed option
@@ -144,9 +147,12 @@ the prompt gives as a `needs_input` cell in the card.
 ### Vesting start date
 
 On a schedule that is not milestone-based, `vesting_start_date` is the vesting start or vesting
-commencement date the files or the prompt give. Else it is the row's `issue_date`, with its
-[*I assumed* line](companion-surface.md#i-assumed-lines). A row waiting for the board gets no
-start date from this rule.
+commencement date the holder's documents or the prompt give, also through a clause that names
+another document ("vesting begins on the recipient's start date", "the effective date of the
+advisor agreement"): the date that document gives for this holder. An offer letter's start date
+is the vesting start when a consent or the letter says vesting begins on the start date. Else it
+is the row's `issue_date`, with its [*I assumed* line](companion-surface.md#i-assumed-lines). A
+row waiting for the board gets no start date from this rule.
 
 ### Tax note
 
