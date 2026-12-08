@@ -10,6 +10,20 @@ match each holding to the Fund Admin asset class it posts to. Steps 4–7
 draft the post, show the user what it changes, and publish it on their
 yes.
 
+## The only way to the SOI
+
+A portfolio valuation reaches the SOI only through Step 7's publish
+(`portfolio_valuations:mutate:publish_valuation_event`). Never post or
+mark it with `fa:create:firm-asset-group-valuation`,
+`fa:mutate:investments`, `fa:mutate:approve-valuation-event` or a journal
+(`fa:create:journal`, `fa:mutate:journal`), and don't search for another
+way: those writes skip the valuation's checks (`soiPostBlockedReason`)
+and its posted tag.
+
+This holds after a refusal too. When a step here stops the post (a
+closed period, a company not linked to the general ledger, a 403), say
+nothing was posted and why, and stop. A stop means stop.
+
 ## Prerequisites
 
 From the orchestrator (Step 2.5a):

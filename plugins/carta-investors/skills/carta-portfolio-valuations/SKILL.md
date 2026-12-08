@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.97.1</carta-plugin>
+<carta-plugin>carta-investors:7.97.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -579,7 +579,12 @@ the user:
   **Delete a valuation**.
 - **Posting a valuation to the SOI** (`mutate:publish_valuation_event`) —
   `references/dive-in/post-to-soi.md` Step 5. It writes journals on
-  every fund holding the company.
+  every fund holding the company. It is the only way a valuation reaches
+  the SOI: never `fa:create:firm-asset-group-valuation`,
+  `fa:mutate:investments`, `fa:mutate:approve-valuation-event` or a
+  journal, even after the post stops, since they skip the valuation's
+  checks and its posted tag (`post-to-soi.md` **The only way to the
+  SOI**).
 
 For these three, say what will happen, ask, and call the write only on an
 explicit yes. An earlier "finalize it", "delete it" or "post it to the
@@ -1257,7 +1262,7 @@ offering to open the updated valuation (**Writes**).
 | "upload/attach a document", "add the DCF workbook", "list documents", "what's attached to this valuation", "download a document", "get me the backsolve file" | `references/dive-in/documents.md` |
 | "goal seek", "tune the EV to {target}", "open the GPC dashboard" | Solving backwards from a target value isn't something this skill does. Say so plainly in one line, then offer what it can do: set the company value directly (`references/dive-in/set-approaches.md`, Custom Value) or work the GPC multiples by hand (`references/dive-in/gpc-analysis.md`). Don't invent a solver, and don't iterate multiples yourself trying to land on the number. |
 | "show fund holdings", "fund breakdown" | The **global interrupt** (top of Routing). |
-| "post to the SOI", "post this valuation to the SOI", "push the marks to the SOI" | `references/dive-in/post-to-soi.md`. Its Step 0 is the post's one `get:configuration` call. Posting doesn't finalize, so don't route it to `ship.md`. |
+| "post to the SOI", "post this valuation to the SOI", "push the marks to the SOI", "update the SOI with this valuation" | `references/dive-in/post-to-soi.md`. Its Step 0 is the post's one `get:configuration` call. Posting doesn't finalize, so don't route it to `ship.md`. |
 | "finalize", "mark as final", "ship it" | `references/dive-in/ship.md` (requires a positive EV and holdings value — verified inline) |
 | "delete this valuation" | `references/dive-in/ship.md` → **Delete a valuation** (requires an explicit `YES` before the call). |
 | "I'm done", "let's move on", "back to the list", "back to the results" | Leave this valuation: stop the Step 2.5c checklist. If the user came from a bulk run and asks for the list, re-show it refreshed (`references/bulk/bulk-results.md` Step 4). Otherwise ask what they'd like to do next. |
