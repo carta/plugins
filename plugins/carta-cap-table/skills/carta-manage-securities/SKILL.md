@@ -6,7 +6,8 @@ description: >-
   undoing the termination of a certificate, option grant, SAFE, note, RSU, RSA, SAR, CBU, PIU or
   warrant; transferring shares, an RSA, a PIU, a warrant or a note; buying back shares;
   recording an option exercise or a warrant exercise; changing the post-termination exercise
-  periods of option grants, RSUs, SARs or CBUs; and approving or rejecting exercise requests.
+  periods of option grants, RSUs, SARs or CBUs; approving or rejecting exercise requests; and
+  completing a linked PIU's pending request.
   Also shows one security, or a list of one security type, in an app.
   For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
   A grant whose holder is already terminated in Carta can get a new exercise period here.
@@ -22,7 +23,7 @@ when_to_use: >-
   "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
   shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
   1,000 shares", "extend the exercise window on ES-12 to 12 months", "give Jane, who
-  is still employed, until 06/30/2027 to exercise", "approve the pending exercise requests"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
+  is still employed, until 06/30/2027 to exercise", "approve the pending exercise requests", "complete the pending repurchase request"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
   issue new equity, use carta-issuance. "I want to exercise my options",
   from a holder, is not this skill.
 owner: carta-cap-table maintainers
@@ -53,7 +54,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.14</carta-plugin>
 
 # Manage securities
 
@@ -90,11 +91,14 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Change post-termination exercise periods | `cap_table__compute__change_exercise_window_preview` |
 | Approve an exercise request | `cap_table__compute__approve_exercise_request_preview` |
 | Reject an exercise request | `cap_table__compute__reject_exercise_request_preview` |
+| Complete a pending repurchase request | `cap_table__compute__complete_repurchase_request_preview` |
+| Complete a pending termination request | `cap_table__compute__complete_termination_request_preview` |
 
 The inputs of the transfer, buyback, exercise and exercise request previews are in
 [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). Read it also
 for a forfeiture, before you answer: a forfeiture is a buyback or a cancel, and you ask which one
 in one `AskUserQuestion`. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
+A cancel, buyback or request of a PIU linked to a PIU at another company follows [§ Linked PIUs](#linked-pius).
 
 Run only the actions in this table. An edit can add signed files to one security, as
 [change-flow.md § Documents](references/change-flow.md#documents) says. Any other document change,
@@ -202,6 +206,8 @@ and `arguments`.
 |---|---|---|
 | Bootstrap | `read_tool` | `cap_table__get__security_change_bootstrap` |
 | Exercise requests | `read_tool` | `cap_table__list__company_exercise_requests` |
+| Pending repurchase requests | `read_tool` | `cap_table__list__pending_repurchase_requests` |
+| Pending termination requests | `read_tool` | `cap_table__list__pending_termination_requests` |
 | Preview | `read_tool` | the preview in [§ Actions](#actions) |
 | Change page app | `view_remote_panel` | `cap_table:view:change_page` |
 | Securities table app | `view_remote_panel` | `cap_table:view:securities` |
@@ -211,7 +217,7 @@ and `arguments`.
 
 The company: follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own
 `references/`, not this skill's; read it by that path, do not search for it). The first read
-(the bootstrap, the exercise requests or a securities read) sends the id or name the user gave
+(the bootstrap, the exercise requests, the pending requests or a securities read) sends the id or name the user gave
 as `company`, or no `company`. Each later read, preview and apply sends that read's
 `meta.company.id`; the approval question names `meta.company.name`, or the company `label` the
 user picked when that name is empty. With neither, call `list_accounts` once and take the `name`
@@ -227,7 +233,8 @@ Show securities in an app, not in a table in the chat:
 - **A list** ("list the option grants", "show Kira's option grants"): one `view_remote_panel`
   with `name: cap_table:view:securities` and params `corporation_id` (the `company`), `type` (a
   `security_type` from [§ Actions](#actions), such as `option_grant` or `certificate`) and only
-  the other filters the user named: `status`, `holder` (a list) and `label` (a list). The table
+  the other filters the user named: `status`, `holder` (a list), `label` (a list) and `linked`
+  (`true` for "which PIUs are linked"; only for `certificate`, `rsa` and `piu`). The table
   shows one type at a time. When the user named no type, ask which one in one `AskUserQuestion`,
   then render that type. For another type, render again.
 - **One security** ("show me ES-54", "what are the terms of ES-54", "something looks wrong on
@@ -269,11 +276,32 @@ names its acceptance status, say what that status waits for, in the same words f
   accepts from the email Carta sent them.
 - **Accepted:** nothing is left to sign.
 
+## Linked PIUs
+
+A PIU can be linked to a PIU at another company (a corresponding interest: a ManCo PIU and its
+OpCo PIU). A security read gives the link in `linked_security`, or null.
+
+- **Cancel or buy back a linked PIU.** Make one preview, on the PIU the user named. Carta acts on
+  the linked PIU too, and its `summary` says how: the linked PIU is canceled or bought back too,
+  it stays as it is, or a request waits for an admin of the other company (when the user cannot
+  change that company). Show that sentence of the `summary` word for word with the preview, also
+  under a cancel's table, and name the other company in the approval. Never make a second preview
+  for the linked PIU. A reverse cancel and an undo termination reverse the linked PIU too.
+- **Complete a pending request.** At the company that holds the linked PIU, read
+  `cap_table__list__pending_repurchase_requests` or `cap_table__list__pending_termination_requests`.
+  Show each row (its PIU, quantity, date and, for a buyback, cost), then make one preview per
+  request the user picks, with `company` and `request_id` (the row's `id`) only. Skip a row with
+  `is_stale: true`: say it would change nothing. Show the preview's `summary` word for word, then
+  follow [§ Flow](#flow) steps 6 to 8. Only company editors and HR admins of that company can
+  complete a request.
+
 ## Flow
 
 1. **Bootstrap.**
    - **An exercise request:** read the requests instead
      ([transfer-buyback-exercise.md § Exercise requests](references/transfer-buyback-exercise.md#exercise-requests)).
+   - **A pending repurchase or termination request:** read the requests instead
+     ([§ Linked PIUs](#linked-pius)).
    - **No security and no holder named:** show the table first as
      [§ Show securities](#show-securities) says.
    - **A security or a holder named:** call the bootstrap once per change and type (twice only for the label retry in [§ Actions](#actions)), after any earlier apply, with

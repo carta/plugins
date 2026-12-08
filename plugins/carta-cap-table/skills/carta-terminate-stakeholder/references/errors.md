@@ -50,7 +50,9 @@ exercise extension was refused wastes the admin's time and invites a wrong date:
 | `new_relationship` | the relationship question in Step 2 |
 | `deadlines` | that security's deadline question in Step 3 |
 | `forfeit` on an **RSA** | that RSA's repurchase-or-forfeit question in Step 3 |
-| `forfeit` on a **PIU** | Step 2's termination date. A PIU's disposition comes from the first preview, not the user (SKILL.md Hard rule 4), so there is nothing to re-ask — the usual cause is a future date, which forfeiture refuses |
+| `forfeit` on a **PIU** whose message says it is linked to a PIU in another entity | Carta cannot keep that PIU's unvested units, because of its linked PIU. Quote the message, then ask once in `AskUserQuestion`: *Forfeit \<label\>'s unvested units* (name it in `forfeit` and preview again) / *Hold \<name\>'s termination* |
+| `forfeit` on any other **PIU** | Step 2's termination date. A PIU's disposition comes from the first preview, not the user (SKILL.md Hard rule 4), so there is nothing to re-ask — the usual cause is a future date, which forfeiture refuses |
+| `stakeholders`, with a message that a linked PIU in another entity cannot be terminated now | A pending request on that linked PIU blocks this termination. Quote the message and stop: an admin of the other entity completes or cancels the request first |
 | `stakeholders`, or no `field` | Step 2, after showing which person or security is named |
 
 Show which securities and why, verbatim, in every case. **Never** retry with a value you

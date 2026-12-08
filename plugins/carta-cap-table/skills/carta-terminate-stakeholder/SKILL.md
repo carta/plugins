@@ -30,7 +30,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.128.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.128.14</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -505,6 +505,12 @@ writing this table. In outline:
   preview is Carta saying it has no repurchase window, so forfeit it — name it in `forfeit` and
   preview again. Read the signal only from the preview that sent no `forfeit`: afterwards
   `forfeited` and `deadline` echo what you asked for, not what Carta decided.
+- **A PIU linked to a PIU at another company** (a corresponding interest) — the termination acts
+  on the linked PIU too. The preview's `summary` says how, in a clause after that PIU: the linked
+  PIU is terminated too, it stops vesting and keeps its unvested units, or a request waits for an
+  admin of the other company (when the user cannot change it; `side_effects` then lists that
+  company's email). Copy that clause word for word on the PIU's line in 4a. Never terminate the
+  linked PIU in a second run.
 
 State the exercise deadline in the holder's terms, because this is what people miss. The
 window closes on the **earlier** of the last day to exercise and the grant's expiration date,
@@ -647,7 +653,9 @@ per stakeholder:
 > - Certificate CS-22 (5,000 shares) — keeps all 5,000; Acme has until **1 Sep 2026** to
 >   repurchase them (you set this date; the plan's was 12 Jun 2026).
 > - RSA-12 — **2,000 unvested shares forfeited**, no payback (your choice).
-> - PIU-4 — **500 unvested units forfeited** (Carta sets this for profits interest units).
+> - PIU-4 — **500 unvested units forfeited** (Carta sets this for profits interest units). Carta
+>   says: *"its linked PIU PIU-9 on Acme Holdings is terminated too: 500 unvested shares are
+>   forfeited"*.
 > - Relationship changes from Employee to **Ex-Employee** (set by Carta from their current one).
 > - Carta lists these side effects: *"Jamie Chen gets an email about their equity after they
 >   leave, if Carta released a security to them"*. You will not get the summary email.
