@@ -125,7 +125,8 @@ prose** and stop.
 
 Name the entity the value applies to — **{root display name}**: _"What equity value
 should I run the waterfall at for **{root display name}**? Enter the total exit or
-liquidity value in USD (e.g. 10,000,000)."_ When `available_inputs` lists `VALUE_TYPE`,
+liquidity value in {currency} (e.g. 10,000,000)."_ {currency} is Step 3's `currency`; when it's
+absent, leave out "in {currency}". When `available_inputs` lists `VALUE_TYPE`,
 follow §`VALUE_TYPE`. When `is_multi_entity`, tag it **(the
 top-level entity)** so the user enters the top-level exit value, not the picked
 sub-entity's — Step 3 already announced the structure, so don't re-explain it.

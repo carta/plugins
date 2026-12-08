@@ -32,7 +32,7 @@ One row per entry in `stakeholders[]`, in returned order (server sorts by fully-
 descending). `stakeholder_group_name` is a display name and is **not unique** — the same name may
 appear on multiple rows; render each row as-is, don't merge.
 
-**Every page, before rendering** (this view is paginated; the share-class summary is not). Fetch
+**Every page, before rendering** (this view is paginated). Fetch
 page 1, then the remaining pages `2…ceil(total / page_size)` with the same other arguments.
 **Fetch pages concurrently, never one at a time.** Render only once every page is in hand.
 

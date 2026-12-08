@@ -573,7 +573,7 @@ export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
               {tab === "construction" && <FundConstruction snapshot={snapshot} firm={firm} companies={baseSlice?.companies} />}
               {tab === "export" && <Report doc={doc} snapshot={snapshot} baseSlice={baseSlice} />}
               {tab === SCENARIOS_PAGE && (
-                <Scenarios {...tileProps} share={features.share ? { onPull: share.pull, busy: share.running,
+                <Scenarios {...tileProps} userId={userId} share={features.share ? { onPull: share.pull, busy: share.running,
                   hiddenCount: doc.slices.filter(isHidden).length, onShowHidden: showHidden } : null} />
               )}
             </div>
