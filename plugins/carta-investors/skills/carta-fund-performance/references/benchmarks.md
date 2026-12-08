@@ -97,7 +97,7 @@ If the query returns rows for more than one distinct `fund_name`, list them and 
 
 ### Percentile Band Logic
 
-Based on the fund's value relative to benchmarks in the latest quarter:
+Based on the fund's value relative to benchmarks in the summary quarter (see How to Present):
 
 | Condition | Label |
 |-----------|-------|
@@ -109,7 +109,7 @@ Based on the fund's value relative to benchmarks in the latest quarter:
 
 ## How to Present
 
-Use the **latest quarter** (last row) for the summary, all rows for the timeline.
+Use the **summary quarter** for the summary and all rows for the timeline. The summary quarter is the latest row whose percentile columns for the chosen metric (and `fund_count`) are not null. The warehouse dates each row by its quarter-end, and the quarter still running has the fund's own figures but no peer percentiles or cohort size yet, so the last row alone would show every benchmark as `—` and no percentile band. Show the fund's own value from that same row, and name its quarter in the answer. Keep the in-progress quarter's row in the timeline, with `—` for the benchmark columns. When no row has them (a young fund, or a `start_date` that leaves none), say there is no peer benchmark for this fund yet: show the fund's own value from its latest row and the timeline with `—` for the benchmark columns, and give no percentile band or cohort count.
 
 ### Section 1 — Cohort Details
 
@@ -144,7 +144,7 @@ Use the **latest quarter** (last row) for the summary, all rows for the timeline
 - Net IRR: display as `X.X%` (values are stored as percentage points, e.g. 8.0 = 8%)
 - TVPI/MOIC/DPI: display as `X.XXx`
 - Use `—` for null values
-- End with: *Cohort: {vintage} vintage · {bucket} AUM · {entity_type} · {count} funds as of latest quarter*
+- End with: *Cohort: {vintage} vintage · {bucket} AUM · {entity_type} · {count} funds as of the summary quarter*
 
 ## Voice Guidelines
 
