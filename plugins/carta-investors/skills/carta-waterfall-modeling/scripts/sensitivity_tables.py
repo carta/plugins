@@ -76,10 +76,7 @@ def validate(cfg):
     date = cfg.get("waterfall_date")
     page._need(isinstance(date, str) and page.DATE_RE.match(date),
                "waterfall_date must be YYYY-MM-DD; got {!r}".format(date))
-    # A run whose options carry no currency is USD.
-    currency = cfg.get("currency") or "USD"
-    page._need(isinstance(currency, str) and page.CURRENCY_RE.match(currency),
-               "currency must be an ISO 4217 code like USD; got {!r}".format(currency))
+    currency = page.validate_currency(cfg, "currency")
     entities = cfg.get("entities")
     page._need(isinstance(entities, list) and 0 < len(entities) <= page.MAX_ENTITIES,
                "entities must be a JSON list of 1 to {} entities".format(page.MAX_ENTITIES))
@@ -158,6 +155,8 @@ def money(value, currency):
     if value is None:
         return DASH
     text = "{:,.2f}".format(Decimal(str(value)))
+    if currency is None:
+        return text
     return SYMBOLS[currency] + text if currency in SYMBOLS else "{} {}".format(currency, text)
 
 

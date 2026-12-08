@@ -356,13 +356,14 @@ function currencySymbol(currency) {
   return new Intl.NumberFormat('en', { style: 'currency', currency }).formatToParts(0).find((p) => p.type === 'currency').value;
 }
 
-// The results' currency; absent → USD (SKILL.md §Step 3).
+// The results' currency, or null when the API returned none: amounts then carry no symbol.
 function currencyOf(currency) {
-  return currency || 'USD';
+  return currency || null;
 }
 
 // The accounting format of excel-output.md §Write mechanics in the results' currency.
 function currencyFormat(currency) {
+  if (!currencyOf(currency)) return '#,##0.00;(#,##0.00)';
   const s = '[$' + currencySymbol(currencyOf(currency)) + '-en-US]';
   return '_(' + s + '* #,##0.00_);_(' + s + '* (#,##0.00);_(' + s + '* "-"??_);_(@_)';
 }
@@ -604,6 +605,7 @@ function shown(value, name, currency) {
   if (format === '0.00%') return fixed('percent').format(value);
   if (format === 'General' || format === 'yyyy-mm-dd') return String(value);
   if (format === '#,##0.00') return fixed('decimal').format(value);
+  if (!currencyOf(currency)) return fixed('decimal').format(value);
   return fixed('currency', { currency: currencyOf(currency) }).format(value);
 }
 

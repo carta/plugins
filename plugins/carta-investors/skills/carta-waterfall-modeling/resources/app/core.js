@@ -6,8 +6,8 @@ const GET_NOUN = String(CFG.get_command || '').split(':').pop();
 const IS_CORE = GET_NOUN === 'core_results';
 // A sensitivity page compares a batch of runs: one column per exit value.
 const IS_SENSITIVITY = CFG.mode === 'sensitivity';
-// A run whose options carry no currency is USD, like llc-ui.
-const CURRENCY = /^[A-Z]{3}$/.test(String(CFG.currency || '')) ? CFG.currency : 'USD';
+// A run whose options carry no currency has none: amounts print as plain numbers, never as USD.
+const CURRENCY = /^[A-Z]{3}$/.test(String(CFG.currency || '')) ? CFG.currency : null;
 
 // Values arrive as strings or numbers. Anything that is not a finite number is "no value".
 function num(v) {
@@ -27,17 +27,21 @@ function esc(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// Negatives in parentheses around a formatter of the absolute value.
+function inParens(f) {
+  return { format: v => (v < 0 ? '(' : '') + f(Math.abs(v)) + (v < 0 ? ')' : '') };
+}
 let _currencyFmt = null;
 function currencyFormatter() {
   if (!_currencyFmt) {
     try {
-      // Accounting sign puts negatives in parentheses: ($1,234.00).
-      _currencyFmt = new Intl.NumberFormat('en-US', {
-        style: 'currency', currency: CURRENCY, currencySign: 'accounting',
-        minimumFractionDigits: 2, maximumFractionDigits: 2,
-      });
+      // Accounting sign puts negatives in parentheses: ($1,234.00). No currency: (1,234.00).
+      _currencyFmt = CURRENCY
+        ? new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY, currencySign: 'accounting',
+            minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : inParens(v => _twoDp.format(v));
     } catch (e) {
-      _currencyFmt = { format: v => (v < 0 ? '(' : '') + Math.abs(v).toFixed(2) + (v < 0 ? ')' : '') };
+      _currencyFmt = inParens(v => v.toFixed(2));
     }
   }
   return _currencyFmt;

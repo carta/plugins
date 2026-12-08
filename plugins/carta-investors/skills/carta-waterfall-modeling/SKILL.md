@@ -43,7 +43,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.97.23</carta-plugin>
+<carta-plugin>carta-investors:7.97.25</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -279,7 +279,9 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
   cap table (its master, or the pro forma picked for it in Step 4) + as-of date. Step 6a.5 dispatches
   on its noun to the matching renderer; an unrecognized noun or `null`/absent → skip the
   cap-table step.
-- `currency` — **optional**; ISO 4217 code (e.g. `"GBP"`) the results are in. Absent → USD.
+- `currency` — **optional**; ISO 4217 code (e.g. `"GBP"`) the results are in. Absent → the API returned no currency: say so once
+  before collecting inputs (_"The API didn't return a currency for this run, so amounts are shown without one."_)
+  and show every amount without a symbol or code; never assume one.
 - `save_command` — **optional**; updates the firm's holding values from the run's results
   (offered in the Step 6 follow-up menu). May be `null` or absent — when so, omit the
   update option from the follow-up menu.
@@ -383,7 +385,7 @@ value), then go to Step 5.
 and confirm via `AskUserQuestion` ("Run it" vs "Change a value"): the
 company name, `EQUITY_VALUE` as formatted currency (with several start entities, each
 start entity's `label` with its value, then the total) under the `VALUE_TYPE` choice's `label` when
-listed (_"Enterprise value: $100,000,000"_, _"Total (Enterprise value): $100,000,000"_),
+listed (_"Enterprise value: {symbol}100,000,000.00"_, _"Total (Enterprise value): {symbol}100,000,000.00"_),
 `WATERFALL_DATE` as ISO, any other non-default optionals by their `choices[].label`, and each chosen
 `NESTED_LIST` row by its `label` with its values (a value picked from the row's `choices` by
 that choice's `label`). If the user
@@ -491,11 +493,14 @@ write it here**, hold it and write it with the results in the single write (the 
 ### Formatting rules (shared by every rendered table + the BLUF totals)
 
 - `NESTED_LIST` row facts (Step 4): `*_quantity` and `*_value` follow [`references/inputs.md`](references/inputs.md) §`NESTED_LIST` (keeps fractions, sub-cent digits and Step 3's currency); every other table uses the rules below.
-- Currency (tables): `$X,XXX.XX` — two decimals, thousands separator.
-- Value per share (tables): `$X,XXX.XXXX` — four decimals, thousands separator.
-- Currency (Excel cells): see [`references/excel-output.md`](references/excel-output.md) (USD-locked accounting format). The Carta formulas tabs use the same format in the spec's currency.
-- Currency (BLUF only): compact, two decimals — `$1.00B` (≥1B),
-  `$500.00M` (≥1M), `$12.50K` (≥1K), `$999.99` (<1K).
+- Currency symbol: from Step 3's `currency`. Chat tables and the BLUF: `$` USD, `£` GBP, `€` EUR,
+  any other code prefixed (`CHF 1,000.00`). The results page and Excel cells use Intl's `en` symbol
+  (`CA$` for CAD). Absent → no symbol (§Step 3). Never default to USD.
+- Currency (tables): `{symbol}X,XXX.XX` — two decimals, thousands separator.
+- Value per share (tables): `{symbol}X,XXX.XXXX` — four decimals, thousands separator.
+- Currency (Excel cells): see [`references/excel-output.md`](references/excel-output.md) (accounting format in the run's currency). The Carta formulas tabs use the same accounting pattern in the spec's currency.
+- Currency (BLUF only): compact, two decimals — `{symbol}1.00B` (≥1B),
+  `{symbol}500.00M` (≥1M), `{symbol}12.50K` (≥1K), `{symbol}999.99` (<1K).
 - Percentages: `X.XX%`.
 - MOIC: `X.XXx` (two decimals, lowercase `x`).
 - IRR: `X.XX%`.
@@ -511,7 +516,7 @@ recipient, no MOIC/IRR commentary. Source values from Step 4 inputs
 `WATERFALL_DATE` as ISO. (With several start entities the BLUF is the results doc's
 multi-entity one.)
 
-> Waterfall for **$1.00B** on **2025-06-15**, grouped by holder.
+> Waterfall for **{symbol}1.00B** on **2025-06-15**, grouped by holder.
 
 Never name a top recipient, cite %, or call out MOIC/IRR. (The multi-entity BLUF,
 the allocations table, and the Excel Waterfall-tab write live in the command's

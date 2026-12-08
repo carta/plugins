@@ -115,6 +115,15 @@ def _text(cfg, key, flag):
     return value
 
 
+def validate_currency(cfg, flag):
+    """The run's ISO 4217 code, or None. A run whose options carry no currency has none, and its
+    amounts print without one."""
+    currency = cfg.get("currency") or None
+    _need(currency is None or (isinstance(currency, str) and CURRENCY_RE.match(currency)),
+          "{} must be an ISO 4217 code like USD; got {!r}".format(flag, currency))
+    return currency
+
+
 def validate(cfg):
     """Return the validated config dict that is baked into the page, or raise ConfigError."""
     out = {}
@@ -161,11 +170,7 @@ def validate(cfg):
     _need(isinstance(date, str) and DATE_RE.match(date),
           "--waterfall-date must be YYYY-MM-DD; got {!r}".format(date))
     out["waterfall_date"] = date
-    # A run whose options carry no currency is USD.
-    currency = cfg.get("currency") or "USD"
-    _need(isinstance(currency, str) and CURRENCY_RE.match(currency),
-          "--currency must be an ISO 4217 code like USD; got {!r}".format(currency))
-    out["currency"] = currency
+    out["currency"] = validate_currency(cfg, "--currency")
     out["carta_url"] = carta_url(cfg.get("base_url"), out)
     out["entities"] = entities(cfg.get("entities"))
     return out
@@ -252,8 +257,9 @@ def page_title(cfg):
             amount = amount.rstrip("0").rstrip(".")
     except InvalidOperation:
         amount = cfg["equity_value"]
-    return escape("{} waterfall, {} {} on {}".format(
-        cfg["target_name"], cfg["currency"], amount, cfg["waterfall_date"]), quote=False)
+    return escape("{} waterfall, {}{} on {}".format(
+        cfg["target_name"], cfg["currency"] + " " if cfg["currency"] else "", amount, cfg["waterfall_date"]),
+        quote=False)
 
 
 def config_json(cfg):

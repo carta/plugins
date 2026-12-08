@@ -110,9 +110,12 @@ Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them a
   whole column range** — Excel broadcasts it, so no N×M grid; pick `fmt` from a
   **lookup map** keyed by `colTypes[i]` (a `{colType: fmt}` object, **not** a
   nested ternary — ternary chains keep mis-parenthesizing). Format strings by type:
-  - Currency cells: USD accounting format
-    `_([$$-en-US]* #,##0.00_);_([$$-en-US]* (#,##0.00);_([$$-en-US]* "-"??_);_(@_)`
-    — never a bare `$` (Excel renders it as the user's locale symbol).
+  - Currency cells: accounting format in the run's currency (Step 3's `currency`). Any code →
+    `_([$<symbol>-en-US]* #,##0.00_);_([$<symbol>-en-US]* (#,##0.00);_([$<symbol>-en-US]* "-"??_);_(@_)`,
+    where `<symbol>` is the Excel-cell symbol of `SKILL.md` §Formatting rules. USD:
+    `_([$$-en-US]* #,##0.00_);_([$$-en-US]* (#,##0.00);_([$$-en-US]* "-"??_);_(@_)`. No currency →
+    `#,##0.00;(#,##0.00)`, no symbol. Never a bare `$`
+    (Excel renders it as the user's locale symbol).
   - Percent / IRR cells: `0.00"%"` — the API returns these **already ×100**
     (e.g. `40.98` = 40.98%), so the `%` is a **literal** (quoted); do **not**
     use `0.00%`, which multiplies by 100 again.
@@ -200,7 +203,7 @@ the new numbers into the cells that already hold them, and touch nothing else.**
   engine field is which), never a layout. If a cell/column's meaning is **ambiguous**,
   **ask via `AskUserQuestion`** ("what does column X hold?") — don't guess.
 - **Titles/labels with an embedded number** (e.g. _"Modeled exit proceeds of
-  $150.00M"_) → **swap only the number**, keep the wording → _"…$100.00M"_. Never
+  150.00M"_, in the run's currency) → **swap only the number**, keep the wording → _"…100.00M"_. Never
   rewrite the sentence or replace it with the Carta metadata band.
 - **Structure delta — values change, layout follows:**
   - **Same** rows/tiers/holders as what's there (the common re-run case) → pure value

@@ -48,7 +48,7 @@ formulas, which replaces steps 2–3 (fetch the root cap table; don't write it).
 
 Announce _"pulling the cap table"_ then _"pulling the allocations"_ as data is
 gathered; don't narrate individual fetches. Write mechanics and both tab layouts —
-the single-call build, USD currency, column widths, metadata band, and the
+the single-call build, the run's currency, column widths, metadata band, and the
 existing-tab classify → Carta-standard/Adapt decision — live in
 `excel-output.md` §Write mechanics.
 
@@ -228,7 +228,7 @@ exactly once — same shape.
 `is_multi_entity`:
 
 > Running against **{root display name}** (the top-level entity for this
-> deal) at **$1.00B** on **2025-06-15**, grouped by holder. Per-entity
+> deal) at **{symbol}1.00B** on **2025-06-15**, grouped by holder. Per-entity
 > breakdown below.
 
 With several start entities, name each one with its value, then the total:

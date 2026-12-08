@@ -100,7 +100,7 @@ Artifact({
 
 The BLUF lead and the page link, nothing else. Use the single-entity lead in `SKILL.md`, or the
 multi-entity one in the results doc's §BLUF lead ending _"Per-entity breakdown on the page."_
-Render the equity value in Step 3's `currency` (e.g. `£1.00B`; `$` when absent). Then present the
+Render the equity value in Step 3's `currency` (e.g. `£1.00B`; no symbol when absent, per `SKILL.md` §Formatting rules). Then present the
 follow-up menu. (The multi-entity lead with several start entities names each start entity's value and the total.)
 
 **Batches** (several equity values on one date): build and publish one page per run, then list
