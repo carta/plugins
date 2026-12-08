@@ -84,13 +84,11 @@ render it without recomputing it.
 ### Document-set resolution
 
 A fallback, like every [shared resolution helper](engine.md#shared-resolution-helpers) — it
-runs only when the collection surface didn't already resolve the field, never pre-emptively,
-on either adapter. The zero-templates stop already ran in Phase 0.5's [account-setup
+runs only when the collection surface didn't already resolve the field, on either adapter. The
+zero-templates stop already ran in Phase 0.5's [account-setup
 gate](engine.md#account-setup-gate-option-grant-and-piu), so by now the list holds at least
 one entry: **don't re-check the count here, and don't re-issue `cap_table:get:document_sets`
-for data the gate already holds.** Reading some *other* section's zero as this one's is the
-incident behind that gate ([incidents.md § Reading server data
-wrong](incidents.md#reading-server-data-wrong)).
+for data the gate already holds.**
 
 Use the `document_sets` list the gate validated — init's section, or the gate's fallback fetch
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag
@@ -124,10 +122,10 @@ and no `board_approval_date`. An option row also drops `issue_date`; an RSU row 
 With none: save the rows pending board approval, and ask nothing before the save:
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
-document or user word for it. *I assumed* has its [board approval
-line](companion-surface.md#i-assumed-lines), and *What I drafted* says the grants wait for board approval in
+document or user word for it. *What I drafted* says the grants wait for board approval in
 Carta, and offers once to draft a board consent for them. When `field_spec` requires
-`board_approval_date` also on a pending row, the date is a `needs_input` cell in the card.
+`board_approval_date` for a pending row, the date is a `needs_input` cell in the card; else
+*I assumed* has its [board approval line](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
 date as `board_approval_date` with an `added_by_you` source, the `issue_date` of

@@ -72,6 +72,12 @@ the user off to fix a connection that was already fine.
 |---|---|
 | A fresh submit signal was second-guessed as a stale replay — the model asked *"did you mean to submit again?"* — which both stacked a question on what should have been a direct branch and made the click look like it "did nothing" until the user typed "continue" by hand. Every click POSTs and overwrites the action-request file, so a signal you have not branched on yet is real. | Branch directly on the action. Never re-ask after a confirmation. |
 
+## Documents that name another company
+
+| Incident | Rule it produced |
+|---|---|
+| In the 2026-12-07 evals, an option agreement named Northwind Labs, Inc. for a grant at Acme Robotics. The rule to ask was only in companion-surface.md § 5, which some runs had not read yet: one run asked the question in text with three choices, and others used their own labels. | Hard rule 9 in [SKILL.md](../SKILL.md#hard-rules): one `AskUserQuestion` with the options `Use it anyway`, then `Stop`, word for word and neither recommended, never a question in text. |
+
 ## Connection claims
 
 | Incident | Rule it produced |

@@ -20,7 +20,7 @@ file decides what to do with them.
 | `revision` | draft set results | the revision the page shows |
 | `companion_url` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | the page's address. Never open or post it: the page is the app |
 | `dropped` | `draft_set_sources` results | the cells not stored, each with the key to use, for [§ 11](#11-when-a-command-is-refused) |
-| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, and the `cap_table:get:draft_set_companion` reads of [§ 5](#5-build-the-draft-set) step 6 and [an existing draft set](#an-existing-draft-set) | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
+| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, the `cap_table:get:draft_set_companion` reads of [§ 5](#5-build-the-draft-set) step 6 and [an existing draft set](#an-existing-draft-set), and a `need_input` card's result | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. On a card's result, it is the line the reply says after its count line: the card saves its own answers, and no turn follows its last Save. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
 | `how_to_reply` | `cap_table:get:issuance_companion`, draft set results | with `companion.issuance_app`, Carta's rules for how a reply shows the app: do what it says. Without it, text from Carta describing the same flow; the steps in this file are the ones to carry out |
 | `instructions`, `how_to_open` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | text from Carta describing the same flow; the steps in this file are the ones to carry out |
 
@@ -187,7 +187,7 @@ Once each:
    board approval in the files or the prompt is saved pending board approval, with no question
    before the save, as
    [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
-   says; a `board_approval_date` that `field_spec` requires is a card item).
+   says; a `board_approval_date` that `field_spec` requires for a pending row is a card item).
    `field_spec` comes from the § 3 `issuance_init` call: make no
    `cap_table:get:issuable_field_manifest` call.
    The save's check finds missing required fields first, and the fields below only on a later
@@ -232,7 +232,7 @@ Once each:
    `draft_pk` and the `revision`.
 4. `cap_table:mutate:draft_set_sources`, a source for every value you set, in calls of 50 rows
    (1–50, 51–100, …) until all rows are covered, on every host, also with no app. Each call has
-   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, and in the first call each upload, cited or not; `shared.row_columns: [<column or save key>, …]`, the columns each row's
+   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, also one that names other people, and in the first call each upload, cited or not; `shared.row_columns: [<column or save key>, …]`, the columns each row's
    `source` gives: one quote on each row's page (a table's row: name, email, quantity, type, start
    date; a letter's equity sentence: quantity, type) or a row's chat line; and `rows: [{draft_pk,
    source, fields}]` with every row: `source` quoting those words, sent only with
@@ -419,13 +419,14 @@ answers, the reply is these parts, in this order, and no other text:
    *When you issue* heading over a list and never one line for two sets, since each type has its
    own signers. It tells the user who signs and who gets an email before they reach Issue. Only
    in this reply.
-2. "N things need you, in the card above.", with N the items over every set, and no other words
-   but part 3's. The text names no item,
+2. "N things need you, in the card above.", with N the items over every set, then on its own
+   line the line the card result's `next_step` gives, word for word, when it gives one, and no
+   other words but part 3's. The text names no item,
    no field of an item and no value an item asks about, also in a sentence after the count line:
    the card holds them, once.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
    Write no other sentence about the save or the draft, such as "The draft set is saved". Where
-   the issuance app shows, end the line before the close with " Nothing is issued yet.": that
+   the issuance app shows, end the count line with " Nothing is issued yet.": that
    close does not say it, and the `issue them` close does.
 
 At a US company (outside the US, the price line names the FMV, with the FMV sentence and no
@@ -464,7 +465,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Exemption | `- Exemption <value> — <reason>`, also for a `default_value` you send none for, by `default_rule`: `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval | `- Board approval pending — tell me the date if the board approved` |
+| Board approval | `- Board approval pending — tell me the date if the board approved`, unless `field_spec` requires the date for a pending row |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | Dividend accrual start date | `- Dividend accrual start date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
@@ -571,7 +572,8 @@ Then:
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no
    other, each set's items with that set's read's `revision`, in The card's form. Then reply with only: the answer if the message asked about
    something else, "We still need these N answers before we can continue.", word for word with N
-   the number of items in the card, and the close if the turn wrote
+   the number of items in the card, the line the card result's `next_step` gives, word for word,
+   when it gives one, and the close if the turn wrote
    ([§ 12](#12-end-every-turn-that-wrote)), naming no item, field or value.
    With no card host, ask them as [No card host](#no-card-host) says.
 

@@ -145,7 +145,7 @@ no tool ending in `read_tool` / `call_tool` / `list_accounts` / `welcome` exists
 gone: say so and stop. Everything else that looks like an answer is not one
 ([SKILL.md § Do not diagnose the Carta connection](../SKILL.md#do-not-diagnose-the-carta-connection)).
 
-One call, the complete set for the run. `view_remote_inline`, `view_remote_panel` and
+`view_remote_inline`, `view_remote_panel` and
 `cap_table__get__draft_set_companion` serve [the run](companion-surface.md): a host with no app
 lists no `view_remote_panel`, and that is never a connection signal. `cap_table__mutate__apply_plan`
 is the issue ([SKILL.md § Issue](../SKILL.md#issue)). `skill_checkpoint` logs each hand-off
@@ -413,7 +413,7 @@ When it is missing, treat its fields as unknown ([PIU eligibility](#piu-check-is
 and [piu-fields.md](piu-fields.md)), never as `false`.
 
 An empty `errors` means full success — use the payload directly. This is the only fallback path;
-the rest of this file just says "from the `issuance_init` payload".
+the rest of this file says "from the `issuance_init` payload".
 
 **Read each section under its own name.** Never let one section's `count: 0` stand in for
 another's. Exactly one count may stop the flow — the [account-setup
@@ -574,7 +574,7 @@ A **US company** has the resolved jurisdiction `US`, `company_profile` `country`
 `USA` or none, and no EMI, CSOP or share-price signal.
 
 **The FMV is not "the 409A".** A company outside the US prices grants from an EMI, CSOP or
-share-price valuation and may have no 409A at all — reading only `valuations_409a` is what left
+share-price valuation and may have no 409A — reading only `valuations_409a` is what left
 those admins with an empty exercise price. Prefer `international_valuations`, which covers every
 source *including* 409A and carries the currency and status that `valuations_409a` cannot.
 
