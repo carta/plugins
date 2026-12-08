@@ -171,7 +171,9 @@ The cap table (`SKILL.md` §Step 6a.5) is shown after this bootstrap, before Ste
 ## Step 6b — Loop entities × pages
 
 Bootstrap each entity in `ordered` once, then page its allocations **lean** (per
-the loop below). The root's bootstrap is Step 6a; each non-root gets its own.
+the loop below). The root's bootstrap is Step 6a; each non-root gets its own. **Never skip a
+non-root's bootstrap**, even when `nodes_summary` lists its holders: its breakpoints, proceeds and
+`total_count` come only from it.
 
 **Fetch concurrently** once the root bootstrap (Step 6a) returns and compute is
 done: batch 1 = the root's lean pages + each non-root's bootstrap; batch 2 = the
