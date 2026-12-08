@@ -25,7 +25,6 @@ from form_adv_excel_live import (
     list_column, list_index, quote, residency_key, sheet_ref,
 )
 import required_fields
-from form_adv_excel_stored_values import store_formula_values
 import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
@@ -40,6 +39,11 @@ from prior_filing import (
     GROSS_ONLY, GROSS_PLUS_UNCALLED, METHOD_NOT_CONFIRMED, NO_CURRENCY_LABEL, counted_raum, currency_sort_key, gross_method,
     method_not_confirmed, norm_currency, q11_computed, q11_figures, to_number,
 )
+
+_LIB = next(p for p in Path(__file__).resolve().parents if (p / "lib" / "excel_stored_values.py").is_file()) / "lib"
+sys.path.insert(0, str(_LIB))
+
+from excel_stored_values import store_formula_values  # noqa: E402
 
 # ── Colour palette ───────────────────────────────────────────────────────────
 MANUAL_FILL  = PatternFill("solid", fgColor="FED7AA")   # light orange — manual IARD entry

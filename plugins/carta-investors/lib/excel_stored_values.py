@@ -1,7 +1,4 @@
-# /// script
-# requires-python = ">=3.9"
-# ///
-"""Gives each formula cell of the saved Form ADV workbook the result it shows, so a viewer that does not recalculate
+"""Gives each formula cell of a saved workbook (Form ADV, Form PF) the result it shows, so a viewer that does not recalculate
 (macOS Preview and Quick Look, iOS Files, mail and web previews) shows the figures instead of blanks.
 
 openpyxl writes a formula with an empty result (`<v />` or `<v></v>`, by the writer it picked). `store_formula_values` rewrites the worksheet XML of the saved file and
@@ -9,6 +6,8 @@ fills in each result the generator worked out in Python; every other byte of the
 LibreOffice still work every formula out when the file opens (`fullCalcOnLoad`), so the stored result only matters to
 a viewer that does not.
 """
+from __future__ import annotations
+
 import re
 import zipfile
 from typing import Any, Dict, Tuple
