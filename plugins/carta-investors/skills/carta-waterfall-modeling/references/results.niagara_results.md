@@ -230,13 +230,13 @@ exactly once — same shape.
 `is_multi_entity`:
 
 > Running against **{root display name}** (the top-level entity for this
-> deal) at **{symbol}1.00B** on **2025-06-15**, grouped by holder. Per-entity
+> deal) at **{symbol}1.00B** on **Jun 15, 2025**, grouped by holder. Per-entity
 > breakdown below.
 
 With several start entities, name each one with its value, then the total:
 
 > Running **{label 1}** at **{value 1}**, **{label 2}** at **{value 2}**, … (**{total}** in all) on
-> **2025-06-15**, grouped by holder. Per-entity breakdown below.
+> **Jun 15, 2025**, grouped by holder. Per-entity breakdown below.
 
 Values and total from Step 4's `ENTITY_VALUES`, compact currency in Step 3's `currency` (never an assumed `$`). Never name a top recipient, cite %, or call out MOIC/IRR.
 
@@ -403,7 +403,7 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    {
      "get_command": "<get_command from Step 3, exactly>",
      "target_name": "<company name from Step 2>",
-     "root_name": "<root.name, else the company name; the first start entity's name when root is null>",
+     "root_name": "<the root display name, SKILL.md §Step 3>",
      "is_multi_entity": <true or false, from Step 3>,
      "waterfall_date": "<WATERFALL_DATE, ISO>",
      "currency": "<currency from Step 3>",

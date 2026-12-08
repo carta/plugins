@@ -82,29 +82,16 @@ already happened (Step 5). Render one short line, then the table:
 > Here's the cap table for **{root display name}** as of **{WATERFALL_DATE}**:
 
 Render the summary per **Cap table rendering** below (read the command-matched render spec
-first). After the table, a **light prompt** via `AskUserQuestion` — default is to proceed
-to results:
+first). Then continue straight to the results fetch (`SKILL.md` §Step 6) in the same turn: show the
+table inline and don't pause or ask anything. Holder drill and liquidation preferences are under **Explore the cap table** in the follow-up menu,
+and the export is its **Download Carta's waterfall export** entry (`references/follow-up.md`). A
+different date is available only when the user asks.
 
-> "Drill into a holder, or show the allocation results?"
-> Options:
->
-> - "Show the allocation results" ← recommended
-> - "Download Carta's waterfall export" — **always** when Step 3 returned `export_command` and the surface is
->   `chat` (the export is offered, `SKILL.md` §Step 3)
-> - "Drill into a holder" — only when `holders` is non-empty
-> - "Show liquidation preferences" — the liq-pref companion (§Liquidation preferences below)
-> - "Cap table as of a different date" — re-fetch without re-running (below); left off when both
->   "Download Carta's waterfall export" and "Drill into a holder" are shown, and still followed when
->   the user asks for it
-
-On **"Download Carta's waterfall export"** → read and follow `follow-up.md` §Download Carta's waterfall export, then
-repeat this prompt. On **"Drill into a holder"** → run the **Holder drill** flow below, then repeat this
-prompt. On **"Show the allocation results"** → continue to the results fetch (`SKILL.md` §Step 6). On **"Show liquidation
-preferences"** → run the **Liquidation preferences** flow below, then repeat this prompt.
-On **"Cap table as of a different date"** → ask for the date, re-fetch with the **same `issuerId`** (the root,
-per the fetch above) and only a new `asOfDate` (no re-run), render again, and repeat this prompt.
-This changes only the cap table, so also **suggest** in one line: _"Want me to re-run the waterfall
-as of that date too, with the same options?"_ — on yes, restart from Step 5 with the new date.
+On a request for **the cap table as of a different date** → ask for the date, re-fetch with the **same
+`issuerId`** (the root, per the fetch above) and only a new `asOfDate` (no re-run), render again, and
+return to the follow-up menu. This changes only the cap table, so also **suggest** in one line:
+_"Want me to re-run the waterfall as of that date too, with the same options?"_ — on yes, restart from
+Step 5 with the new date.
 
 ## Cap table rendering
 
@@ -139,7 +126,7 @@ each entry is `{ holderId, holderName, holderGroup }` (drill with the `holderId`
    - **None have a plan** (e.g. Common — `vestingPlanTemplateName` null) → there's no schedule; **say so in
      one line** (e.g. _"A1-1 is Common — no vesting schedule."_) — never skip silently to the menu.
    This is the only place vesting is offered (both drill entry points reach it here), then continue as the
-   caller directed (repeat the light prompt, or return to the follow-up menu).
+   caller directed (return to the follow-up menu).
 
 ## Vesting schedule (on request — after a holder drill)
 
@@ -181,8 +168,8 @@ Errors: `403` / `404` / any → one line that the vesting schedule isn't availab
 
 ## Liquidation preferences (on request)
 
-On a **direct ask** — or when the user picks **"Show liquidation preferences"** from the cap-table
-light prompt or the **Explore the cap table** follow-up sub-menu (`references/follow-up.md`) — fetch the
+On a **direct ask** — or when the user picks **"Show liquidation preferences"** from the
+**Explore the cap table** follow-up sub-menu (`references/follow-up.md`) — fetch the
 per-interest-type configuration and render it as a companion beside the cap table. Never render it unless
 the user asks. Read `references/rendering.llc_liquidation_preferences.md` first, then:
 

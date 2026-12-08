@@ -39,7 +39,7 @@ object in a file** — never as `--flag` arguments. First `Write` the object to
   "execution_id": "<locked from Step 5>",
   "get_command": "<get_command from Step 3, exactly>",
   "target_name": "<company name from Step 2>",
-  "root_name": "<root.name, else the company name; the first start entity's name when root is null>",
+  "root_name": "<the root display name, SKILL.md §Step 3>",
   "is_multi_entity": <true or false, from Step 3>,
   "inputs": [ {"label": "<label>", "display_value": "<what the review showed>"} ],
   "equity_value": "<EQUITY_VALUE as the raw decimal you sent in Step 5; the total of entity_values with several start entities>",

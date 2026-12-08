@@ -11,27 +11,47 @@ every prompt and the "Use defaults" label, and don't count it as an optional. Wh
 access to {label} for this company, so this run goes without it."_; `ERROR` → _"I couldn't load
 {label} right now, so this run goes without it."_
 
-**One input, one `AskUserQuestion` call.** Never batch several inputs into a single
-prose message, and never fold a later input into `EQUITY_VALUE`'s prose ask — a bare
-free-text value (a date, a number) is not a reason to skip the widget. `EQUITY_VALUE`,
-`ENTITY_VALUES` and `NESTED_LIST` rows are the only prose asks; every other input, required or
-optional, gets its own widget, except `VALUE_TYPE`, which the value ask covers (§`VALUE_TYPE`).
+## Pre-fill first, then one combined question
+
+Before asking anything, fill every free-text input (`EQUITY_VALUE` or `ENTITY_VALUES`,
+`WATERFALL_DATE`, other required `DECIMAL` / `INTEGER` / `ISO_DATE` / `STRING`) you can from what the
+user already gave, and ask only for what is still missing:
+
+- **The user's message** — an exit or equity value (with several start entities, a value per
+  company they name) and a date. A value given for the wrong company, or a range, is not a value
+  for any row: ask for it.
+- **Saved inputs** — per §Saved inputs below; they fill optionals only. They never carry
+  `EQUITY_VALUE` or `ENTITY_VALUES`, so those always come from the user.
+- **Values from earlier this session** — only as `EQUITY_VALUE`'s exception below allows.
+
+Ask for everything still missing among the required inputs that are free text (`EQUITY_VALUE` or
+`ENTITY_VALUES`, `WATERFALL_DATE` and any other required `DECIMAL` / `INTEGER` / `ISO_DATE` /
+`STRING`) in **one prose message**: the `EQUITY_VALUE` question, or one question per start entity
+(§`ENTITY_VALUES`), then the other missing ones, each phrased from its `label`. The user answers
+them in one reply, and a reply that leaves one out is asked for that one alone. No free-text input
+missing → skip the combined message and go on to the `ENUM`s and optionals below. Step 5 comes only
+after every required input has a value and every optional is resolved.
+
+Everything else keeps its own `AskUserQuestion` call: each required `ENUM` and each optional (below).
+Never fold an `ENUM` or an optional into the combined message. An ENUM or optional the user already
+named in their message is taken as given and not asked again.
+
+`VALUE_TYPE` is the exception to the widget rule: the value ask covers it (§`VALUE_TYPE`).
 
 ## Order & method
 
-**Required inputs** (`required == true`, no `default`): prompt one at a
-time using `AskUserQuestion`. Always phrase the question as a short, full
+**Required `ENUM` inputs** (`required == true`, no `default`): prompt each one
+with its own `AskUserQuestion`. Always phrase the question as a short, full
 sentence from the option's `label` — never output a bare field name, and
 don't restate the choices in the question (they're already the options).
-The widget accepts free-text input, so use it for every `input_type` —
-**except `EQUITY_VALUE` and `ENTITY_VALUES`** (see special handling below):
+The widget accepts free-text input; use it for each required `ENUM` (the free-text
+inputs that are missing go into the combined message above, not into a widget of their own):
 
 - `ENUM` → options are the `choices[].label` values; the question is the
   short sentence from the option's `label`, e.g. `"How should time-based
   vesting be handled?"`.
-- `DECIMAL` / `INTEGER` / `ISO_DATE` / `STRING` → phrase the question
-  conversationally with a format hint; the user types their answer
-  directly into the widget.
+- `DECIMAL` / `INTEGER` / `ISO_DATE` / `STRING` → part of the combined message above: phrase the
+  question conversationally with a format hint.
 
 **Optional inputs** (`required == false`, has a `default`; a `NESTED_LIST`
 defaults to `None`): collect these after all required inputs.
@@ -98,9 +118,9 @@ this run's optionals from the defaults, as above.
 
 | `input_type` | What to collect & how to send                                                                                                                                                                                                                                   |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DECIMAL`    | Free text (e.g. `$123,123,213`). Strip `$`, commas, and whitespace. **Round to at most 6 decimal places.** Send as a plain decimal string (e.g. `"123123213"` or `"123123213.50"`).                                        |
+| `DECIMAL`    | Free text (e.g. `123,123,213`, with or without a currency symbol). Strip any currency symbol, commas, and whitespace. **Round to at most 6 decimal places.** Send as a plain decimal string (e.g. `"123123213"` or `"123123213.50"`).                                        |
 | `INTEGER`    | Free text. Strip formatting. Send as an integer string.                                                                                                                                                                                                         |
-| `ISO_DATE`   | ISO `YYYY-MM-DD`. Accept whatever the user types and convert to ISO, using the current session date as the anchor for relative terms. **Only confirm via `AskUserQuestion` when the input was relative or ambiguous** (e.g. `"next Friday"`, `"EoY"`). For unambiguous explicit dates (e.g. `"April 30, 2026"`, `"2026-04-30"`), accept the conversion silently — the Step 5 pre-run review already catches mistakes. |
+| `ISO_DATE`   | ISO `YYYY-MM-DD`. Accept whatever the user types and convert to ISO, using the current session date as the anchor for relative terms (e.g. `"next Friday"`, `"EoY"`). Never ask a separate question to confirm the conversion: the Step 5 pre-run review shows the resolved date and is the one place the user corrects it. |
 | `ENUM`       | Render each `choices[i].label` to the user (never the `value`). `AskUserQuestion` with one option per `choices[i].label`. If the input has a `default`, append ` (default)` to the label of the matching choice. Send the matching `choices[i].value` in the body. |
 | `STRING`     | Free text. Send as-is.                                                                                                                                                                                                                                          |
 | `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
@@ -113,36 +133,36 @@ displaying a default for an ENUM input, find the `choices` entry whose
 ## `EQUITY_VALUE` — special handling
 
 **Never suggest a company / exit / equity value yourself.** For any monetary input (notably `EQUITY_VALUE`),
-don't pre-fill, offer dollar amounts as options, or anchor on a placeholder like "$1B" —
+don't pre-fill, offer amounts as options, or anchor on a placeholder like "1B" —
 the user types the number. Any format hint is illustrative only, not a recommendation.
 
 For `EQUITY_VALUE` specifically, when no prior values are surfaceable
 (the common case), do **not** use `AskUserQuestion` at all — it forces
 a multi-choice widget with a mandatory option list, which invariably
-leads to either invented dollar-amount options ($100M, $500M) or noise
+leads to either invented amount options (100M, 500M) or noise
 like _"I need help with format"_. Just **ask the question in plain
-prose** and stop.
+prose**.
 
 Name the entity the value applies to — **{root display name}**: _"What equity value
 should I run the waterfall at for **{root display name}**? Enter the total exit or
 liquidity value in {currency} (e.g. 10,000,000)."_ {currency} is Step 3's `currency`; when it's
-absent, leave out "in {currency}". When `available_inputs` lists `VALUE_TYPE`,
+absent, leave out "in {currency}". In the combined message, this is its first question. When `available_inputs` lists `VALUE_TYPE`,
 follow §`VALUE_TYPE`. When `is_multi_entity`, tag it **(the
 top-level entity)** so the user enters the top-level exit value, not the picked
 sub-entity's — Step 3 already announced the structure, so don't re-explain it.
 
-The user replies in their next message; their reply is the value.
+The user replies in their next message; the reply carries the value.
 
-**This plain-prose, no-`AskUserQuestion` treatment is scoped to `EQUITY_VALUE`,
-`ENTITY_VALUES` and `NESTED_LIST` rows only** — not a session mode. The moment you have the value,
-switch back: every other input **and every later prompt, including the Step 6
+**This plain-prose, no-`AskUserQuestion` treatment is scoped to the combined free-text message
+(§Pre-fill), `ENTITY_VALUES` and `NESTED_LIST` rows only** — not a session mode. The moment you have
+the values, switch back: every `ENUM`, every optional **and every later prompt, including the Step 6
 follow-up menu, uses `AskUserQuestion`**.
 
 The **only** exception: if specific values for this same company surfaced earlier this session —
 the user named one, a prior waterfall ran at one, or a valuation / spreadsheet lookup produced
 some — surface those exact values as suggestions, and **only** those. Present every such value as
-a discrete option and cite its source (e.g. _"Use one from earlier — $800M (low), $1.2B (base),
-$1.6B (high) — or type your own?"_). If none exists for this company this session, no
+a discrete option and cite its source (e.g. _"Use one from earlier — {symbol}800M (low), {symbol}1.2B (base),
+{symbol}1.6B (high) — or type your own?"_). If none exists for this company this session, no
 suggestions — period.
 
 However the value arrives — typed, picked from earlier, or read from a spreadsheet — send it
@@ -192,10 +212,10 @@ default).
   the rows as a table and never offer defaults or a saved value, since no row carries one. Ask in
   plain prose, one question per row in row order, each named for its company and never
   `AskUserQuestion`: _"What equity value should I run the waterfall at for **{row label}**? Enter the
-  total exit or liquidity value (e.g. 10,000,000)."_ When `available_inputs` lists `VALUE_TYPE`,
-  follow §`VALUE_TYPE`. The user replies in their next message; that reply is the row's `VALUE`.
-  Never suggest a value, as for `EQUITY_VALUE`, with the same one exception: values for this same
-  company that surfaced earlier this session.
+  total exit or liquidity value in {currency} (e.g. 10,000,000)."_ (no "in {currency}" when Step 3
+  returned none). When `available_inputs` lists `VALUE_TYPE`, follow §`VALUE_TYPE`. Put them together in the one combined message above, and with the date when it is
+  missing too. The user replies in their next message; each reply is that row's `VALUE`. Never suggest a value, as for `EQUITY_VALUE`, with the same one
+  exception: values for this same company that surfaced earlier this session.
 - **Every row is required.** Ask for each row; a row never goes unasked, left out or defaulted. A
   user who gives all the values in one message has answered every question that message covers.
 - **Send every row**: `{"id": "<row id>", "VALUE": "<decimal string>"}` in row order, each `VALUE`

@@ -13,7 +13,7 @@ no per-entity subheaders. Each row is flat (no sub-rows).
 Sort the accumulated `allocations` by `.value_of_holdings` descending. One row per
 stakeholder. Columns and their `colType`: `Stakeholder` (text), `Securities` (text),
 `Outstanding shares` (qty), `Cost` (currency), `Projected payout` (currency), `Return
-multiple` (moic), `IRR` (pct).
+multiple` (moic), `IRR` (irr).
 
 | Column | Source |
 | --- | --- |

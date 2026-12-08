@@ -47,6 +47,7 @@ function currencyFormatter() {
   return _currencyFmt;
 }
 const _twoDp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const _oneDp = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const _qty = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 // A value that rounds to zero prints as zero, never as "($0.00)" or "-0.00".
@@ -60,6 +61,11 @@ function fmtCurrency(v) {
 function fmtPercent(v) {
   const n = num(v);
   return n === null ? '' : _twoDp.format(_tidy(n, 2)) + '%';
+}
+// IRR shows one decimal.
+function fmtIrr(v) {
+  const n = num(v);
+  return n === null ? '' : _oneDp.format(_tidy(n, 1)) + '%';
 }
 function fmtMoic(v) {
   const n = num(v);

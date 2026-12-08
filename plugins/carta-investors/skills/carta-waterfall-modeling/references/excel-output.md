@@ -79,7 +79,7 @@ Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them a
 - `values` — 2-D array: header row(s), data rows, Total. **Every row the same length**
   (the column count) — pad section-label rows with trailing `''` (a ragged array
   throws); span a label via `merges`, not a narrow write.
-- `colTypes[i]` — `currency|qty|qty2|pct|moic|text` per column; drives number format + width.
+- `colTypes[i]` — `currency|qty|qty2|pct|irr|moic|text` per column; drives number format + width.
 - `headerRows` — `1` (allocations, breakpoints) or `2` (cap-table merged header).
 - `merges` — `[r0,c0,r1,c1]` rects (cap-table header spans; the B2 title bar); `[]` otherwise.
 
@@ -116,7 +116,7 @@ Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them a
     `_([$$-en-US]* #,##0.00_);_([$$-en-US]* (#,##0.00);_([$$-en-US]* "-"??_);_(@_)`. No currency →
     `#,##0.00;(#,##0.00)`, no symbol. Never a bare `$`
     (Excel renders it as the user's locale symbol).
-  - Percent / IRR cells: `0.00"%"` — the API returns these **already ×100**
+  - Percent cells (`pct`): `0.00"%"`; IRR cells (`irr`): `0.0"%"` (one decimal) — the API returns these **already ×100**
     (e.g. `40.98` = 40.98%), so the `%` is a **literal** (quoted); do **not**
     use `0.00%`, which multiplies by 100 again.
   - MOIC cells: `0.00"x"`. Quantity cells: `#,##0` (`qty2`: `#,##0.00`).
@@ -295,7 +295,7 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
   three quantity columns `qty2`); number formats and widths come from the existing lookup maps.
   Provenance range: `CartaTab__Cap_Table_Phantom`. Empty `rows` → write nothing. Corp-only.
 - **The deeper holder view is chat-only, never written to the workbook by default** — it renders in
-  chat; write it to the sheet only if the user explicitly asks. No light prompt in the sheet.
+  chat; write it to the sheet only if the user explicitly asks.
 
 ## On-request drill-writes — shared rules (liquidation preferences & vesting)
 

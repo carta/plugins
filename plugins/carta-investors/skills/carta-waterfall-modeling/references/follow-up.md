@@ -44,6 +44,10 @@ cached saved inputs to the optional entries of the `options` sent other than `VA
 
 ## Follow-up prompt
 
+A request to switch firm or company, at any point, runs the flow again from `SKILL.md` §Step 1 (firm)
+or §Step 2 (company); nothing carries over from the old
+context (target, options, saved inputs, execution).
+
 After rendering the holder table (or, in `excel`, after writing the **Waterfall** tab), present the
 "What next?" menu with `AskUserQuestion` — **always**, every surface, regardless of how earlier inputs
 were collected. Offer **every** in-scope option via `AskUserQuestion` — never in prose, never dropped,
@@ -75,9 +79,8 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
   saved yet (never show one the backend didn't offer; never re-offer once saved). Subtext: _"Update
   your firm's current holdings values using these waterfall results."_
 - **Download Carta's waterfall export** — only when the export is offered (`SKILL.md` §Step 3: Step 3
-  returned `export_command`, surface `chat`) and
-  no cap table prompt was shown for this run or its batch (that prompt offers it otherwise).
-  Subtext: _"Get the link to Carta's waterfall export of this run."_
+  returned `export_command`, surface `chat`). Subtext: _"Get the link to Carta's waterfall export of
+  this run."_
 - **No, I'm done** — always.
 
 **Sub-menus** — each is a second `AskUserQuestion` = its leaves + `Back` (→ top menu); after any
@@ -86,32 +89,36 @@ sub-menu action renders, return to the top menu.
 - **Explore the cap table** → leaves depend on the cap table: **LLC** → `Drill into a holder` ·
   `Show liquidation preferences` · `Back`; **corp** → `Show ownership by stakeholder` · `Drill into a
   holder` · `Show rights & preferences` · `Back`.
+- **Save or export this run** → `Update holding values` and `Download Carta's waterfall export`, each
+  only when offered, + `Back`. Used only when the **4-option cap** below puts them here.
 - **See a different cut** → the surface's cuts + `Back` — chat: `Group results by security type` ·
   `Show only my firm's holdings` · `Show breakpoints` · `Back`; excel, or a run with no cached
   breakpoints, drops `Show breakpoints`.
 
 **4-option cap.** `AskUserQuestion` accepts at most 4 options. Count what's in scope: `Explore the cap
-table` + the cuts (3 chat / 2 excel or with no cached breakpoints) + `Update holding values` + `Download Carta's waterfall export`
-(only with no cap table prompt for the run or its batch) + `No, I'm done`. **If the total exceeds 4, collapse the cuts into
-`See a different cut`**; the other entries stay. Never collapse a list that already fits (≤4). The resulting top menus (each ≤4) for a run with cached breakpoints; a chat run without them has 2 cuts, so each `no` row shows `Group results by security type` · `Show only my firm's holdings` in place of `See a different cut` (as the excel `no` rows do) and each `yes` row stays the same:
+table` + the cuts (3 chat / 2 excel or with no cached breakpoints) + `Update holding values` + `Download Carta's waterfall export` +
+`No, I'm done`. **If the total exceeds 4, collapse the cuts into `See a different cut`.** If it still
+exceeds 4, put `Update holding values` and `Download Carta's waterfall export` under one `Save or
+export this run` entry (subtext: _"Update your holdings or get the export link."_), so the export is
+always reachable when offered. Never collapse a list that already fits (≤4). The resulting top menus
+(each ≤4) for a run with cached breakpoints; a chat run without them has 2 cuts, so any row that then
+fits in 4 shows `Group results by security type` · `Show only my firm's holdings` in place of `See a
+different cut`, as the excel rows do:
 
-| Surface | Cap table | `save_command` | Top menu |
-|---|---|---|---|
-| chat | LLC | yes | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
-| chat | LLC | no | `Explore the cap table` · `See a different cut` · `No, I'm done` |
-| excel | LLC | yes | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
-| excel | LLC | no | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
-| chat | Corp | yes | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
-| chat | Corp | no | `Explore the cap table` · `See a different cut` · `No, I'm done` |
-| excel | Corp | yes | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
-| excel | Corp | no | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
+| Surface | Cap table | `save_command` | Export offered | Top menu |
+|---|---|---|---|---|
+| chat | yes | yes | yes | `Explore the cap table` · `See a different cut` · `Save or export this run` · `No, I'm done` |
+| chat | yes | no | yes | `Explore the cap table` · `See a different cut` · `Download Carta's waterfall export` · `No, I'm done` |
+| chat | yes | yes | no | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
+| chat | yes | no | no | `Explore the cap table` · `See a different cut` · `No, I'm done` |
+| chat | no | yes | yes | `See a different cut` · `Update holding values` · `Download Carta's waterfall export` · `No, I'm done` |
+| chat | no | no | yes | `See a different cut` · `Download Carta's waterfall export` · `No, I'm done` |
+| excel | yes | yes | no | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
+| excel | yes | no | no | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
 
-With no cap table prompt for the run or its batch, and the export offered (`chat`):
-
-| `save_command` | Top menu |
-|---|---|
-| yes | `See a different cut` · `Update holding values` · `Download Carta's waterfall export` · `No, I'm done` |
-| no | `See a different cut` · `Download Carta's waterfall export` · `No, I'm done` |
+A chat row with no cap table and no export follows the same count: the cuts, `Update holding values`
+when offered, `No, I'm done`. The cap table's date is not on a menu: it changes only on request
+(§`references/cap-table.llc.md` / `cap-table.corp.md`).
 
 ### Handlers
 
@@ -134,6 +141,9 @@ handlers below are shared.
   `references/cap-table.llc.md` §Liquidation preferences; **corp** → `references/cap-table.corp.md`
   §Rights & preferences. **In `excel`, the LLC flow's Cap Table write offer comes first** — then return
   to the top menu.
+
+- `"Save or export this run"` → open its sub-menu; run the chosen leaf's handler below and return to
+  the top menu.
 
 - `"Update holding values"` → write the **full run** into the Carta database as
   the firm's holding values. See "Update holding values" below. (Only present when
@@ -174,12 +184,12 @@ bulleted block — the same shape as the `SKILL.md` §Step 5 pre-run review — 
 user re-reads exactly what gets written:
 
 - **Company:** {company name}{when `is_multi_entity` and `root` is not null: ` (via top-level entity {root display name})`}
-- **{the `VALUE_TYPE` choice's `label` when listed, else "Equity value"}:** {`EQUITY_VALUE` as **full** currency — e.g. `$99,000,000.00`,
-  the `$X,XXX.XX` table style per `SKILL.md` §Formatting rules, not the compact BLUF style}
+- **{the `VALUE_TYPE` choice's `label` when listed, else "Equity value"}:** {`EQUITY_VALUE` as **full** currency — e.g. `99,000,000.00` with the run's symbol,
+  the table style per `SKILL.md` §Formatting rules, not the compact BLUF style}
   — with several start entities, one line per start entity instead, **{row label}:** its `VALUE` in
   the same style (and, without a listed `VALUE_TYPE`, its row's value type's `label` when not the
   default), then **Total:** the sum (**Total ({the `VALUE_TYPE` choice's `label`}):** with a listed `VALUE_TYPE`)
-- **Waterfall date:** {`WATERFALL_DATE` as ISO}
+- **Waterfall date:** {`WATERFALL_DATE` as `MMM d, yyyy`}
 - {one line per input option other than `VALUE_TYPE`: `**{label}:** {choices[].label}`, appending
   ` (default)` when the chosen value is that option's default}
 

@@ -26,7 +26,7 @@ root cap table: every `ENTITY_VALUES` row is a start entity, and each has its ow
 wherever this doc says `root.issuer_id` (including the pro forma lookup in the `CAP_TABLES` row with
 that `id`), and the row's `label` wherever it says the root display name. Run §Fetch, §Convertibles
 and §Phantom units once per row, in row order, concurrently, and render them one after the other under
-a `### {row label}` subheader; the light prompt (§Chat rendering) comes once, after the last. In
+a `### {row label}` subheader; the results fetch (§Chat rendering) follows once, after the last. In
 `excel`, §Excel writes each as its own block. Any later fetch in this doc (explore, holder drill,
 a different date) asks **which start entity** first when there is more than one, then uses that
 entity's `id` as its `corporation_id`.
@@ -116,24 +116,16 @@ With several start entities (§Several start entities), open with one line, _"He
 
 Render the summary per the share-class render doc, then the convertibles table (§Convertibles) and
 the phantom units table (§Phantom units), if any.
-After the tables, a **light prompt** via `AskUserQuestion` — default is to proceed to results:
+Then continue straight to the results fetch (`SKILL.md` §Step 6) in the same turn: show the tables
+inline and don't pause or ask anything. The exploration below is under **Explore the cap table** in the follow-up menu, and the export is its
+**Download Carta's waterfall export** entry (`references/follow-up.md`). A different date is available
+only when the user asks.
 
-> "Explore the cap table, or show the allocation results?"
-> Options:
->
-> - "Show the allocation results" ← recommended
-> - "Download Carta's waterfall export" — **always** when Step 3 returned `export_command` and the surface is
->   `chat` (the export is offered, `SKILL.md` §Step 3)
-> - "Explore the cap table" — look deeper into this cap table (§Explore the cap table)
-> - "Cap table as of a different date" — re-fetch without re-running (below)
-
-On **"Show the allocation results"** → the results fetch (`SKILL.md` §Step 6). On **"Download Carta's
-waterfall export"** → read and follow `follow-up.md` §Download Carta's waterfall export, then repeat this prompt. On
-**"Explore the cap table"** → the **Explore the cap table** sub-menu below, then repeat this prompt. On **"Cap table as
-of a different date"** → ask for the date, re-fetch with the same `corporation_id` and the new
-date (share-class + convertibles + phantom units), render again, and repeat this prompt. This
-changes only the cap table, so also **suggest** in one line: _"Want me to re-run the waterfall as of
-that date too, with the same options?"_ — on yes, restart from Step 5 with the new date.
+On a request for **the cap table as of a different date** → ask for the date, re-fetch with the same
+`corporation_id` and the new date (share-class + convertibles + phantom units), render again, and
+return to the follow-up menu. This changes only the cap table, so also **suggest** in one line:
+_"Want me to re-run the waterfall as of that date too, with the same options?"_ — on yes, restart from
+Step 5 with the new date.
 
 ## Explore the cap table
 
@@ -146,8 +138,8 @@ that date too, with the same options?"_ — on yes, restart from Step 5 with the
 
 On **"Show ownership by stakeholder"** → the **Ownership by stakeholder** view below. On **"Drill into
 a holder"** → the **Holder drill** flow below. On **"Show rights & preferences"** → the **Rights &
-preferences** flow below. On **"Back"** → the light prompt. After any leaf renders, return to the
-light prompt.
+preferences** flow below. On **"Back"** → the follow-up menu. After any leaf renders, return to the
+follow-up menu.
 
 ## Ownership by stakeholder (chat only)
 
@@ -228,7 +220,7 @@ render the drill straight from the response in hand — **never re-fetch a holde
    - **None do** (e.g. Common) → say so in one line (e.g. _"CS-101 is Common — no vesting schedule."_) —
      never skip silently.
    This is the only place vesting is offered (both drill entry points reach it here), then continue as the
-   caller directed (repeat the light prompt, or return to the follow-up menu).
+   caller directed (return to the follow-up menu).
 
 ## Vesting schedule (on request — after a holder drill)
 

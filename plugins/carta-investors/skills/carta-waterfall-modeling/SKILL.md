@@ -1,16 +1,18 @@
 ---
 name: carta-waterfall-modeling
 description: >
-  Run a waterfall (allocation) against a portfolio company in the investor firm
-  context. TRIGGER, "run a waterfall", "create an allocation", "exit scenario", "sensitivity analysis",
-  "exit distribution", "who gets paid if...", "what would we get if [Company] sold for $X",
-  "payouts at an acquisition price", "what if [Company] is marked up to $X", "Carta's waterfall
-  feature", "exit waterfall skill", "waterfall for [Company] in Excel". Firm context only; access is
-  controlled server-side. This skill MODELS a portfolio company's exit waterfall (who gets paid on exit).
-  It is NOT for a fund's own distribution or quarterly-reporting waterfall (carry, preferred return, LP/GP
-  split): use carta-explore-data to read its stored outputs. "What happens to carry if X" hypotheticals on a
-  fund waterfall are not modeled here: use carta-fund-modeling (firm-level carry forecast across exit
-  scenarios). Use carta-explore-data for read-only fund/investment/valuation data.
+  Runs a waterfall (allocation) against a portfolio company in the investor firm context and
+  shows who gets paid at an exit value. TRIGGER, "run a waterfall", "create
+  an allocation", "exit scenario", "sensitivity analysis", "exit distribution", "who gets paid
+  if...", "model what we'd get if [Company] sold for [amount]", "modeled payouts at an acquisition price",
+  "what if [Company] is marked up to [amount]", "Carta's waterfall feature", "waterfall for
+  [Company] in Excel". Firm context only.
+  Do NOT use for a quick payout read from the current cap table with no modeled waterfall run
+  at one exit value; use carta-cap-table instead. Do NOT use to build an Investment Committee workbook from valuation candidates (use
+  carta-portfolio-valuation-scenarios), or for fund-wide carry across exit scenarios (use
+  carta-fund-modeling). NOT for a fund's own distribution or quarterly-reporting waterfall (carry,
+  preferred return, LP/GP split) or read-only fund, investment or valuation data: use
+  carta-explore-data.
 version: 0.3.1
 model: sonnet
 user-invocable: true
@@ -43,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.98.6</carta-plugin>
+<carta-plugin>carta-investors:7.98.9</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -55,6 +57,14 @@ Run a waterfall against a portfolio company and present the distribution.
 v1 is firm-context only. After the results, the user can optionally update their
 firm's holding values from the run — offered only when the options contract
 returns a save command.
+
+**Requires:** the Carta MCP connector, signed in, in an investor firm context (Step 1 checks it).
+Without either, tell the user what is missing and stop.
+
+**Related skills:** a quick payout read from the current cap table, with no modeled waterfall run → `carta-cap-table`; an Investment Committee
+workbook from valuation candidates → `carta-portfolio-valuation-scenarios`; fund-wide carry across
+exit scenarios → `carta-fund-modeling`; read-only fund, investment and valuation data →
+`carta-explore-data`.
 
 ## Rendering — read the spec first (non-negotiable)
 
@@ -91,11 +101,11 @@ The flow is:
 2. Fetch the **options contract** for that company → returns `run_command`,
    `get_command`, `cap_table_command` (when available), and `available_inputs`; then read the
    firm's **saved inputs** for it.
-3. Collect inputs from the user.
+3. Collect inputs from the user: pre-fill per `references/inputs.md`, ask the missing free-text inputs in one message, then each `ENUM` and optional by its own widget.
 4. Dispatch via `run_command` → returns `{execution_id}`.
 5. **When `cap_table_command` is available** — show the cap table the run used for
-   the root issuer (each start entity, when the run has several) as of the waterfall date, pause on a light prompt, then continue to
-   results. Otherwise skip straight to results — this company's cap table isn't
+   the root issuer (each start entity, when the run has several) as of the waterfall date, inline and
+   without pausing, then continue to results. Otherwise skip straight to results — this company's cap table isn't
    available yet.
 6. Read the command's results doc (`references/results.<get_command noun>.md`) and
    run its fetch + render + follow-up cuts. The backend polls the engine on the
@@ -141,7 +151,7 @@ changes the firm's holdings and `export_command` creates an export, so both go t
 won't appear in your tool list, but they exist. **Invoke it directly by its exact
 name; do NOT search for it first** (no generic/BM25 tool search — that's the
 thrash to avoid). Derive `<SERVER>` from any visible Carta tool (e.g.
-`mcp__carta_sandbox__welcome` → `carta_sandbox`), then call:
+`mcp__carta__list_accounts` → `carta`), then call:
 `mcp__<SERVER>__read_tool({"name": "<command with ':' → '__'>", "arguments": {…}})`.
 If you genuinely must search, use the connector's own `mcp__<SERVER>__search_tools`,
 never the generic BM25 search.
@@ -178,16 +188,14 @@ never the generic BM25 search.
 Never auto-retry: `404` / `403` / `501` stop; `502` / `504` prompt first, then retry the **same
 call**. These recur across steps — don't restate them per step:
 
-- `403` → permission denied; stop. The error carries a specific reason as `message` + `details.error`
-  (same shape as the coded errors below). Surface `message` verbatim — it's curated and client-safe —
-  and never show the raw `details.error` code. Branch on `details.error` only for a next step:
-  `no_investment_reach` → offer to pick a different portfolio company (back to Step 2). A bare `403`
-  (no `details.error`) → "permission denied for this action"; stop.
-- `404 target_not_found` → the target couldn't be found or reached; stop. (A different 404 from
-  `target_not_configured_for_waterfall`, which is the no-model case.)
-- `501 waterfall_route_not_supported` → this waterfall isn't supported yet; stop.
-- `502 target_lookup_failed` → _"Couldn't look up the issuer right now — the upstream data feed
-  didn't respond. Want me to retry?"_
+| Symptom | Cause | Tell the user |
+| --- | --- | --- |
+| `403` with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, then offer a different portfolio company (back to Step 2). |
+| `403` with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the raw `details.error` code. Then: _"Ask a firm admin for access, or pick a different company."_ and stop. |
+| Bare `403` (no `details.error`) | Permission denied for this action | _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ and stop. |
+| `404 target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
+| `501 waterfall_route_not_supported` | This kind of waterfall isn't supported yet | _"Waterfalls for this company aren't supported yet."_ Offer a different company; point to the Carta waterfall page for this one. |
+| `502 target_lookup_failed` | The upstream data feed didn't respond | _"Couldn't look up the issuer right now — the upstream data feed didn't respond. Want me to retry?"_ |
 
 Each step below adds only its own codes.
 
@@ -195,9 +203,13 @@ Each step below adds only its own codes.
 
 Call `list_accounts` and `list_contexts`.
 
-- **Firm already active** → `AskUserQuestion`:
-  _"Work with **{firm_name}**?"_ — options: "Yes, continue", "Pick a
-  different firm".
+- **Firm already active**, and the user has not named or asked for another firm → use it without
+  asking, and name it in the first message the user sees (the target list or question, the first
+  input prompt, or the first result): _"Using **{firm_name}**."_ A wrong active firm then shows at once,
+  and the Step 5 review names it again.
+- **The user named or asked for a different firm** → pick it from `list_contexts` (the named one,
+  else `AskUserQuestion` with one option per firm), call `set_context` with its `firm_id`, and go on
+  as for an active firm.
 - **No firm active**:
   - One firm on the account → auto-select and tell the user.
   - Multiple firms → `AskUserQuestion` with one option per firm.
@@ -207,7 +219,7 @@ Call `list_accounts` and `list_contexts`.
   > a firm context and try again."
 
 Match the firm name from `list_contexts` to the account entry from
-`list_accounts` to resolve the integer **org_pk** (the number in the
+`list_accounts` to resolve the integer **org_pk** (again after any switch) (the number in the
 `organization_pk:<n>` id). `list_contexts.firm_id` is a Snowflake UUID —
 NOT the integer the portfolio commands expect.
 
@@ -227,8 +239,11 @@ read_tool({"name": "waterfall_modeling__list__firm_waterfall_candidates", "argum
 The response returns every candidate in one call (no paging). **Empty `candidates`** → tell the
 user the firm has no waterfall targets and stop.
 
-If the user already named a target, match it by `name` against `candidates`. Otherwise render the
-list as a markdown table:
+If the user already named a target, match it by `name` against `candidates` and **skip the list**:
+one match → lock it and go on, without asking the user to confirm it (Step 5's review shows the
+company); several matches → ask which, with `AskUserQuestion`. Otherwise show the candidates: **4 or
+fewer** → one `AskUserQuestion` with an option per target (name only); more → render the list as a
+markdown table:
 
 | #   | Target            | Type       |
 | --- | ----------------- | ---------- |
@@ -239,7 +254,7 @@ list as a markdown table:
 - **Type** by `kind`: `CORE_COMPANY` → "Corp", `LLC_INTEREST_ISSUER` → "LLC",
   `CORPORATION_DEAL_GROUP` → "Deal Group".
 
-Present names only, never ids. Let the user pick by number or name and confirm the pick. A paper or
+Present names only, never ids. Let the user pick by number or name; the pick itself needs no separate confirmation. A paper or
 churned target may still lack a waterfall model — if so, `get:options` in Step 3 returns 404 and we
 stop there.
 
@@ -324,7 +339,8 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
   standalone corporation, and **always `null` when the run has several start entities**, see
   below). Used **only** to fetch the cap table (Step 6a.5) — the run
   (Step 5) and results (Step 6) always use the picked `target_id` locked in Step 2.
-  Root display name = `root.name` when set, else the picked company name.
+  **Root display name** = `root.name` when set; else, when the run has several start entities, the first
+  `ENTITY_VALUES` row's `label`; else the picked company name.
 
 **Several start entities.** A deal group whose structure begins at more than one company lists
 `ENTITY_VALUES` in `available_inputs` — one row per start entity, each `label` its company — and no
@@ -370,7 +386,9 @@ entities — **{label 1}**, **{label 2}**, … — and each one starts the run o
 ## Step 4 — Collect inputs from the user
 
 Walk `available_inputs` by each entry's `input_type` / `required` (don't hardcode option
-names); collect **required inputs first, then optional**. **Read
+names). Pre-fill from the user's message (and, for optionals, the saved inputs) per
+`references/inputs.md`, then ask the missing free-text inputs in **one message**, then each `ENUM` and optional by
+its own widget; required inputs first, then optional. **Read
 [`references/inputs.md`](references/inputs.md) when you reach this step** — it holds the
 collection order & method, the per-`input_type` formatting table
 (DECIMAL/INTEGER/ISO_DATE/ENUM/STRING/NESTED_LIST), the ENUM label/value rules, the
@@ -381,16 +399,27 @@ value), then go to Step 5.
 
 ## Step 5 — Dispatch the run
 
-**Pre-run review.** Before dispatching, echo the resolved inputs back once
-and confirm via `AskUserQuestion` ("Run it" vs "Change a value"): the
-company name, `EQUITY_VALUE` as formatted currency (with several start entities, each
-start entity's `label` with its value, then the total) under the `VALUE_TYPE` choice's `label` when
-listed (_"Enterprise value: {symbol}100,000,000.00"_, _"Total (Enterprise value): {symbol}100,000,000.00"_),
-`WATERFALL_DATE` as ISO, any other non-default optionals by their `choices[].label`, and each chosen
-`NESTED_LIST` row by its `label` with its values (a value picked from the row's `choices` by
-that choice's `label`). If the user
-changes a value, re-collect just that input (Step 4) and re-confirm; a type changed there wins over
-named cash or debt and follows `references/inputs.md` §`VALUE_TYPE`.
+**Pre-run review — the only confirmation before the run.** Don't ask earlier whether the firm,
+the company or a date is right; this review shows them. Echo the resolved inputs back once
+and confirm via `AskUserQuestion` ("Run it" vs "Change a value"). The question text starts with the
+firm, on its own line, before anything else — an active firm is used without asking, so this line is
+where a wrong one shows:
+
+> Firm: {firm_name}
+
+then one line each for:
+
+- the company name;
+- `EQUITY_VALUE` as formatted currency (with several start entities, each start entity's `label` with
+  its value, then the total), under the `VALUE_TYPE` choice's `label` when listed
+  (_"Enterprise value: {symbol}100,000,000.00"_, _"Total (Enterprise value): {symbol}100,000,000.00"_);
+- `WATERFALL_DATE` as `MMM d, yyyy` (e.g. Jun 15, 2025; sent as ISO);
+- any other non-default optionals by their `choices[].label`;
+- each chosen `NESTED_LIST` row by its `label` with its values (a value picked from the row's
+  `choices` by that choice's `label`).
+
+If the user changes a value, re-collect just that input (Step 4) and re-confirm; a type changed there
+wins over named cash or debt and follows `references/inputs.md` §`VALUE_TYPE`.
 
 On confirm, dispatch via the `run_command` from Step 3:
 
@@ -429,6 +458,8 @@ first `get_command` call in Step 6 is what waits on completion.
 
 ### Running several scenarios at once (same company + date)
 
+Run one scenario unless the user asks for several.
+
 The user may ask for **several** equity values on the **same date** — low/base/high cases, or a
 row of exit values from their spreadsheet. With several start entities a scenario is a **full set
 of values, one per start entity**: take a set per scenario, label each scenario by its total, and
@@ -452,6 +483,10 @@ before the follow-up menu — run the command's results doc §Sensitivity analys
 the allocations as a results page instead of rendering the tables: **read
 [`references/artifact-output.md`](references/artifact-output.md) when you reach the allocations
 render**.
+
+Before the first results call, tell the user the run is still computing (_"Your waterfall is still
+computing — results are coming."_): that call waits on the engine, so the user sees nothing until it
+returns.
 
 Dispatch by the `get_command` noun: read that command's results doc and execute its
 fetch loop, BLUF, allocations render, and follow-up cuts. **Read ONLY that doc and the
@@ -485,8 +520,8 @@ cap-table-family commands in scope for that noun. Call only the commands the mat
 call one that a different detail doc owns.
 
 Any other noun → skip as above. The cap table comes **as of the waterfall date, before any
-allocations** — in `chat` print it inline now, **before** the detail doc's light prompt (never ask
-first, never only in your reasoning; the tool result isn't shown to the user); in `excel` **don't
+allocations** — in `chat` print it inline now and continue to the results fetch in the same turn,
+without pausing or asking (never only in your reasoning; the tool result isn't shown to the user); in `excel` **don't
 write it here**, hold it and write it with the results in the single write (the results doc's §Excel
 — fetch & write order). Then continue to the results fetch.
 
@@ -503,7 +538,8 @@ write it here**, hold it and write it with the results in the single write (the 
   `{symbol}500.00M` (≥1M), `{symbol}12.50K` (≥1K), `{symbol}999.99` (<1K).
 - Percentages: `X.XX%`.
 - MOIC: `X.XXx` (two decimals, lowercase `x`).
-- IRR: `X.XX%`.
+- IRR: `X.X%` (one decimal).
+- Dates (chat): `MMM d, yyyy` (e.g. Jun 15, 2025); the API and the Excel metadata band keep ISO.
 - Participating Qty: integer with thousands separator.
 - Null / absent values: `—` (em dash).
 
@@ -513,10 +549,10 @@ One short sentence echoing only the run inputs — no analysis, no top
 recipient, no MOIC/IRR commentary. Source values from Step 4 inputs
 (the get-results response carries neither equity value nor date). Render
 `EQUITY_VALUE` as compact currency per the Formatting rules above;
-`WATERFALL_DATE` as ISO. (With several start entities the BLUF is the results doc's
+`WATERFALL_DATE` as `MMM d, yyyy`. (With several start entities the BLUF is the results doc's
 multi-entity one.)
 
-> Waterfall for **{symbol}1.00B** on **2025-06-15**, grouped by holder.
+> Waterfall for **{symbol}1.00B** on **Jun 15, 2025**, grouped by holder.
 
 Never name a top recipient, cite %, or call out MOIC/IRR. (The multi-entity BLUF,
 the allocations table, and the Excel Waterfall-tab write live in the command's
@@ -534,20 +570,3 @@ never in prose, never collapsed) and — **only when Step 3 returned `save_comma
 identity), and — **only when the export is offered** — the download action.
 The cut handlers (BY_TYPE / firm-holdings / breakpoints) live in the command's results doc. **Read that file when you reach this step**, and repeat the
 menu after each action until the user is done.
-
-## Do NOT
-
-At-a-glance recap; each rule is stated in full where it applies above.
-
-- **Don't invent** option names, command strings, or result fields.
-- **Don't send `EQUITY_VALUE` or `START_ENTITIES`** when `available_inputs` lists `ENTITY_VALUES`.
-- **Don't show raw enum values** — use `label`, map back to `value` when sending.
-- **Don't re-call `get:options`** mid-flow — fetch once, reuse.
-- **Don't pass `raw`** on results calls.
-- **Don't mix target context** — restart Step 2 to change company.
-- **Don't coerce silently** — confirm currency + date first.
-- **Don't auto-retry** — 404 / 403 / 501 stop; 504 / 502 prompt first.
-- **Don't branch on engine name** — dispatch via `run_command` / `get_command`.
-- **Don't run more than one scenario** unasked; batch multi-value-at-one-date runs.
-- **Don't print the allocations tables** when a results page was published — follow-up cuts still
-  render inline.

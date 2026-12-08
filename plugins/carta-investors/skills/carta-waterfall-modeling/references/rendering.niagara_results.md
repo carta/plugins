@@ -18,7 +18,7 @@ The rules below apply within each per-entity table.
 Sort the accumulated `allocations` by `.allocated_proceeds.proceeds` descending.
 Columns and their `colType` (drives number format + width): `Group / Interest`
 (text), `Proceeds` (currency), `% of Proceeds` (pct), `Invested Capital`
-(currency), `Participating Qty` (qty), `MOIC` (moic), `IRR` (pct).
+(currency), `Participating Qty` (qty), `MOIC` (moic), `IRR` (irr).
 
 For each `allocations[i]` (a holder group), emit one **group row**
 followed by one sub-row per `allocations[i].interest_allocations[j]`:

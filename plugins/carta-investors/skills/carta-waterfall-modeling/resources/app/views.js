@@ -98,7 +98,7 @@ function niagaraChildRow(a) {
     td('moic', noOwnMultiple ? '<span class="wf-dash" title="' + esc(NO_IC_TIP) + '" tabindex="0">—</span>' : esc(fmtMoic(a.moic)), 'num') +
     td('invested', esc(fmtCurrency(a.invested_capital)), 'num') +
     td('units', esc(fmtQty(ap.units)), 'num') +
-    td('irr', esc(fmtPercent(a.irr_percentage)), 'num') +
+    td('irr', esc(fmtIrr(a.irr_percentage)), 'num') +
     '</tr>';
 }
 
@@ -106,7 +106,7 @@ function niagaraGroupBody(g, i, open) {
   const ap = g.allocated_proceeds || {};
   const interests = Array.isArray(g.interest_allocations) ? g.interest_allocations : [];
   // One interest: its IRR is the group's. Several: a single rate would not be honest.
-  const irr = interests.length === 1 ? fmtPercent(interests[0].irr_percentage) : '';
+  const irr = interests.length === 1 ? fmtIrr(interests[0].irr_percentage) : '';
   const head = '<tr class="wf-group-row" data-gi="' + i + '">' +
     '<td class="wf-tw-cell"><button type="button" class="wf-tw" data-gi="' + i + '" aria-expanded="' + (open ? 'true' : 'false') +
     '" aria-label="' + (open ? 'Collapse' : 'Expand') + ' ' + esc(g.group_name) + '"><span class="wf-caret" aria-hidden="true"></span></button></td>' +
@@ -171,7 +171,7 @@ function renderCoreProceeds(d) {
       td('proceeds', esc(fmtCurrency(g.value_of_holdings)), 'num') +
       td('moic', num(g.return_multiple) === null ? dash : esc(fmtMoic(g.return_multiple)), 'num') +
       td('cost', esc(fmtCurrency(g.cost_of_holdings)), 'num') + td('outstanding', esc(fmtQty(g.outstanding_shares)), 'num') +
-      td('irr', num(g.irr) === null ? dash : esc(fmtPercent(g.irr)), 'num') + '</tr>';
+      td('irr', num(g.irr) === null ? dash : esc(fmtIrr(g.irr)), 'num') + '</tr>';
   }).join('');
   const foot = v.filtered ? '' : '<tfoot><tr class="wf-total">' + td('name', 'Total') + td('securities', '') +
     td('proceeds', esc(fmtCurrency(gt.value_of_holdings)), 'num') + td('moic', '', 'num') +
