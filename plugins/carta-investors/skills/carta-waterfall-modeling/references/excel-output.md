@@ -261,6 +261,8 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
     per that doc's Excel form (`headerRows: 2` + `merges`).
 
   Same generic `write(block)` helper either way — the block differs only in `headerRows` / `merges`.
+- **Ownership cells.** The `ownership` render doc's Ownership fields are fractions (0–1): write each
+  ×100 (`"0.35691"` → `35.691`), so the `pct` format shows `35.69%`.
 - **Money-list cells.** Every `currency` cell of this tab that comes from a money list
   (`{amount, currency}` entries: Capital contributed, and the convertibles' Principal, Interest,
   Amount and Cash paid) is written per entry's currency. One entry → the number, with the column's

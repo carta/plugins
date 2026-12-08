@@ -299,7 +299,7 @@ breakpoints table only and return to the menu.
 `rendering.niagara_results.md` §Breakpoint drill table first, then:
 
 ```
-call_tool({"name": "<breakpoint_allocations_command with all ':' replaced by '__'>", "arguments": {
+read_tool({"name": "<breakpoint_allocations_command with all ':' replaced by '__'>", "arguments": {
   "owner_kind":       "FIRM",
   "owner_id":         "<org_pk from Step 1>",
   "target_kind":      "<locked from Step 2>",
