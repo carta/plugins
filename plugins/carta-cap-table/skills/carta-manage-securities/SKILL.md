@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.131.1</carta-plugin>
 
 # Manage securities
 
