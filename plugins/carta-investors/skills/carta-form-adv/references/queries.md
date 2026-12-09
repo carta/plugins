@@ -156,7 +156,7 @@ nav_data AS (
     INNER JOIN funds f ON n.fund_uuid = f.fund_uuid
     WHERE n.is_firm_rollup = FALSE
       AND n.month_end_date = f.reporting_date
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY n.fund_uuid ORDER BY n.last_refreshed_at DESC) = 1
+    -- No ordering column: the client route's MONTHLY_NAV_CALCULATIONS has no LAST_REFRESHED_AT (see client_route_schemas.json).
 ),
 
 annual_activity AS (
@@ -204,7 +204,12 @@ investor_counts_snapshot AS (
         FALSE AS is_point_in_time
     FROM FUND_ADMIN.AGGREGATE_FUND_METRICS m
     INNER JOIN funds f ON m.fund_uuid = f.fund_uuid
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY m.fund_uuid ORDER BY m.last_refreshed_at DESC) = 1
+    -- The client route has no LAST_REFRESHED_AT, and its _pk column is not confirmed for AGGREGATE_FUND_METRICS, so
+    -- order by columns the repo documents for it: newest month_end_date, then the larger counts.
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY m.fund_uuid
+        ORDER BY m.month_end_date DESC, m.count_lps DESC, m.count_gps DESC
+    ) = 1
 ),
 
 investor_counts AS (
@@ -254,12 +259,11 @@ portfolio_pit AS (
     FROM FUND_ADMIN.AGGREGATE_INVESTMENTS_HISTORY aih
     INNER JOIN funds f ON aih.fund_uuid = f.fund_uuid
     WHERE aih.effective_date <= f.reporting_date
-    -- Deterministic tiebreaker on last_refreshed_at so two history records sharing the
-    -- same effective_date don't flip Schedule D §5.K.(1) FMV between runs. Same column
-    -- the fund-level NAV CTE uses.
+    -- Latest record per position as of reporting_date. The client route has no LAST_REFRESHED_AT, so _pk DESC
+    -- breaks effective_date ties deterministically and the Schedule D 5.K.(1) FMV does not flip between runs.
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id, aih.general_ledger_asset_id
-        ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
+        ORDER BY aih.effective_date DESC, aih._pk DESC
     ) = 1
 ),
 
@@ -963,7 +967,7 @@ positions AS (
     WHERE aih.effective_date <= f.reporting_date
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY aih.fund_uuid, aih.general_ledger_issuer_id, aih.general_ledger_asset_id
-        ORDER BY aih.effective_date DESC, aih.last_refreshed_at DESC
+        ORDER BY aih.effective_date DESC, aih._pk DESC
     ) = 1
 ),
 
