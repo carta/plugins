@@ -343,8 +343,12 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
    any of them. None: build a new set as [§ 5](#5-build-the-draft-set) says, never load another
    set in its place, and the rest of this section does not apply.
 2. `cap_table:get:load_drafts` with `corporation_id`, `security_type` and `draft_set_id`: keep
-   each row's `draft_pk` and the `revision`. With no files, those rows are the working set. Files
-   that list fewer rows than the set holds:
+   each row's `draft_pk` and the `revision`. A `not_found` with no `details` on this load or the
+   read means the set is gone: with files at hand, do step 1 as for files with no set named, without
+   asking whether to start a new set, though Carta's `fix` asks it; *What I drafted* says the set is
+   gone. With no files, ask which set
+   ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). A set found with no files: its
+   rows are the working set. Files that list fewer rows than the set holds:
    [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
 3. `cap_table:get:draft_set_companion` with `corporation_id`, `security_type` and
    `draft_set_id`. When it leads with `next_step`, do its steps exactly, once, in place of the
