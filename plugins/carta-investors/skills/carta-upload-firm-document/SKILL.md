@@ -24,13 +24,13 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/open_files.py" *)
-  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/send_to_storage.py" *)
+  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/scripts/send_to_storage.py" *)
   - Read
   - AskUserQuestion
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.102.2</carta-plugin>
+<carta-plugin>carta-investors:7.102.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -128,7 +128,7 @@ all.
    then:
 
    ```bash
-   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/send_to_storage.py" --probe '<url>'
+   uv run "${CLAUDE_PLUGIN_ROOT}/scripts/send_to_storage.py" --probe '<url>'
    ```
 
    It sends nothing. `{"reachable": true}` → go on to Gate 2, and drop this
@@ -244,7 +244,7 @@ matches the command text, so any other form makes the user approve every file.
 `<fields_json>` is 4a's `fields` object as JSON, unchanged:
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/send_to_storage.py" '<url>' '<fields_json>' '<file_path>'
+uv run "${CLAUDE_PLUGIN_ROOT}/scripts/send_to_storage.py" '<url>' '<fields_json>' '<file_path>'
 ```
 
 Single-quote every value; a value containing `'` is written `'\''`. The

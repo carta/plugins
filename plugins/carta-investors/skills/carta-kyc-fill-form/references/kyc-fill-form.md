@@ -37,14 +37,27 @@ otherwise by the user in the form (Step 9).
 - **Declarations in Carta's words only.** A declaration is a legal statement the user makes.
   Show each one exactly as `attestationPrompts` words it, record only the ones the user agrees
   to, and never write, shorten or reword one yourself (Step 6d).
-- **Upload only what the user shared, after asking.** You can upload only where `Bash` runs
-  this plugin's send script (Claude Code or Cowork). A code-execution sandbox in claude.ai chat
-  cannot reach Carta's storage, so treat it as having no code. Where you can upload, upload a
-  document the user gave you as a file, once they confirm it (Step 7). Anywhere else, or when
-  the user gave you no file, the document is the user's to add in the form: tell them which one,
-  for which party. Never upload
-  a file the user did not give you, and never say a document is attached until the completion
-  read (Step 2) no longer lists it as missing.
+- **Upload only what the user shared, after asking.** You can upload wherever you can run this
+  plugin's send script (7c): from the installed plugin (Claude Code, Cowork), or from this
+  skill's installed files when it was served over MCP. Check that once, before you first ask the
+  user for a file to upload or ask the upload question: get an upload link (7b) and run the send
+  script with `--probe` (7c), which sends nothing.
+  - `{"reachable": true}` → you can upload. Drop that `url`; 7b fetches a fresh one when a
+    file's turn comes.
+  - `{"reachable": false, "host": …}` → Claude's network settings block Carta's storage. Tell the
+    user once, with the `host` it gave: "Your organization's Claude settings don't let me reach
+    Carta's document storage yet, so I can't upload from here. A Claude admin can allow it: in
+    Claude, go to **Admin settings → Capabilities** and add `<host>` to the allowed domains."
+    You cannot upload.
+  - `{"error": "refused", …}`, `{"error": "connection"}`, a script still not found after Step 7's
+    "files can't be found" retry, or no shell to run it → you cannot upload.
+
+  Where you can upload, upload a document the user gave you as a file, once they confirm it
+  (Step 7). Anywhere else, or when the user gave you no file, the document is the user's to add
+  in the form: put it on the Step 9 list, and tell them which one, for which party. Never upload
+  with other code or commands: send with this script, or put the document on the Step 9 list.
+  Never upload a file the user did not give you, and never say a document is attached until the
+  completion read (Step 2) no longer lists it as missing.
 - **Show before you save.** Every answer goes to the user in a table first. Save only
   what they confirm, and save their correction instead when they give one.
 - **Only what a document or the user states.** Never guess, infer or fill a value from
@@ -610,7 +623,8 @@ call_tool({"name": "kyc__create__document_upload_link",
 ```
 
 Returns `url`, `fields` and `upload_id`. Get it only when you are about to send this file, and
-once: never fetch links ahead for later files.
+once: never fetch links ahead for later files. The Rules' storage check gets one of its own,
+for the probe only.
 
 ### 7c — Send the file
 
@@ -620,7 +634,7 @@ named by the SKILL.md that sent you here, written out in full: the shell does no
 unchanged. Single-quote every value; a value containing `'` is written `'\''`.
 
 ```bash
-uv run "<plugin_root>/skills/carta-upload-firm-document/scripts/send_to_storage.py" '<url>' '<fields_json>' '<file_path>'
+uv run "<plugin_root>/scripts/send_to_storage.py" '<url>' '<fields_json>' '<file_path>'
 ```
 
 The script checks that `url` is Carta's document storage and that the file exists, and prints
@@ -632,6 +646,12 @@ one JSON line:
 - Any other status, a second failure, `{"error": "connection"}` or `{"error": "refused", …}` →
   nothing is attached. Put the document on the Step 9 list, say it could not be uploaded, and go
   on. Do not change the command and try again, and do not try another way to upload.
+
+The Rules' storage check, before any upload, runs the same script with `--probe` and a 7b `url`, and sends nothing:
+
+```bash
+uv run "<plugin_root>/scripts/send_to_storage.py" --probe '<url>'
+```
 
 ### 7d — Attach it to the form
 
