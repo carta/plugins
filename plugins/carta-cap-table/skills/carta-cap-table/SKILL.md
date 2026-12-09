@@ -35,7 +35,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.2</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -116,6 +116,17 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   to read the vesting of a certificate, RSA or warrant or on another date, load carta-vesting.
   For board consents and board members, load carta-boardroom. For the users
   of the company's Carta account and their access levels, load carta-company-users.
+- To send stakeholders their Carta invite again (the stakeholder ledger's Resend invite, for
+  holders who have not accepted their securities), call `read_tool` with
+  `cap_table__list__stakeholder_pending_invites`. For a resend to all pending holders, leave out
+  the rows whose `invite_last_sent_at` is in the last 7 days, as the web Bulk actions do, say how
+  many you left out and offer to include them. A stakeholder the user names is always included.
+  Then call
+  `read_tool` with `cap_table__compute__resend_stakeholder_invites_preview` and the
+  `stakeholder` ids. Show the summary, every email in `side_effects` and each check with
+  `state: warn`, ask with `AskUserQuestion`, then call the named `cap_table__mutate__apply_plan`
+  tool as for a company update. For a reminder about one security, use
+  `cap_table__compute__acceptance_reminders_preview`.
 - To write a company update or investor update, call `read_tool` with
   `cap_table__compute__create_communication_preview`. Apply a plan only with the named
   `cap_table__mutate__apply_plan` tool on the same Carta connector, never with `call_tool`:

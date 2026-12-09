@@ -32,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.2</carta-plugin>
 
 # CTC Scorecard
 
@@ -80,6 +80,7 @@ This skill calls compensation-service's scorecard endpoints (the same endpoints 
 > | `compensation:get:employee-scorecard` | `compensation__get__employee-scorecard` (**hyphen**) | `compensation__get__employee_scorecard` → *"Unknown tool"* |
 > | `compensation:get:corporation-scorecard` | `compensation__get__corporation-scorecard` (**hyphen**) | `compensation__get__corporation_scorecard` → *"Unknown tool"* |
 > | `context_tools:get:profile` | `context_tools__get__profile` | — |
+> | `cap_table:list:stakeholders` | `cap_table__list__stakeholders` | — |
 >
 > Arguments go in **`arguments`** (not `params`), and `page_size` is **snake_case**.
 
@@ -282,8 +283,8 @@ read_tool({"name": "compensation__get__employee-scorecard",
 
 > The param is `page_size` (snake_case) — camelCase `pageSize` is silently dropped by the tool layer, leaving you on the default page size. And keep `page_size` small (~10): the endpoint returns *"response too large"* at `page_size` ≥ ~25 on larger rosters.
 
-> **Accepted params — nothing else.** Besides `corporation_id`, the command takes only `score`, `job_filters`, `leader`, `current`, `sort_field`, `page` and `page_size`. Any other param fails the whole call with `unknown_param` (*"does not accept …"*). In particular there is:
-> - **no `reverse_sort`** (or any other sort-direction param) and **no `name` / `employee_id`** — sort direction and person lookups are handled on the collected rows (see **Sorting a list** and **Single-employee lookup** below);
+> **Accepted params — nothing else.** Besides `corporation_id`, the command takes only `stakeholder_id`, `score`, `job_filters`, `leader`, `current`, `sort_field`, `page` and `page_size`. Any other param fails the whole call with `unknown_param` (*"does not accept …"*). In particular there is:
+> - **no `reverse_sort`** (or any other sort-direction param) and **no `name` / `employee_id`** — sort direction is handled on the collected rows, and one person is read with `stakeholder_id` (see **Sorting a list** and **Single-employee lookup** below);
 > - **no top-level `level`** — level is reachable only through the `job_filters` CSV;
 > - **no `location`** — location cannot be filtered server-side. If the user asks to filter by location (e.g. "show me below-market employees in Austin"), fetch the roster, filter client-side on `location.home_location` / `location.work_location`, and tell the user you filtered locally.
 > - **no `focus`** — focus cannot be filtered server-side, and `job_filters` (`"JobArea,Level,LimitingLevel"`) has no slot for it. If a focus is given, narrow `job_filters` to its job area, sweep per **Path 2** (Path 1's `score` counts cannot be narrowed by focus), keep only rows whose `title.role.focus` equals it exactly, and tell the user you filtered locally. Dedupe and the render gate still apply to the full sweep, before the focus filter.
@@ -336,14 +337,31 @@ Use the labels in narration even when passing the raw value to the API. Example:
 
 #### Single-employee lookup
 
-There is **no single-employee scorecard endpoint**, and the scorecard command has no `name` or `employee_id` filter (see **Accepted params** in Step 4b). An individual's compa-ratio and percentile only exist as a row inside the corporation's batch-computed scorecard, scored relative to the whole roster. To answer *"show me [person]'s scorecard"*, find that person's row in the roster:
+To answer *"show me [person]'s scorecard"* or *"what is [person]'s compensation"*, read that one person's row with `stakeholder_id`. It is the integer id of the person's cap table stakeholder — never a name, and never the scorecard's `ids.external_id`. An individual's compa-ratio and percentile are still scored against the whole roster; the filter only narrows the rows returned.
 
-1. If the user gave the person's job area or level, narrow with `job_filters` (Step 2b values) to cut the pages; otherwise use no filter.
-2. Sweep per Step 4a → Path 2 — same `page_size` ≈ 10, dedupe by `ids.external_id`, same **25-page hard cap**.
-3. Match locally: a name the user gave against `personal_info.full_name` / `first_name` / `last_name` (case-insensitive substring), or an employee id against the values in `ids`.
+1. Find the stakeholder:
+   ```
+   read_tool({"name": "cap_table__list__stakeholders",
+              "arguments": {"corporation_id": <corporation_pk>, "search": "<person name>"}})
+   ```
+   - **Exactly one match** → take its `id`.
+   - **Several matches** → list them and ask which one with `AskUserQuestion`; do not assume the first.
+   - **No match** → go to step 3.
+2. Read the row:
+   ```
+   read_tool({"name": "compensation__get__employee-scorecard",
+              "arguments": {"corporation_id": <corporation_pk>, "stakeholder_id": <stakeholder_id>}})
+   ```
+   - **One row** → render it (the per-employee table with one row, or the fields inline).
+   - **No rows and a `task_status`** → the scorecard is not ready. Do what the `task_status` row of **Error handling** says. Do not say the person has no compensation data.
+   - **No rows and no `task_status`** → no current CTC employee is linked to that stakeholder. Go to step 3.
+3. Fall back to a roster sweep, because a CTC employee is not always linked to a cap table stakeholder:
+   1. If the user gave the person's job area or level, narrow with `job_filters` (Step 2b values); otherwise use no filter.
+   2. Sweep per Step 4a → Path 2 — same `page_size` ≈ 10, dedupe by `ids.external_id`, same **25-page hard cap**.
+   3. Match locally: the name against `personal_info.full_name` / `first_name` / `last_name` (case-insensitive substring), or an employee id against the values in `ids`.
 
-Then:
-- **Exactly one match** → render that single row (you can use the per-employee table with one row, or narrate the fields inline).
+After a sweep:
+- **Exactly one match** → render that single row.
 - **Multiple matches** (common with a partial/common name) → list the matches and ask which one with `AskUserQuestion`; do not assume the first.
 - **Zero matches after a complete sweep** (`unique_rows == total_results`) → *"No employee named '[name]' is in this corporation's scorecard. Check the spelling, or ask for the full roster."* — **only when no filter narrowed the search**. If any did — a server param (`job_filters`, `score`, `leader`) or a local filter (focus, location) — name the filters that applied, say the person isn't among the employees they keep, and offer to search the whole roster. A row a filter dropped is still on the roster. `score` is the trap: it also hides every employee with a null overall band.
 - **Zero matches, sweep stopped at the 25-page cap** → do not say the person is absent; follow the **HARD PAGE CAP** rule in Step 4a → Path 2 (say the roster was too large to search in full, offer to narrow, and wait).
@@ -435,6 +453,14 @@ Response shape per employee:
   "total_cash": {"pay_unit": "YEARLY", "amount": "114645.00", "currency": "USD"},
   "equity_v2":  { "initial_grant": {...}, "total_grant": {...}, "vested": {...},
                   "annualized_ntm": {...}, "next_12_months": {...} },   // may be absent
+  "target_variable": {"target_bonus": "10.0000", "target_bonus_type": "PERCENTAGE_OF_BASE",
+                      "resolved_target_bonus": "11464.50",
+                      "target_commission": "5000.00", "target_commission_type": "FLAT",
+                      "resolved_target_commission": "5000.00",
+                      "currency": "USD"},                               // may be absent
+  "variable_compensation_programs": [{"name": "Sales kicker",
+                                      "program_type": "PERCENTAGE_OF_BASE",
+                                      "value": "20000.00"}],          // may be absent
   "location": {"home_location": {"city": "Tulsa", "state": "OK", "country": "US"},
                "work_location": {"city": "Austin", "state": "TX", "country": "USA"}},
   "tenure": {"start_date": "2018-12-31", "end_date": null},
@@ -454,6 +480,10 @@ Response shape per employee:
   }
 }
 ```
+
+> **Variable pay.** `target_variable` holds the target bonus and commission. When a `*_type` is `PERCENTAGE_OF_BASE`, the `target_*` value is a percent of base salary (`10.0000` = 10%) and `resolved_target_*` is the amount; render both, e.g. *"Target bonus: 10% of base ($11,465)"*. When it is `FLAT`, `target_*` and `resolved_target_*` are the same amount. Each `variable_compensation_programs` entry is one variable pay program; its `value` is the amount in the salary currency, whatever its `program_type`. Show every amount with its currency (`target_variable.currency`, or `salary.currency` for programs), and never add amounts in different currencies.
+>
+> **Equity is totals only.** `equity_v2` holds the employee's equity totals. The per-grant next-12-months rows that the product's Compensation tab lists are not returned. If the user asks for them, say so; do not split the total across grants.
 
 > **The response shape varies per employee.** Not every row carries every field. Observed on real data: some rows have **no top-level `benchmark.score`** at all, and equity ratings (`ntm_equity_rating`, `total_equity_rating`, `unvested_equity_rating`, `paybands_ntm_equity_rating`) are present only when the employee has equity data. Read defensively — treat a missing rating the same as a null one. Identity is under `personal_info`; classification is under `title.role.{level, job, leader, focus}` with the human title in `title.official_title`.
 
@@ -587,7 +617,7 @@ Do not retry. Do not surface the raw HTTP status, stack trace, or error body. Do
 |---|---|
 | `compensation:get:plan` returns no active plan | *"No active CTC plan for this corporation. The scorecard needs an active plan to compute against — ask the corp's CTC admin to activate one in the product UI."* |
 | `corporation-scorecard` errors with *"Cannot compare active plan to itself"* | You passed the **active** plan id to a comparison-only endpoint. Expected — don't surface it to the user. Fall back to the employee-derived rollup (Step 4a, Path 1). Only use `corporation-scorecard` with a **draft** plan id. |
-| Scorecard regeneration is in flight (response carries `task_status.state: PENDING` / `RUNNING`) | Surface the partial data if present, append: *"The scorecard is currently regenerating in the background. Numbers may shift in the next few minutes."* |
+| No rows and a `task_status` (`{total_results: 0, task_status: {status, message}}`) | The scorecard is not ready. Do not report an empty roster, a missing employee or a missing stakeholder link, and never call again without asking the user. `NOT_STARTED` or `RUNNING`: *"The scorecard for [Company Name] is still being computed."* Offer to check again in a minute. `FAILED`: *"The last scorecard run for [Company Name] failed."* A new read starts a new run, so offer to check again in a few minutes. If it is `FAILED` again, say the scorecard could not be computed and to contact Carta support, and stop. |
 | Unknown band value (not in `params.score`) | Render verbatim in chat; don't substitute. The set of bands may have grown. |
 | `unknown_param` (*"does not accept …"*) or `invalid_argument` on `employee-scorecard` | You sent a param outside **Accepted params** (Step 4b). Drop it, or rename it to a param the error's `allowed_params` / `did_you_mean` lists, resend once, and do what **Accepted params** says for that param instead. Never resend the same call, and do not guess other variants of the param. |
 | HTTP 400 on a `job_filters`, `score` or `sort_field` value | Compare the values you sent with Step 2b's `params`, resend the listed `value` once, then stop and report. Do not guess a variation. |

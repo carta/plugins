@@ -9,8 +9,9 @@ when_to_use: >-
   "who can see our cap table", "who are the admins", "what access does Dana have", "am I an
   admin", "invite our new CFO as an editor", "give our auditor view-only access", "add our
   lawyer to Carta", "make Priya an admin", "change Lee's title on our Carta account", "John left, remove his Carta
-  access", "resend Maria's Carta invite". Not for a stakeholder's invitation to accept a grant
-  or its reminder, or terminating someone's equity. For board members, use carta-boardroom.
+  access", "resend Maria's invite to our Carta account". Not for a stakeholder's Carta invite to
+  accept their securities (the stakeholder ledger's Resend invite) or its reminder, or terminating
+  someone's equity. For board members, use carta-boardroom.
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -29,7 +30,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.2</carta-plugin>
 
 # Company users and roles
 
@@ -113,7 +114,9 @@ Each preview and the apply send that read's `meta.company.id`; the approval ques
    admin, add the share class names. Give the count from `summary`.
 3. **Find the person** for a change, removal or resend. No row matches: say this person is not
    a company user, and offer to invite them (law firm and outsourced firm users are not listed:
-   say to manage them in Carta). Two or more rows match: ask which one in one `AskUserQuestion`,
+   say to manage them in Carta). For a resend, when the person holds equity instead, load
+   carta-cap-table: it resends that stakeholder's Carta invite, also when Carta sent it in the
+   last 7 days. Two or more rows match: ask which one in one `AskUserQuestion`,
    with name and email in each option. For an invite, when a row has the same email, say this
    person is already a company user, and offer a change instead.
 4. **Collect the inputs.** Use the user's words; ask only for what is missing, in one
