@@ -64,7 +64,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.99.4</carta-plugin>
+<carta-plugin>carta-investors:7.100.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -246,6 +246,7 @@ companion opens or moves for this firm, and on which URL.
 | Reopen a request a company already answered, or one that closed with nothing submitted, so it can submit again — "let them resubmit", "reopen the portal" | `references/reopen-request.md` |
 | Collect a number Carta does not offer | `references/custom-metrics.md` |
 | Change the description or name of a metric the firm made | `references/custom-metrics.md`, "Change a metric of the firm's own" |
+| Merge two of the firm's metrics, or fold an old metric's history into a renamed one | `references/merge-metrics.md` |
 | Ask for a document Carta has no type for | `references/document-types.md` |
 | Know who is contacted about a company | `references/contacts.md`, Step 1 alone |
 | Ask why a contact seems to be missing, or who a company's request is addressed to | `references/contacts.md`, Step 1 alone |
