@@ -54,7 +54,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.5</carta-plugin>
 
 # Manage securities
 
@@ -88,6 +88,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Transfer a warrant or a convertible note | `cap_table__compute__transfer_other_security_preview` |
 | Buy back shares, an RSA or a PIU | `cap_table__compute__repurchase_security_preview` |
 | Record a cash or net option exercise | `cap_table__compute__record_exercise_preview` |
+| Enter a 409A valuation that a net exercise needs (US company) | `cap_table__compute__add_409a_valuation_preview` |
 | Exercise a warrant | `cap_table__compute__exercise_warrant_preview` |
 | Change post-termination exercise periods | `cap_table__compute__change_exercise_window_preview` |
 | Approve an exercise request | `cap_table__compute__approve_exercise_request_preview` |
@@ -164,7 +165,10 @@ says. You pick no other value.
 3. **The server decides.** Offer only actions, securities and fields the bootstrap marks as
    available, selectable or eligible. For anything else, quote its `why_not.message`. A
    `single_security_only` field still changes, one security per change
-   ([change-flow.md § Several securities](references/change-flow.md#several-securities)).
+   ([change-flow.md § Several securities](references/change-flow.md#several-securities)). An action
+   whose section makes no bootstrap, such as the exercise requests and the 409A preview of
+   [transfer-buyback-exercise.md § Record an option exercise](references/transfer-buyback-exercise.md#record-an-option-exercise),
+   follows the rules of its section instead.
 4. **Quote Carta's messages word for word**: blockers, failed checks and errors.
 5. **Follow the result.** When a result has `next_step` or `how_to_reply`, do what it says.
    Render the Change page app only as

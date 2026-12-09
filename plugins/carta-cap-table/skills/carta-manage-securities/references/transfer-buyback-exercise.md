@@ -118,6 +118,17 @@ exercise cost and tax. Also send:
 A `warn` check of the preview says when the shares pay less or more than the cost. Show it with
 the summary before the approval. A grant with an ISO/NSO split, or a company that does not net
 exercise in Carta, gets a refusal: say so, offer a cash exercise, and make no other preview.
+A refusal about the FMV of the exercise date has a `fix`. With no FMV on file at a US company, offer
+once to enter the 409A valuation that covers the date with
+`cap_table__compute__add_409a_valuation_preview`, with `company` and each value its help names
+(ask the user; never pick one). Make no bootstrap and say no split sentence: show its `summary`
+and `side_effects` and ask its approval as [SKILL.md § Flow](../SKILL.md#flow) steps 5 to 8 say,
+then preview the exercise again on the exercise's `thread_id`; or offer a cash exercise. At any
+other company, say that an admin adds the valuation on the company's Valuations page in Carta, or
+offer a cash exercise.
+With an FMV not above the exercise price, or a share class FMV that is not the company's, offer a
+cash exercise or the `exercise_link` page (see the rules above). An open exercise request, a lock
+or a plan with no common share class gets a refusal on `security`: say what it names and stop.
 A cashless exercise through a broker goes to the `exercise_link` page (see the rules above), and
 so does an exercise that the preview refuses because the company is public. This action is for
 the company: a holder who exercises their own options does it in Carta.
