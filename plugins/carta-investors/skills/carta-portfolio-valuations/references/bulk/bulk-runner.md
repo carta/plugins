@@ -211,13 +211,14 @@ Wait for the reply, then route by the answer below.
 **If "GPC"**: set `valuationMethod = "GPC"`. No further questions.
 
 **If "Manual EV"**: ask in prose — "What is the EV for **{company
-name}**? (e.g. `15000000`)" Parse into `companyValue` (number). Set
-`valuationMethod = "MANUAL_EV"`; the value is applied in Step 6.3.
+name}**? (e.g. `15000000`)" Keep its exact decimal value, cents
+included, as `companyValue`. Set `valuationMethod = "MANUAL_EV"`; the
+value is applied in Step 6.3.
 
 **If "Post-Money"**: ask in prose — "What is the post-money value for
-**{company name}**? (e.g. `25000000`)" Parse into `equityValueOverride`
-(number). Set `valuationMethod = "POST_MONEY"`; the value is applied in
-Step 6.3.
+**{company name}**? (e.g. `25000000`)" Keep its exact decimal value, cents
+included, as `equityValueOverride`. Set `valuationMethod = "POST_MONEY"`;
+the value is applied in Step 6.3.
 
 Repeat for every company in the confirmed list. Once all companies have
 an approach, proceed to Step 5.
@@ -380,7 +381,7 @@ call_tool({
     "ownerId": "<ownerId>",
     "project_id": <projectId from bulk status>,
     "candidate_id": <candidateId from bulk status>,
-    "equityValueOverride": <post-money value captured in Step 4.2>
+    "equityValueOverride": "<post-money value captured in Step 4.2, as a plain decimal string>"
   }
 })
 ```
@@ -395,10 +396,15 @@ call_tool({
     "ownerId": "<ownerId>",
     "project_id": <projectId from bulk status>,
     "candidate_id": <candidateId from bulk status>,
-    "companyValue": <custom value captured in Step 4.2>
+    "companyValue": "<custom value captured in Step 4.2, as a plain decimal string, e.g. \"129670555.40\">"
   }
 })
 ```
+
+Send `companyValue` as a string, and `equityValueOverride` above the same way.
+Sent as a JSON number, a figure with cents is rejected ("Input should be a
+valid integer, got a number with a fractional part") and nothing is saved; as a
+string it saves exactly. No `$`, commas or other formatting in the string.
 
 Print a status line for each:
 

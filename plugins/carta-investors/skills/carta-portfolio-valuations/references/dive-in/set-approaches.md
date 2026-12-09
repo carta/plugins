@@ -248,7 +248,8 @@ table for the post-money value, as for M&A.
 If the table can't be used (that file's **When the view cannot be used**),
 ask "What post-money value would you like to use for **{company name}**?"
 and save the reply with
-`call_tool({"name": "portfolio_valuations__mutate__post_money", "arguments": {"ownerId": <ownerId>, "project_id": <project_id>, "candidate_id": <candidate_id>, "equityValueOverride": <value>}})`.
+`call_tool({"name": "portfolio_valuations__mutate__post_money", "arguments": {"ownerId": <ownerId>, "project_id": <project_id>, "candidate_id": <candidate_id>, "equityValueOverride": "<value>"}})`,
+sending the value as a plain decimal string so cents are kept.
 
 ### Backsolve
 
