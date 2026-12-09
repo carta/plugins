@@ -2,8 +2,8 @@
 
 On **every** invocation: the greeting's opening line and the surface check (Gate 0) — a
 sandboxed surface exits there, before any of the rest. On a **local surface**: Gate 1 — an
-invocation that itself asks for the hosted app gets the link and exits there too. Every other
-local invocation (the normal case) goes straight on to Step 0's argument capture and local
+invocation that chooses the hosted app gets the link and exits there too; one that doesn't
+choose is asked hosted or local once. Every local invocation that picks local goes straight on to Step 0's argument capture and local
 cache probe, and the rest of the greeting, with no question in between. Leading with the opening line means the
 reader has an answer to "what is this going to do" on screen while the checks behind it run,
 rather than a silent pause before anything appears.
@@ -292,13 +292,34 @@ be read, skip opening and give the reply with the link — never stop. Either wa
 goes in the reply text itself: a terminal session has `browser_family: none`, so the reply is
 the only way the user reaches it.
 
-## Gate 1 — Hosted hand-off, only when asked (local sessions only)
+When `browser_family` is `claude_browser`, also run `ToolSearch(query: "select:mcp__ccd_view__show_pane")`
+with the gate's probe. Then, when tabs-context reports the Browser pane isn't open yet
+(`browserOpen: false`), skip tabs-create, which fails with no pane, and `navigate` straight to
+the link; `navigate` opens the pane itself but leaves it hidden. Right after that navigate,
+once, call `mcp__ccd_view__show_pane` with `{"pane": "preview"}` when that tool is available;
+when it isn't, add to the reply that the user can open the Browser pane to see the page. When
+the pane is already open, follow the gate's steps as written.
+
+## Gate 1 — Hosted or local (local sessions only)
 
 Reached only on `"surface": "local"` — a sandboxed session never reaches here (Gate 0 already
-exited). A local session builds and opens the local dashboard by default: **never ask the user
-whether to run hosted or local.** Take the hosted hand-off below only when the invocation
-itself asks for the hosted app — it says "hosted" or "online", or pastes the bare hosted-app
-URL. Anything else, a pasted Carta firm URL/UUID included, → **Local**.
+exited). Carta hosts this dashboard, and a local session can also build it on this machine, so
+Gate 1 asks which one the user wants — unless the invocation already chose. Hosted: it says
+"hosted" or "online", or pastes the bare hosted-app URL. Local: it says "local", "locally
+hosted" (local despite containing "hosted"), "build", "refresh", reopens a local dashboard, or
+passes a budget workbook or COA mapping (`--budget-workbook`, `--coa-mapping`, a pasted or
+dragged-in `.xlsx`) — only the local workflow reads those. Anything else, a pasted
+Carta firm URL/UUID included, asks — before Step 0, before any cache scan or MCP call (the
+checkpoints aside), with `AskUserQuestion`:
+
+> **Header:** "Where to run"
+> **Question:** "Open the hosted ManCo Reporting app, or build it locally on this machine?"
+> - **"Open hosted app"** — Use it in your browser at manco-reporting.carta.cloud: sign in with
+>   Carta, nothing to build. Reports you've built here can be pushed to it.
+> - **"Build locally"** — Run it on this computer from your firm's data, pulled through your
+>   Carta connection.
+
+"Open hosted app" takes the hosted branches below; "Build locally" continues to Step 0.1.
 
 This check runs **before** Step 0.1 captures `<FIRM_NAME_INPUT>`/`<FIRM_ID_HINT>` and before
 Step 1 runs over MCP for the BUILD path proper — both still apply to a hosted hand-off exactly

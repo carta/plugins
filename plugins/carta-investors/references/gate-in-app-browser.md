@@ -30,6 +30,9 @@ tool names, their order, and the new-tab first open and its one attempt of "Open
 change it with this file too. This plugin's fund construction
 companion skill copies the same Chrome tools, order and one attempt into its own
 `references/open-the-plan.md`; change it with this file too.
+`carta-fund-modeling`'s Gate 1 and `carta-manco-reporting`'s `references/firm-resolution.md` each
+carry the same `claude_browser` override of "Open a link" (skip tabs-create when the Browser pane
+isn't open, navigate, then `show_pane`); change both with this file.
 
 ## Open a link
 

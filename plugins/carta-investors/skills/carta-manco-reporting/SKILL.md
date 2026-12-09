@@ -114,6 +114,7 @@ allowed-tools:
   - mcp__Claude_in_Chrome__tabs_context_mcp
   - mcp__Claude_in_Chrome__tabs_create_mcp
   - mcp__Claude_in_Chrome__navigate
+  - mcp__ccd_view__show_pane
   - mcp__claude-in-chrome__tabs_context_mcp
   - mcp__claude-in-chrome__tabs_create_mcp
   - mcp__claude-in-chrome__navigate
@@ -159,7 +160,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.101.3</carta-plugin>
+<carta-plugin>carta-investors:7.102.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them. One exception: when there is no Bash tool in this session at all (Gate 0's first rule), or a hosted hand-off's own `gate-in-app-browser.md` read fails, take the sandboxed/hosted branch instead of stopping — neither its fixed reply text nor (when hosted is asked for) the hosted app itself needs plugin files. A `detect-surface` that fails while Bash is present follows Gate 0's retry and escalation, not this exception.
 
@@ -272,18 +273,18 @@ Seven steps, cache-first: Step 0's local cache probe decides whether Steps 1,
 other than its checkpoints. Step 3
 (limited to what Step 2.5's `needs_fetch` names) and Steps 4, 5 and 6 run on
 every invocation that reaches them — only a sandboxed session, or a local
-invocation that itself asks for the hosted app, never does: it replies, records
+invocation that chooses the hosted app (or answers Gate 1's question with it), never does: it replies, records
 `skill_finished`, and ends the turn before Step 0 runs at all. A sandboxed session's reply names
 the hosted app only when the invocation itself asked for it; otherwise it
 points to Claude Code on the user's own computer, with no hosted mention. A
-local invocation that asks for hosted always gets the hosted link. Never ask
-a local session whether to run hosted or local. See
+local session whose invocation doesn't choose is asked once, hosted or local
+(Gate 1); one that asks for hosted always gets the hosted link. See
 [firm-resolution.md](references/firm-resolution.md)'s Gate 0 and Gate 1 for
 the sandboxed exit and the asked-for hosted hand-off that sit before this table.
 
 | Step | Run it? | What it does | Detail |
 |---|---|---|---|
-| 0 | always, after Gate 0 (says hello, installs `uv`, surface check) — skipped only by a sandboxed surface or an invocation that asks for the hosted app (Gate 1) | Capture the firm, probe the local cache, finish the greeting | [firm-resolution.md](references/firm-resolution.md) |
+| 0 | always, after Gate 0 (says hello, installs `uv`, surface check) — skipped only by a sandboxed surface or a Gate 1 hosted choice | Capture the firm, probe the local cache, finish the greeting | [firm-resolution.md](references/firm-resolution.md) |
 | 0.5 | always | Claude CLI preflight — look for the `claude` CLI report sharing needs, before the data-fetch wait; never installs it | [serve-and-update.md](references/serve-and-update.md) |
 | 1 | **skipped** whenever 0.2 already knows the firm — a warm OR soft cache hit | Resolve the firm | [firm-lookup.md](references/firm-lookup.md) |
 | 1.5 | **skipped** whenever 0.2 already knows the firm — a warm OR soft cache hit (same condition as Step 1) | ManCo eligibility hard gate — confirms an active Fund Admin subscription and an active management company before proceeding | [firm-lookup.md](references/firm-lookup.md) |
