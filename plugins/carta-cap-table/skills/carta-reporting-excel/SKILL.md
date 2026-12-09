@@ -23,7 +23,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.10</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.11</carta-plugin>
 
 # Excel Export
 

@@ -17,7 +17,8 @@ required params (Step 3) or filter IDs — it is not part of the always-loaded S
 #   reporting__get__report_status   read_tool   user_report_pk
 #   reporting__get__download_url    read_tool   user_report_pk, corporation_id — only once status is "complete"
 #   reporting__search__report_types read_tool   corporation_id, query, json_export_supported (optional)
-#   reporting__create__report_template call_tool corporation_id, name, definition, visibility (optional)
+#   reporting__create__report_template call_tool corporation_id, name, definition, visibility (optional),
+#                                               show_on_cap_table (optional)
 #   reporting__list__report_templates read_tool  corporation_id
 #   reporting__get__report_template read_tool    corporation_id, template_id
 #   reporting__create__report_template_run call_tool corporation_id, template_id, as_of_date (optional)
@@ -186,9 +187,11 @@ read_tool({"name": "reporting__get__download_url", "arguments": { user_report_pk
 # Every one of the five answers "Custom reports aren't enabled for this company." when they are off: do not retry.
 
 call_tool({"name": "reporting__create__report_template", "arguments": { corporation_id, name, definition, visibility }})
-  → { id, display_name, report_type, visibility, version, message }
+  → { id, display_name, report_type, visibility, show_on_cap_table, version, message }
   # name — 1-255 characters, unique among the company's custom reports (case-insensitive).
   # visibility — optional: "creator" (only the person saving; the default) or "company_admins".
+  # show_on_cap_table — optional: true also makes it a tab beside the cap table; off when left out.
+  #   Refused (a show_on_cap_table problem) where the company has no cap table views.
   # definition — the object build_template_definition.py writes to its --out file; pass it as the file holds it.
   #   A custom report holds ONE report type: `source` is a single object, and Carta refuses `sources`, `join`
   #   (unsupported_block), `dates`, formulas and aggregations (not_supported). A date filter keeps its exact date.
