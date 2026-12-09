@@ -807,7 +807,8 @@
       const rows = [];
       let nextOffset = null;
       let totalRows = null;
-      if (!text) return { rows, nextOffset, totalRows };
+      let sorted = true;
+      if (!text) return { rows, nextOffset, totalRows, sorted };
 
       let body = text;
       const stripped = text.trimStart();
@@ -817,6 +818,10 @@
         if (m) nextOffset = parseInt(m[1], 10);
         const t = firstLine.match(/total_rows:\s*([\d,]+)/);
         if (t) totalRows = parseInt(t[1].replace(/,/g, ''), 10);
+        // The server pages the query as `SELECT * FROM (<sql>) _q <ORDER BY> LIMIT/OFFSET`; a sort
+        // column the SELECT does not return cannot be restated there, so the server serves the query
+        // unordered and marks the page `sorted: false`. Such pages overlap and skip rows.
+        sorted = !/\bsorted:\s*false\b/.test(firstLine);
         body = text.slice(text.indexOf('\n\n') + 2);
       }
 
@@ -830,7 +835,7 @@
           console.warn('parseNdjson: skipping malformed line', e);
         }
       }
-      return { rows, nextOffset, totalRows };
+      return { rows, nextOffset, totalRows, sorted };
     }
 
     // `too_large` is the server's "this page is over the inline ceiling" error;
@@ -854,8 +859,9 @@
     // is retried at the same offset with fewer rows, and the smaller size is kept
     // for the rest of the query: ranges claimed after it are claimed at that size,
     // so only ranges already in flight leave a short tail. It returns every row
-    // of the query or rejects: a query needing more than MAX_PAGES pages, or any
-    // page that fails, fails the load, and no call for that query starts after that.
+    // of the query or rejects: a query needing more than MAX_PAGES pages, a page
+    // the server could not sort, or any page that fails, fails the load, and no
+    // call for that query starts after that.
     // `onProgress(loaded, total)` hears the running row count after every page.
     async function fetchAllRows(buildSql, label, onProgress = () => {}) {
       const sql = buildSql();
@@ -863,6 +869,7 @@
       let failed = false;
       let loaded = 0;
       let total = null;
+      const unsorted = () => new Error(label + ': the server could not sort this query, so its pages may miss rows; select every ORDER BY column');
 
       async function fetchPage(offset, count) {
         for (;;) {
@@ -903,6 +910,7 @@
         while (offset < end) {
           const page = await fetchPage(offset, end - offset);
           if (page.rows.length === 0) throw new Error(label + ': empty page at offset ' + offset);
+          if (!page.sorted) throw unsorted();
           rows.push(...page.rows);
           offset += page.rows.length;
           loaded += page.rows.length;
@@ -919,6 +927,7 @@
       }
       if (first.rows.length === 0) throw new Error(label + ': empty first page with more rows pending');
       if (first.totalRows === null) throw new Error(label + ': next_offset without total_rows');
+      if (!first.sorted) throw unsorted();
       total = first.totalRows;
       onProgress(loaded, total);
       if (limit === PAGE_LIMIT && first.rows.length === PAGE_LIMIT) {

@@ -1398,7 +1398,10 @@
         // page through with OFFSET and accumulate. OFFSET pagination needs a
         // deterministic sort: issuer + asset name alone ties when a fund holds two
         // tranches of the same class, so FUND_INVESTMENT_KEY (unique per fund)
-        // breaks the tie.
+        // breaks the tie. The server pages the query as `SELECT * FROM (<sql>) _q
+        // <ORDER BY> LIMIT/OFFSET`; a sort column the SELECT does not return cannot be
+        // restated there, so the server serves the query unordered and marks the page
+        // `sorted: false`. fetchAllRows rejects such a page, so every ORDER BY column is selected.
         // The server pages the query from the `limit`/`offset` arguments, so the SQL
         // carries no LIMIT or OFFSET. Pages start at PAGE_LIMIT rows and shrink when
         // the server answers `too_large`; after the first page reveals total_rows the
@@ -1418,6 +1421,7 @@
         // cost. GENERAL_LEDGER_ISSUER_ID joins each position to its deal IRR.
         const SOI_SHARED_COLUMNS = `
                 FUND_UUID                  AS fund_uuid,
+                FUND_INVESTMENT_KEY        AS fund_investment_key,
                 ISSUER_NAME                AS issuer_name,
                 GENERAL_LEDGER_ISSUER_ID   AS issuer_id,
                 ASSET_NAME                 AS asset_name,
@@ -1455,7 +1459,7 @@
                     COALESCE(NOT IS_ACTIVE_INVESTMENT, FALSE) AS is_exited
                 FROM FUND_ADMIN.AGGREGATE_INVESTMENTS
                 WHERE ${fundFilter}
-                ORDER BY issuer_name, asset_name, fund_uuid, FUND_INVESTMENT_KEY`;
+                ORDER BY issuer_name, asset_name, fund_uuid, fund_investment_key`;
             }
             const asOf = escSqlLiteral(asOfDate);
             return `SELECT${SOI_SHARED_COLUMNS},
@@ -1471,7 +1475,7 @@
             WHERE ${fundFilter}
               AND effective_date <= '${asOf}'
               AND (next_effective_date IS NULL OR next_effective_date > '${asOf}')
-            ORDER BY issuer_name, asset_name, fund_uuid, FUND_INVESTMENT_KEY`;
+            ORDER BY issuer_name, asset_name, fund_uuid, fund_investment_key`;
         }
 
         function buildSoiSql(fundUuid, asOfDate) {
@@ -1518,7 +1522,7 @@
         function buildCashFlowSql(fundUuids, asOfDate) {
             const uuidList = fundUuids.map(u => `'${escSqlLiteral(u)}'`).join(', ');
             const dateCap = asOfDate ? `'${escSqlLiteral(asOfDate)}'` : 'CURRENT_DATE()';
-            return `SELECT fund_uuid, issuer_id, issuer_name, asset_name, flow_date, amount, flow_kind
+            return `SELECT fund_uuid, issuer_id, issuer_name, asset_name, flow_date, amount, flow_kind, line_id
             FROM (
                 SELECT
                     FUND_UUID             AS fund_uuid,
@@ -1610,6 +1614,7 @@
                 ? ` AND EFFECTIVE_DATE <= '${asOfDate}' AND (NEXT_EFFECTIVE_DATE IS NULL OR NEXT_EFFECTIVE_DATE > '${asOfDate}')`
                 : '';
             const uuidList = fundUuids.map(u => `'${escSqlLiteral(u)}'`).join(', ');
+            // _PK is the table's primary key; sorting on it last gives tied holdings one fixed place across pages.
             return `SELECT
                 FUND_UUID                    AS fund_uuid,
                 FUND_NAME                    AS fund_name,
@@ -1625,10 +1630,11 @@
                 TOTAL_UNREALIZED_GAIN_LOSS   AS unrealized_gain_loss,
                 COUNT_REMAINING_SHARES       AS count_remaining_shares,
                 REMAINING_VALUE_PER_SHARE    AS remaining_value_per_share,
-                CURRENCY_CODE                AS currency_code
+                CURRENCY_CODE                AS currency_code,
+                _PK                          AS holding_key
             FROM FUND_ADMIN.${table}
             WHERE FUND_UUID IN (${uuidList})${dateFilter}
-            ORDER BY fund_uuid, parent_issuer_name, remaining_value DESC NULLS LAST`;
+            ORDER BY fund_uuid, parent_issuer_name, fmv DESC NULLS LAST, holding_key`;
         }
 
         // Cross-fund search — every look-through holding across every one of the firm's funds
@@ -1712,7 +1718,8 @@
             const rows = [];
             let nextOffset = null;
             let totalRows = null;
-            if (!text) return { rows, nextOffset, totalRows };
+            let sorted = true;
+            if (!text) return { rows, nextOffset, totalRows, sorted };
 
             let body = text;
             const stripped = text.trimStart();
@@ -1722,6 +1729,10 @@
                 if (m) nextOffset = parseInt(m[1], 10);
                 const t = firstLine.match(/total_rows:\s*([\d,]+)/);
                 if (t) totalRows = parseInt(t[1].replace(/,/g, ''), 10);
+                // The server pages the query as `SELECT * FROM (<sql>) _q <ORDER BY> LIMIT/OFFSET`; a sort
+                // column the SELECT does not return cannot be restated there, so the server serves the query
+                // unordered and marks the page `sorted: false`. Such pages overlap and skip rows.
+                sorted = !/\bsorted:\s*false\b/.test(firstLine);
                 body = text.slice(text.indexOf('\n\n') + 2);
             }
 
@@ -1735,7 +1746,7 @@
                     console.warn('parseNdjson: skipping malformed line', e);
                 }
             }
-            return { rows, nextOffset, totalRows };
+            return { rows, nextOffset, totalRows, sorted };
         }
 
         // === Data transform ===
@@ -3782,8 +3793,9 @@
         // is retried at the same offset with fewer rows, and the smaller size is kept
         // for the rest of the query: ranges claimed after it are claimed at that size,
         // so only ranges already in flight leave a short tail. It returns every row
-        // of the query or rejects: a query needing more than MAX_PAGES pages, or any
-        // page that fails, fails the load, and no call for that query starts after that.
+        // of the query or rejects: a query needing more than MAX_PAGES pages, a page
+        // the server could not sort, or any page that fails, fails the load, and no
+        // call for that query starts after that.
         // `onProgress(loaded, total)` hears the running row count after every page.
         async function fetchAllRows(buildSql, label, onProgress = () => {}) {
           const sql = buildSql();
@@ -3791,6 +3803,7 @@
           let failed = false;
           let loaded = 0;
           let total = null;
+          const unsorted = () => new Error(label + ': the server could not sort this query, so its pages may miss rows; select every ORDER BY column');
 
           async function fetchPage(offset, count) {
             for (;;) {
@@ -3831,6 +3844,7 @@
             while (offset < end) {
               const page = await fetchPage(offset, end - offset);
               if (page.rows.length === 0) throw new Error(label + ': empty page at offset ' + offset);
+              if (!page.sorted) throw unsorted();
               rows.push(...page.rows);
               offset += page.rows.length;
               loaded += page.rows.length;
@@ -3847,6 +3861,7 @@
           }
           if (first.rows.length === 0) throw new Error(label + ': empty first page with more rows pending');
           if (first.totalRows === null) throw new Error(label + ': next_offset without total_rows');
+          if (!first.sorted) throw unsorted();
           total = first.totalRows;
           onProgress(loaded, total);
           if (limit === PAGE_LIMIT && first.rows.length === PAGE_LIMIT) {
