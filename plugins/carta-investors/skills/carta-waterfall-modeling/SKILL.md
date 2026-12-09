@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.98.12</carta-plugin>
+<carta-plugin>carta-investors:7.98.13</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -565,7 +565,7 @@ tab; or, in the chat results-page path, after the link), offer to save the run's
 the follow-up menu and run the chosen action per
 [`references/follow-up.md`](references/follow-up.md) — the save-inputs offer, the **surface-specific
 menu** (you **must** call `AskUserQuestion` with every option for the surface,
-never in prose, never collapsed) and — **only when Step 3 returned `save_command`**
+never in prose, never dropped; group only as its **4-option cap** says) and — **only when Step 3 returned `save_command`**
 — the update-holding-values action (confirm-then-post, anchored on the run
 identity), and — **only when the export is offered** — the download action.
 The cut handlers (BY_TYPE / firm-holdings / breakpoints) live in the command's results doc. **Read that file when you reach this step**, and repeat the
