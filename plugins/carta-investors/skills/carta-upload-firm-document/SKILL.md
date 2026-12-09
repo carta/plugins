@@ -23,14 +23,14 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
-  - Bash(ls -l *)
+  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/open_files.py" *)
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/send_to_storage.py" *)
   - Read
   - AskUserQuestion
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.101.0</carta-plugin>
+<carta-plugin>carta-investors:7.101.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -56,15 +56,20 @@ if one is rejected for missing it, send it again with it, without telling the us
 
 | Step | Call |
 |---|---|
+| Open the files | `open_files.py` — Gate 1 |
+| Check storage is reachable | 1. for the first file, then `send_to_storage.py --probe` — Gate 1 |
 | Find the firm | `list_contexts(firm_uuid="<firm_uuid>")`, `list_contexts(firm_id="<carta_id>")`, `list_contexts(firm_name="<firm_name>")`, or `list_contexts()` when nothing is named — Gate 2 |
 | 1. Get an upload URL | `call_tool({"name": "fa__create__document-upload-url", "arguments": {"filename": "<file_name>"}})` |
 | 2. Send the file | `send_to_storage.py` to the returned `url` — Step 4b |
 | 3. Save the document | `call_tool({"name": "fa__create__document", "arguments": {"key": "<s3_key>", "title": "<title>"}})` |
-| 4. Put it on the firm's page | `call_tool({"name": "fa__create__firm-document", "arguments": {"firm_uuid": "<firm_uuid>", "document_ids": ["<document_id>"]}})` |
+| 4. Put them on the firm's page | `call_tool({"name": "fa__create__firm-document", "arguments": {"firm_uuid": "<firm_uuid>", "document_ids": ["<document_id>", …]}})` |
 
-Steps 1–4 run in that order for each file, one file at a time, and only after
-Gate 3. A document saved in step 3 but never attached in step 4 exists in Carta
-but appears nowhere, so step 4 is never skipped.
+Steps 1–3 run in that order for each file, one file at a time, and only after
+Gate 3. Step 4 runs twice in a run: once for the first saved file, so a missing
+permission shows before any other file is saved, then once for all the rest
+together, or before any run-stopping failure (Gate 4). A document saved in
+step 3 but never attached in step 4 exists in Carta but appears nowhere, so
+step 4 is never skipped.
 
 ---
 
@@ -96,20 +101,46 @@ all.
 1. No path given → ask for one. In Cowork, a file the user attached to the
    conversation has a local path; use it. Inside Bash that path is under
    `/sessions/<session_id>/mnt/uploads/`, not the host's `uploads/` folder, so
-   use the `/sessions/…` path for `ls` here and the send in 4b.
-2. Check them all in one call:
+   use the `/sessions/…` path here and for the send in 4b.
+2. Open them all in one call, zips included. Never run `ls`, `unzip` or any
+   other command on them: only this one is pre-approved, so anything else makes
+   the user approve it.
 
    ```bash
-   ls -l "<file_path_1>" "<file_path_2>"
+   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/open_files.py" --out '<CWD>/carta-upload' '<file_path_1>' '<file_path_2>'
    ```
 
-   Missing, unreadable or a directory → say which, and ask for the right path
-   for those files only. Keep the files that passed.
+   It opens every zip into `--out` and prints `files[]` (`path`, `name`,
+   `source`, `size`) and `skipped[]` (`name`, `source`, `reason`). From here on,
+   a file is its `path` and `name` from `files[]`; a file from a zip has its zip
+   as `source`. Each `skipped` file → say which and why in one line, by the
+   mapping in `${CLAUDE_PLUGIN_ROOT}/references/archive-skip-reasons.md` (the
+   plugin's own `references/`, not this skill's — do not search for it), and
+   ask for the right path only for a `missing` one. Keep the files that passed.
 3. A passport, driver's license, national ID or similar identity document →
    drop it from the run and say why in one line: those go through KYC, not the
    Documents page. Carry on with the other files; stop only when none are left.
    Judge from the file name and what the user said; do not open the file to
    check.
+
+4. Check that this session can reach Carta's document storage, before the user
+   picks a firm: call 1. (`fa__create__document-upload-url`) for the first file,
+   then:
+
+   ```bash
+   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-upload-firm-document/scripts/send_to_storage.py" --probe '<url>'
+   ```
+
+   It sends nothing. `{"reachable": true}` → go on to Gate 2, and drop this
+   `url`: 4a fetches a fresh one when the file's turn comes.
+   `{"reachable": false, "host": …}` → Claude's network settings block Carta's
+   storage. Say this, with the `host` it gave, and stop:
+
+   > Your organization's Claude settings don't let me reach Carta's document
+   > storage yet, so I can't upload from here. A Claude admin can allow it: in
+   > Claude, go to **Admin settings → Capabilities** and add `<host>` to the
+   > allowed domains. Then ask me again. Until then, you can upload from your
+   > firm's Documents page in Carta.
 
 Do not read the files' contents. The user chose them; this skill only moves them.
 
@@ -148,9 +179,11 @@ firm has no known name and the user gave the UUID themselves.
 | # | File | Size |
 |---|---|---|
 | 1 | `<file_name_1>` | <size_1> |
-| 2 | `<file_name_2>` | <size_2> |
+| 2 | `SPAs.zip › <file_name_2>` | <size_2> |
 
-List every file, however many there are: this is what the user approves.
+List every file, however many there are: this is what the user approves. A file
+from a zip shows as `<source> › <name>`. Sizes come from `size`, in bytes: show
+them as KB or MB.
 
 Then say who will see them, verbatim except for the firm name:
 
@@ -173,8 +206,10 @@ That one answer covers every file in the table: do not ask again between files.
 
 ## Gate 4 — upload, file by file
 
-Run 4a–4d for the first file in the Gate 3 table, then the next, in table
-order. Each file gets its own upload URL: never reuse a `url`, `fields` or `key`
+Run 4a–4c for each file in the Gate 3 table, in table order. Run 4d for the
+first file as soon as it is saved, then once more after the last file, for every
+other saved document together — or before a run-stopping failure, below. Each
+file gets its own upload URL: never reuse a `url`, `fields` or `key`
 from another file. Keep each file's result (`Uploaded`, `Failed at <step>`, or
 `Not sent`) for Gate 5.
 
@@ -184,7 +219,10 @@ retries is skipped: record where it stopped and go straight on to the next
 file. Four failures stop the whole run instead, because each one
 would fail every remaining file too: a refused `url` in 4b, a connection error
 in 4b, a Carta command that is missing or not enabled, and a `403` from 4d. The
-files not reached yet are `Not sent`.
+files not reached yet are `Not sent`. Before stopping, run 4d once for every
+saved document not yet on the page (skip this after a 4d `403`: it has already
+shown that attaching fails). Those files then count in Gate 5 as `Uploaded` or
+`Failed at adding to the page`, like any others.
 
 ### 4a — upload URL
 
@@ -195,7 +233,8 @@ call_tool({"name": "fa__create__document-upload-url", "arguments": {"filename": 
 Returns `{url, fields, key}`. `fields` is an object of form fields the upload
 must carry unchanged; `key` is the `<s3_key>` for 4c. Call 4a for a file only
 when you are about to send it, and once: never fetch URLs ahead for later files,
-and never fetch a second one except after a `403` in 4b.
+never reuse the URL Gate 1's storage check fetched, and never fetch a second one
+except after a `403` in 4b.
 
 ### 4b — send the file
 
@@ -220,11 +259,12 @@ sends the fields and then the file, and prints one JSON line:
   not change the command and try again, and do not fall back to another upload
   route.
 - `{"error": "refused", "reason": …}` → nothing was sent. A `reason` starting
-  with `url` stops the run and is reported; any other refusal (the file or
-  `fields`) makes this file `Failed at sending`; go on to the next file.
+  with `url` stops the run (Gate 4 attaches what is saved first) and is
+  reported; any other refusal (the file or `fields`) makes this file `Failed
+  at sending`; go on to the next file.
 - `{"error": "connection"}` → in Cowork this usually means the sandbox can't
-  reach the storage service. Stop the run and tell the user to upload from the
-  Documents page in Carta.
+  reach the storage service. Stop the run (Gate 4 attaches what is saved
+  first) and tell the user to upload from the Documents page in Carta.
 
 ### 4c — save the document
 
@@ -239,17 +279,23 @@ same `<s3_key>`. The file is already in storage, so this re-sends nothing. If th
 second call also returns no `id`, this file is `Failed at saving`; go on to the
 next file. Never repeat 4a or 4b for it.
 
-### 4d — put it on the firm's page
+### 4d — put them on the firm's page
 
 ```
-call_tool({"name": "fa__create__firm-document", "arguments": {"firm_uuid": "<firm_uuid>", "document_ids": ["<document_id>"]}})
+call_tool({"name": "fa__create__firm-document", "arguments": {"firm_uuid": "<firm_uuid>", "document_ids": ["<document_id>", …]}})
 ```
 
-If this fails, retry **4d only, once**, with the same `<document_id>`. Never
-repeat 4a–4c: the document is already saved, and a second upload makes a
-duplicate. If the retry also fails, this file is `Failed at adding to the
-page`; keep its `<document_id>` and go on to the next file. A `403` stops the
-run instead (see the error table below).
+The first call carries the first saved file's `<document_id>` alone, so a
+missing permission stops the run before any other file is saved. The second,
+after the last file or before any run-stopping failure (Gate 4), carries
+every other `<document_id>` that 4c saved and 4d has not yet attached; skip it
+when there are none.
+
+If a call fails, retry **4d only, once**, with the same `document_ids`. Never
+repeat 4a–4c: the documents are already saved, and a second upload makes a
+duplicate. If the retry also fails, every file in that call is `Failed at
+adding to the page`; keep their `<document_id>`s. After the first call, go on
+to the next file. A `403` stops the run instead (see the error table below).
 
 ## Gate 5 — report
 
@@ -282,8 +328,8 @@ Then offer, when the run reached every file and some failed:
 ```
 
 A retry covers only those files and needs no new confirmation: the user already
-approved them. A file `Failed at adding to the page` retries 4d only, with its
-kept `<document_id>`; every other file starts again at 4a.
+approved them. Files `Failed at adding to the page` retry 4d only, in one call
+with their kept `<document_id>`s; every other file starts again at 4a.
 
 When one of the four run-stopping failures in Gate 4 ended the run, report it
 as the error table below says and never offer a retry: it would repeat the same
@@ -310,11 +356,12 @@ Leave out the Documents page option when there is no link.
 
 ## If something goes wrong
 
-> **Checkpoint on every stop before this run has recorded `skill_finished`**, whether or not this table lists it: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-upload-firm-document", checkpoint_label="skill_failed", notes="<one-line reason>")` instead of `skill_finished`. That includes no Bash tool, a cancel at the confirm, a run-stopping failure in Gate 4 before any file uploaded, and a Gate 5 report where no file uploaded. `skill_finished` means at least one document reached the firm's page; a stop that delivered none is a failure, and counting it as finished makes failed runs look like fast successful ones. Rows that recover and continue (a confirm rewritten as an `AskUserQuestion` call, a fresh upload URL, a retried save, a skipped file) do not checkpoint, nor does a retry the user picks after the report: it is part of the same run.
+> **Checkpoint on every stop before this run has recorded `skill_finished`**, whether or not this table lists it: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-upload-firm-document", checkpoint_label="skill_failed", notes="<one-line reason>")` instead of `skill_finished`. That includes no Bash tool, a storage check that says not reachable, a cancel at the confirm, a run-stopping failure in Gate 4 before any file uploaded, and a Gate 5 report where no file uploaded. `skill_finished` means at least one document reached the firm's page; a stop that delivered none is a failure, and counting it as finished makes failed runs look like fast successful ones. Rows that recover and continue (a confirm rewritten as an `AskUserQuestion` call, a fresh upload URL, a retried save, a skipped file) do not checkpoint, nor does a retry the user picks after the report: it is part of the same run.
 
 | Situation | Response |
 |---|---|
 | No Bash tool | Gate 0 message; stop |
+| The storage check says not reachable | Gate 1 message with the `host`; stop. Nothing was uploaded |
 | You wrote the confirm options as markdown | Stop and call `AskUserQuestion`. Text does not block the upload |
 | Identity document | Drop it from the run; it belongs in KYC. Upload the rest |
 | Some paths missing | Ask for those paths only; keep the files that passed |
@@ -323,13 +370,13 @@ Leave out the Documents page option when there is no link.
 | No firm named and the user has several | Ask (Gate 2). The active firm is the recommended option, never a silent default |
 | No firm named and the list has more than 4 firms | Ask which firm in plain text, then match the answer (Gate 2) |
 | Staff firm search finds nothing | Say so and ask again; do not guess another firm |
-| A Carta command is missing or says it isn't available | "Uploading documents isn't enabled for your account yet." Stop the run. No retry, no other route |
-| `fa__create__firm-document` returns 403 / permission denied | "You need firm administrator or full view access at <firm_name> to add documents. Ask your firm's Carta administrator." Stop the run: the other files would fail the same way. This file is saved in Carta but not on the page; say so. Do not retry |
-| The script refuses `url` | Stop the run; nothing was sent |
+| A Carta command is missing or says it isn't available | "Uploading documents isn't enabled for your account yet." Stop the run (Gate 4 attaches what is saved first). No retry, no other route |
+| `fa__create__firm-document` returns 403 / permission denied | "You need firm administrator or full view access at <firm_name> to add documents. Ask your firm's Carta administrator." Stop the run: the other files would fail the same way. This file is saved in Carta but not on the page; say so. Do not retry, and do not run 4d again for the others — this is the one failure that has already shown attaching fails |
+| The script refuses `url` | Stop the run (Gate 4 attaches what is saved first); nothing more was sent |
 | The script refuses the file or `fields` | Mark it `Failed at sending`; go on |
 | A send fails twice for a file | Mark it `Failed at sending` with the status code; go on to the next file. Do not vary the command |
 | `fa__create__document` returns 5xx or no `id` | Retry once with the same key; if that fails too, mark the file `Failed at saving` and go on |
-| 4d fails twice for a file | Mark it `Failed at adding to the page`; go on. In Gate 5 say: "The file was uploaded but couldn't be added to <firm_name>'s Documents page." A retry runs 4d only |
+| 4d fails twice | Mark every file in that call `Failed at adding to the page`; go on. In Gate 5 say: "The file was uploaded but couldn't be added to <firm_name>'s Documents page." A retry runs 4d only |
 | Some files failed, others uploaded | Gate 5 shows each file's result and offers to retry only the ones that didn't upload |
 | User asks to delete or replace a document | Not supported here; they can do it from the Documents page in Carta |
 
