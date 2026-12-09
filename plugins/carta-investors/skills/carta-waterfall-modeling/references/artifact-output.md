@@ -67,9 +67,9 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
 - `base_url` — the `base_url` field of `get_current_user`; reuse it if the session already called
   it, else call it once. Never type a host. If `get_current_user` fails, leave the key out.
 - `inputs` — one `{"label", "display_value"}` per line of the Step 5 pre-run review other than the
-  company: `label` is the input's `label` from Step 3, or the label the review gave the value, `display_value` the text the user saw. Add
+  company: `label` is the input's `label` from Step 3, `display_value` the text the user saw. Add
   nothing the review did not show. With several start entities the review showed one line per start entity
-  (`label` the row's company, `display_value` its value) and a `Total` line, labelled as the review showed it: pass each.
+  (`label` the row's company, `display_value` its value) and a `Total` line: pass each.
 - `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
   them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
   `breakpoints` the cached array (each tier with its `allocations` when fetched above), or `null`
