@@ -1,6 +1,6 @@
 # Transfer, buy back and exercise
 
-Read this for the transfer, buyback, exercise, exercise request and RSA payment actions
+Read this for the transfer, buyback, exercise, exercise request, RSA payment and pending exercise cancel actions
 ([SKILL.md § Actions](../SKILL.md#actions)). Preview, approval, apply and the closing are in
 [SKILL.md § Flow](../SKILL.md#flow).
 
@@ -156,14 +156,18 @@ it here and make no preview.
 
 Requests that holders make in Carta. There is no bootstrap: call
 `cap_table__list__company_exercise_requests` with `company`, and `status: ["requested"]` for the
-requests that wait for approval. Show the holder, the grant label, the quantity, the exercise
+requests that wait for approval, or the pending statuses of
+[§ Cancel a pending exercise](#cancel-a-pending-exercise) for exercises to cancel. Show the holder, the grant label, the quantity, the exercise
 cost, how the holder pays and the request date. Never show the request id.
 
 - Only the company's exercise approver approves or rejects. When `summary.is_approver` is false,
-  say so and stop: *"Only your company's exercise approver can approve or reject these requests.
-  Ask them to do it in Carta."*
+  say so: *"Only your company's exercise approver can approve or reject these requests. Ask them
+  to do it in Carta."* Then stop, unless the user wants to cancel an exercise.
 - Offer **approve** only for a row with `can_approve: true`, and **reject** only for a row with
-  `can_reject: true`. For other rows, say to do it in the Carta web app.
+  `can_reject: true`. For a row with a pending status of
+  [§ Cancel a pending exercise](#cancel-a-pending-exercise), offer **cancel**. Never send such a
+  row to the web before its cancel preview answers. For any other row, say to do it in the Carta
+  web app.
 - **Approve:** `exercise_request` (the row's `id`) and `signature_line`. Ask the user in plain
   text, not with `AskUserQuestion`, to type their signature as it is in their Carta profile.
   Never write it yourself. Use the same signature for each request of this run. When the plan is
@@ -174,6 +178,42 @@ cost, how the holder pays and the request date. Never show the request id.
   `past_post_termination_window`, any other reason is `other`. Write `details` as one sentence
   from the user's words. The holder gets `details` by email: show the full text before the
   approval, and let the user change it.
+
+## Cancel a pending exercise
+
+An exercise of an option grant, RSU or CBU that is not canceled and not complete, such as an
+approved exercise that waits for the holder's payment. On a row of
+`cap_table__list__company_exercise_requests`, the pending statuses are `requested`,
+`waiting_for_funds`, `waiting_for_tax_adjustment`, `waiting_for_tax_withholding` and `approved`
+(an `approved` exercise can be complete: the preview says so). Only a company admin cancels one. Call
+`cap_table__compute__cancel_pending_exercise_preview` with `company`, `security_type` and
+`security`:
+
+- **From a security the user names:** run [SKILL.md § Flow](../SKILL.md#flow) from the bootstrap
+  of the security. Send no `exercise_request` on the first preview. When it answers `ambiguous`,
+  pick the exercise the user named from its list by quantity and status, or ask which one with
+  `AskUserQuestion`, showing the quantity and the status, never the id. Then preview again with
+  that row's id as `exercise_request`.
+- **From a row of `cap_table__list__company_exercise_requests`:** the row's `id` is
+  `exercise_request`. The row gives the security's `id` and `label`, not its type: call
+  `cap_table__get__security` with the row's `security.label`, then send its `type` as
+  `security_type` and its `id` as `security`.
+
+- For a request that still waits for approval (`status: requested`), offer **reject** first, as
+  [§ Exercise requests](#exercise-requests) says (only for the exercise approver, on a row with
+  `can_reject: true`): only a rejection gives the holder the reason. Otherwise, or when the user
+  asks to cancel, cancel it.
+- The holder gets an email, and the cancel stops a queued ACH debit or a wire payment through
+  Carta. Show each side effect of the preview before the approval.
+- "This exercise is not pending: it is canceled or complete.": quote it and say there is nothing to
+  cancel. Do not retry.
+- An exercise whose ACH debit started, or that has an ACH credit to the company or a certificate,
+  cannot be canceled here: the preview is blocked with Carta's message. Quote it and point the user
+  to Carta support.
+- A public cashless exercise (a broker sale) answers `workflow_unavailable`: say to cancel it in the
+  Carta web app. Do not retry.
+- `cap_table_updating` on apply: Carta is processing a payment step of the exercise. Follow
+  [SKILL.md § Error Handling](../SKILL.md#error-handling).
 
 ## Agreements
 
