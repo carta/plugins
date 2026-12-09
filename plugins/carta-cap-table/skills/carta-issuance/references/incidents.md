@@ -76,7 +76,7 @@ the user off to fix a connection that was already fine.
 
 | Incident | Rule it produced |
 |---|---|
-| In the 2026-12-07 evals, an option agreement named Northwind Labs, Inc. for a grant at Acme Robotics. The rule to ask was only in companion-surface.md § 5, which some runs had not read yet: one run asked the question in text with three choices, and others used their own labels. | Hard rule 9 in [SKILL.md](../SKILL.md#hard-rules): one `AskUserQuestion` with the options `Use it anyway`, then `Stop`, word for word and neither recommended, never a question in text. |
+| In the 2026-12-07 evals, an option agreement named Northwind Labs, Inc. for a grant at Acme Robotics. The rule to ask was only in companion-surface.md § 5, which some runs had not read yet: one run asked the question in text with three choices, and others used their own labels. | Hard rule 9 in [SKILL.md](../SKILL.md#hard-rules): one `AskUserQuestion` with two options, go on at this company or stop, neither recommended, never a question in text, and save nothing before the answer. |
 
 ## Connection claims
 

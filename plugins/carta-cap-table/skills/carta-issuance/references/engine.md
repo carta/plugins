@@ -553,10 +553,10 @@ price line, with the warning below in place of its "from the [409A](<article>) o
   [§ Option grant: resolve the FMV](#option-grant-resolve-the-fmv-and-the-jurisdiction) step 4.
 - **RSU**: an RSU has no price, so only a 409A on its grant date matters, never its age. An
   expired 409A counts as no 409A: `latest_409a` is not null, and the save's check gives *"There is
-  no fair market value on file for share class …"* on the issue date. Say, word for word, *"Your
-  [409A](<article>) of <effective_date> expired."* and make the 409A offer for it, not an item.
-  `latest_409a` null → word for word *"I can't find a [409A](<article>) in Carta for <grant date>. An RSU needs
-  one on its grant date."*,
+  no fair market value on file for share class …"* on the issue date. Say that the
+  [409A](<article>) of <effective_date> expired, and make the 409A offer for it, not an item.
+  `latest_409a` null → say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs
+  one on its grant date,
   and ask in that line whether the company has one. Only when the user says it has none, make the 409A offer
   [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) gives: a
   null can also mean the user may not see valuations.
