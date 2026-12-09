@@ -773,6 +773,8 @@ unset.
 - **Exercise periods, document set, board approval** (option grant) —
   [option-grant-fields.md § Resolution
   helpers](option-grant-fields.md#resolution-helpers-option-grant).
+- **Corresponding interest** (certificate, capital interests only) —
+  [certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests).
 - **Unit class, equity plan, threshold value and type, document set, board approval,
   corresponding interest** (PIU) — [piu-fields.md § Resolution
   helpers](piu-fields.md#resolution-helpers-piu). **The unit class is never ranked.** A sole

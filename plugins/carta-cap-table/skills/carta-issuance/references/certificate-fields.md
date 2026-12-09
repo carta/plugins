@@ -229,6 +229,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
     "prefix_number":           <user or omit>,                    # optional — server auto-numbers if omitted
     "cash_paid":                <user, price × quantity on a preferred class with no conversion named, or omit>,  # optional — § Payment
+    "corresponding_interest":  <true or omit>,                    # INVESTED_CAPITAL class only — § Corresponding interest (capital interests)
     "debt_canceled":           <user, a converted SAFE or note, or omit>,  # optional — § Payment
     "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
 }
@@ -241,3 +242,25 @@ Stamp this onto every resolved row for the review surface to render:
 | Key | Value |
 |---|---|
 | `legend_body` | the resolved legend's full text ([Legend resolution](#legend-resolution-certificate)) — the review's "View legend" modal renders this verbatim; without it, the modal opens empty. `legend_id` is what's sent to the mutate; `legend_body` is what the user reads before attesting to it |
+
+---
+
+## Corresponding interest (capital interests)
+
+Only a **capital interest** takes one: a row whose class reports `quantity_semantics`
+`INVESTED_CAPITAL`. Any other certificate class is refused by the server. The rules for reading
+`has_corresponding_interest` and for an explicit request are those of a PIU, in
+[piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest): an absent key means
+unknown, never "no", and a request the user made is sent as `true` so the server rules on it.
+
+- Unasked, send `corresponding_interest: true` when the row's class reports
+  `has_corresponding_interest` true and the `field_spec` lists `corresponding_interest`, unless the
+  user says no. When the user did not ask and the `field_spec` omits the field, send nothing and say
+  nothing. A request the user made is never dropped: it follows [piu-fields.md § An explicit
+  request is never silently dropped](piu-fields.md#an-explicit-request-is-never-silently-dropped).
+- The cash paid copies to the linked company, which then holds the same invested capital. Say so in
+  *What I drafted*: *"Also issues the matching capital interest in <linked company>, with the same
+  cash paid."* Name the company only when a read gave it.
+- The holder there is the managing entity, and it signs and accepts as the holder of a PIU does.
+  The server reports any permission or setup problem at the linked company; show it verbatim.
+

@@ -41,6 +41,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `exemption` | when `field_spec` has it | enum | The `field_spec` `default_value` when it has one (`Non-U.S.` outside the US), else from the share class, then the holder's relationship — see [certificate-fields.md § Exemption](certificate-fields.md#exemption) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Free-form strings raise `ValueError` |
 | `cash_paid` | optional | decimal ≥ 0 | |
+| `corresponding_interest` | optional, capital interests only | bool | Also issues the matching capital interest in the linked company. Only `true` is meaningful. Unasked, send it only on an `INVESTED_CAPITAL` class that reports `has_corresponding_interest` true where the `field_spec` lists it, **or whenever the user explicitly asked for one** ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) |
 | `debt_canceled` | optional | decimal ≥ 0 | |
 | `convertible_note` | optional | string ≤ 256 | Pk or label — no server FK validation. **Not collected by carta-issuance** |
 | `rule_144_date` | US restricted | `MM/DD/YYYY` only (CharField) | Optional at save; enforced at issue |
