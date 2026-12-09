@@ -85,16 +85,23 @@ No money moves: the payment is made outside Carta. For a bank payment through Ca
 
 ## Enter an RSA's payment details
 
-For an RSA with status `waiting_for_payment`: the holder paid for it, and the RSA waits for that
-before it goes on. Bootstrap with `security_type` `rsa`. The action is `rsa:record_payment`. Send
-`security` and `purchase_date`:
+For an RSA that waits for payment: the holder paid for it, and the RSA waits for that before it
+goes on. Bootstrap with `security_type` `rsa`. The action is `rsa:record_payment`.
+
+The bootstrap decides which RSA waits for payment, not the list status: an RSA with an issue date
+can wait for payment and not list as `waiting_for_payment`. When the user names an RSA, bootstrap
+it and read `rsa:record_payment`. Never refuse it from its status alone. When `available` is
+false, quote its `why_not.message`.
+
+Send `security` and `purchase_date`:
 
 - `purchase_date` is the day the company received the payment. It is not before the RSA's board
   approval date. When the user gave no date, ask; never use today by default.
 - There is no amount or payment method: Carta records the date only, and no money moves. To change
   the cash paid, edit the RSA's fields.
 - After the apply, an issued RSA goes to the certificate signatories to sign, and a signed one to
-  the holder to accept. The preview's `side_effects` name who gets an email.
+  the holder to accept. The preview's `side_effects` name who gets an email, and its `summary`
+  says when no email goes out (a paper company, or a company that needs no transfer agent).
 
 ## Record an option exercise
 
