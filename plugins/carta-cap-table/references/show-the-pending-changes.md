@@ -31,3 +31,8 @@ Which surface it names depends on the company, so read it rather than assuming:
 
 **Every pick and approval happens in the chat.** Both the panel and the page show the queue and
 collect nothing, so never tell the admin to click, edit or approve on one.
+
+So showing the queue is not the end of your turn. "Don't repeat its rows" means the rows, and
+nothing else: the summary, the recommendations and the picks all still belong to this turn, and
+each row the panel marks **Pick in chat** is one you have yet to put to the admin. Go on to your
+skill's summarise gate and its picks without waiting to be asked.
