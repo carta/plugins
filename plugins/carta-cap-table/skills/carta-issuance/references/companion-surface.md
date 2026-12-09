@@ -421,7 +421,10 @@ answers, the reply is these parts, in this order, and no other text:
 2. The lines the card result's `next_step` quotes, word for word. When they hold no count line,
    first say "N things need you, in the card above.", N the card's items ("1 thing needs you" for
    one). The text names no item,
-   no field of an item and no value an item asks about: the card holds them, once.
+   no field of an item and no value an item asks about: the card holds them, once. When the lines
+   say a set misses a signatory, they are that set's
+   [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) words in this
+   reply: say no other words for it.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
    Write no other sentence about the save or the draft, such as "The draft set is saved". Where
    the issuance app shows, say once that nothing is issued yet.
@@ -487,6 +490,10 @@ also after a fix.
 With items on two or more sets, one card for all of them, after the last set is saved and sourced:
 params `corporation_id`, `card: need_input` and `sets`, one `{security_type, draft_set_id, revision,
 set_label, items}` per set with items, in build order, each with its latest `revision`.
+
+When other sets of the run have no items, add `other_sets` to either form: one `{security_type,
+draft_set_id, set_label}` per such set, in build order. The app shows them too, so the card's
+lines count them and name each set that misses a signatory.
 
 | Item | `kind` and `options` |
 |---|---|
@@ -728,8 +735,8 @@ this run, not one type with the others as follow-ups.
    one type. The company check of § 5 covers the documents of every type: the documents on hand
    are checked together before the first type's save, and a later document before the save that
    uses it.
-3. One card for all the sets with items ([The card](#the-card)), then one reply for every set, as
-   § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
+3. One card for all the sets with items, with the sets that have none as its `other_sets`
+   ([The card](#the-card)), then one reply for every set, as § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
    then each set's own *When you issue* line, then the close.
    Each set has its own line, also when the signers are the same.
    With no card host, each question starts with its `set_label`.
