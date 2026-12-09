@@ -10,7 +10,7 @@ description: >-
   the client renders MCP apps and as a table in chat otherwise. Invites, reminds, changes a
   commitment, adds a prospect and edits its name or capital call, each after the user confirms. NOT
   FOR: warehouse metrics such as NAV, TVPI, DPI, IRR, cap tables or booked partner commitments
-  (carta-explore-data).
+  (carta-explore-data), or the questionnaire companion (fa:view:closings_questionnaire_companion).
 version: 1.0.0
 model: inherit
 allowed-tools:
@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.98.9</carta-plugin>
+<carta-plugin>carta-investors:7.98.12</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -49,7 +49,7 @@ A fund's closing contacts are the investors moving through subscription and coun
 
 > **Carta MCP only.** Make every Carta call through this session's Carta MCP tools (`welcome`, `list_contexts`, `set_context`, `call_tool`) and, for the Closings view, `view_remote_next` and the view's app tools (Step 4), and read each result as it returns. Never run the `carta` CLI or any shell command, never save a result to a file to inspect it, and never use Playwright or another browser tool of your own.
 
-Call each command in this table through `call_tool` on whichever Carta MCP server this session has. Every call carries `"_instrumentation_v2": {"skills": ["carta-investors:carta-closings-companion"]}`; if one is rejected for missing it, send it again with it, without telling the user.
+Call each command in this table through `call_tool` on whichever Carta MCP server this session has. Every call carries `"_instrumentation_v2": {"skills": ["carta-investors:carta-closings-companion"]}`; if one is rejected for missing it, send it again with it; the user needs no explanation of this.
 
 | Intent | Call |
 |---|---|
@@ -91,8 +91,8 @@ Tell the user that and stop. Do not retry, and do not fall back to the warehouse
 
 The contacts result's `how_to_reply` says how to show them: it either names the Closings view to open, or says to describe the contacts in chat. Follow it. Every contact answer in chat follows `${CLAUDE_PLUGIN_ROOT}/skills/carta-closings-companion/references/chat-table.md` (this skill's own `references/`; do not search for it), which says what to write when the view is open.
 
-1. **`how_to_reply` names the Closings view.** Open it with the call it names. Once it is open, use its app tools as `fa:view:closings`'s help says, rather than opening it again: read what the user sees with `list_visible_contacts` before you answer about it. The view never writes: every change still goes through Steps 5, 6, 7, 9, 10 and 11 with their confirmations. If opening it fails, returns only text, returns an app payload but the user says nothing appeared, or the text says no view appears (a client that cannot render MCP apps), the view is not open: do not retry other display modes, do not mention the view, and continue with 2.
-2. **Otherwise, describe the closings in chat** with that table, as the whole answer. Keep any state or investor filter the user named. Say nothing about a view, never build a Carta URL, and never give a URL that was not in a result.
+1. **`how_to_reply` names the Closings view.** Open it with the call it names. Once it is open, use its app tools as `fa:view:closings`'s help says, rather than opening it again: read what the user sees with `list_visible_contacts` before you answer about it. The view never writes: every change still goes through Steps 5, 6, 7, 9, 10 and 11 with their confirmations. If opening it fails, returns only text, returns an app payload but the user says nothing appeared, or the text says no view appears (a client that cannot render MCP apps), the view is not open: do not retry other display modes, do not refer to the view in your answer, and continue with 2.
+2. **Otherwise, describe the closings in chat** with that table, as the whole answer. Keep any state or investor filter the user named. Answer from the table alone, with no reference to a view; never build a Carta URL, and never give a URL that was not in a result.
 
 ## Step 5: invite prospects
 
