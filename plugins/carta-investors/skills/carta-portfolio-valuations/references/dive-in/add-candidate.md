@@ -78,8 +78,8 @@ only if the user explicitly mentioned a starting value in their request
 (e.g. "make a Version 2 starting from a 50M EV"). Otherwise, skip
 silently and proceed to Step 4.
 
-If a value is mentioned, capture it as a decimal number (no currency
-symbol or commas). Do not invent a value or pull one from elsewhere.
+If a value is mentioned, capture its exact decimal value, cents included
+(no currency symbol or commas). Do not invent a value or pull one from elsewhere.
 
 ## Step 4: Execute Creation
 
@@ -91,14 +91,14 @@ call_tool({
   "arguments": {
     "project_id": "<parent project_id>",
     "name": "<candidate name>",
-    "copyFromCandidateId": "<sibling candidate_id>",   // omit if starting fresh
-    "companyValue": <decimal>                          // omit unless explicitly provided in Step 3
+    "copyFromCandidateId": "<sibling candidate_id>"    // omit if starting fresh
   }
 })
 ```
 
-Only include `copyFromCandidateId` if the user chose to copy. Only
-include `companyValue` if Step 3 captured one.
+Only include `copyFromCandidateId` if the user chose to copy.
+`create:candidate` takes no company value; a value from Step 3 is saved
+next, on a `STANDARD` candidate, once the Custom Value approach is on.
 
 **Capture for handoff (internal)**: From the response, extract the new
 `candidate_id`. The `project_id` is unchanged. Hold both in conversation
@@ -106,7 +106,33 @@ context — downstream references (set-approaches, gpc-analysis,
 allocation, finalize) need them. Do not mention these IDs to the user.
 
 Refresh the dashboard MCP App (`references/dashboard-view.md` **Refresh
-it after a change**).
+it after a change**). If a seed value is saved below,
+refresh it again once that save lands.
+
+**If Step 3 captured a value**, first read what the new candidate holds,
+before any write: `get:valuation` → `templateType` and
+`companyValue.amount`, and the `get:approaches` weights (a copied candidate
+inherits the sibling's; a fresh one has none). When `get:approaches` shows
+`otherIndicationOfValue` with `isUsed: true`, also read `get:custom_value` →
+`company_value`, since the save below overwrites it.
+
+Seed only a `STANDARD` candidate. If `templateType` is `PWERM` or `HYBRID`
+(a copy inherits its sibling's), make no write: say the version is created,
+explain that a starting value on a probability-weighted valuation goes into
+one of its scenarios, and offer to set it there with
+`references/dive-in/pwerm.md` Step 4, using the captured value. If the read
+fails or returns no `templateType`, make no write: say the template couldn't
+be confirmed and offer to retry.
+
+On a `STANDARD` candidate, read `references/dive-in/set-approaches.md` and set
+**Custom Value** 100% on the new candidate: its Step 2 and Step 3 turn the
+approach on, then its **Custom Value** step saves the Step 3 value rather
+than asking for one. Custom Value must end as the only used approach: in the
+same `mutate:approaches` call, set every other approach `get:approaches`
+returned with `isUsed: true` to `"isUsed": false, "weight": 0`, with its
+`id` and the two DLOM fields (set-approaches **Requirement 2**). Save the
+captured value even when Custom Value was already at 100%. Come back here
+for Step 5 once it is saved.
 
 ## Step 5: Success Messaging
 
@@ -115,6 +141,24 @@ name and the parent valuation so the user knows where it landed:
 
 > "Your **{candidate name}** is created on the **{project name}**
 > valuation."
+
+If Step 4 saved a seed value, add one row per changed field (SKILL.md
+**Writes — save, then show what was saved**): the approaches and the
+company value, each previous value from the read in Step 4 and each new one
+from the save responses. On a copied candidate:
+
+> "Your **{candidate name}** is created on the **{project name}**
+> valuation.
+> Approaches — {previous mix, e.g. GPC 60% / M&A 40%} → Custom Value 100%
+> Company value — {previous company value} → {saved company value}
+> Say the word and I'll put the previous approaches and company value back."
+
+Putting them back restores the approach weights with `mutate:approaches`
+and, when the copied candidate already used Custom Value, its previous
+`company_value` with `mutate:custom_value`.
+
+On a fresh candidate there is nothing to put back, so leave out the last
+line and show "—" as each previous value.
 
 Step 4's refresh updated the dashboard MCP App, but a valuation page
 shows one version, so the user is still reading the sibling it was
