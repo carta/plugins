@@ -37,10 +37,14 @@ otherwise by the user in the form (Step 9).
 - **Declarations in Carta's words only.** A declaration is a legal statement the user makes.
   Show each one exactly as `attestationPrompts` words it, record only the ones the user agrees
   to, and never write, shorten or reword one yourself (Step 6d).
-- **Upload only what the user shared, after asking.** In Claude Code or Cowork, upload a
-  document the user gave you as a file on their computer, once they confirm it (Step 7). In
-  claude.ai chat there is no `Bash`, so every document is the user's to upload in the form:
-  tell them which one, for which party. Never upload a file the user did not give you.
+- **Upload only what the user shared, after asking.** You can upload only where `Bash` runs
+  this plugin's send script (Claude Code or Cowork). A code-execution sandbox in claude.ai chat
+  cannot reach Carta's storage, so treat it as having no code. Where you can upload, upload a
+  document the user gave you as a file, once they confirm it (Step 7). Anywhere else, or when
+  the user gave you no file, the document is the user's to add in the form: tell them which one,
+  for which party. Never upload
+  a file the user did not give you, and never say a document is attached until the completion
+  read (Step 2) no longer lists it as missing.
 - **Show before you save.** Every answer goes to the user in a table first. Save only
   what they confirm, and save their correction instead when they give one.
 - **Only what a document or the user states.** Never guess, infer or fill a value from
@@ -57,6 +61,13 @@ otherwise by the user in the form (Step 9).
   the user says they have finished in the form, and ask them to reload it before they edit it
   again. In Batch mode this holds for every form in the batch: all of them are for looking only
   until the hand-back.
+- **In the Workhub, the form is live.** When the Carta Workhub screen is open beside the chat, the
+  KYC form on it fills in as you save, and the user can use it. When they start editing a field,
+  `kyc__mutate__evaluation_hold` makes your writes to the form refuse with "The user is editing
+  this KYC form themselves": that is the pause, not an error. Stop saving, tell the user you have
+  paused, and wait; never retry it, and never file feedback for it. Carry on only once they ask
+  you to. Then read the form again (Step 2) and propose (Step 5) only what is still missing:
+  never send again an answer they confirmed before the pause, since they may have changed it.
 - **The form has the last word.** It runs checks nothing here can, such as a proof of address
   dated within the last six months, and an upload from here skips them. Before anyone uploads a
   time-limited document, tell the user its date and that a reviewer may refuse one that is too
@@ -260,18 +271,22 @@ Sort every item into one of two groups, and say both to the user, and that the s
 waits for Step 9:
 
 - **Claude can fill it:** a field `kyc__mutate__answers` takes (Step 6), on a party already on
-  the form (it has an `entityId` here), and a member's ownership in `ownershipShortfalls`; the
+  the form (it has an `entityId` here), a person or entity a `rosterShortfalls` role still needs,
+  added from the user's documents or words (Step 6e) unless 6e says that person is already on
+  the form, and a member's ownership in
+  `ownershipShortfalls`; the
   tax fields `taxReportingDetails`, `fatcaDetails`, `crsDetails` and `rbiCbiDetails` (Step 6b);
   the Investor Profile fields `accreditations`, `accreditationType` and `investorExperiences`
   (Step 6c); and the declarations `accuracyDeclaration`, `backgroundCheckConsent`,
   `taxDeclaration` and `luxInvestorProtectionDeclaration` (Step 6d). With
-  `Bash` (Claude Code or Cowork), also a document for such a party that the user shares as a
+  where the Rules let you upload, also a document for such a party that the user shares as a
   file (Step 7), unless it is already on the Step 9 list: a document declined, refused or
   failed in this session is left for the form and never asked about or sent again. The same
   goes for a field the form answers with a file, listed below.
-- **Only the form can fill it:** every document in claude.ai chat, and any the user does not
-  share as a file; a person or entity a `rosterShortfalls` role still needs, or one in
-  `roleMismatches` (the user adds, removes or changes it in the form); the nature of business
+- **Only the form can fill it:** every document the Rules do not let you upload, and any
+  the user does not share as a file; a person or entity a `rosterShortfalls` role needs that
+  the documents and the user do not give enough about to add, or one in `roleMismatches` (the
+  user changes or removes it in the form); the nature of business
   (`businessNature`), which the form picks from a closed list Carta's API does not give, so never
   propose a value for it; the CRS certification and signature (part of `crsDetails`), which only
   the user gives in the form, so a `crsDetails` still missing after its answers are saved counts
@@ -334,9 +349,11 @@ does, `{"institution": {"type": "<value>"}}`, or `{"institution": {"trustType": 
 trust's subtype, then read this step again. When the item carries no `options`, ask the form's
 question and leave it for the form.
 
-A roster shortfall is for the user to fix in the form at Step 9. If they then ask you to fill
-the new party, read this again for its `entityId` once they say they have finished in the
-form.
+A roster shortfall is filled by adding the person (Step 6e) when the user's documents or words
+give their details and 6e does not say the person is already on the form, and otherwise left
+for the user to add in the form at Step 9 (for a person already on the form, as a further role
+on that person). After either,
+read this again for the new party's `entityId` before saving its answers.
 
 A form returned for more information can read `IN_PROGRESS` with every list empty: what the
 reviewer asked for is not listed here. Tell the user to open its form (the task's `form_url`) and
@@ -356,7 +373,7 @@ It gives the shapes and labels of what Step 2 listed as missing. It describes th
 | --- | --- |
 | `checks[].fields[]` | the questions: `fieldId`, `required`, `name`, `description`, `options` (each a `label`, the form's wording, and the `value` to send), and `sub` (a question's own questions, shaped the same) |
 | `checks[].documents[]` | the documents: `fileType`, `required`, `anyOf` (any one of these types will do), `fieldId` for a document the firm wrote itself |
-| `supportingEntityRules[]` | the people or entities the investor must add in the form: `relationType` (beneficial owner, control person, trustee…), `roleKey` for a role the firm wrote itself (empty for a standard role), `minCount`/`maxCount`, `minOwnershipPct` |
+| `supportingEntityRules[]` | the people or entities the investor must add (Step 6e adds them from the user's documents): `relationType` (beneficial owner, control person, trustee…), `roleKey` for a role the firm wrote itself (empty for a standard role), `minCount`/`maxCount`, `minOwnershipPct` |
 
 A question with `options` takes one of their `value`s: send the `value` of the option whose
 `label` is the user's answer. Never work a value out from its own name or from the `fieldId`: some
@@ -377,8 +394,8 @@ formation documents and an ownership chart for an entity. Read each one they sha
 `Read`, and note what it states against each `fieldId`, per party, keeping which document each
 answer came from.
 
-With `Bash` (Claude Code or Cowork), ask for them as files on the user's computer, so the ones
-the form asks for can be uploaded too (Step 7). Keep each file's path with what you read from
+Where the Rules let you upload, ask for them as files, so the ones the form asks for can be
+uploaded too (Step 7). Keep each file's path with what you read from
 it.
 
 ## Step 5 — Propose the answers
@@ -431,7 +448,9 @@ commands of their own (Steps 6b–6d), and the nature of business (`businessNatu
 only the form offers: never propose or save a value for it.
 
 The result names the `saved_fields`, never their values. A refusal names what went wrong;
-fix the shape it points at and try once more, then leave that field for the user.
+fix the shape it points at and try once more, then leave that field for the user. The one
+exception is "The user is editing this KYC form themselves": pause as the Rules say, with no
+retry.
 
 ### 6b — Tax reporting, FATCA and CRS
 
@@ -492,14 +511,43 @@ answered No. The command stores Carta's own wording, never yours. A `required` d
 unagreed keeps the form from being submitted. Add `entity_id` for a supporting party's own
 declarations; it is never asked the firm sharing question.
 
+### 6e — Add a person or entity the form needs
+
+A `rosterShortfalls` role short of people (a control person, a beneficial owner, or a role the
+firm wrote itself) is filled with `kyc__create__party`, one call per person, from what the
+user's documents and words state. Show the person's answers in Step 5's table first, last four
+characters only for any identity number, and add only a person the user confirms. Keep one
+record per person: add them for their first role only. Step 2 gives a party's role, never its
+name, so a person is already on the form in another role only when you added them in this chat,
+or when Step 2 lists another party whose role the documents also give this person and the user
+confirms it is them. Before adding a person for a role, if Step 2 lists such a party, ask with
+`AskUserQuestion`: `Same person` / `A different person`. On `Same person`, add nothing, and put
+the further role on the Step 9 list for the user to add to that person in the form.
+
+```
+call_tool({"name": "kyc__create__party",
+           "arguments": {"evaluation_id": "<evaluation_reference_id>",
+                         "relation_type": "RELATION_TYPE_CONTROL_PERSON",
+                         "answers": {"individual": {"firstName": "…", "lastName": "…",
+                                                    "dateOfBirth": {"year": 1990, "month": 1, "day": 2}}}}})
+```
+
+`relation_type` is the role (and `role_key` a firm's own role on it), from `rosterShortfalls` and
+Step 3's `supportingEntityRules`. `answers` holds exactly one of `individual` or `institution`,
+in the shapes `kyc__mutate__answers` takes (Step 6). Give every field the documents state in
+this one call. Add `parent_entity_id` for a party an entity collects, such as an entity's own
+owners; omit it for the investor. Fill a role only up to its `maxCount`: a second call adds a
+second person. It returns `entity_id`: use it for this person's later answers (Step 6) and
+documents (Step 7). The form's own check may still refuse the party; put it on the Step 9 list then.
+
 ## Step 7 — Upload the documents the user shared
 
 For each document Step 2 lists, and each field it lists that a file answers, by its `label`
 and party:
 
-- The user gave it as a file on their computer, and you have `Bash` → upload it as below.
-- Otherwise (claude.ai chat, a document shown only as a picture in the chat, or none shared) →
-  add it to the Step 9 list, with any time-limited warning the Rules ask for. Do not send the
+- The user gave it as a file, and the Rules let you upload → upload it as below.
+- Otherwise (the Rules do not let you upload, a document shown only as a picture in the chat,
+  or none shared) → add it to the Step 9 list, with any time-limited warning the Rules ask for. Do not send the
   user to upload it yet.
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}`
@@ -691,6 +739,7 @@ send `false`. The command asks the user to confirm before it submits, then:
 | not one of the user's open KYC tasks | go back to Step 1, or Step 1b for a fund's KYC |
 | not a v2 form (Step 2 or Step 3) | tell the user to fill that form on Carta, leave it out of the task choice, and move to their next unfinished task (Step 1, or Step 1b for a fund's KYC); in Batch mode, skip it and go on with the batch |
 | several roles (Step 3 or Step 6) | ask the user which role with `AskUserQuestion`, offering the investor's `supportingEntityRules` roles (Step 3) by name, then ask or save again with that rule's `relationType` as `relation_type`, and its `roleKey` as `role_key` when it isn't empty |
+| the user is editing this KYC form themselves | the live-form pause in the Rules: stop saving, tell the user you have paused and wait. Never retry it or file feedback for it; once they ask you to go on, read Step 2 again and propose only what is still missing |
 | no access | the user cannot open this evaluation; stop |
 | refused these answers | a value's shape is wrong, or the form can no longer be edited; check the shape table, else stop |
 | attached no document (Step 7d) | after one send, get a fresh link and send once more; refused again, put it on the Step 9 list and say the form may need a clear PDF or image (Step 7d) |
