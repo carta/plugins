@@ -71,7 +71,8 @@ Then validate again. With no app, then preview the issue.
 | *"Custom vesting must sum to total quantity"* | Route to the app: *"Custom vesting was set outside the skill. Finish in the Drafts UI."* |
 
 Quantity and option-pool overflows are surfaced verbatim, like every other server message. For
-an option-pool overflow, offer [the pool increase](#fix-it-in-this-chat).
+an option-pool overflow, offer [the pool increase](#fix-it-in-this-chat); for a share class with
+too few authorized shares, offer [the authorized shares change](#fix-it-in-this-chat).
 
 ---
 
@@ -103,13 +104,14 @@ plans, no unit class) ends with the page where the user adds one.
 
 ## Fix it in this chat
 
-Three blockers have a fix Carta can make in this chat, and an RSU set with no 409A, or an expired one, has the first. Offer it once, in one line, and do the fix
+These blockers have a fix Carta can make in this chat, and an RSU set with no 409A, or an expired one, has the first. Offer it once, in one line, and do the fix
 only when the user says yes:
 
 | Blocker | Offer | Preview |
 |---|---|---|
 | No live FMV (`valuation.no_active_fmv`, an expired 409A, *"Fair market value is required for …"*, or *"There is no fair market value on file for share class …"* on an option grant or RSU), on a US company ([engine.md](engine.md#option-grant-resolve-the-fmv-and-the-jurisdiction)); or an RSU set whose `issuance_defaults.latest_409a` is null, once the user says the company has no 409A ([engine.md § 409A checks](engine.md#409a-checks)). Every other company gets no offer: give the link to `BASE_URL/corporations/<CORP_ID>/valuations/international/`, where an admin adds the valuation | *"Enter the company's 409A valuation here? To order a new one from Carta, go to 409A Valuations at \<BASE_URL\>/corporations/\<CORP_ID\>/409A/."* | `cap_table:compute:add_409a_valuation_preview` |
 | The plan's pool is too small for the grants | *"Add shares to the \<plan name\> pool here?"* | `cap_table:compute:increase_equity_plan_pool_preview` |
+| *"There are not enough authorized shares in the share class"* on a certificate | *"Change the authorized shares of \<share class\> here?"* | `cap_table:compute:update_share_class_preview` with `authorized_quantity` |
 | The company has no equity plan, or every plan expired, and `issuance_defaults.setup_urls.equity_plan` is a link ([§ Missing setup](#missing-setup-the-page-that-adds-it)). With `null`, or no `setup_urls`, make no offer | The `equity_plan` line of [§ Missing setup](#missing-setup-the-page-that-adds-it): *"…Or I can create it here with you. Which do you want?"* | `cap_table:compute:create_equity_plan_preview` |
 
 Ask the user for each value the preview's help names; never pick a value yourself. The fix is

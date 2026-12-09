@@ -150,8 +150,8 @@ Once each:
    ([option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
    for an option grant). A clause that gives a value by reference,
    such as "per offer letter", "the recipient's start date" or "the effective date of the advisor
-   agreement", takes it from the document it names for that holder, and the cell's source quotes
-   the words that hold the date in that document. A date a document gives with no year
+   agreement", takes it from the document it names for that holder, and the cell's source is a
+   document source on that file, quoting the words that hold the date there. A date a document gives with no year
    ("November 9") takes the year that puts it nearest that document's own date (a consent's
    effective date, a letter's date). Ask nothing:
    save it as that document's source, its `quote` the words as written and a `note` saying where
@@ -237,10 +237,12 @@ Once each:
    source, fields}]` with every row: `source` quoting those words, sent only with
    `shared.row_columns` (also with no `shared.fields`), and `fields` (`{<column or save key>: source}`), each with
    its own quote, for any other value or source. The first rows call also has `shared.fields`
-   (`{<column or save key>: source}`), recorded on every row of the set: each source whose page
-   and quote are the same on every row (plan, price, vesting), never a `needs_input`. Only a
-   source whose document covers every row goes there: with rows from several documents, each
-   row's dates go in its own `fields`. A value two documents disagree on goes in its row's
+   (`{<column or save key>: source}`), recorded on every row of the set: each source whose file,
+   page and quote are the same on every row (plan, price, vesting), never a `needs_input`. With
+   rows from several documents, no date goes there, not even one two documents give in the same
+   words, nor its `default_used` source: each row's date sources go in its own `fields`, a date
+   a document gives as a document source on the file step 2 named for that row, a filled date
+   with the source step 1 gives it. A value two documents disagree on goes in its row's
    `fields` with `alternatives`, also when `shared.row_columns` names its column.
    They also file each source file in the company's library, for the page. Each `files` entry
    is `{name, document_type, …}`: its file name, its type (one of the type's
