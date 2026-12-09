@@ -54,7 +54,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.129.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.0</carta-plugin>
 
 # Manage securities
 
@@ -87,7 +87,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Transfer shares, an RSA or a PIU | `cap_table__compute__transfer_security_preview` |
 | Transfer a warrant or a convertible note | `cap_table__compute__transfer_other_security_preview` |
 | Buy back shares, an RSA or a PIU | `cap_table__compute__repurchase_security_preview` |
-| Record an option exercise | `cap_table__compute__record_exercise_preview` |
+| Record a cash or net option exercise | `cap_table__compute__record_exercise_preview` |
 | Exercise a warrant | `cap_table__compute__exercise_warrant_preview` |
 | Change post-termination exercise periods | `cap_table__compute__change_exercise_window_preview` |
 | Approve an exercise request | `cap_table__compute__approve_exercise_request_preview` |
@@ -288,7 +288,8 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
   it stays as it is, or a request waits for an admin of the other company (when the user cannot
   change that company). Show that sentence of the `summary` word for word with the preview, also
   under a cancel's table, and name the other company in the approval. Never make a second preview
-  for the linked PIU. A reverse cancel and an undo termination reverse the linked PIU too.
+  for the linked PIU. When it stays as it is, never offer to edit, cancel or buy back the linked
+  PIU by hand to match. A reverse cancel and an undo termination reverse the linked PIU too.
 - **Complete a pending request.** At the company that holds the linked PIU, read
   `cap_table__list__pending_repurchase_requests` or `cap_table__list__pending_termination_requests`.
   Show each row (its PIU, quantity, date and, for a buyback, cost), then make one preview per

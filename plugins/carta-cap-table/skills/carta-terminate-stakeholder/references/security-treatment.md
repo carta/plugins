@@ -81,8 +81,8 @@ a time-vested-with-post-termination quantity — surface it rather than folding 
 ## RSAs and PIUs
 
 Unvested shares on an RSA (restricted stock award) or a PIU (LLC profits interest unit) are
-either **repurchased** or **forfeited**. The two differ materially for the holder, but only one
-of them is a question for the user.
+either **repurchased** (for a PIU, *kept*) or **forfeited**. The two differ materially for the
+holder, and the user chooses for both.
 
 ### Repurchase does not move anything
 
@@ -105,45 +105,48 @@ holder's terms:
 
 Repurchase is the default. To forfeit, name the RSA in the preview's `forfeit`.
 
-### PIU — derive it, never ask
+### PIU — ask the user, and ask for the date
 
-The Carta page does not offer this choice: it reads the disposition from the preview and shows
-it locked. Match that rule exactly — read it, don't ask:
+Keeping a PIU's unvested units works as a repurchase does: vesting stops, the holder keeps every
+unit, and a **last day to repurchase** is set. Carta computes no such date for a PIU, so every
+PIU that `forfeit` does not name blocks the preview with *"\<label\>: Last day to repurchase is
+required when repurchasing PIUs"*. That block asks for the date. It does not mean Carta cannot
+keep the units.
 
-Read it from the **first** preview of the run, the one that sent no `forfeit`:
+- **The user asked to forfeit** — name the PIU in `forfeit`. Ask nothing.
+- **Otherwise** — ask once per PIU in `AskUserQuestion`, in the holder's terms. The user types
+  the date as their own answer; never offer a date as an option:
 
-- That preview gives the PIU a `deadline` → **repurchase**.
-- That preview gives it `deadline: null` → **forfeit**: name the PIU in `forfeit` and preview
-  again.
+  > *"Jamie's profits interest units (PIU-4) have 500 unvested units. To keep them, Carta needs
+  > the last day Acme can repurchase them, on or after the termination date. Type that date, or
+  > choose:"* *Forfeit the unvested units* / *Hold Jamie's termination*
 
-After that first call `deadline` and `forfeited` echo what you sent, so they no longer say what
-Carta decided. Read the signal once, early.
+  When the user already asked to keep the units, ask the same question; it only collects the
+  date.
 
-Carta returns no repurchase date for a PIU today, so in practice every PIU forfeits. Follow the
-rule rather than that outcome — it is the rule the page applies, and it stays right when Carta
-starts returning a date. Sending repurchase for a PIU with no date fails anyway, because
-repurchase needs one.
+Put the date in `deadlines` (`security_type: "piu"`) and preview again. A date Carta refuses
+comes back blocked, naming the PIU: re-ask it.
 
-State what will happen without offering a choice: *"Jamie's profits interest units (PIU-4) —
-500 unvested units will be forfeited."*
+**Carta can refuse to keep the units.** A PIU linked to a PIU at another company blocks on
+`forfeit` when Carta cannot carry the kept units to the linked PIU. Only then is forfeit the
+one way on: [errors.md](errors.md#the-preview-comes-back-blocked) routes it.
 
-**An invested-capital PIU may still be owed a repurchase.** When the preview gives a PIU no
-last day to repurchase, terminating forfeits it — an invested-capital one included — and any
-buy-back is a separate action in Carta. When the user expects money to change hands for a PIU,
-say the termination will not do it and point them at the repurchase in Carta.
+**Keeping the units buys nothing back.** When the user expects money to change hands for a PIU,
+say the termination does not do it: the repurchase is a separate action in Carta, before the
+last day to repurchase.
 
 ### Consequences for the rest of the flow
 
 - **Repurchase needs a last day to repurchase**, on or after the termination date. Override the
-  computed one through the preview's `deadlines`.
+  computed one through the preview's `deadlines`. A kept PIU has no computed one: the user gives
+  it.
 - **Forfeiture rejects a future termination date.** Repurchase and plain grants do accept one.
   What the user can change depends on which security it is:
   - **A forfeited RSA** — either value can move. Offer both: an earlier date, or repurchase
     instead of forfeiture.
-  - **A forfeited PIU** — **only the date can move.** The disposition came from the preview,
-    not the user, so there is nothing to switch it to. Repurchase is not an escape: leaving the
-    PIU out of `forfeit` repurchases one Carta gave no window to. Ask for a date on or before
-    today.
+  - **A forfeited PIU** — the same two ways: an earlier date, or keep the units instead, with
+    a last day to repurchase the user gives. A linked PIU Carta refuses to keep has only the
+    earlier date.
 - **An RSA whose shares were never purchased cannot be forfeited.** Carta refuses it and names
   the security.
 

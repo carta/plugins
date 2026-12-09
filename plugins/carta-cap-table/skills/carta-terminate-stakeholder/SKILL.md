@@ -30,7 +30,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.129.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.0</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -107,10 +107,11 @@ to update the cap table."* · *"Process the pending terminations from Rippling."
    Never count on the host's own approval prompt as one of them — it is absent when tools are
    auto-approved. Free text is not a yes: anything but the affirmative option stops the flow.
    One approval covers one `apply_plan` call, never the next.
-4. **Ask repurchase-vs-forfeit for an RSA. Never ask for a PIU — derive it.** The two are
-   materially different for the holder, and the Carta page treats them differently: an RSA is
-   the company's choice, which the user makes, while a PIU's is read from the preview. Asking
-   about a PIU offers a choice Carta does not have. See
+4. **Ask repurchase-vs-forfeit for an RSA, and keep-vs-forfeit for a PIU.** The two are
+   materially different for the holder, and both are the company's choice, which the user
+   makes. A kept PIU needs a last day to repurchase, and Carta computes none for a PIU: **ask
+   the user for that date, never pick one.** Forfeit a PIU only when the user wants that, or
+   when Carta refuses to keep its units. See
    [security-treatment.md](references/security-treatment.md#rsas-and-pius).
 5. **A deadline you override goes into the preview, not a separate check.** Put it in
    `deadlines` and preview again. A date Carta refuses comes back as a failed check naming that
@@ -374,9 +375,8 @@ The date is the vesting cutoff and the anchor for every deadline. What the serve
 - **Future dates are allowed** — for options, certificates, and repurchased RSAs/PIUs. This is
   normal for a known last day.
 - **But a future date is rejected when forfeiting** an RSA (`SERVICE` type) or a PIU
-  (`WITHOUT_CAPITAL_INVESTMENT`). Since a PIU is forfeited whenever the preview gives it no
-  last day to repurchase, **a holder with such a PIU cannot be terminated on a future date at
-  all** — surface that conflict rather than picking a way out of it.
+  (`WITHOUT_CAPITAL_INVESTMENT`). Surface that conflict rather than picking a way out of it:
+  the user chooses an earlier date, or keeps the units instead.
 
 There is **no** rule against a date before a prior termination, and no global no-future rule.
 Don't invent constraints; let the server speak (Hard rule 8).
@@ -500,17 +500,24 @@ writing this table. In outline:
 - **Certificates** — nothing moves; a **last day to repurchase** is set.
 - **RSAs** — repurchased (nothing moves, a deadline is set) or forfeited (unvested removed).
   **Ask which** (Hard rule 4), then name the forfeited ones in `forfeit` and preview again.
-- **PIUs** — same two outcomes, but **derive it from the first preview, never ask**: a PIU that
-  comes back with a `deadline` is one Carta repurchases; a `deadline` of null on that first
-  preview is Carta saying it has no repurchase window, so forfeit it — name it in `forfeit` and
-  preview again. Read the signal only from the preview that sent no `forfeit`: afterwards
-  `forfeited` and `deadline` echo what you asked for, not what Carta decided.
+- **PIUs** — kept (vesting stops, nothing moves, a last day to repurchase is set) or forfeited
+  (unvested removed). Carta computes no last day to repurchase for a PIU, so a kept PIU blocks
+  the first preview with *"\<label\>: Last day to repurchase is required when repurchasing
+  PIUs"*. That block asks for a date; it does not mean Carta cannot keep the units. **Ask the
+  user** (Hard rule 4): the date goes in `deadlines`, a forfeit in `forfeit`, then preview
+  again.
 - **A PIU linked to a PIU at another company** (a corresponding interest) — the termination acts
   on the linked PIU too. The preview's `summary` says how, in a clause after that PIU: the linked
   PIU is terminated too, it stops vesting and keeps its unvested units, or a request waits for an
   admin of the other company (when the user cannot change it; `side_effects` then lists that
   company's email). Copy that clause word for word on the PIU's line in 4a. Never terminate the
   linked PIU in a second run.
+
+  **No clause after a linked PIU means Carta leaves the linked PIU as it is**: it has no
+  unvested units, so the termination has nothing to change on it. Say that on the PIU's line in
+  4a and in the [Closing](#closing). The pair is then as Carta's termination rules leave it, even
+  when the two PIUs now show different units: never offer to edit, cancel or repurchase the
+  linked PIU by hand to match.
 
 State the exercise deadline in the holder's terms, because this is what people miss. The
 window closes on the **earlier** of the last day to exercise and the grant's expiration date,
@@ -615,7 +622,7 @@ and sending both blocks the preview.
 
 Two different stops (Hard rule 3). Settle every input that changes what runs **before** the
 first one — the date, reason and relationship, each RSA repurchase-or-forfeit choice, each
-PIU disposition derived from the preview, every answer to a
+PIU keep-or-forfeit choice and each kept PIU's last day to repurchase, every answer to a
 [preview check](#check-the-preview-before-you-present-it) that hit and the override or the
 dropped stakeholder it leaves behind, every deadline override, and whether to send you the
 summary email — so nothing the user approves can change after they approve it. Every one of them
@@ -653,7 +660,7 @@ per stakeholder:
 > - Certificate CS-22 (5,000 shares) — keeps all 5,000; Acme has until **1 Sep 2026** to
 >   repurchase them (you set this date; the plan's was 12 Jun 2026).
 > - RSA-12 — **2,000 unvested shares forfeited**, no payback (your choice).
-> - PIU-4 — **500 unvested units forfeited** (Carta sets this for profits interest units). Carta
+> - PIU-4 — **500 unvested units forfeited** (your choice). Carta
 >   says: *"its linked PIU PIU-9 on Acme Holdings is terminated too: 500 unvested shares are
 >   forfeited"*.
 > - Relationship changes from Employee to **Ex-Employee** (set by Carta from their current one).
@@ -819,3 +826,6 @@ At a terminal state, close briefly:
 When vested equity now has a deadline, add one line so it isn't missed, naming the earlier of
 the deadline and the grant's expiry: *"Jamie's exercise window closes 12 Jun 2026 — they'll
 need to exercise or the options expire."*
+
+When a linked PIU stayed as it is, add one line that says so, and offer no change to it:
+*"Carta left PIU-9 on Acme Holdings as it is, because it has no unvested units to forfeit."*

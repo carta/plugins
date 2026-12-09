@@ -98,14 +98,29 @@ before it goes on. Bootstrap with `security_type` `rsa`. The action is `rsa:reco
 
 ## Record an option exercise
 
-For an exercise that the holder paid in cash outside Carta. Bootstrap with `security_type`
+For an exercise that the holder paid outside Carta, in cash or net. Bootstrap with `security_type`
 `option_grant`. The action is `option_grant:record_exercise`, for company admins only. Send
 `security`, `exercise_date`, `quantity` and `exercise_agreement_file_key`
 ([§ Agreements](#agreements)). For a grant with an ISO/NSO split, send `iso_quantity` and
 `nso_quantity` instead of `quantity`; the preview says which one the grant needs.
 
-A net or cashless exercise goes to the `exercise_link` page (see the rules above). This action is
-for the company: a holder who exercises their own options does it in Carta.
+When the user did not say how the holder paid, ask cash or net before the preview. In a net
+exercise the company buys back some of the new shares at the FMV of the exercise date to pay the
+exercise cost and tax. Also send:
+
+- `repurchased_shares`: the shares the company buys back, fewer than `quantity`. From an amount
+  to cover, divide it by the FMV and show the math; when you do not know the FMV, ask the user.
+- `tax_amount`: the tax that the buyback pays. When the user did not say, ask; `"0"` is a valid
+  answer.
+- `cash_received`: only when the holder also paid cash on top of the shares.
+- `return_shares`: `false` only when the user says the shares do not go back to the plan pool.
+
+A `warn` check of the preview says when the shares pay less or more than the cost. Show it with
+the summary before the approval. A grant with an ISO/NSO split, or a company that does not net
+exercise in Carta, gets a refusal: say so, offer a cash exercise, and make no other preview.
+A cashless exercise through a broker goes to the `exercise_link` page (see the rules above), and
+so does an exercise that the preview refuses because the company is public. This action is for
+the company: a holder who exercises their own options does it in Carta.
 
 ## Exercise a warrant
 
