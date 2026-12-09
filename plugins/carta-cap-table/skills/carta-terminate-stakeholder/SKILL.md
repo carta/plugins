@@ -19,18 +19,21 @@ allowed-tools:
   - Read
   - ToolSearch
   - mcp__carta__read_tool
+  - mcp__carta__call_tool
   - mcp__carta__welcome
   - mcp__carta__list_accounts
   - mcp__claude_ai_Carta__read_tool
+  - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__welcome
   - mcp__claude_ai_Carta__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.130.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.130.4</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -164,11 +167,13 @@ server's prefix in every call below.
 **Load the connector tools in one call**, so nothing loads at an interactive moment:
 
 ```
-ToolSearch: "select:mcp__carta__read_tool,mcp__carta__welcome,mcp__carta__list_accounts"
+ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__welcome,mcp__carta__list_accounts"
 ```
 
 Every command below goes through `read_tool` — including the preview, which saves a plan but
-changes nothing on the cap table. Its argument keys are **`name`** and **`arguments`**, and the
+changes nothing on the cap table. The one exception is the dismiss of a pending termination,
+which writes, so it goes through `call_tool`. Both tools take the argument keys **`name`** and
+**`arguments`**, and `call_tool` also takes a one-sentence **`summary`** of the write. The
 `name` is the command with **double underscores** (`cap_table__list__stakeholders`); the colon
 form below is prose, never the argument. These commands are hidden from `tools/list`, so load
 `read_tool`, never the command names, in the `ToolSearch` above.
@@ -184,6 +189,7 @@ the write ([errors.md](references/errors.md#the-apply-tool-is-not-available)).
 | List the companies on the account | — | `list_accounts` |
 | Resolve a name to a stakeholder | `cap_table:list:stakeholders` | `read_tool` |
 | Who the HR system says has left, not terminated yet | `cap_table:list:stakeholder_hris_terminations` | `read_tool` |
+| Take people off that list without terminating them | `cap_table:mutate:dismiss_hris_terminations` | `call_tool` |
 | Per-stakeholder defaults (relationship, HRIS date, exercise windows) | `cap_table:get:stakeholder_bootstrap` | `read_tool` |
 | Stage the termination: the securities it ends, and a plan | `cap_table:compute:terminate_stakeholders_preview` | `read_tool` |
 | What else the holder holds (warrants, notes, SAFEs) | `cap_table:list:securities` | `read_tool` |
@@ -342,8 +348,10 @@ dismissed: `stakeholder` (the id), `stakeholder_name`, `relationship` (now),
 - **Show the list first**: name · relationship · HR system's last day · equity to end. A row
   with `has_securities_to_terminate: false` changes only the relationship; say so.
 - **Ask whom to terminate now**, with `AskUserQuestion`: *All of them* / *Pick some* /
-  *Not now*. Terminate only the people the user picks. A person the HR system has wrong stays
-  on the list: the user dismisses them on the Carta **Pending terminations** page.
+  *Not now*. Terminate only the people the user picks. A person the HR system lists by mistake
+  (they did not leave) can come off the list without a termination: see
+  [Dismissing a pending termination](#dismissing-a-pending-termination). A wrong date is not a
+  reason to dismiss: terminate them and correct the date in Step 2.
 - **The HR system's date and reason are suggestions** (Hard rule 1). Pull the bootstrap for the
   picked ids, at most 10 per call; it gives each person's prefilled date and Carta reason.
   Confirm them.
@@ -351,6 +359,38 @@ dismissed: `stakeholder` (the id), `stakeholder_name`, `relationship` (now),
   run (the rules above). Show the runs before the first: *"3 runs: 14 Mar 2026 · Voluntary
   (4 people), …"*. Then run them one at a time, each with its own preview and two stops, and
   report each run before you ask about the next.
+
+### Dismissing a pending termination
+
+A dismiss takes people off the HR system's list. It terminates no one and changes no security,
+and there is no preview and no `apply_plan`: `cap_table:mutate:dismiss_hris_terminations`
+writes at once. Nothing in Carta brings a dismissed row back; it comes back only if the HR
+system sends it again.
+
+Offer it only for a person who did not leave. The clear is by HR-system employee id, so anyone
+who shares a named person's id leaves the list too. The list does not show employee ids, so
+the question must say so before the user agrees: *"Anyone else your HR system lists under the
+same employee id comes off the list too, and comes back only if the HR system sends them
+again."* Confirm first with `AskUserQuestion`, naming each person and saying that: **"Dismiss
+2"** / **"Terminate them instead"** / **"Cancel"**. Anything else, free text included, stops.
+Carta can ask its own question on the call as well; that is on top of this one, never instead
+of it.
+
+```
+mcp__carta__call_tool({"name": "cap_table__mutate__dismiss_hris_terminations",
+  "summary": "Take <names> off the HR system's pending terminations", "arguments": {
+  "company": <corporation_id>, "stakeholders": [<stakeholder_id>, ...]}})
+```
+
+- Send only ids that the list read gave. **The answer's `stakeholders` is everyone taken off,
+  with anyone who shares an HR-system employee id: tell the user each of them**, by name from
+  the list.
+- **One bad id refuses the whole call, and nothing is dismissed.** `not_found` names a person
+  who is not on the list now: read it again and send only who is on it. `invalid_argument`: the
+  company has no active HR-system integration, so this cannot dismiss its rows. `out_of_scope`:
+  a named person shares an HR-system employee id with someone the user cannot see, or holds
+  securities outside a limited admin's access; a company admin must dismiss it.
+- A read-only connection refuses it, and so does `read_tool`.
 
 ---
 
