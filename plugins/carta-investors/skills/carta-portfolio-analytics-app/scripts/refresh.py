@@ -111,10 +111,12 @@ _VERIFY_FLAGS = {
     "holdings_history": ["--verify-complete", "--unique-key", "_pk"],
     "entity_identity": ["--verify-complete", "--unique-key", "entity_link_id"],
     "corporation_links": ["--verify-complete", "--unique-key", "general_ledger_issuer_id,corporation_id"],
+    "investment_tags": ["--verify-complete", "--unique-key", "_pk"],
 }
 # Stems fetched singly, never in the light batch. Refresh-all takes the two identity
 # stems first so Ownership (whose other stems ride the batch) settles in one stretch.
-_PAGED_STEMS = ["entity_identity", "corporation_links", "holdings_history", "financials", "forecasts"]
+_PAGED_STEMS = ["entity_identity", "corporation_links", "holdings_history", "investment_tags",
+                "financials", "forecasts"]
 
 # Stems refreshed as a delta past the cached max instance_id — a submission-order
 # surrogate, unlike as_of_date, which companies stamp with the statement date.

@@ -2,9 +2,9 @@
 # /// script
 # requires-python = ">=3.9"
 # ///
-"""Groups the 9 DWH stems into the user-facing datasets the freshness panel shows.
+"""Groups the DWH stems into the user-facing datasets the freshness panel shows.
 
-Every stem in emit_stem_sql._ORDER belongs to exactly one dataset (union == all 9).
+Every stem in emit_stem_sql._ORDER belongs to exactly one dataset (union == all of them).
 Consumed by build_kpi_datadir.py (freshness stamping) and refresh.py (key->stems).
 Stdlib-only, 3.9-safe.
 """
@@ -23,6 +23,11 @@ DATASETS = [
     {"key": "ownership", "label": "Ownership & cap tables",
      "blurb": "Ownership %, post-money, cap tables, the fund directory and company identity.",
      "stems": ["fdshares", "capstack", "funds", "entity_identity", "corporation_links"]},
+    # Its own dataset, so a firm whose role cannot read the tag table, or that runs no
+    # books on Carta, keeps an honest Holdings & returns status either way.
+    {"key": "tags", "label": "Company tags",
+     "blurb": "Carta investment tags on every company the firm tagged.",
+     "stems": ["investment_tags"]},
 ]
 
 STEM_TO_DATASET = {s: ds["key"] for ds in DATASETS for s in ds["stems"]}

@@ -52,8 +52,8 @@ Usage:
       All 5 fit in one batch (the cap is 10 queries per batch).
   uv run emit_stem_sql.py sql <stem> [--firm-uuid UUID] [--since YYYY-MM-DD] [--after-instance N] [--companies-file PATH]
       Prints one stem's SQL verbatim (for paging or re-running a single stem;
-      resolves any of the 9 stems, including the paged-separately
-      financials/forecasts/holdings_history/entity_identity).
+      resolves any stem in `_ORDER`, including the paged-separately
+      financials/forecasts/holdings_history/entity_identity/investment_tags).
 
 Stdlib-only, Python 3.9-safe.
 """
@@ -63,7 +63,8 @@ import re
 import sys
 
 _ORDER = ["funds", "financials", "forecasts", "holdings", "fdshares",
-          "deal_irr", "capstack", "holdings_history", "entity_identity", "corporation_links"]
+          "deal_irr", "capstack", "holdings_history", "entity_identity", "corporation_links",
+          "investment_tags"]
 # The batch is deliberately a SUBSET of _ORDER: financials/forecasts are large
 # paged stems (dedup over COMPANY_FINANCIALS, ~4.7MB on a large firm) that can
 # push a single parallel dwh__execute__queries call past the MCP session/exec
@@ -290,6 +291,17 @@ _CORPORATION_LINKS_SQL = (
     "ORDER BY general_ledger_issuer_id, corporation_id"
 )
 
+# One row per (firm, entity link) carrying that portfolio company's tags. Built from the
+# tag tables, not the general ledger, so a firm that tags companies without running its
+# books on Carta gets them here while AGGREGATE_INVESTMENTS.tags_json stays empty.
+# Firm-wide (no fund column); corporation_id is a UUID. _pk is unique per row.
+_INVESTMENT_TAGS_SQL = (
+    "SELECT entity_link_id, general_ledger_issuer_id, corporation_id, tags_json, _pk{firm_col}\n"
+    "FROM FUND_ADMIN.INVESTMENT_TAGS\n"
+    "{firm_where}"
+    "ORDER BY _pk"
+)
+
 
 def _check_since(since):
     if since is not None and not _DATE_RE.match(since):
@@ -418,6 +430,7 @@ def _stems(since=None, after_instance=None, firm_uuid=None, gl_issuer_ids=None,
         "holdings_history": _HOLDINGS_HISTORY_SQL.format(**kw),
         "entity_identity": _ENTITY_IDENTITY_SQL.format(**kw),
         "corporation_links": _CORPORATION_LINKS_SQL.format(**kw),
+        "investment_tags": _INVESTMENT_TAGS_SQL.format(**kw),
     }
     return {stem: out[stem] for stem in _ORDER}
 

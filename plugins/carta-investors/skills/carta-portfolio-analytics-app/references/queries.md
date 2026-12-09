@@ -220,10 +220,10 @@ ORDER BY issuer_name, fund_uuid, asset_name, asset_class_type, fund_investment_k
 ```
 `fund_investment_key` (unique per row) ends the order so a >10k firm, which the SKILL
 pages, tiles cleanly — the MCP hoists this `ORDER BY` onto its `LIMIT/OFFSET` wrapper.
-`tags_json` is what the app's **Tags** filter reads — every category the firm uses
-(Industry, Country, Geography, Status, …), not a fixed pair. It is already selected
-above; **no separate tag query exists or is needed** (there is no tag table in the
-warehouse, and no MCP write path for tags).
+`tags_json` feeds the app's **Tags** filter — every category the firm uses
+(Industry, Country, Geography, Status, …), not a fixed pair. It only reaches companies
+on the general ledger, so the builder joins it with the firm-wide tags of §8
+(`investment_tags`). There is no MCP write path for tags.
 
 Save to `<raw_dir>/holdings.ndjson`. (Supersedes the trimmed `investments` stem — it also
 carries `issuer_name`/`fund_uuid`, so the fund-slice map derives from it too.)
@@ -495,6 +495,27 @@ The builder resolves a KPI or cap-table row's corporation UUID through §6 first
 list it, through this table: corporation → GL issuer → the entity link the holdings stems (§3, §5)
 pair with that issuer. Two entity links in §6 that share one corporation UUID fold onto the first
 (one Carta corporation is one company); the build prints a NOTE with the count.
+
+## 8. Investment tags → `investment_tags` stem · optional
+
+One row per (firm, portfolio company) with the tags the firm assigned it, built from the tag
+tables rather than the general ledger. `AGGREGATE_INVESTMENTS.tags_json` (§3) carries the same
+tags, but only on rows its GL spine produces, so a firm that tags companies without running its
+books on Carta has tags here and none there.
+```sql
+SELECT entity_link_id, general_ledger_issuer_id, corporation_id, tags_json, _pk
+FROM FUND_ADMIN.INVESTMENT_TAGS
+ORDER BY _pk
+```
+`--firm-uuid` adds `, firm_id` and `WHERE firm_id = '<firm_uuid>'`. No fund column: a tag belongs
+to the company for the whole firm. `corporation_id` is the Carta corporation UUID. Fetch it singly,
+`save_query_result.py <result_path> "<raw_dir>/investment_tags.ndjson" --verify-complete --unique-key "_pk" --expect-firm "<firm_uuid>"`.
+A missing or empty file builds on holdings tags alone.
+
+The builder unions these tags with §3's per company. A row reaches a company through
+`company_key` (its entity link, or the GL issuer or corporation UUID that resolves to one) or the
+`gl:` / `corp:` id a KPI-only company keys as. It never creates a company, never sets a company's
+`keyType`, and never feeds the GL issuer ↔ entity link bridge, so no company id moves.
 
 ## meta.json (written by hand before the build)
 `{"name":"<canonical firm name>","slug":"<slug>","currency":"<code>"?,

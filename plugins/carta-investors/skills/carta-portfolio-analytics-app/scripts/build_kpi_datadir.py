@@ -23,6 +23,9 @@ Inputs (ndjson, one JSON object per line — the shape save_query_result.py writ
                             corporation_name — resolves company_key() identities.
   <raw>/corporation_links.ndjson optional    CORPORATION_ENTITY_LINKS (§7): general_ledger_issuer_id,
                             corporation_id — every corporation a GL issuer is linked to.
+  <raw>/investment_tags.ndjson optional      INVESTMENT_TAGS (§8): entity_link_id,
+                            general_ledger_issuer_id, corporation_id, tags_json — firm-wide
+                            company tags, joined with the holdings tags.
   <raw>/funds.ndjson        optional          §0 directory: fund_uuid, fund_name
   <raw>/meta.json           REQUIRED          {"name","slug","navAsOf"?,"currency"?,
                             "mark":{"text","bg","fg"}?, "firmId"?, "firmUuid"?}
@@ -357,6 +360,23 @@ def load_identity(raw):
     return ident
 
 
+def _row_corp_uuid(row):
+    """The row's Carta corporation UUID. financials / capstack / fdshares carry it under
+    corporation_id; a numeric corporation_id is not one."""
+    cu = _s(col(row, "corporation_uuid")) or _s(col(row, "corporation_id"))
+    return cu if _UUID_RE.match(cu) else ""
+
+
+def _typed_keys(row):
+    """The typed ids a row's identity columns form, in company_key's fallback order."""
+    gl = _s(col(row, "general_ledger_issuer_id"))
+    llc = _s(col(row, "llc_entity_id"))
+    cu = _row_corp_uuid(row)
+    return [k for k in ((gl and ("gl:" + gl, "gl_issuer")),
+                        (llc and ("llc:" + llc, "llc")),
+                        (cu and ("corp:" + cu, "corporation"))) if k]
+
+
 def company_key(row, ident, name=None):
     """(id, keyType) for one stem row, or None when it carries nothing usable.
     Order: the row's own entity link (folded onto its canonical link); a GL issuer id
@@ -369,22 +389,23 @@ def company_key(row, ident, name=None):
     el = ident["by_gl_issuer"].get(gl) if gl else None
     if el:
         return (el, "entity_link")
-    # financials / capstack / fdshares carry the corporation UUID under corporation_id
-    cu = _s(col(row, "corporation_uuid")) or _s(col(row, "corporation_id"))
-    if not _UUID_RE.match(cu):
-        cu = ""
+    cu = _row_corp_uuid(row)
     rec = ident["by_corp_uuid"].get(cu) if cu else None
     if rec:
         return (rec["entityLinkId"], "entity_link")
-    if gl:
-        return ("gl:" + gl, "gl_issuer")
-    llc = _s(col(row, "llc_entity_id"))
-    if llc:
-        return ("llc:" + llc, "llc")
-    if cu:
-        return ("corp:" + cu, "corporation")
+    typed = _typed_keys(row)
+    if typed:
+        return typed[0]
     nm = norm_co(name if name is not None else col(row, "legal_name", "issuer_name", "corp_name", "name"))
     return ("name:" + nm, "name") if nm else None
+
+
+def _tag_row_ids(row, ident):
+    """Every company id an INVESTMENT_TAGS row's company can carry: its company_key, plus
+    the typed fallbacks a KPI-only company keys as when nothing bridges it to its entity
+    link. Never a name: key — a tag row carries no name."""
+    ck = company_key(row, ident, name="")
+    return list(dict.fromkeys(([ck[0]] if ck else []) + [k for k, _ in _typed_keys(row)]))
 
 
 def entity_kind(rec):
@@ -691,9 +712,24 @@ def build(raw, out, meta, as_of_max=None):
     pps_by = {}   # company id -> {pps, asOf, security, rv}
     ret_by = {}   # company id -> {cost, fmv, proceeds, unrealized, firstDate}
     tags_by = {}  # company id -> {category -> set(values)}
+
+    def add_tags(cid, tags):
+        # Holdings and INVESTMENT_TAGS merge under one rule: the union of every value per category.
+        for _cat, _vals in tags.items():
+            tags_by.setdefault(cid, {}).setdefault(_cat, set()).update(_vals)
+
     soi_by = {}   # company id -> [per-asset Schedule-of-Investments lines]
     closed_soi = {}  # company id -> count of fully-closed positions omitted
     cost_by_fund = {}  # (company id, fund_uuid) -> cost basis, to rank co-investing funds
+    # INVESTMENT_TAGS is built from the tag tables, not the general ledger, so it carries
+    # tags for companies holdings never sees (every company of a firm without books on
+    # Carta). Its tags join the holdings ones; company_key, not ckey, so a tag row never
+    # sets a company's keyType, and only companies emitted below pick them up.
+    for r in read_ndjson(raw / "investment_tags.ndjson"):
+        row_tags = parse_tags(col(r, "tags_json"))
+        if row_tags:
+            for cid in _tag_row_ids(r, ident):
+                add_tags(cid, row_tags)
     for r in read_ndjson(raw / "holdings.ndjson"):
         issuer = col(r, "issuer_name", "issuer")
         nm = ckey(r, issuer)
@@ -707,8 +743,7 @@ def build(raw, out, meta, as_of_max=None):
         # a company whose only positions have converted still carries its tags. The
         # same company held by several funds can be tagged differently in each, so
         # union rather than first-wins.
-        for _cat, _vals in parse_tags(col(r, "tags_json")).items():
-            tags_by.setdefault(nm, {}).setdefault(_cat, set()).update(_vals)
+        add_tags(nm, parse_tags(col(r, "tags_json")))
         # Keep the per-ASSET line as well as the company-level rollup below. These
         # rows ARE the schedule of investments — one per fund per security held —
         # and the Cap table tab shows them verbatim. Aggregating them away (which is

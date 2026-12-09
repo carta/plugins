@@ -1525,7 +1525,7 @@ function GlobalFilter({ tagGroups, tagCounts, selTags, onTags, favOnly, setFavOn
                       {activeGroup.values.length === 0 ? (
                         <p style={{ ...sans, fontSize: FS.bodyLg, color: MICRO, margin: 0 }}>
                           {!hasCartaTags
-                            ? "Carta tags come from Fund Admin holdings — this firm has none."
+                            ? "This firm hasn’t tagged any companies in Carta yet."
                             : "Nothing to filter by yet."}
                         </p>
                       ) : (

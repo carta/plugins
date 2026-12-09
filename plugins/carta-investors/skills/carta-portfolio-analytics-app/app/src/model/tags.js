@@ -65,8 +65,8 @@ export function allTags(data) {
   return groups;
 }
 
-/** True when the firm has no Carta tags at all. A firm without Fund Admin
- *  holdings has no tag source, and the UI says so rather than looking broken. */
+/** True when the firm has no Carta tags at all — it has tagged no company it
+ *  reports on — and the UI says so rather than looking broken. */
 export const hasCartaTags = (data) =>
   (data?.dimensions?.tags || []).length > 0 ||
   (data?.companies || []).some((c) => cartaTagsOf(c).length > 0);
