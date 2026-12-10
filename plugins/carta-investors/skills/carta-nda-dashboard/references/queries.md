@@ -159,6 +159,7 @@ calc AS (
       WHEN gl ILIKE '%england%' OR gl ILIKE '%wales%' OR gl ILIKE '%english%' THEN 'England & Wales'
       WHEN gl ILIKE '%luxembourg%'                                            THEN 'Luxembourg'
       WHEN gl ILIKE '%cayman%'                                                THEN 'Cayman Islands'
+      WHEN gl ILIKE '%northern ireland%' OR gl ILIKE '%northern irish%'       THEN 'Northern Ireland'
       WHEN gl ILIKE '%ireland%' OR gl ILIKE '%irish%'                         THEN 'Ireland'
       WHEN gl ILIKE '%german%'                                                THEN 'Germany'
       WHEN gl ILIKE '%france%' OR gl ILIKE '%french%'                         THEN 'France'

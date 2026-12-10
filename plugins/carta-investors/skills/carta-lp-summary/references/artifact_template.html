@@ -1008,8 +1008,9 @@
 
     function sumBy(list, f) { return list.reduce((a, x) => a + (Number(f(x)) || 0), 0); }
 
-    // Unfunded is committed less called.
-    function unfundedOf(r) { return (Number(r.committed) || 0) - (Number(r.called) || 0); }
+    // Unfunded is committed less called, never below zero: an LP that paid in more than its
+    // commitment (fees and expenses called on top) owes nothing and must not offset what others owe.
+    function unfundedOf(r) { return Math.max(0, (Number(r.committed) || 0) - (Number(r.called) || 0)); }
 
     // Amounts in different currencies are never added: one total per currency, in the
     // order the currencies first appear.

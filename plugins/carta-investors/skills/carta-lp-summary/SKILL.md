@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.9</carta-plugin>
+<carta-plugin>carta-investors:7.104.10</carta-plugin>
 
 [PATTERN carta-writing-style v0.0.2]
 [PATTERN etiquette v0.0.6]
@@ -82,7 +82,7 @@ Creates (or refreshes) a persistent Cowork artifact titled **`LP Summary`**. The
 
 Rules the page applies:
 - Committed, called and unfunded print exact; the LP list's committed and exposure values print rounded, `$40.0M` / `$951K`, with the exact amount on hover.
-- Unfunded is committed less called. TVPI, DPI and IRR are net and read "—" until capital is called. A fund's net IRR solves over that fund's own cash flows.
+- Unfunded is committed less called, never below zero: an LP that has paid in more than its commitment owes nothing and does not reduce what other LPs owe. TVPI, DPI and IRR are net and read "—" until capital is called. A fund's net IRR solves over that fund's own cash flows.
 - MOIC is estimated value over the LP's share of cost, read over the securities whose cost is recorded (a sector pools its companies'); it reads "—" when no cost is recorded.
 - Wire status per fund is **Confirmed**, **Stale** (confirmed more than 12 months ago), **Unverified** (added and not confirmed, or changed since), **Missing**, or **Restricted** (the viewer's role cannot read wire data). An LP shows its worst. No bank name or account number is shown anywhere.
 - A feeder passes through to its master fund. Any other fund-of-fund holding keeps its own name, and groups under "Fund investments" by sector.
