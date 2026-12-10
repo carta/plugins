@@ -44,6 +44,8 @@ listed. It sets `organized_outside_us`, `domicile_source` and `domicile_label` o
 as `hint`, which both files label "Suggestion, not confirmed"; only `none`, `all` and numbers are `user` ("You confirmed").
 For an `era` run the answer fills Q2 only for the funds asked about (see `apply_domicile` with `era=True`), and records fill it
 for the funds they settle.
+`--us-state` takes the user's typed state for the funds in the US with no state on record; it fills only that state and never
+changes how sure the split is (a guessed fund stays `hint`; a confirmed one is credited to the user, not to the record).
 
 `own-funds` reads Queries 7 and 8 and prints the firm's own funds that would be counted twice: what is applied from
 the warehouse link without a question, what rests on a name or amount match alone, what the build takes out per currency, and
@@ -683,6 +685,33 @@ def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], plan:
             fund.update(fields, domicile_label=schedule_d_answers.SOURCE_LABELS[fields["domicile_source"]])
 
 
+US_STATE_FROM = "your state for the funds in the US with no state on record"
+
+
+def apply_us_state(funds: List[Dict[str, Any]], state: Optional[str]) -> int:
+    """Fill the state of every fund in the US that no record gave one: a fund taken as in the US (a guess, a record or the
+    user's own answer) with no `domicile_value`, or one a record settled only as "United States". A state a record named
+    stays. How sure the US/offshore split is never changes: a guessed fund keeps `hint` and stays a suggestion in Q2, the
+    Actions and both files. A fund whose US status a record or the user confirmed takes `user` as its source, because the
+    state comes from the user and no record named it (a record's label would credit Carta or a filing with a state it
+    never gave); `user` is a confirmed source, so the suggested-domicile count does not change. Returns how many funds it
+    set."""
+    if state is None:
+        return 0
+    named = fund_domicile.normalize_state(state)
+    if not named:
+        raise Unusable("--us-state: %r is not a US state, district or territory" % state)
+    count = 0
+    for fund in funds:
+        value = str(fund.get("domicile_value") or "").strip()
+        if fund.get("organized_outside_us") is False and value in ("", fund_domicile.UNITED_STATES):
+            fund.update(domicile_value=named, domicile_from=US_STATE_FROM)
+            if schedule_d_answers.domicile_confirmed(fund.get("domicile_source")):
+                fund.update(domicile_source=DOMICILE_USER, domicile_label=schedule_d_answers.SOURCE_LABELS[DOMICILE_USER])
+            count += 1
+    return count
+
+
 def _non_us_nav_pct(demographics: Dict[str, Dict[str, Any]], uuid: Any) -> Optional[float]:
     value = (demographics.get(uuid) or {}).get("pct_non_us_lp_nav")
     return prior_read.to_number(value) if isinstance(value, (int, float)) else None
@@ -1157,8 +1186,9 @@ def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
                 out.append(text + suffix)
     if dom.unmatched and not era:
         out.append("%d other fund%s: no filing or record names a place, and none looks offshore, so %s taken as "
-                   "organized in the US, not confirmed." % (len(dom.unmatched), "" if len(dom.unmatched) == 1 else "s",
-                                                           "it is" if len(dom.unmatched) == 1 else "they are"))
+                   "organized in the US, not confirmed. None has a state on record: to file them all in one state, type "
+                   "`US funds in <state>` under Other." % (len(dom.unmatched), "" if len(dom.unmatched) == 1 else "s",
+                                             "it is" if len(dom.unmatched) == 1 else "they are"))
     if not out:
         out.append("Where funds are organized: no fund to place.")
     return out
@@ -1202,6 +1232,7 @@ def build(args: argparse.Namespace) -> int:
     filing_read = _filing_read(args, prior)
     plan = _domicile_inputs(args, funds, filing_read, form_d)
     apply_domicile(funds, args.outside_us, plan, era=era)
+    us_state_funds = apply_us_state(funds, args.us_state)
     apply_fund_types(funds, filing_read)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
@@ -1274,6 +1305,9 @@ def build(args: argparse.Namespace) -> int:
         print(line)
     if args.answers:
         print("saved answers: %s" % data["saved_answers"]["summary"])
+    if args.us_state:
+        print("us_state: %d fund%s in the US with no state on record set to %s"
+              % (us_state_funds, "" if us_state_funds == 1 else "s", fund_domicile.normalize_state(args.us_state)))
     if fund_domicile.source_counts_text(plan):
         print("domicile: %s; asked about or suggested: %d" % (
             fund_domicile.source_counts_text(plan), sum(1 for d in plan if d["status"] != fund_domicile.SETTLED)))
@@ -1423,6 +1457,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--answers", metavar="FILE", help="the saved answers file the guide's Update Excel Filing Guide button wrote in an earlier run; "
                            "refused with the reason when it is not this firm's or this date's")
             p.add_argument("--outside-us", help="the user's answer: %s, or fund numbers such as 1,4,7" % ", ".join(_OUTSIDE_US_WORDS))
+            p.add_argument("--us-state", help="the user's answer for the funds in the US with no state on record: a US state, district "
+                           "or territory, such as Delaware")
     return parser
 
 
