@@ -8,7 +8,8 @@ written (excel). Table specs live in `references/rendering.<get_command noun>.md
 
 ## Save inputs (before the menu)
 
-Before the first "What next?" menu of a run, once per run — in a batch, once after the last run — offer
+Before the first "What next?" menu of a run, once per run — in a batch, once after the last run and,
+when the user asked for one, its sensitivity analysis (§Follow-up prompt) — offer
 to save its optional inputs when it had any, and the cached saved inputs (`SKILL.md` Step 3) are saved
 inputs they differ from or `saved_inputs_not_found` (`references/inputs.md` §Saved inputs). Otherwise —
 including when the Step 3 read failed any other way — go straight to the menu.
@@ -44,6 +45,10 @@ null and no `dropped`. Then the menu.
 A request to switch firm or company, at any point, runs the flow again from `SKILL.md` §Step 1 (firm)
 or §Step 2 (company); nothing carries over from the old
 context (target, options, saved inputs, execution).
+
+**A requested sensitivity analysis comes first.** When the user asked to compare a batch's values
+(`SKILL.md` §Running several scenarios at once), run the results doc's §Sensitivity analysis after the
+last run's results; the menu waits until its tables are printed, published or written.
 
 After rendering the holder table (or, in `excel`, after writing the **Waterfall** tab), present the
 "What next?" menu with `AskUserQuestion` — **always**, every surface, regardless of how earlier inputs
