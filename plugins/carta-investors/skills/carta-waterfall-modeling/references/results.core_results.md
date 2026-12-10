@@ -113,7 +113,8 @@ Render per `rendering.core_results.md` §Allocations table (always — grouping
 The shared follow-up menu is in `follow-up.md`; these are the `core_results`
 cut handlers it dispatches to.
 
-- `"Group results by security type"` → re-page from page 1 with `grouping: "BY_TYPE"`,
+- `"Group results by security type"` → reuse the `BY_TYPE` rows and page 1's `grand_totals` the
+  results page cached (`artifact-output.md` §Share classes); otherwise re-page from page 1 with `grouping: "BY_TYPE"`,
   every page lean (`include_breakpoints: false`). Render the share-class table per
   `rendering.core_results.md` §Allocations table (grouping `BY_TYPE`).
 

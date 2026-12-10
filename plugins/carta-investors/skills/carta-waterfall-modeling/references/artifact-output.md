@@ -22,6 +22,21 @@ shows the breakpoint totals with no arrows.
   arrow); don't retry, don't stop the build.
 - Keep the rows cached: a later `"Show breakpoints"` reuses them instead of re-fetching.
 
+## Share classes (before the build)
+
+The page's **By share class** tab shows a `core_results` run's proceeds per share class, as the
+Exit scenarios page does. **Only for `core_results`**; a `niagara_results` run skips this section.
+
+- Once the fetch loop is done, fetch the run's `BY_TYPE` pages: the results doc's call with
+  `grouping: "BY_TYPE"`, `page_size: 25`, `include_breakpoints: false`; page 1, then pages
+  `2 … ceil(total_count / page_size)` **concurrently**, with the results doc's per-call error
+  handling. Don't narrate the calls.
+- Keep the accumulated rows, verbatim, in page order, for the entity's `share_classes`. If the
+  fetch still fails after that error handling, send `share_classes: null` (the page shows no By
+  share class tab) and don't stop the build.
+- Keep the rows, and the `BY_TYPE` page 1's `grand_totals`, cached: a later `"Group results by
+  security type"` reuses both instead of re-fetching.
+
 ## Build
 
 Once per run, after the results doc's fetch loop holds every entity's pages (and, when fetched,
@@ -48,7 +63,7 @@ object in a file** — never as `--flag` arguments. First `Write` the object to
   "currency": "<currency from Step 3>",
   "base_url": "<base_url from get_current_user>",
   "entities": [
-    {"display_name": "<name>", "is_root": true, "allocations": [ … ], "breakpoints": [ … ], "proceeds": "<decimal>", "grand_totals": { … }}
+    {"display_name": "<name>", "is_root": true, "allocations": [ … ], "share_classes": [ … ], "breakpoints": [ … ], "proceeds": "<decimal>", "grand_totals": { … }}
   ]
 }
 ```
@@ -72,6 +87,7 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
   (`label` the row's company, `display_value` its value) and a `Total` line: pass each.
 - `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
   them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
+  `share_classes` the rows fetched above, or `null` for a `niagara_results` run;
   `breakpoints` the cached array (each tier with its `allocations` when fetched above), or `null`
   when unavailable this run; `proceeds` and `grand_totals` verbatim.
   `core_results` → one entity: `display_name` the company name, `is_root: true`, `proceeds: null`.

@@ -75,7 +75,7 @@ MAX_NAME = 200
 MAX_INPUTS = 20
 MAX_INPUT_TEXT = 200
 MAX_ENTITIES = 50
-ENTITY_KEYS = {"display_name", "is_root", "allocations", "breakpoints", "proceeds", "grand_totals"}
+ENTITY_KEYS = {"display_name", "is_root", "allocations", "share_classes", "breakpoints", "proceeds", "grand_totals"}
 
 DEMO_VALUES = {
     "owner_kind": "FIRM", "owner_id": "1001",
@@ -86,7 +86,7 @@ DEMO_VALUES = {
     "inputs": [{"label": "Equity value", "display_value": "10,000,000.00"}],
     "equity_value": "10000000.00", "waterfall_date": "2026-06-30",
     "entities": [{"display_name": "Northwind Holdings LLC", "is_root": True, "allocations": [],
-                  "breakpoints": None, "proceeds": None, "grand_totals": None}],
+                  "share_classes": None, "breakpoints": None, "proceeds": None, "grand_totals": None}],
 }
 
 
@@ -214,6 +214,9 @@ def entities(value):
               "--entities[{}].display_name must be text or null".format(i))
         _need(isinstance(e["allocations"], list) and all(isinstance(r, dict) for r in e["allocations"]),
               "--entities[{}].allocations must be a list of rows".format(i))
+        _need(e["share_classes"] is None or (isinstance(e["share_classes"], list)
+                                             and all(isinstance(r, dict) for r in e["share_classes"])),
+              "--entities[{}].share_classes must be a list of rows or null".format(i))
         _need(e["breakpoints"] is None or (isinstance(e["breakpoints"], list)
                                            and all(isinstance(b, dict) for b in e["breakpoints"])),
               "--entities[{}].breakpoints must be a list of tiers or null".format(i))

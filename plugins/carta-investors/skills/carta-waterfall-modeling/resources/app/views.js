@@ -2,8 +2,8 @@
 const S = {
   nodes: [],                 // [{node_id, label, is_root}] root first; one entry for a core run
   nodeId: null,
-  data: {},                  // nodeId -> {allocations, proceeds, grand_totals, breakpoints}
-  view: 'proceeds',          // 'proceeds' | 'breakpoints'; kept when the entity changes
+  data: {},                  // nodeId -> {allocations, share_classes, proceeds, grand_totals, breakpoints}
+  view: 'proceeds',          // 'proceeds' | 'share_classes' | 'breakpoints'; kept when the entity changes
   filters: {},               // {groupKey: true}; kept when the entity changes
   filterOpen: false,
   filterSearch: '',
@@ -22,6 +22,7 @@ function loadEntities(entities) {
     S.nodes.push({ node_id: id, is_root: !!e.is_root, label: e.display_name ? e.display_name : 'Entity ' + (i + 1) });
     S.data[id] = {
       allocations: Array.isArray(e.allocations) ? e.allocations : [],
+      share_classes: Array.isArray(e.share_classes) ? e.share_classes : null,
       proceeds: e.proceeds || null,
       grand_totals: e.grand_totals || null,
       breakpoints: Array.isArray(e.breakpoints) ? e.breakpoints : null,
@@ -35,7 +36,15 @@ function loadEntities(entities) {
 function hasBreakpoints() {
   return S.nodes.some(function (n) { const d = S.data[n.node_id]; return d && d.breakpoints && d.breakpoints.length; });
 }
-function currentView() { return S.view === 'breakpoints' && hasBreakpoints() ? 'breakpoints' : 'proceeds'; }
+// The By share class tab shows when the skill baked a legacy-engine run's share-class rows.
+function hasShareClasses() {
+  return S.nodes.some(function (n) { const d = S.data[n.node_id]; return d && d.share_classes; });
+}
+function currentView() {
+  if (S.view === 'breakpoints' && hasBreakpoints()) return 'breakpoints';
+  if (S.view === 'share_classes' && hasShareClasses()) return 'share_classes';
+  return 'proceeds';
+}
 
 // ── Filtering and totals ──
 
@@ -83,6 +92,10 @@ function td(col, text, cls) {
   return '<td data-col="' + col + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</td>';
 }
 
+// A cell with no value shows a dash.
+const DASH = '—';
+function orDash(v, fmt) { return num(v) === null ? DASH : esc(fmt(v)); }
+
 const NO_IC_TIP = 'No invested capital, so no multiple of its own. Its proceeds still count toward the row above.';
 
 function niagaraChildRow(a) {
@@ -95,7 +108,7 @@ function niagaraChildRow(a) {
     td('label', esc(a.interest_label)) +
     td('proceeds', esc(fmtCurrency(ap.proceeds)), 'num') +
     td('pct', esc(fmtPercent(ap.percentage_of_total)), 'num') +
-    td('moic', noOwnMultiple ? '<span class="wf-dash" title="' + esc(NO_IC_TIP) + '" tabindex="0">—</span>' : esc(fmtMoic(a.moic)), 'num') +
+    td('moic', noOwnMultiple ? '<span class="wf-dash" title="' + esc(NO_IC_TIP) + '" tabindex="0">' + DASH + '</span>' : esc(fmtMoic(a.moic)), 'num') +
     td('invested', esc(fmtCurrency(a.invested_capital)), 'num') +
     td('units', esc(fmtQty(ap.units)), 'num') +
     td('irr', esc(fmtIrr(a.irr_percentage)), 'num') +
@@ -177,24 +190,38 @@ function renderCoreProceeds(d) {
   const v = visibleGroups(d);
   if (!v.rows.length) return emptyState(v.filtered);
   const gt = d.grand_totals || {};
-  const dash = '—';
   const head = '<thead><tr><th>Stakeholder</th><th>Securities</th><th class="num">Projected payout</th>' +
     '<th class="num">Return multiple</th><th class="num">Cost</th><th class="num">Outstanding shares</th><th class="num">IRR</th></tr></thead>';
   const rows = byStakeholderName(v.rows).map(function (r) {
     const g = r.g;
     const secs = (Array.isArray(g.participating_securities) ? g.participating_securities : [])
       .map(function (s) { return s && typeof s === 'object' ? s.name : s; }).filter(Boolean).join(', ');
-    return '<tr>' + td('name', esc(g.organization_name)) + td('securities', secs ? esc(secs) : dash) +
+    return '<tr>' + td('name', esc(g.organization_name)) + td('securities', secs ? esc(secs) : DASH) +
       td('proceeds', esc(fmtCurrency(g.value_of_holdings)), 'num') +
-      td('moic', num(g.return_multiple) === null ? dash : esc(fmtMoic(g.return_multiple)), 'num') +
+      td('moic', orDash(g.return_multiple, fmtMoic), 'num') +
       td('cost', esc(fmtCurrency(g.cost_of_holdings)), 'num') + td('outstanding', esc(fmtQty(g.outstanding_shares)), 'num') +
-      td('irr', num(g.irr) === null ? dash : esc(fmtIrr(g.irr)), 'num') + '</tr>';
+      td('irr', orDash(g.irr, fmtIrr), 'num') + '</tr>';
   }).join('');
   const foot = v.filtered ? '' : '<tfoot><tr class="wf-total">' + td('name', 'Total') + td('securities', '') +
     td('proceeds', esc(fmtCurrency(gt.value_of_holdings)), 'num') + td('moic', '', 'num') +
     td('cost', esc(fmtCurrency(gt.cost_of_holdings)), 'num') + td('outstanding', esc(fmtQty(gt.outstanding_shares)), 'num') +
     td('irr', '', 'num') + '</tr></tfoot>';
   return tableWrap('<table class="wf-table wf-flat">' + head + '<tbody>' + rows + '</tbody>' + foot + '</table>');
+}
+
+// ── By share class tab: one row per share class, by name, as on the Exit scenarios page ──
+function renderCoreShareClasses(d) {
+  const classes = (d && d.share_classes ? d.share_classes : []).slice()
+    .sort(function (a, b) { return compareNames(a.share_class_name, b.share_class_name); });
+  if (!classes.length) return '<p class="wf-empty">No share classes</p>';
+  const head = '<thead><tr><th>Share class</th><th class="num">Outstanding</th><th class="num">Value per share</th>' +
+    '<th class="num">Cost</th><th class="num">Projected proceeds</th><th class="num">Return multiple</th></tr></thead>';
+  const rows = classes.map(function (c) {
+    return '<tr>' + td('name', esc(c.share_class_name)) + td('outstanding', esc(fmtQty(c.original_quantity)), 'num') +
+      td('ppu', orDash(c.value_per_share, fmtCurrency), 'num') + td('cost', orDash(c.cost_of_share_class, fmtCurrency), 'num') +
+      td('proceeds', orDash(c.value_of_share_class, fmtCurrency), 'num') + td('moic', orDash(c.return_multiple, fmtMoic), 'num') + '</tr>';
+  }).join('');
+  return tableWrap('<table class="wf-table wf-flat">' + head + '<tbody>' + rows + '</tbody></table>');
 }
 
 // ── Breakpoints tab ──
@@ -303,7 +330,7 @@ function exitValueHeads() {
   }).join('');
 }
 function valueCells(values) {
-  return (values || []).map(function (v, i) { return td('v' + i, num(v) === null ? '—' : esc(fmtCurrency(v)), 'num'); }).join('');
+  return (values || []).map(function (v, i) { return td('v' + i, orDash(v, fmtCurrency), 'num'); }).join('');
 }
 
 function renderSensitivityPayout(d) {
@@ -332,13 +359,16 @@ function renderSensitivityBreakpoints(d) {
 }
 
 function renderTabs() {
-  if (!hasBreakpoints()) return '';
+  const byShareClass = hasShareClasses();
+  if (!hasBreakpoints() && !byShareClass) return '';
   const v = currentView();
   const tab = function (id, label) {
     return '<button type="button" class="wf-tab" role="tab" data-action="view" data-view="' + id + '" aria-selected="' +
       (v === id ? 'true' : 'false') + '">' + label + '</button>';
   };
-  return '<div class="wf-tabs" role="tablist" aria-label="Results view">' + tab('proceeds', IS_SENSITIVITY ? 'Payout' : 'Proceeds') + tab('breakpoints', 'Breakpoints') + '</div>';
+  const first = IS_SENSITIVITY ? 'Payout' : byShareClass ? 'By stakeholder' : 'Proceeds';
+  return '<div class="wf-tabs" role="tablist" aria-label="Results view">' + tab('proceeds', first) +
+    (byShareClass ? tab('share_classes', 'By share class') : '') + (hasBreakpoints() ? tab('breakpoints', 'Breakpoints') : '') + '</div>';
 }
 
 // ── Page chrome ──
@@ -403,6 +433,7 @@ function renderBody() {
   const d = S.data[currentKey()];
   if (IS_SENSITIVITY) return currentView() === 'breakpoints' ? renderSensitivityBreakpoints(d) : renderSensitivityPayout(d);
   if (currentView() === 'breakpoints') return IS_CORE ? renderCoreBreakpoints(d) : renderNiagaraBreakpoints(d);
+  if (currentView() === 'share_classes') return renderCoreShareClasses(d);
   return IS_CORE ? renderCoreProceeds(d) : renderNiagaraProceeds(d);
 }
 
