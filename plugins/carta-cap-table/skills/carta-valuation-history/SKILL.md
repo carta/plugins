@@ -4,8 +4,8 @@ description: >-
   See a company's 409A and other valuations, and when the current one expires. Covers
   valuation history and current fair market value (FMV): 409A, EMI, CSOP or share price,
   and where to order or review a 409A. Use for questions about valuations, FMV, exercise
-  prices, expiry, ordering a 409A or reviewing a draft. Not for
-  cross-portfolio comparisons — prefer a portfolio-benchmarks skill.
+  prices, expiry, ordering a 409A or reviewing a draft. Not for entering an outside 409A
+  (carta-manage-securities) or cross-portfolio comparisons — prefer a portfolio-benchmarks skill.
 when_to_use: >-
   Use when asked about the current valuation, fair market value (FMV),
   common stock exercise price, when the current valuation expires or is
@@ -14,7 +14,8 @@ when_to_use: >-
   one is in progress, or how to review or accept a delivered draft. Covers US 409A companies and
   companies valued under EMI, CSOP or a share-price report. For
   aggregate FMV comparisons across multiple portfolio companies, prefer
-  a portfolio-benchmarks skill.
+  a portfolio-benchmarks skill. To enter a 409A another firm did, or an FMV
+  the board set, use carta-manage-securities.
 allowed-tools:
   - mcp__carta__call_tool
   - mcp__carta__read_tool
@@ -39,7 +40,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.4</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -62,6 +63,8 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "When does the valuation expire?" / "Is the valuation still valid?"
 - "What's the exercise price for common stock?"
 - "I want to order a 409A" / "Is my 409A in progress?" / "Review and accept the draft 409A"
+- Not "Add the 409A our outside firm did": that entry is `carta-manage-securities`, which
+  previews it before anything is saved.
 
 ## Prerequisites
 
@@ -176,4 +179,4 @@ Do not make a chart, also when the user asks for one: no text bars, no script an
 ## Caveats
 
 - Valuations are point-in-time snapshots — a material event (e.g. a new financing round) can invalidate a current valuation before its expiration date.
-- This skill reads valuations; it cannot create or update one. Route those requests to the Carta app — for a non-US company that is the international valuations dashboard, not the 409A ledger.
+- This skill reads valuations; it cannot create or update one. A US 409A done outside Carta, or an FMV the board set, is entered with `carta-manage-securities`, which previews it first. Ordering a 409A from Carta uses the order form above. A non-US valuation is added on the international valuations dashboard in Carta, not the 409A ledger.

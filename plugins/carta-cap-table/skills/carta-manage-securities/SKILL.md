@@ -8,8 +8,8 @@ description: >-
   recording an option or warrant exercise; changing the post-termination exercise
   periods of option grants, RSUs, SARs or CBUs; opening, changing or canceling an exercise
   window (Option Exercise Off); approving or rejecting exercise requests;
-  completing a linked PIU's pending request; entering an RSA's payment details; and
-  canceling a pending exercise.
+  completing a linked PIU's pending request; entering an RSA's payment details;
+  entering an outside 409A or board-set FMV; and canceling a pending exercise.
   Also shows securities in an app.
   For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
   Not for a holder who exercises their own options (admins record one here).
@@ -27,7 +27,7 @@ when_to_use: >-
   "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
   shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
   1,000 shares", "extend the exercise window on ES-12 to 12 months", "open an exercise
-  window so Jane can exercise until 06/30/2027", "cancel the Q4 exercise window", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3", "cancel the pending exercise on ES-12"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
+  window so Jane can exercise until 06/30/2027", "cancel the Q4 exercise window", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3", "cancel the pending exercise on ES-12", "add the 409A our outside firm did", "enter our board-approved FMV"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
   issue new equity, use carta-issuance. "I want to exercise my options",
   from a holder, is not this skill. A grant whose holder is already terminated in Carta can
   get a new exercise period here.
@@ -59,13 +59,14 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.4</carta-plugin>
 
 # Manage securities
 
 Edit, cancel, partly cancel, uncancel, transfer or buy back an issued security, undo its termination, record an
 option or warrant exercise, change post-termination exercise periods, open, change or cancel an exercise window,
-approve or reject an exercise request, enter an RSA's payment details, or cancel a pending exercise.
+approve or reject an exercise request, enter an RSA's payment details, enter a 409A done outside
+Carta, or cancel a pending exercise.
 Carta checks each change in a
 **preview** and saves it as a plan; nothing changes until the user approves and you apply it. To
 issue new equity, use `carta-issuance`. This skill is not for a departure: when someone left and
@@ -93,7 +94,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Transfer a warrant or a convertible note | `cap_table__compute__transfer_other_security_preview` |
 | Buy back shares, an RSA or a PIU | `cap_table__compute__repurchase_security_preview` |
 | Record a cash or net option exercise | `cap_table__compute__record_exercise_preview` |
-| Enter a 409A valuation that a net exercise needs (US company) | `cap_table__compute__add_409a_valuation_preview` |
+| Enter a 409A done outside Carta, or an FMV the board set (US company) | `cap_table__compute__add_409a_valuation_preview` |
 | Exercise a warrant | `cap_table__compute__exercise_warrant_preview` |
 | Change post-termination exercise periods | `cap_table__compute__change_exercise_window_preview` |
 | Open an exercise window | `cap_table__compute__add_option_exercise_window_preview` |
@@ -106,7 +107,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Enter an RSA's payment details | `cap_table__compute__record_rsa_payment_preview` |
 | Cancel a pending exercise of a grant, RSU or CBU | `cap_table__compute__cancel_pending_exercise_preview` |
 
-The inputs of the transfer, buyback, exercise, exercise request, RSA payment and pending exercise cancel previews are in
+The inputs of the transfer, buyback, exercise, exercise request, RSA payment, 409A entry and pending exercise cancel previews are in
 [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). Read it also
 for a forfeiture, before you answer: a forfeiture is a buyback or a cancel, and you ask which one
 in one `AskUserQuestion`. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
@@ -153,10 +154,11 @@ common or preferred units), `piu`, `cbu` and `rsu`. Send only the type the user 
 
 ## Gates
 
-**Required inputs**: the security (label, id or holder), the exercise request or the exercise
-window, and the action. Carta finds the company, and when to ask for it, as [§ Calls](#calls) says. Each
+**Required inputs**: the security (label, id or holder), the exercise request, the exercise
+window or the 409A's values, and the action. Carta finds the company, and when to ask for it, as [§ Calls](#calls) says. Each
 action's own inputs are in [§ Flow](#flow) step 3. Ask only for what is missing. With no
-security named, show the table of the type, as [§ Show securities](#show-securities) says.
+security named, show the table of the type, as [§ Show securities](#show-securities) says,
+except for a 409A entry, which has no security.
 
 **AI computation**: Carta computes every before and after value in the preview; you do only
 the arithmetic named here. For an edit, you choose only the `reason` and write the note from the user's words, and you show both.
@@ -178,8 +180,8 @@ says. You pick no other value.
    available, selectable or eligible. For anything else, quote its `why_not.message`. A
    `single_security_only` field still changes, one security per change
    ([change-flow.md § Several securities](references/change-flow.md#several-securities)). An action
-   whose section makes no bootstrap, such as the exercise requests and the 409A preview of
-   [transfer-buyback-exercise.md § Record an option exercise](references/transfer-buyback-exercise.md#record-an-option-exercise),
+   whose section makes no bootstrap, such as the exercise requests and
+   [transfer-buyback-exercise.md § Enter a 409A valuation](references/transfer-buyback-exercise.md#enter-a-409a-valuation),
    follows the rules of its section instead.
 4. **Quote Carta's messages word for word**: blockers, failed checks and errors.
 5. **Follow the result.** When a result has `next_step` or `how_to_reply`, do what it says.
@@ -332,6 +334,8 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      ([§ Linked PIUs](#linked-pius)).
    - **An exercise window:** read the windows instead
      ([exercise-windows.md](references/exercise-windows.md)).
+   - **A 409A entry:** no security, no bootstrap and no table: follow
+     [transfer-buyback-exercise.md § Enter a 409A valuation](references/transfer-buyback-exercise.md#enter-a-409a-valuation).
    - **No security and no holder named:** show the table first as
      [§ Show securities](#show-securities) says.
    - **A security or a holder named:** call the bootstrap once per change and type (twice only for the label retry in [§ Actions](#actions)), after any earlier apply, with
@@ -387,7 +391,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      `Other - describe below`.
    - **Undo termination:** `security` only.
    - **Transfer, buy back, record an option or warrant exercise, an exercise request, an RSA
-     payment, or a pending exercise to cancel:** see
+     payment, a 409A entry, or a pending exercise to cancel:** see
      [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md).
    - **Change exercise periods:** see [references/exercise-periods.md](references/exercise-periods.md).
    - **Open, change or cancel an exercise window:** see
@@ -515,10 +519,12 @@ End the run with one short message and nothing after it:
   exercise window: its name and dates, before → after, or canceled, for example `Q4 2026 exercise
   window · 10/01/2026–12/31/2026 → 10/01/2026–01/31/2027`. For an exercise request: the holder, the grant label
   and approved, rejected or canceled. For an RSA payment: label and the payment date, for example
-  `RSA-3 · payment recorded on 03/02/2026`.
+  `RSA-3 · payment recorded on 03/02/2026`. For a 409A entry: its effective date and each class's
+  FMV, for example `409A · effective 12/01/2026 · Common USD 1.25`.
 - One bullet per change that was not applied.
 - One line only for something that cannot be undone or is still running, such as an email to a
-  holder or a job still in progress.
+  holder, a job still in progress, or the material events a 409A entry deleted when its summary
+  named them.
 
 ```
 2 option grants updated on Acme Corp.

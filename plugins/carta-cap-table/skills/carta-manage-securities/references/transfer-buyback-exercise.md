@@ -1,6 +1,6 @@
 # Transfer, buy back and exercise
 
-Read this for the transfer, buyback, exercise, exercise request, RSA payment and pending exercise cancel actions
+Read this for the transfer, buyback, exercise, exercise request, RSA payment, 409A entry and pending exercise cancel actions
 ([SKILL.md § Actions](../SKILL.md#actions)). Preview, approval, apply and the closing are in
 [SKILL.md § Flow](../SKILL.md#flow).
 
@@ -8,10 +8,11 @@ Rules for all of these actions:
 
 - One security, or one exercise request, per change. Bootstrap one security at a time: with 2 or
   more, the bootstrap marks these actions unavailable. Split as
-  [SKILL.md § Several changes](../SKILL.md#several-changes) says.
+  [SKILL.md § Several changes](../SKILL.md#several-changes) says. A 409A entry has no security
+  and makes no bootstrap ([§ Enter a 409A valuation](#enter-a-409a-valuation)).
 - Send `security_type` only as [SKILL.md § Flow](../SKILL.md#flow) step 3 says. Send only the
-  inputs below: there is no `notes`, `price_per_share` or `reason`.
-- Every date is today or earlier.
+  inputs below: there is no `notes` or `price_per_share`, and only the 409A entry takes `reason`.
+- Every date is today or earlier, except a 409A's `expiration_date`.
 - Map the user's words to the values below. When the words fit none of them, or a required
   input is missing, ask with `AskUserQuestion`. Never pick a value yourself.
 - These previews open no Change page. Show the `summary` and `side_effects` as
@@ -127,14 +128,10 @@ exercise cost and tax. Also send:
 A `warn` check of the preview says when the shares pay less or more than the cost. Show it with
 the summary before the approval. A grant with an ISO/NSO split, or a company that does not net
 exercise in Carta, gets a refusal: say so, offer a cash exercise, and make no other preview.
-A refusal about the FMV of the exercise date has a `fix`. With no FMV on file at a US company, offer
-once to enter the 409A valuation that covers the date with
-`cap_table__compute__add_409a_valuation_preview`, with `company` and each value its help names
-(ask the user; never pick one). Make no bootstrap and say no split sentence: show its `summary`
-and `side_effects` and ask its approval as [SKILL.md § Flow](../SKILL.md#flow) steps 5 to 8 say,
-then preview the exercise again on the exercise's `thread_id`; or offer a cash exercise. At any
-other company, say that an admin adds the valuation on the company's Valuations page in Carta, or
-offer a cash exercise.
+A refusal about the FMV of the exercise date has a `fix`. With no FMV on file, offer once to enter
+the valuation that covers the date as [§ Enter a 409A valuation](#enter-a-409a-valuation) says,
+including what a company outside the US does, then preview the exercise again on the exercise's
+`thread_id`; or offer a cash exercise.
 With an FMV not above the exercise price, or a share class FMV that is not the company's, offer a
 cash exercise or the `exercise_link` page (see the rules above). An open exercise request, a lock
 or a plan with no common share class gets a refusal on `security`: say what it names and stop.
@@ -217,6 +214,35 @@ approved exercise that waits for the holder's payment. On a row of
 - `cap_table_updating` on apply: Carta is processing a payment step of the exercise. Follow
   [SKILL.md § Error Handling](../SKILL.md#error-handling).
 
+## Enter a 409A valuation
+
+For a US company's 409A done by another firm, or a fair market value (FMV) the board set. Make no
+bootstrap and say no split sentence. Ordering a new 409A from Carta is not this action: it is
+carta-valuation-history's, which checks for an open request first. A company outside the US
+(an EMI, CSOP or share-price valuation) adds it on its Valuations page in Carta: say so and stop.
+
+Call `read_tool` with `cap_table__compute__add_409a_valuation_preview`, `company`, and:
+
+- `source`: `outside_409a` for a report from another firm, `board_determined` for an FMV the board
+  set, `other` for any other source. Never send `carta_409a`.
+- `provider` and `reason`, for an `outside_409a` only: map the firm and the user's words to the
+  values the preview's help lists, and send `other` for a firm that is not there. When the user did
+  not say why the company did not use a Carta 409A, ask. A `reason` of `other` needs
+  `reason_explanation`, at least 50 characters, in the user's words.
+- `effective_date`, and `expiration_date` only when the user gave one: Carta sets one year after,
+  less one day.
+- `fmvs`: one `{share_class_id, price}` per common share class, with ids from
+  `cap_table__list__share_classes`. Ask for a price the user did not give for a class; never copy
+  one class's price to another.
+- `report_file_key`: only when the user gives the report file, from an upload
+  ([§ Agreements](#agreements) steps 2 to 4). The preview goes on without it.
+
+Show its `summary` and `side_effects` as Carta wrote them. The `summary` says when the apply
+deletes material events recorded since the last 409A, and `side_effects` says when Carta
+recalculates holders' ISO/NSO split and emails the result. Add no warning of your own: when
+neither says so, the entry deletes and recalculates nothing. Ask its approval as
+[SKILL.md § Flow](../SKILL.md#flow) steps 5 to 8 say.
+
 ## Agreements
 
 An agreement file key comes only from an upload. Never write a key yourself, and never send a
@@ -234,6 +260,8 @@ upload gives it. A buyback goes on with no agreement.
    the user has no file, apply nothing. For shares, an RSA or a PIU, give the `transfer_link`
    page; for an option exercise, the `exercise_link` page (see the rules above). For a warrant
    transfer or exercise, or a note transfer, say to do it in the Carta web app. Then stop.
+   A 409A report makes no bootstrap and needs no key: with no shell or no file, preview without
+   `report_file_key`.
 2. Call `read_tool` with `cap_table__mutate__upload_url`, `corporation_id` (the same number as
    `company`) and the file's `filename`. It returns `url`, `fields` and `key`.
 3. Send the file in one shell command. Put every item of `fields` first with `--form-string`,

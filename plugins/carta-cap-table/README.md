@@ -49,7 +49,7 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 | `carta-compensation-benchmarks` | Carta Total Comp market benchmarks (salary, equity, total cash) for a role |
 | `carta-compensation-rolematcher` | Classify a job title into the CTC compensation taxonomy |
 | `carta-issuance` | Issue certificates, option grants, profits interest units, convertible notes and SAFEs, RSAs, RSUs, SARs, CBUs and warrants; draft and issue them, or resume a draft set of any of these types |
-| `carta-manage-securities` | Edit, cancel, partly cancel, reverse the cancellation of, transfer or buy back an issued security, record an option or warrant exercise, change post-termination exercise periods, approve or reject exercise requests, enter an RSA's payment details, and cancel a pending exercise, with a preview first |
+| `carta-manage-securities` | Edit, cancel, partly cancel, reverse the cancellation of, transfer or buy back an issued security, record an option or warrant exercise, change post-termination exercise periods, approve or reject exercise requests, enter an RSA's payment details, enter a 409A done outside Carta or a board-set FMV, and cancel a pending exercise, with a preview first |
 | `carta-boardroom` | Board consents and who signed, and board members, with a preview before each change |
 | `carta-company-users` | Company users and their access levels: invite, change access or title, remove access, resend the invite |
 | `carta-equity-plans` | Equity plans: show plans and drafts, create, approve a draft, increase or decrease the pool, amend, add a sub-pool, change pour-overs and terminate, with a preview first |
