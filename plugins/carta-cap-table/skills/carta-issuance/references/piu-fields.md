@@ -259,17 +259,32 @@ several classes exist the gate reads "unresolved" and the user chooses.
 after the user picks a different class. With several rows on one class, ask once for the
 batch.
 
-One line for the user: *"Yes also issues the matching interest in the linked operating
-company."* The server then checks permission on that company, its available units, and a
-same-named vesting schedule there; surface those messages verbatim. Only `true` is
+One line for the user: *"Yes also issues a matching interest in the parent LLC."* Say the
+LLC's name in place of "the parent LLC" when a read gives it, as
+[What to say about a corresponding interest](#what-to-say-about-a-corresponding-interest) says;
+never guess it. The server then
+checks permission on that company, its available units, and a same-named vesting schedule there; surface those messages verbatim. Only `true` is
 meaningful — omit the key when the resolved class has no link.
+
+#### What to say about a corresponding interest
+
+For each row with a corresponding interest, the summary says that the parent LLC issues a
+matching interest that this company, the ManCo, holds.
+
+Give the signing order only as the `cap_table:get:draft_set_companion` read's
+`issue_summary.sentence` says it: it names the LLC and puts the steps in this company's order.
+Never give a fixed order. The sentence means that the PIU waits until the LLC signatory signs the
+matching interest and the ManCo accepts it. When the ManCo's Carta setup is not complete, nothing
+waits, and the ManCo signatory signs first. Name the LLC by `issuer_name` in
+`issue_summary.corresponding_interests` when the read has it. After issue, give the next step as
+`issue_result.detail` says it.
 
 #### An explicit request is never silently dropped
 
 When the prompt **asks for a corresponding interest** and the resolved class does not
 report `true`, the read is not the authority — the server is. Do not drop the request and
 issue anyway: that ships a one-sided grant, a PIU in the ManCo with no matching interest
-in the OpCo, and nothing on screen says so.
+in the parent LLC, and nothing on screen says so.
 
 **Send `corresponding_interest: true` and let the server rule.**
 `DraftCorrespondingInterestValidator` accepts it or rejects it with a precise message

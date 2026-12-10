@@ -459,7 +459,7 @@ wrong securities:
 - **Never silently drop an explicit request.** If the user asked for something and a read
   suggests it is unavailable, send it and surface the server's verdict, or stop and say you
   cannot honor it. Issuing without it ships a security that reads as complete and is not — a
-  PIU with no matching interest in the linked operating company.
+  PIU with no matching interest in the parent LLC.
 
 **Why stopping here doesn't break engine rule 5.** Rule 5 forbids asking for *fields the user
 can give* ahead of the rest. These fields pick **among existing records** and cannot create one,

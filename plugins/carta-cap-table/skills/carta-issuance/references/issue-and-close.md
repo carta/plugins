@@ -100,7 +100,9 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
    a signer (`user_signs`, or with `issue_summary` the signed-in user from `get_current_user` is
    one of its `signatory_names`). When the user signs and another signatory is named too, the
    status stays "Awaiting officer signature" after the user signs until that person signs, and
-   that wait never shows in the user's own tasks: name who it waits on.
+   that wait never shows in the user's own tasks: name who it waits on. For a row with a
+   corresponding interest, give the signing order as [piu-fields.md § What to say about a
+   corresponding interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says.
 2. **Then the holders:** with `next_steps`, only when its `holders_to_accept` is above 0: that
    many holders still accept, with its `no_email_reason` when set. With `issue_summary`,
    `holders_to_email` holders get an email to accept; with no email, quote the reason the
@@ -204,5 +206,6 @@ After each save or issue, tell the user in plain words:
   issue* line of [companion-surface.md § The reply](companion-surface.md#the-reply), which says
   who Issue will notify.
 - **The next step, after a save only.** Where the issuance app shows, tell the user to issue
-  with the app's Issue button. With no app, say one line: `When you are ready, say "issue
+  in the app with the button [companion-surface.md § The review](companion-surface.md#the-review)
+  names. With no app, say one line: `When you are ready, say "issue
   them".` The [confirmation gate](../SKILL.md#hard-rules) still applies.

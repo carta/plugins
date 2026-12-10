@@ -55,9 +55,8 @@ The steps below say "the type's" where these differ.
 |---|---|---|---|
 | Account gate | none | stop when the company has no live option plan or `document_sets` is empty, as [engine.md § Account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) says | the same gate's PIU rows. Each row's `prefix` is its unit class; set `option_plan` only when the files or prompt name a plan. Never send `equity_plan_id` |
 | `company_setup` picks | share class, legend, vesting template | 409A, plan, vesting template, document set | unit class, plan, vesting template, acceleration, document set |
-| Summary adds | price and where it comes from, share class room left | exercise price and its 409A, pool room left | the threshold, and the plan or unit class room left |
+| Summary adds | price and where it comes from, share class room left, and for each capital interest row with a corresponding interest what [certificate-fields.md § Corresponding interest (capital interests)](certificate-fields.md#corresponding-interest-capital-interests) says | exercise price and its 409A, pool room left | the threshold, the plan or unit class room left, and for each row with a corresponding interest what [piu-fields.md § What to say about a corresponding interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says |
 | `set_label` | `Certificates #<draft_set_id>` | `Options #<draft_set_id>` | `PIUs #<draft_set_id>` |
-| Issue button | **Issue certificates** | **Issue option grants** | **Issue PIUs** |
 | `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
 | Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
 | Signed agreement `document_type` | `Stock Purchase Agreement`, `Equity Agreement` | `Option Agreement` | `PIU Award Agreement` |
@@ -70,9 +69,9 @@ item recommends it for every field ([the card](#the-card)).
 `type_name` ([§ 5](#5-build-the-draft-set) step 6 reads it for a new set, before its card and first
 reply), Carta calls the type by that name at this company: say its `singular` or `plural` in every
 card and reply after the read, never the type's own name, not even in brackets (say phantom
-equities, never CBUs), even when the user typed it. It overrides the `set_label` and Issue button rows here and in
+equities, never CBUs), even when the user typed it. It overrides the `set_label` rows here and in
 [other-types.md](other-types.md): `set_label` is the `plural` with a capital first letter and
-` #<draft_set_id>` (`Profits interests #412`), and the Issue button is **Issue \<plural\>**. When
+` #<draft_set_id>` (`Profits interests #412`). When
 `is_custom` is true, give no sentence that says what the type is: the company's own name can mean
 something else. With no `type_name`, use the rows here.
 
@@ -679,12 +678,18 @@ there are, name the set's empty optional columns by `label`, in one line, and as
 ### The review
 
 **Where the issuance app shows**, the app's Issue is the one gate. Once no input is
-open and the check is clean, say these words, with the type's Issue button from § 2 in place of
-`<Issue button>`, and no other sentence about the check or the issue: "All set. Review the draft
-set in the app and issue it there with **<Issue button>** at the bottom of the page." Never
+open and the check is clean, say these words, and no other sentence about the check or the
+issue: "All set. Review the draft set in the app and issue it there with **Review and issue** at
+the bottom of the page.", saying **Review and hold** in its place when every row waits for the
+board. Never
 issue it from the chat there. For each set where [mutate-recovery.md § Missing
 signatory](mutate-recovery.md#missing-signatory) applies, the app holds Issue: say that section's
 words for that set in place of its All set line. Other sets keep theirs.
+
+**Name a button only as the app shows it.** **Review and issue** opens a review whose button
+reads "Issue <count> <type name>" ("Issue 1 profits interest"). **Review and hold** opens one whose
+button reads "Hold <count> <type name> for board approval". The type name is the company's name for
+the type. Never make up a button name.
 
 **Once you told them to issue in the app**, call `cap_table:get:draft_set_companion` once with
 `wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the **What
@@ -720,7 +725,8 @@ can create it. Its `rule_701_disclosure` is the Rule 701 disclosure the issue cr
 goes out to sign or accept until a company admin sends or skips it. Where the issuance app shows, the
 app shows each step; elsewhere link its `url`. With no `issue_result`, say the `status` only.
 
-**Each turn on this set**, before any write, read `cap_table:get:draft_set_companion`. Its
+**Each turn on this set**, before any write and before you say whether it issued, read
+`cap_table:get:draft_set_companion`. Its
 `status`: `issued` or `partially_issued`, say what is still to do from its `next_steps`, as [What
 happens next](issue-and-close.md#on-success) items 1 and 2 and its line for both counts at 0 say,
 and close; `pending_board_approval`, say the set is held for board approval; `draft`, carry on. For

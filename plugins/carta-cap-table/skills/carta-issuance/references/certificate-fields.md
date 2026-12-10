@@ -258,9 +258,11 @@ unknown, never "no", and a request the user made is sent as `true` so the server
   user says no. When the user did not ask and the `field_spec` omits the field, send nothing and say
   nothing. A request the user made is never dropped: it follows [piu-fields.md § An explicit
   request is never silently dropped](piu-fields.md#an-explicit-request-is-never-silently-dropped).
-- The cash paid copies to the linked company, which then holds the same invested capital. Say so in
-  *What I drafted*: *"Also issues the matching capital interest in <linked company>, with the same
-  cash paid."* Name the company only when a read gave it.
+- The cash paid copies to the parent LLC, which then holds the same invested capital. Say so in
+  *What I drafted*: *"Also issues the matching capital interest in the parent LLC, with the same
+  cash paid."* Say the LLC's name in its place only when a read gave it. Give the signing order and
+  the next step after issue as [piu-fields.md § What to say about a corresponding
+  interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says.
 - The holder there is the managing entity, and it signs and accepts as the holder of a PIU does.
-  The server reports any permission or setup problem at the linked company; show it verbatim.
+  The server reports any permission or setup problem at the parent LLC; show it verbatim.
 

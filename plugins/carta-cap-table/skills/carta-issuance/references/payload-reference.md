@@ -41,7 +41,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `exemption` | when `field_spec` has it | enum | The `field_spec` `default_value` when it has one (`Non-U.S.` outside the US), else from the share class, then the holder's relationship — see [certificate-fields.md § Exemption](certificate-fields.md#exemption) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Free-form strings raise `ValueError` |
 | `cash_paid` | optional | decimal ≥ 0 | |
-| `corresponding_interest` | optional, capital interests only | bool | Also issues the matching capital interest in the linked company. Only `true` is meaningful. Unasked, send it only on an `INVESTED_CAPITAL` class that reports `has_corresponding_interest` true where the `field_spec` lists it, **or whenever the user explicitly asked for one** ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) |
+| `corresponding_interest` | optional, capital interests only | bool | Also issues the matching capital interest in the parent LLC. Only `true` is meaningful. Unasked, send it only on an `INVESTED_CAPITAL` class that reports `has_corresponding_interest` true where the `field_spec` lists it, **or whenever the user explicitly asked for one** ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) |
 | `debt_canceled` | optional | decimal ≥ 0 | |
 | `convertible_note` | optional | string ≤ 256 | Pk or label — no server FK validation. **Not collected by carta-issuance** |
 | `rule_144_date` | US restricted | `MM/DD/YYYY` only (CharField) | Optional at save; enforced at issue |
@@ -117,7 +117,7 @@ issuance. Do not add percentages to unit counts.
 | `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
 | `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
 | `acceleration_template` | optional | int | |
-| `corresponding_interest` | optional | bool | Also issues the matching interest in the linked operating company. Only `true` is meaningful. Send it when the unit class reported `has_corresponding_interest`, **or whenever the user explicitly asked for one** — `DraftCorrespondingInterestValidator` is the authority, not the share-class read ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)) |
+| `corresponding_interest` | optional | bool | Also issues a matching interest in the parent LLC. Only `true` is meaningful. Send it when the unit class reported `has_corresponding_interest`, **or whenever the user explicitly asked for one** — `DraftCorrespondingInterestValidator` is the authority, not the share-class read ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Digits only after coercion |
 | `cash_paid` | optional | decimal ≥ 0 | "Consideration price" — UK growth shares only |
 | `is_flexible_issue_date` | optional | bool | Only ever stamped `true` server-side, never `false` |

@@ -13,7 +13,6 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `company_setup` picks | note block | plan, legend, vesting template, acceleration, document set | warrant block, legend, vesting template | plan, vesting template, acceleration, document set | plan, vesting template, acceleration, document set | plan, share class, vesting template, acceleration |
 | Summary adds | the note block, the total principal per currency | price per share and where it comes from, plan room left | each block and its share class, shares added to fully diluted | the plan and its pool room left | the plan, the base price and the pool room left, and what a SAR is, in [engine.md § Voice & defaults](engine.md#voice--defaults)'s sentence | the base value or threshold, and the plan room left for dilutive rows |
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
-| Issue button | **Issue convertibles** | **Issue RSAs** | **Issue warrants** | **Issue RSUs** | **Issue SARs** (**Issue UARs** at an LLC) | **Issue CBUs** |
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
 | Signed agreement `document_type` | `Convertible Note / SAFE` | `Restricted Stock Award`, `Stock Purchase Agreement` | `Warrant` | `RSU Award Agreement` | none | none |
@@ -75,7 +74,7 @@ required. The base price is the one the files or the prompt give, else the
 one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks).
 Else, for a base price that the files or the prompt give, say nothing about a 409A. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
-There Carta calls SARs UARs: say UARs, and use the LLC `set_label` and Issue button.
+There Carta calls SARs UARs: say UARs, and use the LLC `set_label`.
 
 A debt note, under a block whose `note_type` is `debt` or `convertible_debt`, needs its maturity
 date (column `maturityDate`, save key `maturity_date`) as well as the principal: with none given,

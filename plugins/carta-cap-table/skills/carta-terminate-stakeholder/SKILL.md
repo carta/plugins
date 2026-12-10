@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -114,7 +114,10 @@ to update the cap table."* · *"Process the pending terminations from Rippling."
    materially different for the holder, and both are the company's choice, which the user
    makes. A kept PIU needs a last day to repurchase, and Carta computes none for a PIU: **ask
    the user for that date, never pick one.** Forfeit a PIU only when the user wants that, or
-   when Carta refuses to keep its units. See
+   when Carta refuses to keep its units. Carta refuses only with a blocked check on `forfeit`
+   that names the linked PIU: without that check, never say Carta won't let the holder keep the
+   units. Never suggest accelerating vesting instead. With that check, say Carta refuses and
+   why, in its words. See
    [security-treatment.md](references/security-treatment.md#rsas-and-pius).
 5. **A deadline you override goes into the preview, not a separate check.** Put it in
    `deadlines` and preview again. A date Carta refuses comes back as a failed check naming that
@@ -547,17 +550,19 @@ writing this table. In outline:
   user** (Hard rule 4): the date goes in `deadlines`, a forfeit in `forfeit`, then preview
   again.
 - **A PIU linked to a PIU at another company** (a corresponding interest) — the termination acts
-  on the linked PIU too. The preview's `summary` says how, in a clause after that PIU: the linked
-  PIU is terminated too, it stops vesting and keeps its unvested units, or a request waits for an
-  admin of the other company (when the user cannot change it; `side_effects` then lists that
-  company's email). Copy that clause word for word on the PIU's line in 4a. Never terminate the
-  linked PIU in a second run.
+  on the linked PIU too. The preview's `summary` has a clause after that PIU for every outcome:
+  the linked PIU is terminated too; it stops vesting and keeps its unvested units; it has no
+  unvested units to forfeit or keep, so it stays as it is; or a request waits for an admin of the
+  other company (when the user cannot change it; `side_effects` then lists that company's email).
+  **Repeat Carta's linked PIU clause word for word** on the PIU's line in 4a and in the
+  [Closing](#closing). A PIU with no clause has no linked PIU. Never terminate the linked PIU in
+  a second run.
 
-  **No clause after a linked PIU means Carta leaves the linked PIU as it is**: it has no
-  unvested units, so the termination has nothing to change on it. Say that on the PIU's line in
-  4a and in the [Closing](#closing). The pair is then as Carta's termination rules leave it, even
-  when the two PIUs now show different units: never offer to edit, cancel or repurchase the
-  linked PIU by hand to match.
+  Keeping the units stops vesting on the linked PIU too. When Carta refuses the keep, follow
+  [Hard rule 4](#hard-rules);
+  [errors.md](references/errors.md#the-preview-comes-back-blocked) routes the block. The pair
+  is then as Carta's termination rules leave it, even when the two PIUs now show different
+  units: never offer to edit, cancel or repurchase the linked PIU by hand to match.
 
 State the exercise deadline in the holder's terms, because this is what people miss. The
 window closes on the **earlier** of the last day to exercise and the grant's expiration date,
@@ -586,8 +591,9 @@ repurchase-or-forfeit is settled.
 | `acceptance_status` that is not accepted | The holder, or the company, never signed — see [an unaccepted grant](references/security-treatment.md#an-unaccepted-grant). The value says which signature is missing |
 
 **One `AskUserQuestion` per hit**, naming that security and offering only that hit's options.
-Put up to four questions in one call and make another call for more — never fold two hits into
-one question, and never add a hit's options to 4a, which has its own three and no room.
+Put up to four questions in one call and make another call for more, as
+[Holding a person](#holding-a-person) allows — never fold two hits into one question, and never
+add a hit's options to 4a, which has its own three and no room.
 
 | Hit | Options |
 |---|---|
@@ -604,10 +610,7 @@ Then, before 4a:
 
 - **A chosen deadline** goes into `deadlines`, so the next preview carries the date the commit
   will use. A date Carta refuses comes back blocked, naming that security.
-- **A hold** drops that stakeholder from this run. There is no way to terminate someone and
-  leave one of their securities out, so holding a security holds the person. Say who was
-  dropped and why. **If that leaves nobody, stop there** — say plainly that nothing was
-  changed, and don't go on to 4a.
+- **A hold** follows [Holding a person](#holding-a-person).
 - **Ask the summary-email question** ([The summary email](#step-4--confirm)), unless it is
   already answered: its answer is an argument of the preview below.
 - **Preview again** with every answer folded in: the remaining `stakeholders`, plus
@@ -617,6 +620,20 @@ Then, before 4a:
   commits.
 
 4a then shows what the final preview staged, and 4b's count is that batch.
+
+### Holding a person
+
+Every question that offers *Hold \<name\>'s termination* follows one rule, wherever it is asked:
+a preview check, a PIU's keep-or-forfeit, or a blocked preview.
+
+- **Ask it in a call with no other question about \<name\>.** Questions about other people can
+  share the call. Ask \<name\>'s other questions in a later call, and only when the answer was
+  not a hold.
+- **A hold drops \<name\> from this run, and you ask nothing more about them.** There is no way
+  to terminate someone and leave one of their securities out, so holding a security holds the
+  person. Leave them out of the next preview, and say who was held and why.
+- **If that leaves nobody, stop there.** Close as the [Closing](#closing) says for a canceled
+  termination, and don't go on to 4a.
 
 ### What else the stakeholder holds
 
@@ -867,5 +884,11 @@ When vested equity now has a deadline, add one line so it isn't missed, naming t
 the deadline and the grant's expiry: *"Jamie's exercise window closes 12 Jun 2026 — they'll
 need to exercise or the options expire."*
 
-When a linked PIU stayed as it is, add one line that says so, and offer no change to it:
-*"Carta left PIU-9 on Acme Holdings as it is, because it has no unvested units to forfeit."*
+When a PIU is linked, add one line with Carta's linked PIU clause word for word, and offer no
+change to the linked PIU: *"PIU-4: its linked PIU PIU-9 on Acme Holdings has no unvested shares
+to forfeit, so it stays as it is."*
+
+When a PIU kept its unvested units, add the next step: *"Acme can repurchase PIU-4's 500 units
+until 1 Sep 2026. To do it, ask me to buy them back: I preview the repurchase first."* That
+preview is in `carta-manage-securities`. Say the repurchase also repurchases the linked PIU only
+when that preview's `summary` says so.

@@ -81,7 +81,9 @@ Bootstrap with `security_type` `certificate`, `rsa` or `piu`. The action is
 - `repurchase_agreement_file_key` is optional ([§ Agreements](#agreements)).
 
 No money moves: the payment is made outside Carta. For a bank payment through Carta, give the
-`repurchase_link` page (see the rules above).
+`repurchase_link` page (see the rules above). A linked PIU is bought back only offline: say so,
+give no page, and show the `summary`'s sentence about the linked PIU word for word
+([SKILL.md § Linked PIUs](../SKILL.md#linked-pius)).
 
 ## Enter an RSA's payment details
 

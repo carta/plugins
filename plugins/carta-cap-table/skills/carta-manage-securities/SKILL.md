@@ -56,7 +56,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
 
 # Manage securities
 
@@ -298,12 +298,20 @@ A PIU can be linked to a PIU at another company (a corresponding interest: a Man
 OpCo PIU). A security read gives the link in `linked_security`, or null.
 
 - **Cancel or buy back a linked PIU.** Make one preview, on the PIU the user named. Carta acts on
-  the linked PIU too, and its `summary` says how: the linked PIU is canceled or bought back too,
-  it stays as it is, or a request waits for an admin of the other company (when the user cannot
-  change that company). Show that sentence of the `summary` word for word with the preview, also
-  under a cancel's table, and name the other company in the approval. Never make a second preview
-  for the linked PIU. When it stays as it is, never offer to edit, cancel or buy back the linked
-  PIU by hand to match. A reverse cancel and an undo termination reverse the linked PIU too.
+  the linked PIU too, and its `summary` says how in a sentence about the linked PIU. Show that
+  sentence of the `summary` word for word with the preview, also under a cancel's table, and name
+  the other company in the approval. Never make a second preview for the linked PIU. When it stays
+  as it is, never offer to edit, cancel or buy back the linked PIU by hand to match. A reverse
+  cancel and an undo termination reverse the linked PIU too.
+  - **Cancel:** Carta cancels both PIUs in one transaction, so do not read the linked PIU back
+    after the apply. When the user cannot change the other company, Carta refuses the whole
+    cancel: the preview comes back blocked. Quote its message and say nothing was canceled. A
+    cancel never leaves a request for the other company's admin.
+  - **Buy back:** a linked PIU is bought back only offline: no money moves in Carta. When the
+    user asks for a bank payment, say so, and never give the `repurchase_link` page, which
+    refuses a linked PIU. The sentence says the linked PIU is bought back too (and names any
+    balance PIU there), stays as it is and why, or waits as a request for an admin of the other
+    company (when the user cannot change that company).
 - **Complete a pending request.** At the company that holds the linked PIU, read
   `cap_table__list__pending_repurchase_requests` or `cap_table__list__pending_termination_requests`.
   Show each row (its PIU, quantity, date and, for a buyback, cost), then make one preview per
@@ -432,6 +440,9 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      Then say the job is still running in Carta.
    - An error, or a task that ends `failed` or `partially_failed`: follow
      [§ Error Handling](#error-handling).
+   - When this chat showed a securities table or security details app before the change, show it
+     again after the apply with the same `view_remote_panel` call: an open app does not refresh
+     by itself. Never say it may show old values until the user refreshes.
 
 ## Error Handling
 

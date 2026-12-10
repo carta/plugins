@@ -122,18 +122,18 @@ keep the units.
   > choose:"* *Forfeit the unvested units* / *Hold Jamie's termination*
 
   When the user already asked to keep the units, ask the same question; it only collects the
-  date.
+  date. A hold follows [Holding a person](../SKILL.md#holding-a-person).
 
 Put the date in `deadlines` (`security_type: "piu"`) and preview again. A date Carta refuses
 comes back blocked, naming the PIU: re-ask it.
 
-**Carta can refuse to keep the units.** A PIU linked to a PIU at another company blocks on
-`forfeit` when Carta cannot carry the kept units to the linked PIU. Only then is forfeit the
-one way on: [errors.md](errors.md#the-preview-comes-back-blocked) routes it.
+**A linked PIU keeps its units too.** Keeping the units stops vesting on the linked PIU too.
+When Carta refuses the keep, follow [Hard rule 4](../SKILL.md#hard-rules);
+[errors.md](errors.md#the-preview-comes-back-blocked) routes the block.
 
 **Keeping the units buys nothing back.** When the user expects money to change hands for a PIU,
-say the termination does not do it: the repurchase is a separate action in Carta, before the
-last day to repurchase.
+say the termination does not do it: the repurchase is a separate action, the repurchase preview
+in `carta-manage-securities`, before the last day to repurchase.
 
 ### Consequences for the rest of the flow
 

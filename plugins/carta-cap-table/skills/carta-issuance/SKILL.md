@@ -60,7 +60,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
 
 # Issue Securities
 
@@ -280,9 +280,9 @@ Every run.
 
 1. **Never mix two security types in one mutate.**
 2. **One confirmation gate per mutate attempt** — never zero, never two stacked. The gate is
-   the Issue button in the issuance app [the run](references/companion-surface.md) renders,
-   or, with no app, one `AskUserQuestion` in the chat — **never an `AskUserQuestion` stacked
-   on the app**. Recovery questions after a server short-circuit are unrestricted.
+   the Issue click in the review of the issuance app [the run](references/companion-surface.md)
+   renders, or, with no app, one `AskUserQuestion` in the chat — **never an `AskUserQuestion`
+   stacked on the app**. Recovery questions after a server short-circuit are unrestricted.
 3. **Retry contract — reuse identity from the FIRST response.** Put `draft_set_id` from
    each type's first mutate on that type's later issue preview, `save_drafts`, `load_drafts`,
    `validate_drafts`, `resolve_duplicate_stakeholder`: omit it and the server mints a
