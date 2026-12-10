@@ -412,7 +412,10 @@ def run_fetch(data_dir, emit, claude_bin=None, model=None, on_session=None):
         # Role-based first turn: the model resolves the (possibly deferred) carta tools,
         # and we read the real prefix from its reply.
         emit("enumerate", "Finding this firm's funds…")
-        enum_sql, enum_limit, enum_fmt = stem_queries.render_directory(firm_uuid)
+        # Repeat the build's SPV choice: the cached census holds SPVs only if the user opted in.
+        enum_sql, enum_limit, enum_fmt = stem_queries.render_directory(
+            firm_uuid,
+            include_spvs=stem_queries.directory_has_spvs(os.path.join(raw_dir, "_enumerate.ndjson")))
         enum_prompt = (
             "Do these three tool calls in order, then reply DONE:\n"
             "1. Call the Carta MCP welcome tool with {}.\n"

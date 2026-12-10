@@ -80,21 +80,24 @@ set_context                          {"firm_id": "<firm_uuid>"}
 Then enumerate the firm's entities with the **firm directory query — NOT the fund-admin entity-list
 command**. The fund-admin entity/fund list commands return verbose per-entity objects and **blow the MCP 40k-char
 response limit on large firms** (e.g. a firm with ~100+ SPVs → the list errors out). This query returns just three
-columns and **excludes SPVs**, so it stays tiny (that same firm → ~18 rows) and never trips the limit. Print it
+columns and **excludes SPVs by default**, so it stays tiny (that same firm → ~18 rows) and never trips the limit. Print it
 filled in with `uv run scripts/emit_stem_sql.py --directory --firm-uuid <firm_uuid>` (the `directory` query in
-`queries.json`): a three-table UNION, deduplicated per `fund_uuid`, with SPV-typed entities dropped.
+`queries.json`): a three-table UNION, deduplicated per `fund_uuid`, with SPV-typed entities dropped (unless
+the user opted in: `--include-spvs` omits that one `HAVING` line; `--spv-count` prints the query (this same
+entity CTE, then a count of the SPV-typed ones)
+that counts the firm's SPVs so the opt-in can say how many).
 `firm_id` is the `firm_uuid` from `list_contexts`. **No single table is a complete census.**
 `MONTHLY_NAV_CALCULATIONS` lists only funds with a month-end NAV close; a fund can hold booked investments
 (`AGGREGATE_INVESTMENTS`, whose type column is `fund_entity_type_name`) or carry a metrics row
 (`AGGREGATE_FUND_METRICS`) before its first close, so a NAV-only directory misses it from every stem and from the
 firm rollup — the UNION captures any fund present in any of the three. **SPVs are excluded
-by design** — single-deal vehicles are out of scope for firm/fund-level modeling, and enumerating them is what
-breaks large firms. Each returned row is a **Fund** or **GP** entity with its `fund_uuid`, name, and type.
+by default** — single-deal vehicles crowd the dashboard and a firm with hundreds of them makes the build very slow —
+and are included only when the user opts in (SKILL.md "SPV opt-in check"). Each returned row is a **Fund** or **GP** entity (or an **SPV**, when opted in) with its `fund_uuid`, name, and type.
 **Capture the result to `<raw_dir>/_enumerate.ndjson` with `save_query_result.py`** — the emitter fills every
-fund-filtered stem's IN-list from its `fund_uuid` column, so nothing SPV is ever fetched, and `build_datadir.py`
+fund-filtered stem's IN-list from its `fund_uuid` column, so no SPV is fetched unless opted in, and `build_datadir.py`
 seeds the fund universe from it (a fund with holdings but no NAV close is kept, with its NAV-derived fields null →
 "—"). GP entities stay in the enumeration (their `fund_uuid`s scope the GP-carry / GP-partner stems), but
-`build_datadir.py` keeps **only `Fund`-type entities in `snapshot.funds[]`** — a GP LLC's capital is its paired
+`build_datadir.py` keeps **only `Fund`-type entities (and opted-in SPVs) in `snapshot.funds[]`** — a GP LLC's capital is its paired
 fund's GP commitment (surfaced as that fund's `gpCommit`), so listing the GP entity as its own fund would
 double-count it in the LP-NAV-by-fund chart and firm rollup. Disambiguate the firm with AskUserQuestion; also
 accept a pasted firm URL / UUID.

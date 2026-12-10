@@ -511,6 +511,17 @@ def _due_plans(store: report_store.ReportStore, data_dir: Path, report_ids: List
             yield report_id, plan
 
 
+def pending_reports(data_dir: Path, user_id: int) -> List[Dict[str, Any]]:
+    """The reports a push is due for, by name, for the user to review before Step 5.2: `new`
+    ones have no hosted mirror yet (the push creates one), `changed` ones update theirs.
+    Plans nothing and writes nothing."""
+    store = report_store.ReportStore(data_dir)
+    ids = [r["id"] for r in store.load()["reports"]]
+    return [{"report_id": report_id, "name": plan["name"],
+             "kind": "changed" if plan["command"] == share_ops.MUTATE_COMMAND else "new"}
+            for report_id, plan in _due_plans(store, data_dir, ids, user_id)]
+
+
 def _record_blocked(data_dir: Path, reason: str, detail: str, user_id: Optional[int] = None) -> None:
     """Log why a sweep couldn't reach Carta, and record it in own_sync_status.json (the one
     rule for that file) — diagnostic only; `--plan` never reads it.
@@ -524,8 +535,7 @@ def _record_blocked(data_dir: Path, reason: str, detail: str, user_id: Optional[
         manco_paths.write_own_sync_status(data_dir, reason)
         return
     store = report_store.ReportStore(data_dir)
-    due = [report_id for report_id, _ in
-           _due_plans(store, data_dir, [r["id"] for r in store.load()["reports"]], user_id)]
+    due = [r["report_id"] for r in pending_reports(data_dir, user_id)]
     manco_paths.write_own_sync_status(data_dir, reason if due else None, due if due else None)
 
 
@@ -685,6 +695,10 @@ def main(argv: Optional[list] = None) -> int:
                              "build made without --no-sync-sweep — or another --plan, whichever "
                              "got there first); prints them as JSON. Always plans a push for "
                              "every report with one due")
+    parser.add_argument("--pending", action="store_true",
+                        help="print {\"reports\": [{report_id, name, kind}]} for each report a push "
+                             "is due for, kind \"new\" (never on the hosted app) or \"changed\". A "
+                             "plain local read: no Carta call, no lock, writes nothing")
     parser.add_argument("--recreate", metavar="REPORT_ID",
                         help="with --plan: plan a fresh create for this report, after Carta answered "
                              "its update with not_owner — the link is no longer this user's to "
@@ -734,10 +748,13 @@ def main(argv: Optional[list] = None) -> int:
         return 0
 
     user_id = manco_paths.read_user_id(data_dir)
+    if (args.pending or args.plan) and user_id is None:
+        print(json.dumps({"error": BLOCKED_NO_USER_ID}))
+        return 3
+    if args.pending:
+        print(json.dumps({"reports": pending_reports(data_dir, user_id)}))
+        return 0
     if args.plan:
-        if user_id is None:
-            print(json.dumps({"error": BLOCKED_NO_USER_ID}))
-            return 3
         mirrors = None
         if args.mirrors:
             try:

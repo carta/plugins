@@ -413,9 +413,12 @@ Step 6 is where the unresolved ones get resolved.
 **Not part of the default run.** Never push to the hosted app on your own after the dashboard
 launches. Run this step only when the user asks to put their reports on the hosted app (e.g.
 "push my reports to the hosted app", "sync this to the online app") — including by accepting
-Step 6's own **Push to the hosted app** offer, the one place this flow invites it rather than
-waiting to be asked — only when this run has a Carta MCP (`<SERVER>`), and only after Step 5
-has emitted the URL. Step 4 always builds with
+Step 6's own **Push to the hosted app** offer or Gate 1's push offer, the two places this flow
+invites it rather than waiting to be asked — only when this run has a Carta MCP (`<SERVER>`), and only after Step 5
+has emitted the URL, or from Gate 1's push offer (the hosted hand-off in
+[firm-resolution.md](firm-resolution.md): it lists the reports `own_sync.py --pending` names
+and runs this step when the user accepts; `<dashboard_dir>` there is the one cached
+dashboard that matched). Step 4 always builds with
 `--no-sync-sweep`, so no sweep ever runs for a dashboard built this way, and `own_sync.py
 --plan` plans a push for every owned report that is new or changed unconditionally, without
 waiting on or deferring to one.

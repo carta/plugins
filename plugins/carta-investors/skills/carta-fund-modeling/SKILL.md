@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.102.3</carta-plugin>
+<carta-plugin>carta-investors:7.103.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them. One exception: when Gate 0's `detect-surface` can't run, or a hosted hand-off's own `gate-in-app-browser.md` read fails, take the sandboxed/hosted branch instead of stopping — the hosted app itself needs no plugin files.
 
@@ -378,10 +378,36 @@ Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/references/queries.md`. S
 `raw_dir`** for `<raw_dir>` in every command below. The dir is created on demand by the first writer that
 touches it (the Write tool, `save_query_result.py`, or `touch-empty`); there is no shell `CACHE`/`RAW` variable
 to set.
+### SPV opt-in check (before the directory query)
+
+SPVs are left out by default: a firm with hundreds of them makes the build very slow and the dashboard crowded.
+Before enumerating, count them and let the user choose.
+
+**1. Skip the question if the user already said.** When their request already asks to include (or leave out)
+SPVs, follow it and do not ask. Include → step 3 with `--include-spvs`; leave out → the default directory.
+
+**2. Count the firm's SPVs.**
+```bash
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/scripts/emit_stem_sql.py" --spv-count --firm-uuid "<firm_uuid>"
+```
+Run the printed `{"sql","limit","format"}` through `dwh__execute__query`; the result is one row with `spv_count`.
+- **`spv_count` is 0** → do not ask. Use the default directory (no flag).
+- **The query fails or returns no row** (e.g. `Error in secure object`) → SPVs can't be confirmed, so do not ask.
+  Tell the user: "Couldn't check this firm for SPVs — building without them." and use the default directory.
+- **`spv_count` is N ≥ 1** → ask via `AskUserQuestion`:
+  > "There are N SPVs found. Do you want to add them?" (for N = 1: "There is 1 SPV found. Do you want to add it?")
+  > Options: **"Yes, add them"** / **"No, leave them out"**
+
+**3. Run the directory** with `--include-spvs` only on "Yes". "No" (or no question) uses the plain command below.
+
 Enumerate the firm's entities with the **§0 firm directory query**. Print it with the emitter — never hand-write
 it (it is a three-table UNION; queries.md §0 explains why):
 ```bash
+# Default: SPVs left out
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/scripts/emit_stem_sql.py" --directory --firm-uuid "<firm_uuid>"
+
+# The user opted in to SPVs
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/scripts/emit_stem_sql.py" --directory --include-spvs --firm-uuid "<firm_uuid>"
 ```
 Run the printed `{"sql","limit","format"}` through `dwh__execute__query`, then capture the result **with the
 helper, not the Write tool**:
@@ -391,8 +417,9 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/scripts/save_query_resu
 `_enumerate.ndjson` is the census: the emitter fills every stem's IN-list from its `fund_uuid` column and
 `build_datadir.py` seeds the fund universe from it, so no id is transcribed by hand. It is **not the fund-admin
 entity-list command** (verbose per-entity objects that **exceed the MCP 40k-char limit on large firms** — a firm
-with ~100+ SPVs breaks it); the directory **excludes SPVs** and returns only Fund/GP entities, so no SPV is ever
-fetched. From here the queries are generated deterministically: **do NOT hand-write SQL or paste an IN-list.**
+with ~100+ SPVs breaks it). The directory **excludes SPVs** unless the user opted in above, so no SPV is fetched
+otherwise; an opted-in census carries them and every stem then fetches them too. The builder and the in-app
+refresh read the choice off this census, so there is nothing else to pass along. From here the queries are generated deterministically: **do NOT hand-write SQL or paste an IN-list.**
 Get every stem's ready-to-run query from the emitter (`queries.json` holds every stem's SQL).
 
 **Zero rows means a lapsed firm context, not an empty firm.** These tables are row-scoped by `set_context`; when

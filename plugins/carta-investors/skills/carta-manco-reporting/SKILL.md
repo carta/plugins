@@ -160,7 +160,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.102.3</carta-plugin>
+<carta-plugin>carta-investors:7.103.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them. One exception: when there is no Bash tool in this session at all (Gate 0's first rule), or a hosted hand-off's own `gate-in-app-browser.md` read fails, take the sandboxed/hosted branch instead of stopping — neither its fixed reply text nor (when hosted is asked for) the hosted app itself needs plugin files. A `detect-surface` that fails while Bash is present follows Gate 0's retry and escalation, not this exception.
 
@@ -273,7 +273,8 @@ Seven steps, cache-first: Step 0's local cache probe decides whether Steps 1,
 other than its checkpoints. Step 3
 (limited to what Step 2.5's `needs_fetch` names) and Steps 4, 5 and 6 run on
 every invocation that reaches them — only a sandboxed session, or a local
-invocation that chooses the hosted app (or answers Gate 1's question with it), never does: it replies, records
+invocation that chooses the hosted app (or answers Gate 1's question with it), never builds or
+serves: it replies (running Step 5.2 only when the user accepts Gate 1's push offer), records
 `skill_finished`, and ends the turn before Step 0 runs at all. A sandboxed session's reply names
 the hosted app only when the invocation itself asked for it; otherwise it
 points to Claude Code on the user's own computer, with no hosted mention. A
@@ -296,7 +297,7 @@ the sandboxed exit and the asked-for hosted hand-off that sit before this table.
 | 4 | always | Rebuild the datadir | [serve-and-update.md](references/serve-and-update.md) |
 | 4.8 | always | Sync the user's app source; merge on version change | [serve-and-update.md](references/serve-and-update.md) |
 | 5 | always | Reuse or launch the server, emit the URL | [serve-and-update.md](references/serve-and-update.md) |
-| 5.2 | only when the user asks to push their reports to the hosted app, and this run has a Carta MCP | Push the owner's reports to the hosted app from this session | [serve-and-update.md](references/serve-and-update.md) |
+| 5.2 | only when the user asks to push their reports to the hosted app (or accepts Gate 1's push offer), and this run has a Carta MCP | Push the owner's reports to the hosted app from this session | [serve-and-update.md](references/serve-and-update.md) |
 | 5.3 | only when the user asks for the hosted app's link | Give the hosted app's link — a bare link to the firm itself, never a specific report | [serve-and-update.md](references/serve-and-update.md) |
 | 5.4 | only when the user asks to load reports shared with them | Load reports shared with you | [serve-and-update.md](references/serve-and-update.md) |
 | 6 | on re-invocations | Offer to update the dashboard | [serve-and-update.md](references/serve-and-update.md) |

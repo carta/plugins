@@ -103,6 +103,8 @@ import os
 import re
 import sys
 
+import stem_queries  # sibling in scripts/; decides whether the census opted in to SPVs
+
 
 # ---------- generic table parsing ----------
 def parse_table(path):
@@ -622,14 +624,20 @@ def build(rawdir, out, meta):
     # The directory seeds every entity because a fund can hold investments before its
     # first NAV close; such a fund keeps hasNav=False and null NAV fields downstream.
     funds = {}
+    census = os.path.join(rawdir, "_enumerate.ndjson")
+    # SPVs are kept only when the user opted in, which is what puts them in the census.
+    non_fund_types = ("gp", "management", "mgt", "elimination")
+    if not stem_queries.directory_has_spvs(census):
+        non_fund_types += ("spv",)
 
     def seed_fund(u, name, etype):
         # LP funds only: a GP entity's capital is already its paired fund's gpCommit, and
-        # SPVs, management companies ("Mgt Company" in AGGREGATE_INVESTMENTS) and
-        # elimination entities aren't funds LPs commit to. A non-fund type from any
-        # source removes an earlier seed; untyped rows stay.
+        # management companies ("Mgt Company" in AGGREGATE_INVESTMENTS) and elimination
+        # entities aren't funds LPs commit to. SPVs are kept only when the user opted in
+        # (the census holds them), else the census leaves them out and nothing else lists
+        # them. A non-fund type from any source removes an earlier seed; untyped rows stay.
         etype_l = (etype or "").strip().lower()
-        if any(t in etype_l for t in ("gp", "spv", "management", "mgt", "elimination")):
+        if any(t in etype_l for t in non_fund_types):
             funds.pop(u, None)
             return None
         f = funds.get(u)
@@ -653,7 +661,7 @@ def build(rawdir, out, meta):
             }
         return f
 
-    for r in parse_table(find(rawdir, "_enumerate")):
+    for r in parse_table(census):
         u, name = col(r, "fund_uuid"), col(r, "fund_name")
         if u and name:
             seed_fund(u, name, col(r, "entity_type_name"))

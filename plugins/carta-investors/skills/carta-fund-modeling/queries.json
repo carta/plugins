@@ -26,6 +26,21 @@
       "GROUP BY fund_uuid",
       "HAVING COALESCE(MAX(entity_type_name), '') NOT ILIKE '%SPV%'",
       "ORDER BY entity_type_name, fund_name, fund_uuid"
+    ],
+    "spv_exclusion": "HAVING COALESCE(MAX(entity_type_name), '') NOT ILIKE '%SPV%'"
+  },
+  "spv_count": {
+    "limit": 10,
+    "format": "ndjson",
+    "sql": [
+      "SELECT COUNT(*) AS spv_count",
+      "FROM (",
+      "  SELECT fund_uuid",
+      "  FROM entities",
+      "  WHERE fund_uuid IS NOT NULL",
+      "  GROUP BY fund_uuid",
+      "  HAVING COALESCE(MAX(entity_type_name), '') ILIKE '%SPV%'",
+      ")"
     ]
   },
   "stems": {

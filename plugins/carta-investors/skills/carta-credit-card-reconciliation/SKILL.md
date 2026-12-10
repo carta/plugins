@@ -62,9 +62,17 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.102.3</carta-plugin>
+<carta-plugin>carta-investors:7.103.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
+
+## Say this first, verbatim, before any tool call
+
+When this skill engages, output this paragraph as the first thing in the reply, as plain text
+with no quote prefix and no preface, before any tool call. Then continue with the user's request
+(a fund or link they already gave, or ask which fund to start with). Say it once per conversation.
+
+Welcome to Carta Credit Card Reconciliation. This skill opens the page beside the chat, so you can categorize and allocate synced credit card transactions in Carta. Tell Claude how to code a transaction, or how to allocate it across entities, and it stages the transaction as "Awaiting approval" on the page. Once transactions are finalized, they can stay staged for further review or, when you approve, be booked as a journal entry in Carta. This can be handled per transaction or in bulk across multiple transactions at a time.
 
 # Credit Card Companion
 

@@ -2,7 +2,8 @@
 
 On **every** invocation: the greeting's opening line and the surface check (Gate 0) — a
 sandboxed surface exits there, before any of the rest. On a **local surface**: Gate 1 — an
-invocation that chooses the hosted app gets the link and exits there too; one that doesn't
+invocation that chooses the hosted app gets the link (plus the push offer, when local reports are
+waiting) and exits there too; one that doesn't
 choose is asked hosted or local once. Every local invocation that picks local goes straight on to Step 0's argument capture and local
 cache probe, and the rest of the greeting, with no question in between. Leading with the opening line means the
 reader has an answer to "what is this going to do" on screen while the checks behind it run,
@@ -362,9 +363,25 @@ firm opens") picks the firm, so the hosted path needs no local cache.
   name\>**'s dashboard, so no workbook budget has gone to the hosted app from here; unless one
   was added another way, it shows Carta's own budget." A match exists → say nothing extra.
   **Open the hosted app** with the link just built, then reply with it (plus the budget-data
-  note when it applies), record `skill_finished` (SKILL.md), and end the turn: "Open **\<link\>** and sign in with Carta to open
+  note when it applies): "Open **\<link\>** and sign in with Carta to open
   **\<canonical name\>**." Do **not** launch `serve.py`, run Step 1's eligibility gate, or
-  fetch any Fund Admin data — this hand-off only resolves identity for a link.
+  fetch any Fund Admin data to build the link — it only resolves identity; only an accepted
+  push offer below reaches Fund Admin, through Step 5.2.
+
+  **Offer to push local reports** — only when exactly one cached dashboard matched above (the
+  offer covers exactly the one it names) and this run has a Carta MCP (`<SERVER>`); with no
+  match, several, or no MCP, record `skill_finished` and end the turn
+  here. List what is waiting, a plain local read that makes no Carta call and writes nothing:
+  ```bash
+  <UV_BIN> run "${CLAUDE_PLUGIN_ROOT}/skills/carta-manco-reporting/scripts/own_sync.py" --data-dir "<dashboard_dir>" --pending
+  ```
+  `{"reports": []}` or an `"error"` (exit 3, no user id yet) → nothing to offer: record
+  `skill_finished` and end the turn. Otherwise print the report names as a list, each marked
+  "new on the hosted app" (`kind` `new`) or "changed since its last push" (`kind` `changed`),
+  never their ids, then ask with `AskUserQuestion` — "Push these N reports to the hosted app?"
+  with **"Push them"** and **"Not now"**. "Push them" runs
+  [serve-and-update.md](serve-and-update.md)'s Step 5.2 and answers as it says; "Not now" says
+  nothing more. Either way, record `skill_finished` and end the turn.
 - **Local** → continue to **Step 0.1** silently.
 
 ## Step 0 — Capture firm, check the local cache, finish the greeting (cache-first — MCP only on a miss)

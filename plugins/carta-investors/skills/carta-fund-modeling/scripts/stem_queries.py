@@ -41,21 +41,34 @@ def _sql(lines):
     return "\n".join(lines).replace("{corp_scope}", _CORP_SCOPE)
 
 
-# §0 firm directory, the census every fund-scoped stem is filtered by.
-DIRECTORY_SQL = "\n".join(_QUERIES["directory"]["sql"])
+# §0 firm directory, the census every fund-scoped stem is filtered by. SPVs are left out
+# unless the user opts in (SKILL.md "SPV opt-in check"), so the exclusion is its own line.
+_DIRECTORY_LINES = _QUERIES["directory"]["sql"]
+_SPV_EXCLUSION = _QUERIES["directory"]["spv_exclusion"]
+assert _SPV_EXCLUSION in _DIRECTORY_LINES, "queries.json: spv_exclusion must be a directory sql line"
+# The census CTE the count shares with the directory, so the two can't drift apart.
+_DIRECTORY_CTE = _DIRECTORY_LINES[:_DIRECTORY_LINES.index(")") + 1]
 DIRECTORY_LIMIT = _QUERIES["directory"]["limit"]
 DIRECTORY_FORMAT = _QUERIES["directory"]["format"]
 
 
-def render_directory(firm_uuid):
-    """Return (sql, limit, format) for the §0 directory query scoped to one firm."""
-    return DIRECTORY_SQL.replace("{firm_uuid}", str(firm_uuid)), DIRECTORY_LIMIT, DIRECTORY_FORMAT
+def render_directory(firm_uuid, include_spvs=False):
+    """Return (sql, limit, format) for the §0 directory query scoped to one firm.
+    ``include_spvs`` drops the SPV exclusion so SPV-typed entities join the census."""
+    lines = [l for l in _DIRECTORY_LINES if not (include_spvs and l == _SPV_EXCLUSION)]
+    return "\n".join(lines).replace("{firm_uuid}", str(firm_uuid)), DIRECTORY_LIMIT, DIRECTORY_FORMAT
 
 
-def directory_fund_uuids(path):
-    """Ordered, de-duplicated fund_uuid column of a captured §0 directory (ndjson,
-    DWH-uppercase or lowercase keys). Preamble and unparseable lines are skipped."""
-    seen, out = set(), []
+def render_spv_count(firm_uuid):
+    """Return (sql, limit, format) for the query that counts the firm's SPVs (one row,
+    one ``spv_count`` column), asked before the census so the opt-in can name the number."""
+    spec = _QUERIES["spv_count"]
+    sql = "\n".join(_DIRECTORY_CTE + spec["sql"])
+    return sql.replace("{firm_uuid}", str(firm_uuid)), spec["limit"], spec["format"]
+
+
+def _directory_rows(path):
+    """Parsed ndjson rows of a captured file; preamble and unparseable lines are skipped."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
@@ -63,16 +76,31 @@ def directory_fund_uuids(path):
                 if not line.startswith("{"):
                     continue
                 try:
-                    row = json.loads(line)
+                    yield json.loads(line)
                 except ValueError:
                     continue
-                u = next((str(v).strip() for k, v in row.items()
-                          if str(k).lower() == "fund_uuid" and v), "")
-                if u and u not in seen:
-                    seen.add(u)
-                    out.append(u)
     except OSError:
-        return []
+        return
+
+
+def directory_has_spvs(path):
+    """True when a captured §0 directory holds an SPV-typed entity, i.e. the build opted
+    in to SPVs. A refresh reads this off the cached census to repeat the choice."""
+    return any("spv" in str(v).lower()
+               for row in _directory_rows(path)
+               for k, v in row.items() if str(k).lower() == "entity_type_name")
+
+
+def directory_fund_uuids(path):
+    """Ordered, de-duplicated fund_uuid column of a captured §0 directory (ndjson,
+    DWH-uppercase or lowercase keys). Preamble and unparseable lines are skipped."""
+    seen, out = set(), []
+    for row in _directory_rows(path):
+        u = next((str(v).strip() for k, v in row.items()
+                  if str(k).lower() == "fund_uuid" and v), "")
+        if u and u not in seen:
+            seen.add(u)
+            out.append(u)
     return out
 
 

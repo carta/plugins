@@ -19,10 +19,12 @@ ordering dependency between stems — the whole manifest emits and fetches in on
 
 Usage:
   uv run emit_stem_sql.py --raw <raw_dir> [--all] [--wave 1] [--stem <name>] [--wide]
-  uv run emit_stem_sql.py --directory --firm-uuid <firm_uuid>
+  uv run emit_stem_sql.py --directory --firm-uuid <firm_uuid> [--include-spvs]
+  uv run emit_stem_sql.py --spv-count --firm-uuid <firm_uuid>
 
-``--directory`` prints the §0 firm directory query (stem_queries.DIRECTORY_SQL) with
-the firm uuid filled in — run it first and capture the result to
+``--directory`` prints the §0 firm directory query (stem_queries.render_directory) with
+the firm uuid filled in, keeping SPVs under ``--include-spvs``; ``--spv-count`` prints the
+query that counts them for the opt-in question. Run the directory first and capture the result to
 ``<raw_dir>/_enumerate.ndjson``; that file then seeds every stem below.
 
 ``--wide`` emits `SELECT *` superset queries (see stem_queries.WIDE) that reliably
@@ -108,7 +110,11 @@ def main(argv):
     ap.add_argument("--raw", help="raw dir holding _enumerate.ndjson (or fund_uuids.txt)")
     ap.add_argument("--directory", action="store_true",
                     help="emit the §0 firm directory query for --firm-uuid instead of stems")
-    ap.add_argument("--firm-uuid", help="firm uuid for --directory")
+    ap.add_argument("--include-spvs", action="store_true",
+                    help="with --directory: keep SPV-typed entities in the census (the user opted in)")
+    ap.add_argument("--spv-count", action="store_true",
+                    help="emit the query that counts the firm's SPVs for --firm-uuid")
+    ap.add_argument("--firm-uuid", help="firm uuid for --directory / --spv-count")
     ap.add_argument("--stem", help="emit a single stem (prints its arguments object)")
     # Every stem is fund-scoped and therefore wave 1; the flag is kept so an explicit
     # `--wave 1` still works, but `--wave 2` is rejected rather than silently emitting
@@ -131,11 +137,17 @@ def main(argv):
                          "(e.g. gp_carry after the opt-in check)")
     a = ap.parse_args(argv[1:])
 
-    if a.directory:
+    if a.directory or a.spv_count:
         if not a.firm_uuid:
-            sys.stderr.write("emit_stem_sql: --directory requires --firm-uuid\n")
+            sys.stderr.write("emit_stem_sql: --directory/--spv-count require --firm-uuid\n")
             return 2
-        sql, limit, fmt = sq.render_directory(a.firm_uuid)
+        if a.include_spvs and not a.directory:
+            sys.stderr.write("emit_stem_sql: --include-spvs only applies to --directory\n")
+            return 2
+        if a.spv_count:
+            sql, limit, fmt = sq.render_spv_count(a.firm_uuid)
+        else:
+            sql, limit, fmt = sq.render_directory(a.firm_uuid, include_spvs=a.include_spvs)
         sys.stdout.write(json.dumps({"sql": sql, "limit": limit, "format": fmt},
                                     ensure_ascii=False) + "\n")
         return 0
