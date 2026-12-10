@@ -382,17 +382,15 @@ place of the save and its check in [§ 1](#1-tools)'s call count, and the
 
 ## 6. Ask what's missing, once
 
-The **items** are the things that need the user and are on a cell, one item per cell: every
+The **items** are only what the set needs before it can issue, one item per cell: every
 `needs_input` cell, every value two documents disagree on, and every other cell with a check
-error or check warning (`validation.errors` and `validation.warnings`, by `draft_pk` and
-column), also when the prompt or a document gave that cell's value, except a check warning on a
-value the user just gave ([§ 7](#7-answers)) and a check warning with no other value to
-propose: the page shows it under Worth a look. A warning item's cell gets no *I
-assumed* line, also when the table has one (`Grant type ISO`, and the ISO limit warning offers
-NSO). After each `needs_input` item come its dependent
+error (`validation.errors`, by `draft_pk` and column), also when the prompt or a document gave
+that cell's value. A check warning (`validation.warnings`) is never an item, and nor is a value
+Carta takes that you doubt (an email that ends in `.comm`): *Check before issuing* in the reply
+names each, and the page shows each warning under Worth a look. After each `needs_input` item come its dependent
 fields, as [§ 5](#5-build-the-draft-set) step 1 says. A check message on a cell
 that is already an item (a gap, or two documents that disagree) goes in that item's `body`, and
-is not a second item. A check message on a cell is never a line of text. A
+is not a second item. A check error on a cell is never a line of text. A
 `cap_table:get:draft_set_companion` read's `open_inputs` are items too: `reason` `missing` is a
 `needs_input` item; `invalid` is a check error, with its `messages` in the item's `body`.
 
@@ -421,6 +419,10 @@ answers, the reply is these parts, in this order, and no other text:
    the value and its reason. A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
+   Then **Check before issuing**: that heading, then one line for each check warning and each
+   value you doubt, as `- <holder> <column label>: <the check's message or your doubt> <the
+   fix>` ("- Alexander Wagner Email: ends in .comm in the consent too. Tell me the right one if
+   it is a typo."). With none, leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
    `on_issue`, one line: "When you issue: <`on_issue`>", led by the set's `set_label` when there
    are several sets, one line per set: each type has its own signers. Only in this reply.
@@ -507,7 +509,6 @@ lines count them and name each set that misses a signatory.
 | a gap with a `source` | `pick_one`, options from its `issuance_init` section, by `id` and `name` |
 | another gap | by its `type`: an integer, a currency amount or a percentage is a `type_value` with `input` `number` (digits only, a percentage from 0 to 100, and the `body` names the currency of an amount); a date is `input` `date`; an email is `input` `email`; a boolean is a `pick_one` of `Yes` and `No`; an enum is a `pick_one` of its values; other text is `input` `text` |
 | a PIU's missing `threshold_value` | `type_value` with `input` `number`, never an option of the last PIU's value. Its `body` gives the last PIU's value and date only as a hint and asks the value on the issue date in the unit of the row's `threshold_value_type` (per unit for `Unit`, for the whole company for `Overall`), worded as [piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type) says |
-| a check warning on a filled cell | `pick_one` on that cell: the value you propose, then `Keep <current value>` with the cell's current value; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
 | a check error on a filled cell | `pick_one` on that cell with only the values you propose, no `Keep`; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
 | a name that can be several people | `which_person`, with `term`, the name as the documents give it, and options from the stakeholder search |
 | two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it, also for a field the type's *Never recommend* row lists, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
@@ -520,7 +521,7 @@ type's *Never recommend* row lists, except a value a board consent approves in a
 `documents_disagree` item: that overrides the row. A proposed fix follows the same rule: it is an option, and
 recommended only when the rule allows. A check item never offers a value that no document, the
 prompt, the company's data or the check's message gives: with no value to propose, a check error is a `type_value`
-item on that cell, and a check warning with no other value to propose is no item.
+item on that cell.
 
 ### No card host
 
@@ -537,8 +538,8 @@ nothing for that item, and it stays open. Write no text before the first questio
 [Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. The reply then is
 these parts, in this order, and no other text:
 
-1. The *What I drafted* and *I assumed* blocks and the *When you issue* line of
-   [The reply](#the-reply).
+1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
+   line of [The reply](#the-reply).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
 3. While items are open, this line word for word: "N things still need you. Say when, and I'll
@@ -546,8 +547,8 @@ these parts, in this order, and no other text:
    Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
-Outside § 8's review, the reply names no item, field, value or check message, and lists no item
-after the part 3 line: the user just saw them in the questions, and "Say when" asks them again.
+Outside § 8's review, the reply names no item, field, value or check message, except in its
+*Check before issuing* lines, and lists no item after the part 3 line: the user just saw them in the questions, and "Say when" asks them again.
 
 At a US company:
 
@@ -640,8 +641,8 @@ first. Then:
    [§ 5](#5-build-the-draft-set) step 5 says.
 
 After either path, a check warning on a value the user just gave, in the card or in the chat, is
-not a new item: the user chose that value, and the page shows the warning. A check error on it is
-an item.
+no item and no *Check before issuing* line: the user chose that value, and the page shows the
+warning. A check error on it is an item.
 
 `new_person` on a which_person item: save the row's `name` and `email`, no `stakeholder_id`. On
 an option grant, a choice the board consent doesn't approve: say the row will be held for board
@@ -750,7 +751,8 @@ this run, not one type with the others as follow-ups.
    uses it.
 3. One card for all the sets with items, with the sets that have none as its `other_sets`
    ([The card](#the-card)), then one reply for every set, as § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
-   then each set's own *When you issue* line, then the close.
+   then one *Check before issuing* block, each line starting with its set's `set_label`, then
+   each set's own *When you issue* line, then the close.
    Each set has its own line, also when the signers are the same.
    With no card host, each question starts with its `set_label`.
 
