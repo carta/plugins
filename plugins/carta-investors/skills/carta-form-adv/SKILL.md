@@ -51,7 +51,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.5</carta-plugin>
+<carta-plugin>carta-investors:7.104.6</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -357,6 +357,8 @@ With the `Artifact` tool:
 >
 > {the `guide_excel_note` line}
 >
+> {the build's `skill:` line}
+>
 > {the `client_responsibility` line}
 
 Without it, the guide is a saved file:
@@ -371,6 +373,8 @@ Without it, the guide is a saved file:
 > **{open_actions} actions** are open: things to enter, verify or confirm before filing. They are on the Actions tab of the guide.
 >
 > {the `guide_excel_note` line}
+>
+> {the build's `skill:` line}
 >
 > {the `client_responsibility` line}
 
@@ -389,6 +393,8 @@ When the data file's `checks.warnings` is not empty, add one sentence saying how
 **Open actions.** `{open_actions}` is the number in the build's `actions: N open (...)` line. It already leaves out what a saved answers file closed, so it matches the guide's progress bar. Say the number and point at the Actions tab, as the message above does. Never list the actions, a fund's answers or an amount in chat: the tab holds them. When the build read a saved file, say the `saved answers:` line it printed instead of listing anything.
 
 **What I decided.** Right after the files, give the decision lines the intake printed, verbatim and in order, then one line: "Change any of it on the guide's Actions tab, or tell me and I'll rebuild." When a confirmation was asked, the user has already read these lines: say only the changes they made, then that line (after an adviser-type change, give the new run's lines unless the ERA offshore question showed them). The adviser line names the SEC filing used when all of the firm's fund names matched, so the user can see it and correct it; never present it as something the user already confirmed. If `other_advisers` is not empty, add one line: "The SEC also lists {each name (CRD crd), joined with "and"} under a similar name; none of your funds appear in their filings, so I used {legal_name} (CRD {crd}). If that is not your firm, tell me and I'll rebuild the guide."
+
+**Which copy ran.** Put the build's `skill:` line, verbatim (plugin version and install folder), after the guide-and-Excel line and directly above the client-responsibility line, as the templates do, so a tester who reports a problem can say which copy and version produced it. Never infer from it whether the copy is internal or public.
 
 **Q11 assumption.** When the method is not confirmed (the user has not chosen it, in the chat or after an output) and some fund has unfunded commitments (every `gross-method` result except `"reason": "no_unfunded_commitments"`), so the files say "default method, verify", say in two plain lines, in the order of Step 5's other caveats: "Schedule D Q11 (gross asset value) uses **{gross assets plus unfunded (uncalled) commitments | gross assets only}** for each fund{, the method your {recommended_from} shows}. This is a default, not something you told me{: check it against last year's Form ADV; leave this clause out when the plan's `reason` is `no_prior_filing`}. Tell me to switch to {the other method} and I'll rebuild both files; Item 5.F.(2) regulatory AUM does not change." Both files label the Q11 header "default method, verify" until the method is confirmed. Once it is confirmed, give no assumption lines: say in one line which method they use.
 

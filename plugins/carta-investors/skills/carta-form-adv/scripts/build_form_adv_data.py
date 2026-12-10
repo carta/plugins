@@ -154,6 +154,24 @@ ERA_QUERIES = (1, 2)
 WAREHOUSE_INCORPORATION_QUERY = 9
 WAREHOUSE_DOMICILE_QUERY = 10
 WAREHOUSE_QUERIES = (WAREHOUSE_INCORPORATION_QUERY, WAREHOUSE_DOMICILE_QUERY)
+# The plugin folder this script runs from: skills/<skill>/scripts/ sits three levels under it.
+PLUGIN_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, os.pardir))
+
+
+def skill_line(plugin_root: str = PLUGIN_ROOT) -> str:
+    """Which plugin version, and which install folder, built this run, so a tester can say which copy ran.
+    The folder tells an internal marketplace clone from a public plugin install; the manifest alone does not."""
+    try:
+        with open(os.path.join(plugin_root, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        label = "%s %s" % (manifest.get("name") or "plugin", manifest.get("version") or "(no version)")
+    except (OSError, ValueError):
+        label = "plugin version not readable"
+    home = os.path.expanduser("~")
+    where = ("~" + plugin_root[len(home):]) if home != "~" and plugin_root.startswith(home + os.sep) else plugin_root
+    return "skill: %s, installed at %s" % (label, where)
+
+
 # Every query whose result is saved as pages in DIR.
 SAVED_QUERIES = QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY,) + WAREHOUSE_QUERIES
 # The one intake line that says no fund country was read (neither `q9.json` nor `q10.json`: both queries failed or were
@@ -1249,6 +1267,7 @@ def build(args: argparse.Namespace) -> int:
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=1)
     print("Saved: %s" % out)
+    print(skill_line())
     print(actions.summary(data["actions"], saved_answers.done_action_ids(data)))
     line = filing_checks.summary(data["filing_checks"]) if data.get("filing_checks") else None
     if line:
