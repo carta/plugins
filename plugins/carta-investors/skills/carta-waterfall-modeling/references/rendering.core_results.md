@@ -18,7 +18,7 @@ multiple` (moic), `IRR` (irr).
 | Column | Source |
 | --- | --- |
 | Stakeholder | `allocations[i].organization_name` |
-| Securities | `allocations[i].participating_securities` (the securities this holder is paid on, by name; join with `, `; `—` if empty) |
+| Securities | `allocations[i].participating_securities` (every security this holder holds, paid or not, by name; join with `, `; `—` if empty) |
 | Outstanding shares | `allocations[i].outstanding_shares` |
 | Cost | `allocations[i].cost_of_holdings` |
 | Projected payout | `allocations[i].value_of_holdings` |
