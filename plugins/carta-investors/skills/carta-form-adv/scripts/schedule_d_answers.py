@@ -161,6 +161,8 @@ NOTE_Q10_CARTA_NONE = "no type"
 # words the form's answer starts with when a link or a name says otherwise.
 Q6_FEEDER = "Feeder"
 Q6_MASTER = "Master"
+# After "Master": the funds of the firm that hold it, so the answer reads as "this fund is held by those", never "those are its master".
+Q6_MASTER_HELD_BY = "{master} (held by {holders})"
 Q6_NO = "No"
 Q6_NAME_QUESTION = "{role}? (name suggests it)"
 # The action under a linked Q6 row: Carta has the link, not the form's 6.(a) to 6.(c) or the other fund's private fund ID.
@@ -422,8 +424,8 @@ def _q6(fund: Dict[str, Any], demo: Dict[str, Any], link_checked: bool) -> Dict[
 
     1. a link: a fund that holds at least `HELD_THROUGH_OWN_FUNDS_SHARE` of its gross assets through another fund is a
        "Feeder" (`_held_mostly_through_other_funds`), one that holds less is shown as holding other funds, and a fund
-       another fund holds, or whose LP records include one of the firm's funds, is a "Master". A link found by name or
-       amount only is a suggestion;
+       another fund holds is a "Master (held by <those funds>)", and one whose LP records alone include one of the firm's
+       funds is a plain "Master". A link found by name or amount only is a suggestion;
     2. a name that says feeder, blocker or master with no link: a suggestion, never an answer, whether or not the queries ran;
     3. "No" only when the check ran for this fund and `detect` found no link of any kind for it, applied or not.
        `link_checked` is false without Query 7 and for an exempt reporting adviser (no LP records are read);
@@ -439,7 +441,8 @@ def _q6(fund: Dict[str, Any], demo: Dict[str, Any], link_checked: bool) -> Dict[
         sources += [h.get("source") for h in holds]
     lp_master = (to_number(fund.get("own_fund_lp_removed")) or 0) > 0
     if held_by or lp_master:
-        parts.append(Q6_MASTER + (": " + ", ".join(str(h["fund_name"]) for h in held_by) if held_by else ""))
+        parts.append(Q6_MASTER_HELD_BY.format(master=Q6_MASTER, holders=", ".join(str(h["fund_name"]) for h in held_by))
+                     if held_by else Q6_MASTER)
         sources += [h.get("source") for h in held_by]
         if lp_master:
             sources.append(SOURCE_DATA if demo.get("own_fund_source") == SOURCE_DATA else SOURCE_HINT)
