@@ -6,11 +6,12 @@ description: >-
   ("show me vesting schedules" with no person named), stakeholders, securities, SAFEs,
   convertible notes, preferred holders, liquidation seniority, and rights & preferences
   for one company, delivered as an interactive artifact, markdown or Excel. Also handles
-  any request starting with "Generate Carta Excel —" (the artifact prompt bar payload).
+  any request starting with "Generate Carta Excel —".
   For a single fact or a short answer (one holder's ownership, the largest grants, one
   stakeholder), use carta-cap-table. Defers to specialized skills for: SAFE/note
   conversion math, voting rights, issuance, editing or cancelling a security
-  (carta-manage-securities), per-stakeholder vesting detail (use carta-grant-vesting for
+  (carta-manage-securities), plan or share class changes
+  (carta-equity-plans, carta-share-classes), per-stakeholder vesting detail (use carta-grant-vesting for
   "How much has [name] vested?"), and round history lookup (use carta-round-history for
   "What was our Series B round?"). Not for cross-portfolio data.
 when_to_use: >-
@@ -61,7 +62,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.132.0</carta-plugin>
 
 # Custom Reports
 
@@ -106,6 +107,8 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "Show me the direct and indirect holders of [company]" or "total ownership by holder, including through holding entities" (see Total and indirect ownership below)
 - NOT: "What's [Alice]'s vesting schedule?" (use carta-grant-vesting instead)
 - NOT: "What was our Series B round?" (use carta-round-history instead)
+- NOT: "When does our 2016 plan expire?" or "Add 500,000 shares to the pool" (use carta-equity-plans instead)
+- NOT: "What is the par value of our common stock?" or "Increase authorized common" (use carta-share-classes instead)
 
 ## Workflow
 

@@ -276,8 +276,9 @@ Give the signing order only as the `cap_table:get:draft_set_companion` read's
 Never give a fixed order. The sentence means that the PIU waits until the LLC signatory signs the
 matching interest and the ManCo accepts it. When the ManCo's Carta setup is not complete, nothing
 waits, and the ManCo signatory signs first. Name the LLC by `issuer_name` in
-`issue_summary.corresponding_interests` when the read has it. After issue, give the next step as
-`issue_result.detail` says it.
+`issue_summary.corresponding_interests` when the read has it. After issue, give the next step
+only as the read's `next_steps.corresponding_interest_sentence` says it, when `next_steps` has one;
+without that sentence, as `issue_result.detail` says it.
 
 #### An explicit request is never silently dropped
 

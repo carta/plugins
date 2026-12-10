@@ -91,6 +91,7 @@
       "body": "Converts every SAFE and note on your cap table with Carta's round model, where your plan includes it: shares, price and ownership for each."
     }
   },
+  "carta-equity-plans": null,
   "carta-field-definitions": {
     "category": "reporting",
     "name": "Report column definitions",
@@ -228,6 +229,7 @@
       "body": "Reads your Carta cap table into a round-by-round table of dates, share classes, price per share, cash raised and the investors in each round."
     }
   },
+  "carta-share-classes": null,
   "carta-stakeholder-ledger-companion": {
     "category": "reporting",
     "name": "Stakeholder ledger",

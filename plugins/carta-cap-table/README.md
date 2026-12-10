@@ -52,6 +52,8 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 | `carta-manage-securities` | Edit, cancel, partly cancel, reverse the cancellation of, transfer or buy back an issued security, record an option or warrant exercise, change post-termination exercise periods, approve or reject exercise requests, enter an RSA's payment details, and cancel a pending exercise, with a preview first |
 | `carta-boardroom` | Board consents and who signed, and board members, with a preview before each change |
 | `carta-company-users` | Company users and their access levels: invite, change access or title, remove access, resend the invite |
+| `carta-equity-plans` | Equity plans: show plans and drafts, create, approve a draft, increase or decrease the pool, amend, add a sub-pool, change pour-overs and terminate, with a preview first |
+| `carta-share-classes` | Share classes: show classes and authorized shares left, create a class, change its settings or authorized shares, and check if it can be deleted, with a preview first |
 | `carta-start` | Get started: shows your company, what your role can do and three prompts to try, then sets up Carta Home |
 | `carta-captable-home-build` | Build or redeploy the `Carta Home - <company>` live artifact — ownership, fully diluted summary, option pool, stakeholders, drafts, and a skill directory for one company |
 

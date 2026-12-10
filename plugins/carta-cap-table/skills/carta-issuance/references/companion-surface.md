@@ -2,7 +2,7 @@
 
 Every run follows this file, for all nine types ([SKILL.md § The run](../SKILL.md#the-run)), with
 [engine.md](engine.md) for the rules it builds on. Carta offers the company an issuance page: an Overview, and a tab per draft set with its values,
-their sources, a check and **Issue**. The page takes
+their sources, a check and **Review and issue**. The page takes
 no data input: values change through a save in this chat or on the Drafts page. The page shows
 only as [the issuance app](#the-issuance-app) beside the chat. Never open a Carta address in a
 browser pane or a Chrome tab, and never post a link to the page. The skill's [hard rules](../SKILL.md#hard-rules) still bind.
@@ -677,13 +677,13 @@ there are, name the set's empty optional columns by `label`, in one line, and as
 
 ### The review
 
-**Where the issuance app shows**, the app's Issue is the one gate. Once no input is
+**Where the issuance app shows**, the app's **Review and issue** is the one gate. Once no input is
 open and the check is clean, say these words, and no other sentence about the check or the
 issue: "All set. Review the draft set in the app and issue it there with **Review and issue** at
 the bottom of the page.", saying **Review and hold** in its place when every row waits for the
 board. Never
 issue it from the chat there. For each set where [mutate-recovery.md § Missing
-signatory](mutate-recovery.md#missing-signatory) applies, the app holds Issue: say that section's
+signatory](mutate-recovery.md#missing-signatory) applies, the app does not let the set issue: say that section's
 words for that set in place of its All set line. Other sets keep theirs.
 
 **Name a button only as the app shows it.** **Review and issue** opens a review whose button
@@ -697,7 +697,7 @@ happens next** list of [issue-and-close.md § On success](issue-and-close.md#on-
 read's `next_steps`, or with none from the `issue_summary` of your last read before you told them
 to issue, then [§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app
 is still issuing. Null: if `status` is `issued`, `partially_issued` or `pending_board_approval`,
-close on it with § 10; otherwise say Issue is not pressed yet.
+close on it with § 10; otherwise say the set is not issued yet.
 
 **Elsewhere**, read `cap_table:get:draft_set_companion`, then preview the issue as
 [issue-and-close.md § The preview](issue-and-close.md#the-preview) says. Unless the preview is
@@ -793,7 +793,8 @@ message; act on it:
 While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
 only one line offering to show the updated cap table.
 
-On later turns, the read's `next_steps` says who still signs and how many holders still accept;
+On later turns, the read's `next_steps` says what waits on a corresponding interest, who still
+signs and how many holders still accept;
 `cap_table:list:securities` with the type's `type` and the set's holders shows each status. To
 remind holders, preview `cap_table:compute:acceptance_reminders_preview` with the set's issued
 security ids, drop each blocked id, say why, preview again, then `cap_table:mutate:apply_plan` once

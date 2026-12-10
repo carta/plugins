@@ -94,15 +94,18 @@ who Carta notified, as the issue result says, then link the ledger.
 With `issue_result.rule_701_disclosure` ([What issued](companion-surface.md#what-issued)),
 items 1 and 2 happen only after the disclosure, and item 4 offers no signatory reminder.
 
-1. **Who signs:** with `next_steps`, only when its `awaiting_signature` is above 0: the user
+1. **Who signs:** with `next_steps`, when its `waiting_for_corresponding_interests` is above 0,
+   first give its `corresponding_interest_sentence` as it is: those securities go to sign only
+   after that step, so name no signatory for them and offer no reminder for them. Then, only
+   when its `awaiting_signature` is above 0: the user
    when `user_signs`, and each of its `signatory_names`, by name. With `issue_summary`, each of
    its `signatory_names`, by name. The user signs from their own Carta tasks only when they are
    a signer (`user_signs`, or with `issue_summary` the signed-in user from `get_current_user` is
    one of its `signatory_names`). When the user signs and another signatory is named too, the
    status stays "Awaiting officer signature" after the user signs until that person signs, and
-   that wait never shows in the user's own tasks: name who it waits on. For a row with a
-   corresponding interest, give the signing order as [piu-fields.md § What to say about a
-   corresponding interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says.
+   that wait never shows in the user's own tasks: name who it waits on. With `issue_summary`, for
+   a row with a corresponding interest, give the signing order as [piu-fields.md § What to say
+   about a corresponding interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says.
 2. **Then the holders:** with `next_steps`, only when its `holders_to_accept` is above 0: that
    many holders still accept, with its `no_email_reason` when set. With `issue_summary`,
    `holders_to_email` holders get an email to accept; with no email, quote the reason the
@@ -115,7 +118,8 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
    `not_issued_from_page` when the set was not issued from its page: then point to the remind
    action on the type's ledger. Link the ledger, as below.
 
-With `next_steps` and both its counts at 0, say nothing is left to sign or accept, unless
+With `next_steps` and its `waiting_for_corresponding_interests`, `awaiting_signature` and
+`holders_to_accept` all at 0, say nothing is left to sign or accept, unless
 `issue_result.rule_701_disclosure` holds both, or the set is RSUs with no `issue_result`: then say
 the signature requests and holder emails go out once any Rule 701 disclosure is sent or skipped.
 

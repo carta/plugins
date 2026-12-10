@@ -13,6 +13,10 @@ description: >-
   cancel an issued security, use carta-manage-securities. For a question about equity
   already issued ("how many grants does Jane have?", "how's our equity issuance looking?"), use
   carta-cap-table; for how much has vested, carta-grant-vesting.
+when_to_use: >-
+  To create, amend or terminate an equity plan, or add shares to its pool, with no
+  issuance, use carta-equity-plans; to create or change a share class or its authorized
+  shares, use carta-share-classes. A fix that unblocks this issuance stays here.
 model: inherit
 allowed-tools:
   - AskUserQuestion
@@ -60,7 +64,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.132.0</carta-plugin>
 
 # Issue Securities
 

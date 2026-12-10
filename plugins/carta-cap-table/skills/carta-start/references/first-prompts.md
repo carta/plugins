@@ -35,5 +35,5 @@ setup steps that apply before "Try one of these", as numbered steps without quot
 give the role's 3 prompts as usual. A null section is not empty: it means the role cannot
 see it, so give no setup step for it.
 
-1. No share classes: Add your share classes on the **Manage share classes** page in Carta.
-2. No equity plan: Create your equity plan on the **Equity plans** page in Carta.
+1. No share classes: Add your share classes on the **Manage share classes** page in Carta. A company admin (`admin`) can also ask me to add them.
+2. No equity plan: Create your equity plan on the **Equity plans** page in Carta. A company admin (`admin`) can also ask me to create it.

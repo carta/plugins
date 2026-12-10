@@ -4,7 +4,8 @@ description: >-
   See every priced funding round a company raised: date, price, amount and investors.
   Lists each financing round with its date, share class issued, price per share, total
   cash raised, and the investors who participated. Covers what was raised and from whom
-  across the company's funding history.
+  across the company's funding history. Not for a share class's settings, authorized
+  shares or par value, or a change to a class: use carta-share-classes.
 when_to_use: >-
   Use when asked about funding rounds, financing rounds, the company's
   round history, capital raised totals, how much has been pulled in from
@@ -36,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.132.0</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

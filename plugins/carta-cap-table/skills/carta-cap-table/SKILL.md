@@ -14,6 +14,12 @@ description: >-
   owners". For every row of a list, a table, a report or a file, for ownership by holder
   group (founders, investors, employees) and for the liquidation seniority stack, use
   carta-reporting.
+when_to_use: >-
+  For one equity plan's terms, status, amendments or sub-pools, or to create, approve,
+  amend or terminate a plan or add to its pool, use carta-equity-plans. For a share
+  class's settings (prefix, par value, votes, authorized shares), or to create or change
+  a share class, use carta-share-classes. How many options are left in the pool and
+  ownership by share class stay here.
 user-invocable: false
 model: inherit
 allowed-tools:
@@ -35,7 +41,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.132.0</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

@@ -16,6 +16,9 @@ description: >-
   For a one-line fact about a holder's
   grants, use carta-cap-table.
 when_to_use: >-
+  Not for an equity plan or its pool, such as "increase the pool" (carta-equity-plans), or a
+  share class's settings, such as "update authorized shares" or "rename a share class"
+  (carta-share-classes). Exercise windows of granted options stay here.
   Use when the user asks to change a security that is already on the cap table, often to
   match the signed documents: "fix the dates in Carta to match the paperwork", "change the
   issue date", "update the cost basis", "change the legend", "fix the exercise price",
@@ -56,7 +59,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.131.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.132.0</carta-plugin>
 
 # Manage securities
 
