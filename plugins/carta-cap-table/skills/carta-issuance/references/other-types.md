@@ -15,7 +15,6 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
-| Signed agreement `document_type` | `Convertible Note / SAFE` | `Restricted Stock Award`, `Stock Purchase Agreement` | `Warrant` | `RSU Award Agreement` | none | none |
 | Never recommend | a valuation cap, a discount, an interest rate or a maturity no file gives | a purchase price | a share class, a prefix or an exercise price no file gives | a tax filing status | a base price that no file or 409A gives | a plan, a share class, a base value or threshold |
 
 A value a board consent approves overrides the *Never recommend* row, as

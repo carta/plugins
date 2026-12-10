@@ -59,11 +59,13 @@ The steps below say "the type's" where these differ.
 | `set_label` | `Certificates #<draft_set_id>` | `Options #<draft_set_id>` | `PIUs #<draft_set_id>` |
 | `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
 | Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
-| Signed agreement `document_type` | `Stock Purchase Agreement`, `Equity Agreement` | `Option Agreement` | `PIU Award Agreement` |
 | Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a preferred share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
 
 A value a board consent approves overrides the *Never recommend* row: a `documents_disagree`
 item recommends it for every field ([the card](#the-card)).
+
+A file that is not the type's agreement form, a board consent or an equity plan, such as an offer
+letter, an advisor agreement or a grant list, is filed as `Document`.
 
 **The company's name for the type.** When the `cap_table:get:draft_set_companion` read gives
 `type_name` ([§ 5](#5-build-the-draft-set) step 6 reads it for a new set, before its card and first
@@ -296,12 +298,13 @@ Once each:
    - `added_by_you`: the user said it in this chat, with a `note` holding their words that
      gave the value, up to 200 characters and no other chat text;
    - `needs_input`: still missing, with a `note` saying why.
-5. Put each signed agreement on its draft, so the issue copies it to the security. A signed
-   agreement is a filed file of one holder that the holder or the company signed, filed as one of
-   the type's [§ 2](#2-per-type-values) Signed agreement `document_type` values. Never a board
-   consent, a grant list or an unsigned form of agreement. Send one
+5. Put each one-holder file on its holder's draft: a filed file that names only one holder,
+   signed or not (an offer letter, an advisor agreement, one holder's option agreement). The issue
+   copies it into the security's Additional documents, which the company and the holder see. Never
+   a file that names several holders (a grant list, an Exhibit A, one PDF of several letters), so
+   no holder sees another's terms, and never a board consent. Send one
    `cap_table:mutate:draft_set_attachments` call with `rows: [{draft_pk, file_ids}]`: each such
-   file's `file_id` from `filed`, on the rows whose values it gives. Send it after the sources
+   file's `file_id` from `filed`, on its holder's rows. Send it after the sources
    call, and the same call again after each later save that sends `document_set_id`, the card's
    included, and after a Documents change `edited_in_drafts` reports: that save can replace the
    draft's files with the document set's. A refused call
@@ -365,8 +368,8 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
    files give that differs from the saved one is not saved over it: it is a
    [§ 6](#6-ask-whats-missing-once) item on that cell, a `pick_one` of the file's value and
    `Keep <saved value>`. With no files, record nothing here.
-6. Put each signed agreement the files give on its draft, as [§ 5](#5-build-the-draft-set)
-   step 5 says. With no signed agreement, send nothing here.
+6. Put each one-holder file the files give on its draft, as [§ 5](#5-build-the-draft-set)
+   step 5 says. With no one-holder file, send nothing here.
 7. Ask the read's `open_inputs` as [§ 6](#6-ask-whats-missing-once) says: its one card, never a
    list of the gaps in text and never "send me the values". With no open input, go on to
    [§ 8](#8-issue).
@@ -612,7 +615,7 @@ R):` comes with the user's next message, one block per set. Each lists values th
 the set of that `security_type` and `draft_set_id` (two types can share an id), with their
 sources. Don't save those values and don't call `draft_set_sources` for them: make one
 `cap_table:mutate:validate_drafts` call per block, on its set, and keep the revision each returns.
-When the card saved a document set, attach its signed agreements again as
+When the card saved a document set, attach its one-holder files again as
 [§ 5](#5-build-the-draft-set) step 5 says. Then read the sets and answer as
 [Asked again](#asked-again) says: the answer names none of the open items.
 
@@ -633,7 +636,7 @@ first. Then:
 3. `cap_table:mutate:draft_set_sources` for changed values, in [§ 5](#5-build-the-draft-set)
    step 4's calls of 50 rows, each value in its row's `fields` as `added_by_you`, with no
    `shared` and no row `source`, each `note` the user's words for it.
-4. When the save sent `document_set_id`, attach the signed agreements again as
+4. When the save sent `document_set_id`, attach the one-holder files again as
    [§ 5](#5-build-the-draft-set) step 5 says.
 
 After either path, a check warning on a value the user just gave, in the card or in the chat, is
@@ -731,7 +734,7 @@ app shows each step; elsewhere link its `url`. With no `issue_result`, say the `
 happens next](issue-and-close.md#on-success) items 1 and 2 and its line for both counts at 0 say,
 and close; `pending_board_approval`, say the set is held for board approval; `draft`, carry on. For
 each `edited_in_drafts` value, say once "I saw you changed <title> for <holder> in Carta", and keep
-it. When it is Documents, attach the signed agreements again as [§ 5](#5-build-the-draft-set) step
+it. When it is Documents, attach the one-holder files again as [§ 5](#5-build-the-draft-set) step
 5 says. Ask its `open_inputs` as § 6 [Asked again](#asked-again) says, and save the answers by
 `payload_key`.
 
@@ -770,11 +773,11 @@ With no app host, confirm and issue one set at a time, each with its own revisio
 
 Close as the skill does, and say where the files went: "the 5 source files are in Issuance
 documents", adding "and corporate documents" when one was filed as `Document`. For each set
-with a signed agreement whose last `draft_set_attachments` call came after any save of that set
-that sent `document_set_id` and after any Documents change `edited_in_drafts` reported, add "The
-signed agreement is on each grant." when the call put one on every issued row of the set, else
-"The signed agreement is on <holders>'s grant." naming the holders whose rows it put one on. For
-any other set with a signed agreement, say nothing about its agreements. Name a signed agreement the
+with a one-holder file whose last `draft_set_attachments` call came after any save of that set
+that sent `document_set_id` and after any Documents change `edited_in_drafts` reported, add "Each
+holder's own document is on their grant." when the call put one on every issued row of the set,
+else "<holders>'s own document is on their grant." naming the holders whose rows it put one on.
+For any other set with a one-holder file, say nothing about these files. Name a one-holder file the
 attach refused, and ask the user to add it to that security in Carta. Name any file not
 filed, say in one line why (if its upload could not run, as `upload_url`'s `post_blocked` says,
 else its `not_filed` reason), and ask the user to upload it to Issuance documents. On a card host, one `view_remote_inline`
