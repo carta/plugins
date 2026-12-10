@@ -156,6 +156,23 @@ function emptyState(filtered) {
 function tableWrap(inner) { return '<div class="wf-table-wrap">' + inner + '</div>'; }
 
 // ── core_results table: flat rows, no sub-rows ──
+// The Exit scenarios page's comparator: case-insensitive, numbers in natural order, blank names last.
+const _byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+function compareNames(a, b) {
+  const blankA = a == null || a === '';
+  const blankB = b == null || b === '';
+  if (blankA || blankB) return blankA === blankB ? 0 : (blankA ? 1 : -1);
+  return _byName.compare(String(a), String(b));
+}
+
+// The "Other holders" aggregate stays last.
+function byStakeholderName(rows) {
+  const isOther = function (r) { return r.g.key === 'OTHER_HOLDERS'; };
+  const named = rows.filter(function (r) { return !isOther(r); })
+    .sort(function (a, b) { return compareNames(a.g.organization_name, b.g.organization_name); });
+  return named.concat(rows.filter(isOther));
+}
+
 function renderCoreProceeds(d) {
   const v = visibleGroups(d);
   if (!v.rows.length) return emptyState(v.filtered);
@@ -163,7 +180,7 @@ function renderCoreProceeds(d) {
   const dash = '—';
   const head = '<thead><tr><th>Stakeholder</th><th>Securities</th><th class="num">Projected payout</th>' +
     '<th class="num">Return multiple</th><th class="num">Cost</th><th class="num">Outstanding shares</th><th class="num">IRR</th></tr></thead>';
-  const rows = v.rows.map(function (r) {
+  const rows = byStakeholderName(v.rows).map(function (r) {
     const g = r.g;
     const secs = (Array.isArray(g.participating_securities) ? g.participating_securities : [])
       .map(function (s) { return s && typeof s === 'object' ? s.name : s; }).filter(Boolean).join(', ');
