@@ -63,7 +63,8 @@ metrics already hold a value. Each entry of `conflicts_by_company` has `company`
 full `conflict_count` and its `periods`, each with both values and its `slot`. `conflict_count` and
 each company's count are always the full numbers; at most 500 conflicts are listed in all
 (`conflicts_listed`), so a company's `periods` can be cut short. Keep `conflict_token`: Step 6 sends
-it back. Say the result in one line:
+it back. Some firms also get `merge_in_carta_url`, a link to this merge in Carta (Step 4). Say the
+result in one line:
 
 > Merging **FTEs** into **Headcount (FTEs)** moves 120 values across 30 companies. 6 other
 > periods already have a value under both.
@@ -118,6 +119,25 @@ it cannot reach the rest.
 - Whether the differences look **systematic**: every period differs, or one side is always larger
   or always a multiple of the other, suggests two different measures. Say so, and return to Step 3.
   A few scattered differences look like re-entered numbers.
+
+### Review them in Carta instead
+
+**When the preview carries `merge_in_carta_url` and there are more than 5 conflicts**, Carta's own
+merge dialog shows every conflict by company, with a choice per period and per company, which a
+chat cannot. After the counts and examples above, ask in one `AskUserQuestion`:
+
+> 40 periods have a value under both. How do you want to settle them?
+> `Review them in Carta (Recommended)` / `Decide here with one rule`
+
+- **Review them in Carta:** open `merge_in_carta_url` exactly as returned, in the companion tab
+  (`references/companion.md`), then give it as `[Open the merge in Carta](<merge_in_carta_url>)` in
+  case the tab did not open. The dialog opens on the old metric; tell the user to pick the metric
+  agreed in Step 1 as the one to keep ("pick **Headcount (FTEs)** to keep") and to confirm the merge
+  there. Make no merge call for this pair: the merge is the user's, in Carta. With more old metrics
+  to go, say which is next and preview it (Step 2).
+- **Decide here with one rule:** go on below.
+
+Without `merge_in_carta_url`, or with 5 conflicts or fewer, go straight on below.
 
 ### One rule, then exceptions
 

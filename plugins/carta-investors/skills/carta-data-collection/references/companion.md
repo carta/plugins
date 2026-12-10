@@ -30,7 +30,12 @@ answers `enabled: true`, its `companion_url` opens the requirements editor on th
 Requirements tab; `references/requirements-edit-view.md`, "Open it", says what holds there. The
 table below has no `edit` param on purpose.
 
-**A form's `companion_url` is opened exactly as returned.** Never add, drop or change a query
+**So does a KPI merge's.** When `data_collection__compute__kpi_merge_preview` answers with
+`merge_in_carta_url` and the user picks Carta's dialog (`references/merge-metrics.md`, Step 4),
+that URL opens the merge dialog on this page for the old metric. The table below has no
+`view=merge_kpi` on purpose.
+
+**A form's `companion_url`, and a merge's `merge_in_carta_url`, are opened exactly as returned.** Never add, drop or change a query
 param, and never build a setup or editor URL yourself: the command writes the page's contract.
 
 ## Where the link comes from
@@ -70,7 +75,8 @@ shows, open nothing unless a row of "When to open it" applies.
 
 **A reply opens the companion at most once, on the most specific URL it has.** When this reply
 also reaches a moment in "When to open it", or opens the request setup form's or the requirements
-editor's `companion_url`, that URL is the first open; use this table only when it does not:
+editor's `companion_url` or a merge's `merge_in_carta_url`, that URL is the first open; use this
+table only when it does not:
 
 | The request is about | Open | Example |
 |---|---|---|

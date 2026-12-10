@@ -64,7 +64,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.103.0</carta-plugin>
+<carta-plugin>carta-investors:7.103.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -332,7 +332,7 @@ here. If the user is mid-answer on the firm, read it while you wait.
 Each reference opens by saying what it covers and what it is easily confused with, so the routing
 table above is enough to choose one.
 
-> **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-data-collection", checkpoint_label="skill_finished")` once the action's result has reached the user: the form is open, a send, schedule or change has been made and summarized, or the answer to a read is shown. A route this skill cannot do, such as extraction, finishes when its one-sentence answer and offer are shown.
+> **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-data-collection", checkpoint_label="skill_finished")` once the action's result has reached the user: the form is open, a send, schedule or change has been made and summarized, a metric merge is handed to Carta's dialog, or the answer to a read is shown. A route this skill cannot do, such as extraction, finishes when its one-sentence answer and offer are shown.
 
 ## Applies to every action
 
