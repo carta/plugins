@@ -28,7 +28,7 @@ ADV lists them, with the Carta fund names it lists. The SEC's search matches fir
 `status` reads one adviser's live status by CRD number.
 
 The JSON result goes to stdout, and to `--out` when given. Every failure is a plain message
-on stderr: no retry, and no attempt to get around a block.
+on stderr (a failure that shows the session's proxy refused the host, a "Tunnel connection failed: 403" connect error, adds the marker [sec-unreachable] after "SEC lookup failed:"; DNS failures, timeouts, offline machines and the SEC's own HTTP 403/429 do not): no retry, and no attempt to get around a block.
 
 Exit codes: 0 done (a firm that does not verify is a normal result), 1 the SEC could not be
 reached or answered badly on the search itself (a candidate whose own pages fail is listed unverified), 2 unusable input, 3 the SEC blocked the request (HTTP 403 or 429).
@@ -76,12 +76,19 @@ OTHER_MAX_CANDIDATES = 6  # advisers read in that search
 OTHER_MAX_REQUESTS = 24  # requests that search may add to the run
 
 
-class LookupFailed(Exception):
-    """The SEC could not be reached or answered badly. `blocked` is true for HTTP 403 and 429."""
+# Printed in the failure line only when the failure shows a proxy refused the host (the proxy's CONNECT answer,
+# "Tunnel connection failed: 403"). Not for DNS failures, timeouts, an offline machine or the SEC's own HTTP 403/429.
+# SKILL.md keys its allow-list steps to this exact text.
+UNREACHABLE_MARKER = "[sec-unreachable]"
 
-    def __init__(self, message: str, blocked: bool = False):
+
+class LookupFailed(Exception):
+    """The SEC could not be reached or answered badly. `blocked` is true for the SEC's HTTP 403 and 429; `unreachable` only when a proxy refused the host."""
+
+    def __init__(self, message: str, blocked: bool = False, unreachable: bool = False):
         super().__init__(message)
         self.blocked = blocked
+        self.unreachable = unreachable
 
 
 class BadInput(Exception):
@@ -127,7 +134,9 @@ class SecClient:
                 raise LookupFailed("%s blocked the request (HTTP %d); not retrying" % (self.label, exc.code), blocked=True)
             raise LookupFailed("%s answered HTTP %d" % (self.label, exc.code))
         except urllib.error.URLError as exc:
-            raise LookupFailed("could not reach %s: %s" % (self.label, getattr(exc, "reason", exc)))
+            reason = str(getattr(exc, "reason", exc))
+            raise LookupFailed("could not reach %s: %s" % (self.label, reason),
+                               unreachable=reason.startswith("Tunnel connection failed: 403"))
         except (OSError, ValueError) as exc:  # includes socket timeouts
             raise LookupFailed("could not reach %s: %s" % (self.label, exc))
         if limit is not None and len(body) > limit:
@@ -1065,7 +1074,8 @@ def run(argv: Optional[List[str]] = None, client: Optional[SecClient] = None) ->
     except BadInput as exc:
         return 2, None, str(exc)
     except LookupFailed as exc:
-        return (3 if exc.blocked else 1), None, "SEC lookup failed: %s" % exc
+        marker = " " + UNREACHABLE_MARKER if exc.unreachable else ""
+        return (3 if exc.blocked else 1), None, "SEC lookup failed:%s %s" % (marker, exc)
     except CapReached:
         return 1, None, "SEC lookup failed: stopped at the request limit of %d" % client.max_requests
 
