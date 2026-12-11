@@ -1099,6 +1099,16 @@ function prefersReducedMotion() {
   return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
+// The class and style that make a card rise in (`.sd-in` in the CSS, off for reduced motion), its
+// delay set by its place in the stagger, which `stagger.n` counts across one draw. `style` is any
+// other inline style the element carries.
+const RISE_STAGGER_CAP = 10;
+function riseIn(rise, stagger, style = "") {
+  const styles = style ? [style] : [];
+  if (rise) styles.push(`--sd-i:${Math.min(stagger.n++, RISE_STAGGER_CAP)}`);
+  return { cls: rise ? " sd-in" : "", style: styles.length ? ` style="${styles.join(";")}"` : "" };
+}
+
 // ── Dashboard launchers ──
 // A dashboard published during the build gets a link; one that was skipped falls back to
 // its prompt, which is the same copy affordance the skill directory uses.

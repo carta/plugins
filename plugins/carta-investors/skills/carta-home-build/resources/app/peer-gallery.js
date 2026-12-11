@@ -1,11 +1,5 @@
 // Depends on core.js (carta-home.app.js): trackHome(), escHtml(), showPane(), writeClipboard(),
-// prefersReducedMotion().
-
-// The class and style that make a card rise in, its delay set by its place in the stagger.
-const PG_STAGGER_CAP = 10;
-function pgRise(rise, stagger) {
-  return rise ? { cls: " sd-in", style: ` style="--sd-i:${Math.min(stagger.n++, PG_STAGGER_CAP)}"` } : { cls: "", style: "" };
-}
+// prefersReducedMotion(), riseIn().
 
 // ── Peer gallery: workflows other fund teams run with Carta, and a starter prompt for each ──
 // Adds a tab between Home and Skill directory.
@@ -674,7 +668,7 @@ function pgSpotHtml() {
 
 function pgCardHtml(idea, n) {
   const i = PG_IDEAS.indexOf(idea);
-  const motion = pgRise(_pg.rise, { n });
+  const motion = riseIn(_pg.rise, { n });
   return `<article class="pg-card${motion.cls}"${motion.style} data-pg-card="${i}">
       <div class="pg-shot" aria-hidden="true">${pgShotInner(idea)}</div>
       <div class="pg-card-body">

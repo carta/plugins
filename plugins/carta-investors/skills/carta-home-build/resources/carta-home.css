@@ -774,9 +774,7 @@
     .dir-search-clear:hover { color: var(--ink-color-global-text-default); }
     .dir-search-clear:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); outline-offset: 2px; }
 
-    /* Search results reuse the cards. The key-term bold is set ahead of time, not by what was typed,
-       so it would read as a match marker; results show plain prompts. */
-    .dir-plain .dir-term { font-weight: 400; }
+    /* Search results reuse the topic cards. */
     .dir-res-note { margin: 0 0 12px; font-size: 12px; color: var(--ink-color-global-text-subtle); }
     .dir-best {
       margin-left: 8px; padding: 0 8px; font-size: 11px; font-weight: 500; line-height: 16px;
@@ -795,65 +793,120 @@
     }
     .dir-ask:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); outline-offset: 2px; }
 
-    /* Category cards: two independent columns, each card its own height. A card has no hover
-       colour of its own, so the hover on a prompt row stands out. */
-    .dir-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-    .dir-mcol { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-    .dir-tile {
-      background: light-dark(var(--ink-color-global-surface-background-default), var(--carta-surface-card-elevated));
-      border: 1px solid var(--ink-color-global-border-subtle);
-      box-shadow: var(--ink-elevation-global-shadow-small);
-      padding: 20px 24px;
+    /* "Popular for" role chips above the search box. The picked chip is black with a white icon. */
+    .sd-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+    .sd-roles[hidden] { display: none; }
+    .sd-role-chips { display: contents; }
+    .sd-roles-label { margin-right: 4px; font-size: 12px; line-height: 18px; color: var(--ink-color-global-text-subtle); }
+    .sd-chip {
+      display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 5px 12px; box-sizing: border-box;
+      font: inherit; font-size: 12px; line-height: 16px; white-space: nowrap; cursor: pointer;
+      color: var(--ink-color-global-text-default); background: none;
+      border: 1px solid var(--ink-color-global-border-default); border-radius: 9999px;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
     }
-    .dir-tile-hd { display: flex; align-items: center; gap: 14px; margin-bottom: 2px; }
-    .dir-cat-name { flex: 1; margin: 0; font-size: 16px; font-weight: 600; color: var(--ink-color-global-text-default); }
-    .dir-tile-count { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-color-global-text-subtle); }
-    .dir-tile-tagline { margin: 0 0 8px; font-size: 12px; line-height: 1.45; color: var(--ink-color-global-text-subtle); }
-    .dir-tile-ideas { display: flex; flex-direction: column; }
-    .dir-idea { padding: 6px 0 0; }
-    .dir-idea-name { font-size: 12px; font-weight: 500; color: var(--ink-color-global-text-subtle); }
-    /* The divider runs from card edge to edge: the negative margin undoes the card's padding.
-       On the dark elevated card surface border-subtle vanishes, so dark takes the next step up. */
-    .dir-tile-ft { margin: 8px -24px 0; padding: 10px 24px 0; border-top: 1px solid light-dark(var(--ink-color-global-border-subtle), var(--ink-color-global-border-default)); }
+    .sd-chip svg { flex-shrink: 0; }
+    .sd-chip:hover { background: var(--ink-color-global-surface-lightgray-hover); }
+    .sd-chip[aria-pressed="true"] {
+      color: var(--ink-color-global-brand-white); background: var(--ink-color-global-brand-black);
+      border-color: var(--ink-color-global-brand-black);
+    }
+    .sd-chip:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); outline-offset: 2px; }
+
+    /* Section headings: "All skills", "Top picks for …" and "All skills for …". */
+    .sd-heading { margin: 8px 0 16px; font-size: 18px; font-weight: 600; line-height: 27px; color: var(--ink-color-global-text-default); }
+    .sd-picks + .sd-heading { margin-top: 36px; }
+    .sd-picks-hd { display: flex; align-items: center; gap: 10px; margin: 24px 0 12px; }
+    .sd-picks-hd .sd-heading { display: flex; align-items: center; margin: 0; }
+    .sd-picks-hd .sd-heading::before { content: ""; width: 8px; height: 8px; margin-right: 8px; background: #FF7D55; flex-shrink: 0; }
+
+    /* Show everyone and View more / View less: the words underline on hover, never the icon. */
+    .sd-link {
+      display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: none;
+      font: inherit; font-size: 13px; font-weight: 500; line-height: 19.5px; cursor: pointer; color: var(--ink-color-global-link-default);
+    }
+    .sd-link svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .sd-link:hover .sd-link-text { text-decoration: underline; }
+    .sd-link:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); outline-offset: 2px; }
+    .sd-show-everyone { margin-left: auto; }
+
+    /* Topic cards in two columns: each goes into the shorter column, in reading order (sdBalance).
+       Under 600px, narrower than Claude's side panel, they dissolve into one and `order` keeps reading order. */
+    .sd-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+    .sd-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+    .sd-topic { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 20px 24px 18px; }
+    .sd-topic-hd { display: flex; align-items: center; gap: 12px; }
+    .sd-topic-name { margin: 0; font-size: 18px; font-weight: 600; line-height: 27px; color: var(--ink-color-global-text-default); }
+    .sd-count {
+      display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 22px; height: 22px; padding: 0 7px;
+      box-sizing: border-box; margin-left: auto; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1;
+      font-variant-numeric: tabular-nums; color: var(--ink-color-global-brand-white); background: var(--ink-color-global-brand-black);
+    }
+    .sd-found { margin-left: auto; font-size: 12px; white-space: nowrap; color: var(--ink-color-global-text-subtle); }
+    .sd-topic-sub { margin: -2px 0 6px; font-size: 13px; line-height: 19px; color: var(--ink-color-global-text-subtle); }
+    .sd-skills { display: grid; gap: 14px; margin-top: 6px; }
+    .sd-skill-name {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px;
+      font-size: 14px; font-weight: 600; line-height: 20px; color: var(--ink-color-global-text-default);
+    }
+    .sd-more-row { margin-top: 2px; padding-top: 14px; }
+    @media (max-width: 600px) {
+      .sd-tiles { display: flex; flex-direction: column; }
+      .sd-col { display: contents; }
+    }
+
+    /* Top picks: rows of three in reading order, each row as tall as its tallest card. */
+    .sd-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+    .sd-card { position: relative; min-width: 0; padding: 20px 24px 18px; }
+    .sd-card-name { margin: 0 0 6px; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--ink-color-global-text-default); }
+    .sd-card-name.sd-has-tag { padding-right: 84px; }
+    @media (max-width: 900px) { .sd-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .sd-cards { grid-template-columns: minmax(0, 1fr); } }
 
     /* A prompt row copies on click or Enter/Space. */
-    .dir-skill-prompt { display: flex; align-items: flex-start; gap: 5px; margin: 0 -8px; padding: 2px 8px; cursor: pointer; border-radius: var(--ink-size-global-radius-subtle); transition: background 0.12s; }
+    .dir-skill-prompt {
+      display: flex; align-items: center; gap: 5px; padding: 8px 8px 8px 12px; cursor: pointer;
+      background: var(--ink-color-global-surface-lightgray-default); border-radius: var(--ink-size-global-radius-subtle); transition: background 0.12s;
+    }
+    .dir-skill-prompt + .dir-skill-prompt { margin-top: 6px; }
     .dir-skill-prompt:hover { background: var(--ink-color-global-surface-lightgray-hover); }
     .dir-skill-prompt:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); outline-offset: 0; }
-    .dir-skill-prompt-text { flex: 1; font-size: 14px; line-height: 1.45; color: var(--ink-color-global-text-default); }
-    .dir-term { font-weight: 600; }
+    .dir-skill-prompt-text { flex: 1; font-size: 13px; line-height: 18px; color: light-dark(#4A5050, #C2C5C5); }
+    .dir-term { font-weight: inherit; color: inherit; }  /* key terms read like the prompt around them */
     .dir-copy { position: relative; flex-shrink: 0; display: flex; align-items: center; padding: 4px 6px; color: var(--ink-color-global-text-subtle); transition: color 0.12s; }
     .dir-skill-prompt:hover .dir-copy { color: var(--ink-color-global-text-default); }
     .dir-copy.copied { color: var(--ink-color-global-feedback-positive-strong); }
     .dir-copy .cap-copied-tip { z-index: 20; }
     .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-    .dir-skill-note { font-size: 12px; color: var(--ink-color-global-text-subtle); line-height: 1.45; padding-top: 2px; }
+    .dir-skill-note { margin-top: 6px; font-size: 12px; color: var(--ink-color-global-text-subtle); line-height: 1.45; }
 
+    /* The Microapp badge: beside the skill's name, with a small square, in a topic card; in a Top
+       pick's top right. */
     .dir-skill-tag {
-      display: inline-block; vertical-align: 1px; margin-left: 4px; padding: 1px 8px;
+      position: relative; cursor: default; padding: 1px 8px;
       font-size: 11px; font-weight: 500; line-height: 16px;
-      color: var(--ink-color-global-text-default);
-      background: var(--ink-color-global-feedback-info-subtle);
-      border: 1px solid var(--ink-color-global-border-subtle);
-      border-radius: var(--ink-radius-pill);
-      position: relative; cursor: default;
+      color: var(--ink-color-global-link-default); background: var(--ink-color-global-feedback-info-subtle);
     }
-    /* Ink tooltip, wrapped to a max width because its sentence is long. It opens toward
-       the middle of the page — rightward in the left column, leftward in the right one —
-       so it never runs off the page edge. */
+    .sd-topic .dir-skill-tag { display: inline-flex; align-items: center; gap: 6px; }
+    .sd-topic .dir-skill-tag::before { content: ""; width: 6px; height: 6px; background: currentColor; }
+    .sd-card .dir-skill-tag { position: absolute; top: 21px; right: 20px; }
+    /* Ink tooltip, wrapped to a max width because its sentence is long. It opens toward the middle
+       of the page (leftward in Top picks and the right-hand column) so it never runs off the edge. */
     .dir-skill-tip { bottom: calc(100% + 8px); left: 0; max-width: 280px; }
     .dir-skill-tip::after {
       content: ""; position: absolute; top: 100%; left: 16px;
       border: 4px solid transparent; border-top-color: var(--ink-color-global-brand-black);
     }
-    .dir-mcol:last-child .dir-skill-tip { left: auto; right: 0; }
-    .dir-mcol:last-child .dir-skill-tip::after { left: auto; right: 16px; }
-
-    /* One column: the two masonry columns dissolve and the cards line up by `order`, so they read
-       in category order instead of left column first. */
-    @media (max-width: 760px) {
-      .dir-tiles { display: flex; flex-direction: column; gap: 24px; }
-      .dir-mcol { display: contents; }
+    .sd-card .dir-skill-tip, .sd-col:last-child .dir-skill-tip { left: auto; right: 0; }
+    .sd-card .dir-skill-tip::after, .sd-col:last-child .dir-skill-tip::after { left: auto; right: 16px; }
+    @media (max-width: 560px) { .dir-skill-tip { max-width: min(280px, calc(100vw - 48px)); } }
+    /* One column: a topic card's badge can sit anywhere along the row, so its tooltip spans the
+       skill instead, just above its name, and never runs off the page. */
+    @media (max-width: 600px) {
+      .sd-skill { position: relative; }
+      .sd-topic .dir-skill-tag { position: static; }
+      .sd-topic .dir-skill-tip, .sd-col:last-child .sd-topic .dir-skill-tip { left: 0; right: 0; bottom: calc(100% + 4px); width: auto; max-width: none; }
+      .sd-topic .dir-skill-tip::after { display: none; }
     }
 
 /* ── Guided Tour ── */
@@ -1740,8 +1793,7 @@
   .cap-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 40px; }
   .cap-card { gap: 8px; }
   .cap-card-text { min-height: 0; }
-  .dir-tile { padding: 16px; }
-  .dir-tile-ft { margin: 8px -16px 0; padding: 10px 16px 0; }
+  .sd-topic, .sd-card { padding: 16px; }
   .wn-heading { font-size: 24px; margin-bottom: 20px; }
   .plugin-news-grid { gap: 20px; }
 }
@@ -1870,7 +1922,7 @@ body.home-widget .widget-open:focus-visible { outline: 2px solid var(--ink-color
 #tab-ideas .pg-chip:hover { background: var(--ink-color-global-surface-lightgray-hover); }
 #tab-ideas .pg-chip[aria-pressed="true"] { color: var(--pg-on-solid); background: var(--pg-solid); border-color: var(--pg-solid); }
 
-/* Cards: the frame and the sd-in rise are the gallery's own rules, at the end of the file. */
+/* Cards: the frame and the sd-in rise are shared rules, at the end of the file. */
 #tab-ideas .pg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 #tab-ideas .pg-card {
   display: flex; flex-direction: column; min-width: 0; cursor: pointer;
@@ -2172,14 +2224,15 @@ body.home-widget .widget-open:focus-visible { outline: 2px solid var(--ink-color
   #tab-ideas .pg-make .pg-shot { height: 280px; }
   #tab-ideas .pg-dlg-foot { flex-wrap: wrap; }
 }
-/* The gallery's card frame and rise-in. */
-#tab-ideas .pg-card {
+/* The card frame shared by Peer gallery cards and the Skill directory's topic cards and Top picks. */
+.sd-card, .sd-topic, #tab-ideas .pg-card {
   background: light-dark(var(--ink-color-global-surface-background-default), var(--carta-surface-card-elevated));
   border: 1px solid var(--ink-color-global-border-subtle); box-shadow: 0 4px 12px 0 rgba(0, 0, 0, 0.08);
 }
-#tab-ideas .sd-in { animation: sd-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--sd-i) * 60ms); }
+/* Cards that rise and fade in (riseIn): Peer gallery cards, and Skill directory cards on a role pick. */
+.sd-in { animation: sd-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--sd-i) * 60ms); }
 @keyframes sd-rise { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
-@media (prefers-reduced-motion: reduce) { #tab-ideas .sd-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sd-in { animation: none; } }
 /* A copied workflow's note sits just above the button that copied it. */
 #pg-note {
   position: fixed; z-index: 1000; pointer-events: none; white-space: nowrap;

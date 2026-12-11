@@ -111,7 +111,8 @@ A card whose query answers with no rows is hidden instead of shown blank. A card
 | `CartaHome.Directory.Published` | render | The Skill Directory loaded its published list |
 | `CartaHome.Directory.View.<source>.<counts>` | render | The Skill Directory rendered (where its list came from, and its size) |
 | `CartaHome.Directory.<action>` | click | Used the Skill Directory |
-| `CartaHome.Directory.OpenCategory.<Category>` / `CloseCategory.<Category>` | click | Expanded or collapsed a category card |
+| `CartaHome.SkillDirectory.Role.<role>` | click | Picked a "Popular for" role chip, or went back to Everyone with its chip or Show everyone. `<role>` is the role id in PascalCase (`GeneralPartner`, `DealTeam`, `InvestorRelations`, `Valuations`, `LegalCompliance`, `FundFinance`) or `Everyone` |
+| `CartaHome.SkillDirectory.ViewMore.<topic>` | click | Opened a topic card's View more. `<topic>` is the topic id in PascalCase, e.g. `Portfolio`. Closing a card is not tracked |
 | `CartaHome.Directory.Search.Results<N>` | click | A search settled (800 ms after typing) and found N skills exactly: every meaningful typed word (about half of a long search) was found in the skill's name, its category's name or its prompts, with the last word read as the start of a word. A search typed only in filler words ("show") also counts the filler in a skill's text. The typed words are never sent |
 | `CartaHome.Directory.Search.Related<N>` | click | A search settled and found N close matches but no exact one |
 | `CartaHome.Directory.Search.ZeroResults` | click | A search settled and found no skill; the empty state showed |
@@ -119,7 +120,8 @@ A card whose query answers with no rows is hidden instead of shown blank. A card
 | `CartaHome.Directory.Search.DidYouMean` | click | A search settled, found no skill, and the empty state offered a corrected spelling that does find one |
 | `CartaHome.Directory.DidYouMean.Accept` | click | Clicked the corrected spelling; the corrected search ran |
 | `CartaHome.Directory.AskClaude` | click | Copied the "Ask Claude about this" message from the empty state. The message holds the typed words but is not sent as a prompt |
-| `CartaHome.Directory.Copy.<skill>` | prompt | Copied a skill's prompt from the Skill Directory |
+| `CartaHome.SkillDirectory.Copy.<place>.<skill>` | prompt | Copied a skill's prompt from the Skill Directory. `<place>` is where it sat: `TopPicks`, `AllSkills` or `Search`; `<skill>` is the skill id in PascalCase |
+| `CartaHome.SkillDirectory.Search.Empty` | click | A settled search found no skill, counted once per search, beside its `CartaHome.Directory.Search.ZeroResults` or `.DidYouMean` |
 | `CartaHome.WhatsNew.Select.<item>` | click | Picked a What's new item |
 | `CartaHome.WhatsNew.Copy.<item>` | prompt | Copied a What's new item's prompt or set-up command |
 | `CartaHome.WhatsNew.Unlock.<item>` | click | Opened a locked What's new item's unlock link |
