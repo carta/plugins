@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FS, inkNum, sans } from "../ui/theme.js";
 import { fmt$, fmtX, fmtPct, fmtOwn, DELTA_MONEY, DELTA_MULTIPLE } from "../ui/format.js";
-import { Num, SourceNote, H1, H2, fundNameOnly } from "../ui/components.jsx";
+import { Num, SourceNote, H1, H2, FundPicker, ALL_FUNDS, fundNameOnly } from "../ui/components.jsx";
 import { TableHead, useTableSort, TableScroll } from "../ui/table.jsx";
-import { gpCarryOf, baseGpCarryOf } from "../model/funds.js";
+import { gpCarryOf, baseGpCarryOf, firmRollup, scopeFundIds, isLiveScope } from "../model/funds.js";
 import { fundAvgOwnership } from "../model/ownership.js";
 import { concentrationAcrossAll } from "../model/concentration.js";
 import { useFirmData } from "../state/FirmData.jsx";
@@ -74,12 +74,24 @@ const FULL = 12, SUMMARY_SPAN = 4, CARRY_SPAN = 3, BENCH_SPAN = 3, DRY_SPAN = 3;
  *  figure, one small chart and a "View →" link to the full analysis), then the
  *  fund-by-fund table. `firm` is App's live firm rollup.
  *  `onNavigate(tab, fundId?, section?)` opens another tab, landing a per-fund tab on `fundId`
- *  and scrolling to the element with id `section`. */
+ *  and scrolling to the element with id `section`.
+ *  The fund picker beside the title filters every card and the fund table to one fund or
+ *  family; it starts at all funds on each visit, and "View →" carries the filter to the tab it opens. */
 /** `welcome` is an optional full-row card that leads the dashboard (App passes the Welcome card). */
-export default function Overview({ fundStates, snapshot, portfolio, firm, onOpenFund, onNavigate, welcome }) {
-  const firmRvpi = firm.lpPaidIn > 0 ? firm.lpNav / firm.lpPaidIn : 0;
-
+export default function Overview({ fundStates: allFundStates, snapshot, portfolio, firm: allFirm, onOpenFund, onNavigate: openTab, welcome }) {
   const { ownership } = useFirmData();
+
+  // The page's fund filter: all funds, one family or one fund. A family or fund a reload
+  // dropped from the snapshot falls back to all funds, so the picker never names one that's gone.
+  const [pickedScope, setScope] = useState(ALL_FUNDS);
+  const scope = isLiveScope(snapshot.funds, pickedScope) ? pickedScope : ALL_FUNDS;
+  const filtered = scope !== ALL_FUNDS;
+  const fundIds = useMemo(() => (filtered ? new Set(scopeFundIds(snapshot.funds, scope)) : null), [snapshot.funds, scope, filtered]);
+  const fundStates = useMemo(() => (fundIds ? allFundStates.filter((f) => fundIds.has(f.id)) : allFundStates), [allFundStates, fundIds]);
+  const firm = useMemo(() => (filtered ? firmRollup(fundStates) : allFirm), [filtered, fundStates, allFirm]);
+  const firmRvpi = firm.lpPaidIn > 0 ? firm.lpNav / firm.lpPaidIn : 0;
+  // "View →" opens the tab on the filter, as a fund row does (App sets its fund scope from `fundId`)
+  const onNavigate = (tab, fundId, section) => openTab(tab, fundId ?? (filtered ? scope : undefined), section);
 
   // Capital-weighted average fully-diluted ownership per fund. `avgNow` applies
   // each company's expected future dilution (so a Reserve-strategy sweep moves it
@@ -96,7 +108,8 @@ export default function Overview({ fundStates, snapshot, portfolio, firm, onOpen
   // fund-table sort — defaults to Fund name A-Z; a third click on any header clears
   // to the reported (unsorted) row order, same as every other useTableSort caller
   const { sorted: sortedFunds, sort: fundSort, onSort: onFundSort } = useTableSort(fundStates, fundCols, { i: 0, dir: "asc" });
-  const holdings = useMemo(() => concentrationAcrossAll(snapshot, portfolio), [snapshot, portfolio]);
+  const holdings = useMemo(() => concentrationAcrossAll(snapshot, portfolio, fundIds), [snapshot, portfolio, fundIds]);
+  const hasCompanies = portfolio.companies.some((c) => !fundIds || c.positions.some((p) => fundIds.has(p.fundId)));
   const mixed = firm.mixedCurrency;
   const firmName = snapshot.branding?.firmName ?? snapshot.source?.firm;
   // what the widget row leaves after its fixed-width widgets: Concentration takes it
@@ -106,17 +119,17 @@ export default function Overview({ fundStates, snapshot, portfolio, firm, onOpen
 
   return (
     <div>
-      <H1>Firm Overview</H1>
+      <H1 actions={snapshot.funds.length > 1 && <FundPicker funds={snapshot.funds} value={scope} onChange={setScope} />}>Firm Overview</H1>
 
       <div className="ov-bento" style={{ marginBottom: 32 }}>
         {welcome}
         <PerformanceHero firm={firm} onNavigate={onNavigate} span={trend ? SUMMARY_SPAN : FULL} />
-        {trend && <NavByFundCard snapshot={snapshot} fundStates={fundStates} firmLpNav={firm.lpNav} firmName={firmName} span={FULL - SUMMARY_SPAN} />}
+        {trend && <NavByFundCard snapshot={snapshot} fundStates={fundStates} fundIds={fundIds} firmLpNav={firm.lpNav} firmName={firmName} span={FULL - SUMMARY_SPAN} />}
 
-        <TopHoldings concentration={holdings} hasCompanies={portfolio.companies.length > 0} mixed={mixed} onNavigate={onNavigate} span={restSpan} />
+        <TopHoldings concentration={holdings} hasCompanies={hasCompanies} mixed={mixed} onNavigate={onNavigate} span={restSpan} />
         <CarryWidget firm={firm} snapshot={snapshot} fundStates={fundStates} onNavigate={onNavigate} span={CARRY_SPAN} />
         <BenchmarksWidget fundStates={fundStates} firmName={firmName} onNavigate={onNavigate} span={BENCH_SPAN} />
-        <DryPowderWidget snapshot={snapshot} portfolio={portfolio} mixed={mixed} firmName={firmName} onNavigate={onNavigate}
+        <DryPowderWidget snapshot={snapshot} portfolio={portfolio} fundIds={fundIds} mixed={mixed} firmName={firmName} onNavigate={onNavigate}
           span={DRY_SPAN} />
       </div>
 

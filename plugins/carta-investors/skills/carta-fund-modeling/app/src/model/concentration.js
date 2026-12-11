@@ -68,8 +68,9 @@ export function concentration(snapshot, portfolio, fundId) {
 
 /** Per-company repriced FV across all funds, with a per-fund breakdown so a
  *  what-if can move the right dollars in the right fund. Mirrors fundHoldings
- *  (non-live companies held at Carta marks; <$0.50 dropped). */
-export function fundHoldingsAcrossAll(companies) {
+ *  (non-live companies held at Carta marks; <$0.50 dropped). `fundIds`, a Set,
+ *  keeps only the positions those funds hold; omitted, every fund counts. */
+export function fundHoldingsAcrossAll(companies, fundIds = null) {
   const out = [];
   for (const c of companies) {
     if (c.archived) continue;
@@ -77,6 +78,7 @@ export function fundHoldingsAcrossAll(companies) {
     const byFund = {};
     let fv = 0;
     for (const p of c.positions) {
+      if (fundIds && !fundIds.has(p.fundId)) continue;
       const r = positionReprice(c, p, { live }).repricedFv;
       byFund[p.fundId] = (byFund[p.fundId] || 0) + r;
       fv += r;
@@ -93,7 +95,7 @@ export const countsInFirmTvpi = (f) => (f.lpPaidIn || 0) > 0;
  *  (its uplift vs Carta plus any per-fund what-if delta) and roll the LP NAVs
  *  up to a firm TVPI on summed paid-in. Pure; no exit toggles (matches the
  *  per-fund concentration view). */
-function firmReprice(snapshot, portfolio, perFundDelta = {}) {
+function firmReprice(snapshot, portfolio, perFundDelta = {}, fundIds = null) {
   const cartaByFund = {};
   const marksByFund = {};
   for (const c of portfolio.companies) {
@@ -109,7 +111,7 @@ function firmReprice(snapshot, portfolio, perFundDelta = {}) {
   let lpDistributed = 0;
   let lpPaidIn = 0;
   for (const f of snapshot.funds) {
-    if (!countsInFirmTvpi(f)) continue;
+    if (!countsInFirmTvpi(f) || (fundIds && !fundIds.has(f.id))) continue;
     const base = {
       lpNav: snapshot.baseLpNav[f.id],
       lpPaidIn: f.lpPaidIn,
@@ -131,12 +133,13 @@ export function tvpiIfAcrossAll(snapshot, portfolio, perFundDelta = {}) {
   return firmReprice(snapshot, portfolio, perFundDelta).tvpi;
 }
 
-/** Firm-wide concentration profile at the slice's marks. */
-export function concentrationAcrossAll(snapshot, portfolio) {
-  const holdings = fundHoldingsAcrossAll(portfolio.companies);
+/** Firm-wide concentration profile at the slice's marks. `fundIds`, a Set, narrows it to
+ *  what those funds hold (holdings, total and the what-if TVPI); omitted, every fund counts. */
+export function concentrationAcrossAll(snapshot, portfolio, fundIds = null) {
+  const holdings = fundHoldingsAcrossAll(portfolio.companies, fundIds);
   const total = holdings.reduce((s, h) => s + h.fv, 0);
   if (!holdings.length || total <= 0) return null;
   const share = (n) => holdings.slice(0, n).reduce((s, h) => s + h.fv, 0) / total;
-  const tvpi = firmReprice(snapshot, portfolio, {}).tvpi;
+  const tvpi = firmReprice(snapshot, portfolio, {}, fundIds).tvpi;
   return { holdings, total, top5: share(Math.min(5, holdings.length)), tvpi, count: holdings.length };
 }

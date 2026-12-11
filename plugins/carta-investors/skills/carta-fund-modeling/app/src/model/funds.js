@@ -40,9 +40,14 @@ export function fundFamilies(funds) {
 const familyOfScope = (funds, scope) => fundFamilies(funds).find((fam) => familyScope(fam.id) === scope);
 
 /** False only for a family scope that `fundFamilies(funds)` no longer lists; every other scope
- *  passes. App keeps the scope in state across data reloads and resets a family scope that fails
- *  this to all funds, so the views below never see a stale family. */
+ *  passes. See `isLiveScope` for the check a view holding a scope in state makes. */
 export const isLiveFamilyScope = (funds, scope) => !isFamilyScope(scope) || !!familyOfScope(funds, scope);
+
+/** True when `scope` is all funds, a fund `funds` lists, or a family `fundFamilies(funds)` lists.
+ *  A view that keeps a scope in state across data reloads resets one that fails this to all
+ *  funds, so it never holds a fund or family the picker no longer offers. */
+export const isLiveScope = (funds, scope) =>
+  scope === ALL_FUNDS || (isFamilyScope(scope) ? isLiveFamilyScope(funds, scope) : (funds ?? []).some((f) => f.id === scope));
 
 /** The ids of the funds `scope` selects, in display order. A family scope must be live
  *  (see isLiveFamilyScope); one that is not selects every fund. */

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FS, inkNum, sans, MICRO } from "../../ui/theme.js";
-import { Num, H3, InfoTip, MultiFundPicker, MixedCurrencyText } from "../../ui/components.jsx";
+import { Num, H3, InfoTip, MixedCurrencyText } from "../../ui/components.jsx";
 import { fmtM, fmtTick, fmtX } from "../../ui/format.js";
 import { WidgetCard, WidgetStat, SUBTLE, fundColors, widgetFundName, byVintage } from "./WidgetCard.jsx";
 import { useWidth } from "../construction/ModelCharts.jsx";
@@ -71,18 +71,17 @@ const segPath = (x, y, w, h) => `M${x} ${y + h}V${y}H${x + w}V${y + h}Z`;
 /** LP NAV over time, stacked by fund, oldest fund at the base. Columns come from
  *  snapshot.navSeries[].byFund (per-fund ending LP NAV per quarter); the LATEST column
  *  reacts to the active scenario — each fund's segment shifts by its own reprice.
- *  History stays booked. The fund picker sits in the header and the fund key under
- *  the chart. The hero's second card, beside the summary card. */
-export function NavByFundCard({ snapshot, fundStates, firmLpNav, firmName, span }) {
+ *  History stays booked. `fundIds`, a Set, is the funds the page is filtered to (null: all): only
+ *  they are stacked, and the fund key under the chart lists them. Funds keep their
+ *  colours whichever are shown. The hero's second card, beside the summary card. */
+export function NavByFundCard({ snapshot, fundStates, fundIds, firmLpNav, firmName, span }) {
   const [hoverI, setHoverI] = useState(null);
   const [ref, TW] = useWidth(640);
   const fundList = [...(snapshot.funds || [])].sort(byVintage);
   const colorOf = fundColors(fundList);
   const nameOf = Object.fromEntries(fundList.map((f) => [f.id, widgetFundName(f.name, firmName)]));
-  // Entity multi-select — default all shown. Which fund segments the chart stacks.
-  const [shownIds, setShownIds] = useState(() => new Set(fundList.map((f) => f.id)));
   const rawSeries = snapshot.navSeries || [];
-  const shown = fundList.filter((f) => shownIds.has(f.id));
+  const shown = fundList.filter((f) => !fundIds || fundIds.has(f.id));
   const allShown = shown.length === fundList.length;
   const fsById = Object.fromEntries((fundStates || []).map((f) => [f.id, f]));
 
@@ -118,10 +117,8 @@ export function NavByFundCard({ snapshot, fundStates, firmLpNav, firmName, span 
       <div style={{ display: "flex", alignItems: "center", gap: 6, columnGap: 12, flexWrap: "wrap", marginBottom: 8 }}>
         <H3>LP NAV by fund</H3>
         <InfoTip label="About this chart" portal width={320}>
-          Source: Carta Fund Admin, per-fund LP NAV at quarter-ends. The latest column reflects this scenario's marks; earlier columns are booked history. Totals follow the fund selection.
+          Source: Carta Fund Admin, per-fund LP NAV at quarter-ends. The latest column reflects this scenario's marks; earlier columns are booked history. Totals follow the page's fund filter.
         </InfoTip>
-        <span style={{ flex: 1 }} />
-        <MultiFundPicker funds={fundList} selected={shownIds} onChange={setShownIds} colorOf={colorOf} />
       </div>
       <div ref={ref} style={{ position: "relative" }}>
         <svg width={TW} height={TH} viewBox={`0 0 ${TW} ${TH}`} style={{ display: "block", overflow: "visible" }} role="img" aria-label="LP NAV by fund over time">
@@ -189,11 +186,11 @@ export function NavByFundCard({ snapshot, fundStates, firmLpNav, firmName, span 
   );
 }
 
-/** Firm Overview's summary card, the hero's first card: the firm's figures under an
- *  "LP NAV" title, with "View →" to LP Returns like every other card. `firm` is App's
- *  live firm rollup. A mixed-currency firm gets the shared notice in place of the
- *  figures, since they sum across funds, under a "Firm figures" title that says what
- *  isn't shown. */
+/** Firm Overview's summary card, the hero's first card: the shown funds' figures under an
+ *  "LP NAV" title, with "View →" to LP Returns like every other card. `firm` is the rollup of
+ *  the funds shown (every fund, or the page's fund filter). Funds in more than one currency get
+ *  the shared notice in place of the figures, since they sum across funds, under a "Firm figures"
+ *  title that says what isn't shown. */
 export default function PerformanceHero({ firm, span, onNavigate }) {
   return (
     <WidgetCard testId="ov-hero" span={span} className="ov-summary-card" title={firm.mixedCurrency ? "Firm figures" : "LP NAV"}

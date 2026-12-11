@@ -5,12 +5,12 @@ import { reportChartId } from "../reports/sections.js";
 
 const TOP = 5;
 
-/** Concentration — who carries the firm's value at this scenario's marks: one bar
+/** Concentration — who carries the value of the funds shown at this scenario's marks: one bar
  *  for each of the top five companies in rank order, as Reports' Concentration
- *  chart draws them (bar length against the largest holding, the share of firm
+ *  chart draws them (bar length against the largest holding, the share of the
  *  value beside it). Its View → opens Reports on that chart. `concentration` is
- *  concentrationAcrossAll's output, null when no live holding has value at this
- *  scenario's marks; the card then says why: no companies recorded at all
+ *  concentrationAcrossAll's output for those funds, null when no live holding has value at this
+ *  scenario's marks; the card then says why: the funds shown hold no company
  *  (`hasCompanies` false), or none with remaining value (exited, written off,
  *  archived or marked to zero). */
 export default function TopHoldings({ concentration: c, hasCompanies, mixed, onNavigate, span }) {
@@ -25,14 +25,14 @@ export default function TopHoldings({ concentration: c, hasCompanies, mixed, onN
   const maxFv = top[0].fv;
   return frame(
     <>
-      <BarRows testId="ov-holdings-bars" role="img" aria-label="Share of firm value by holding">
+      <BarRows testId="ov-holdings-bars" role="img" aria-label="Share of value by holding">
         {top.map((h) => {
           const name = shortCompany(h.name), share = `${((h.fv / c.total) * 100).toFixed(1)}%`;
           return <BarRow key={h.id} data-datum-id={h.id} data-datum-type="company" data-datum-label={h.name}
             name={name} nameTitle={`${name} · ${share} · ${fmtM(h.fv)}`} amount={h.fv} max={maxFv} value={share} />;
         })}
       </BarRows>
-      <WidgetNote>{c.count} companies · {fmtM(c.total)}</WidgetNote>
+      <WidgetNote>{c.count} {c.count === 1 ? "company" : "companies"} · {fmtM(c.total)}</WidgetNote>
     </>
   );
 }

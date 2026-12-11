@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useSyncExternalStore } from "react";
 import usePortfolio from "./state/usePortfolio.js";
-import { computeFundStates, firmRollup, isPooledScope, isLiveFamilyScope, scopeFundIds } from "./model/funds.js";
+import { computeFundStates, firmRollup, isPooledScope, isLiveScope, scopeFundIds } from "./model/funds.js";
 import { scenarioFirmFigures } from "./model/report.js";
 import { effectiveExitHorizons } from "./model/reprice.js";
 import { FS, tightSans, sans, GLOBAL_CSS, GRAD_DARK, PINNED_Z } from "./ui/theme.js";
@@ -267,11 +267,11 @@ export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
   // while they are on screen.
   const tileSlices = useMemo(() => (doc?.slices ? scenariosInTileOrder(doc.slices) : []), [doc]);
 
-  // A family scope names a family the snapshot currently lists; after a reload in which Fund Admin
-  // removed it or cut it to one fund, fall back to all funds so no view holds a family scope that
+  // A scope names a fund or family the snapshot currently lists; after a reload in which Fund Admin
+  // removed it (or cut a family to one fund), fall back to all funds so no view holds a scope that
   // matches no picker option.
   useEffect(() => {
-    if (snapshot?.funds && !isLiveFamilyScope(snapshot.funds, fundScope)) setFundScope(ALL_FUNDS);
+    if (snapshot?.funds && !isLiveScope(snapshot.funds, fundScope)) setFundScope(ALL_FUNDS);
   }, [fundScope, snapshot]);
 
   // LP Returns and GP Economics are per-entity tabs: when landing on one with a scope that
