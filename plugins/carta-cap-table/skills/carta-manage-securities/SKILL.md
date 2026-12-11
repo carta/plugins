@@ -59,7 +59,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.12</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.13</carta-plugin>
 
 # Manage securities
 
@@ -396,8 +396,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
    - **Change exercise periods:** see [references/exercise-periods.md](references/exercise-periods.md).
    - **Open, change or cancel an exercise window:** see
      [references/exercise-windows.md](references/exercise-windows.md).
-4. **Preview.** Every change goes through the preview in [§ Actions](#actions), never
-   `cap_table__mutate__modify_issuable`, which keeps no Change page. Send the bootstrap's
+4. **Preview.** Every change goes through the preview in [§ Actions](#actions). Send the bootstrap's
    `thread_id` only to `modify_securities_preview`. Every other preview sends no `thread_id` on
    its first call, then the `thread_id` its own preview returned. A rework is one new preview on
    the same thread. That holds after the cap table changed under a preview too (the page says
@@ -460,7 +459,7 @@ Quote Carta's `message` word for word in each case ([Hard rule 4](#hard-rules)).
 | Company error | Follow *Company errors* in `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md`. |
 | 403, `role_required` or access denied | Say the user's role on this company cannot make this change. Do not retry. |
 | `scope_required` | Ask the user to grant access as its `fix` says. Call again only after they confirm. |
-| `workflow_unavailable` | Say to make this change in the Carta web app. Stop. Do not retry, and never use `cap_table__mutate__modify_issuable`. |
+| `workflow_unavailable` | Say to make this change in the Carta web app. Stop. Do not retry. |
 | `out_of_scope` | Say the user's access does not reach these securities or their plan. Stop. Do not retry. |
 | `not_found` on `thread_id` | Preview again with no `thread_id`. That opens a new thread: render the Change page app again with the new `thread_id`. With no app, show the new preview in the chat as [§ Flow](#flow) step 5 says. |
 | `not_found` on `security` or `securities` | Call the bootstrap again to get the ids. Never guess an id. |
