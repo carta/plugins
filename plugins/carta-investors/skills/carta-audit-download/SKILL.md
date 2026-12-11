@@ -54,7 +54,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.15</carta-plugin>
+<carta-plugin>carta-investors:7.105.2</carta-plugin>
 
 # Download audit documents
 

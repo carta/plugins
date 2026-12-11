@@ -33,8 +33,11 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__claude_ai_Carta__break_the_glass
   - mcp__claude_ai_Carta__view_remote_inline
+  - mcp__claude_ai_Carta__view_remote_panel
   - mcp__carta__view_remote_inline
+  - mcp__carta__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_inline
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__read_tool
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__get_current_user
@@ -43,6 +46,7 @@ allowed-tools:
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__set_context
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__break_the_glass
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote_inline
+  - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote_panel
   - mcp__claude_ai_Carta_Sandbox__read_tool
   - mcp__claude_ai_Carta_Sandbox__get_current_user
   - mcp__claude_ai_Carta_Sandbox__list_accounts
@@ -50,6 +54,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Sandbox__set_context
   - mcp__claude_ai_Carta_Sandbox__break_the_glass
   - mcp__claude_ai_Carta_Sandbox__view_remote_inline
+  - mcp__claude_ai_Carta_Sandbox__view_remote_panel
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__read_tool
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__get_current_user
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__list_accounts
@@ -57,6 +62,7 @@ allowed-tools:
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__set_context
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__break_the_glass
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote_inline
+  - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote_panel
   - mcp__claude_ai_Carta_Test__read_tool
   - mcp__claude_ai_Carta_Test__get_current_user
   - mcp__claude_ai_Carta_Test__list_accounts
@@ -64,6 +70,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Test__set_context
   - mcp__claude_ai_Carta_Test__break_the_glass
   - mcp__claude_ai_Carta_Test__view_remote_inline
+  - mcp__claude_ai_Carta_Test__view_remote_panel
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__read_tool
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__get_current_user
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__list_accounts
@@ -71,6 +78,7 @@ allowed-tools:
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__set_context
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__break_the_glass
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote_inline
+  - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote_panel
   - mcp__claude_ai_Carta_Preprod__read_tool
   - mcp__claude_ai_Carta_Preprod__get_current_user
   - mcp__claude_ai_Carta_Preprod__list_accounts
@@ -78,6 +86,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Preprod__set_context
   - mcp__claude_ai_Carta_Preprod__break_the_glass
   - mcp__claude_ai_Carta_Preprod__view_remote_inline
+  - mcp__claude_ai_Carta_Preprod__view_remote_panel
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__read_tool
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__get_current_user
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__list_accounts
@@ -85,6 +94,7 @@ allowed-tools:
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__set_context
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__break_the_glass
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote_inline
+  - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote_panel
   - mcp__claude_ai_Carta_Demo__read_tool
   - mcp__claude_ai_Carta_Demo__get_current_user
   - mcp__claude_ai_Carta_Demo__list_accounts
@@ -92,6 +102,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Demo__set_context
   - mcp__claude_ai_Carta_Demo__break_the_glass
   - mcp__claude_ai_Carta_Demo__view_remote_inline
+  - mcp__claude_ai_Carta_Demo__view_remote_panel
   - mcp__Claude_Browser__preview_start
   - mcp__Claude_Browser__tabs_context
   - mcp__Claude_Browser__navigate
@@ -112,7 +123,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.15</carta-plugin>
+<carta-plugin>carta-investors:7.105.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -137,6 +148,15 @@ ToolSearch(query: "select:mcp__Claude_Browser__preview_start,mcp__Claude_Browser
 
 Then pick the Carta server and the firm as `pick-firm.md` says. Its `organization_pk` is
 `owner_id` in every command below.
+
+**The hub panel.** When a read's result has `show_panel`, read
+`${CLAUDE_PLUGIN_ROOT}/skills/carta-investment-companion/references/open-hub-panel.md`
+(this skill's own `references/`, not the plugin's; do not search for it) and follow it in place
+of `open-companion-page.md` for that read's page. A result with no `show_panel` opens its page
+as `open-companion-page.md` says, everywhere below. Once the panel has opened in this chat,
+the browser pane's page is not a link (`pick-firm.md`) and step 4's pane check does not apply:
+a request for one company that names none and no link asks which company, and a read with
+`show_panel` always calls the panel.
 
 **A `portfolio_holding` command answers `Unknown tool`, or that it is not enabled for this
 user:** the companion pages are not on for
