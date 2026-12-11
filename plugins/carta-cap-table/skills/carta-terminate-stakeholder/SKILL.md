@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.9</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -498,13 +498,15 @@ mcp__carta__read_tool({"name": "cap_table__compute__terminate_stakeholders_previ
   "company": <corporation_id>, "stakeholders": [8821],
   "termination_reason": "Voluntary", "termination_date": "2026-03-14",
   # optional, each settled before the preview that 4b commits:
+  "thread_id": "<thread_id>",            # every preview after the first
   "new_relationship": "Ex-Employee",     # only when overriding or filling a null
   "send_review_changes": false,
   "deadlines": [{"security_type": "option_grant", "security": 104, "date": "2027-03-14"}],
   "forfeit": [{"security_type": "rsa", "security": 77}]}})
 ```
 
-It answers `{plan_id, status, summary, side_effects, checks, expires_at, stakeholders}`.
+It answers `{plan_id, status, summary, side_effects, checks, expires_at, thread_id, revision,
+stakeholders}`.
 `stakeholders` has one entry per person — `id`, `name`, `relationship`, `new_relationship` and
 `securities` — and each security carries `security_type`, `id`, `label`, `deadline`,
 `expiration_date`, `forfeited`, `acceptance_status`, `quantity`, `vested_quantity` and
@@ -513,10 +515,14 @@ omitted.
 
 **Run it with no `deadlines` and no `forfeit` the first time.** Those two are inputs, so what
 comes back shows Carta's own defaults — which is what you need in order to ask about them at
-all. Each later preview of the same termination replaces the one before it, and only the last
-plan is applied.
+all.
 
-**`status: "blocked"` means nothing was saved.** `plan_id` and `summary` are null, and every
+**Send the first preview's `thread_id` with every later preview of the same termination.** Each
+one is the next `revision` of that thread, and only the plan of the latest revision applies:
+`apply_plan` refuses an older one with `plan_stale`. A blocked preview has a `thread_id` and a
+`revision` too.
+
+**`status: "blocked"` has no plan to apply.** `plan_id` and `summary` are null, and every
 refusal is in `checks` as a `state: "fail"` entry with the server's own `message` and the
 `field` it is about. Show them verbatim, then go back to the input that `field` names — the
 routing table is in
@@ -614,8 +620,9 @@ Then, before 4a:
 - **A hold** follows [Holding a person](#holding-a-person).
 - **Ask the summary-email question** ([The summary email](#step-4--confirm)), unless it is
   already answered: its answer is an argument of the preview below.
-- **Preview again** with every answer folded in: the remaining `stakeholders`, plus
-  `new_relationship`, `send_review_changes`, `deadlines` and `forfeit`. The plan holds only
+- **Preview again** on the first preview's `thread_id`, with every answer folded in: the
+  remaining `stakeholders`, plus `new_relationship`, `send_review_changes`, `deadlines` and
+  `forfeit`. The plan holds only
   what this call carried, and `apply_plan` can add nothing, so a value missing here is a value
   4a shows and the termination does not do. That preview's plan is the one 4a shows and 4b
   commits.
@@ -704,37 +711,51 @@ its own, in the server's words, rather than asserting who will or will not hear 
 **Build this from the final preview** — the one that carried every answer: `new_relationship`,
 `send_review_changes`, `deadlines` and `forfeit` — and hold its `plan_id` and `summary` for
 Step 5. Don't re-run it afterwards: a new
-preview saves a new plan, and the one the user approved is the one that must be applied. If
-the final preview differs from the first, say what changed. Then show every value it staged,
-per stakeholder:
+preview is a new revision, and the one the user approved is the one that must be applied. If
+the final preview differs from the first, say what changed in one line at the top of the
+preview, above the table. Then show every value it staged,
+per stakeholder, as a table with the header `| Security | Field | Before | After |`: one row
+for the relationship, and for each security one row for each value that changes. Under the
+table, put Carta's linked PIU clause word for word, each `side_effects` label, the answer about
+the summary email, and what else the stakeholder holds:
 
 > **Terminating Jamie Chen on Acme** — effective **14 Mar 2026**, reason **Voluntary**
-> (as of 10:42 today).
+> (as of 10:42 today). Vesting stops on 14 Mar 2026.
 >
-> - Vesting stops on 14 Mar 2026. **800 unvested options are cancelled** (ES-104).
-> - **1,200 vested options** stay exercisable until **12 Jun 2026**, then expire.
-> - **900 vested options** (ES-190) until **25 May 2027** — you set this, because the grant
->   expires then and its computed 29 May 2027 deadline is four days the holder can't use.
-> - Certificate CS-22 (5,000 shares) — keeps all 5,000; Acme has until **1 Sep 2026** to
->   repurchase them (you set this date; the plan's was 12 Jun 2026).
-> - RSA-12 — **2,000 unvested shares forfeited**, no payback (your choice).
-> - PIU-4 — **500 unvested units forfeited** (your choice). Carta
->   says: *"its linked PIU PIU-9 on Acme Holdings is terminated too: 500 unvested shares are
->   forfeited"*.
-> - Relationship changes from Employee to **Ex-Employee** (set by Carta from their current one).
+> | Security | Field | Before | After |
+> |---|---|---|---|
+> | Jamie Chen | Relationship | Employee | Ex-Employee (set by Carta from the current one) |
+> | ES-104 (option grant) | Unvested options | 800 | 0, cancelled |
+> | ES-104 | Last day to exercise | — | 12 Jun 2026, for 1,200 vested options |
+> | ES-190 (option grant) | Last day to exercise | — | 25 May 2027 (you set this: the grant expires then, 4 days before its computed 29 May 2027) |
+> | CS-22 (certificate) | Last day to repurchase | — | 1 Sep 2026 (you set this; the plan's was 12 Jun 2026) |
+> | RSA-12 | Unvested shares | 2,000 | 0, forfeited, no payback (your choice) |
+> | PIU-4 | Unvested units | 500 | 0, forfeited (your choice) |
+>
+> - PIU-4: Carta says *"its linked PIU PIU-9 on Acme Holdings is terminated too: 500 unvested
+>   shares are forfeited"*.
 > - Carta lists these side effects: *"Jamie Chen gets an email about their equity after they
->   leave, if Carta released a security to them"*. You will not get the summary email.
->
-> Jamie also holds warrant W-3 (10,000 shares), which a termination doesn't touch.
+>   leave, if Carta released a security to them"*. This email cannot be unsent.
+> - You will not get the summary email.
+> - Jamie also holds warrant W-3 (10,000 shares), which a termination doesn't touch.
 
-Use `AskUserQuestion` with options **"Looks right"** / **"Change something"** / **"Cancel"**
-— those three and no more. Every [preview check](#check-the-preview-before-you-present-it)
-that hit was answered before this, so what it settled is a line in the preview above, not an
-option here.
+A kept RSA or PIU shows its unvested quantity unchanged, with *kept, vesting stops* in **After**,
+and its last day to repurchase on a row of its own.
+
+Use `AskUserQuestion` with the question **"Terminate \<names\> on \<company\> as this
+preview shows (revision N)?"** and options **"Looks right"** / **"Change something"** /
+**"Cancel"** — those three and no more. Every
+[preview check](#check-the-preview-before-you-present-it) that hit was answered before this, so
+what it settled is a row in the preview above, not an option here.
+
+**Where the preview goes.** Put the preview above, with its what-changed line, in the `preview`
+of the **Looks right** option, never in the question and never as text before the question: the
+host shows text between tool calls only as a one-line summary, so the user never sees a table
+there. Never put it in the option's `description`.
 
 *Change something* collects the edit — a new date or reason goes back to Step 2 — then previews
-again and shows 4a again. The new preview saves a new plan, and only that one is applied. On
-*Cancel*, stop and say plainly that nothing was changed.
+again with the same `thread_id` and shows 4a again. That preview is the next revision, and only
+its plan applies. On *Cancel*, stop and say plainly that nothing was changed.
 
 ### 4b — Final check
 

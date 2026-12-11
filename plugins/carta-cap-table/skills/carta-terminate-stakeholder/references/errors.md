@@ -38,7 +38,8 @@ no apply tool, stop there — before collecting a date, a reason or an approval:
 ### The preview comes back blocked
 
 `status: "blocked"`, a null `plan_id`, and one `checks` entry with `state: "fail"` per refusal,
-each carrying Carta's own `message` and the `field` it is about. Nothing was saved.
+each carrying Carta's own `message` and the `field` it is about. There is no plan to apply;
+the preview still has a `thread_id`, and the next preview sends it.
 
 **Go back to the input the `field` names, not always to Step 2.** A block is often nothing to
 do with the termination date, and re-asking someone's last day because their negotiated
@@ -73,10 +74,10 @@ picked yourself.
 
 ### The plan is refused at apply
 
-- **`plan_expired`** — the plan outlived `expires_at`. Preview again, show 4a again, and get a
-  fresh yes. Never apply a plan the user approved an hour ago without re-confirming.
-- **`plan_stale`** — the cap table moved under the plan. Same answer: preview again and
-  re-confirm.
+- **`plan_expired`** — the plan outlived `expires_at`. Preview again with the same `thread_id`,
+  show 4a again, and get a fresh yes. Never apply a plan the user approved an hour ago without re-confirming.
+- **`plan_stale`** — the cap table moved under the plan, or a later revision of its thread
+  replaced it. Same answer: preview again with the same `thread_id` and re-confirm.
 - **`summary_mismatch`** — the summary sent is not the plan's. Send the preview's `summary`
   byte for byte; never reword it.
 

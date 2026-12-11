@@ -168,7 +168,8 @@ reports what came back:
 One table per stakeholder, grouped by type, with a plain-language line above it naming the two
 headline numbers (what's cancelled, what's on a clock). Exact quantities with units, and dates
 as `D Mon YYYY` (*14 Mar 2026*). Take the word for a quantity from the security in front of you,
-as SKILL.md's Voice section has it.
+as SKILL.md's Voice section has it. In 4a, the table's format and where it goes are in SKILL.md
+§ 4a.
 
 Every deadline the server computed gets a one-line note on where it came from — *"90 days after
 their last day, per the 2021 Plan"* — so a value the user didn't type never looks like one they
