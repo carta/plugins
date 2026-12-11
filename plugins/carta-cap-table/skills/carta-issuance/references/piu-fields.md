@@ -272,8 +272,9 @@ For each row with a corresponding interest, the summary says that the parent LLC
 matching interest that this company, the ManCo, holds.
 
 Give the signing order only as the `cap_table:get:draft_set_companion` read's
-`issue_summary.sentence` says it: it names the LLC and puts the steps in this company's order.
-Never give a fixed order. The sentence means that the PIU waits until the LLC signatory signs the
+`issue_summary.steps` say it, as a numbered list, one step per line, word for word (no `steps`:
+its `sentence`). They name the LLC and the holder, and put the steps in this company's order.
+Never give a fixed order. The steps mean that the PIU waits until the LLC signatory signs the
 matching interest and the ManCo accepts it. When the ManCo's Carta setup is not complete, nothing
 waits, and the ManCo signatory signs first. Name the LLC by `issuer_name` in
 `issue_summary.corresponding_interests` when the read has it. After issue, give the next step

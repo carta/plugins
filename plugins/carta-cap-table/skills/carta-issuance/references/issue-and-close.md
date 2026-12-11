@@ -36,9 +36,10 @@ stay drafts until a board consent approves them, and the preview's `summary` say
 
 One rule for every type. Keep `issue_summary` from the `cap_table:get:draft_set_companion` read
 this review uses, the read before the apply: after the issue Carta counts only the rows left, so a
-later read's `issue_summary` never replaces it. Quote its `sentence` word for word in the
-confirm's review. When [mutate-recovery.md § Missing
-signatory](mutate-recovery.md#missing-signatory) applies, follow it instead of asking.
+later read's `issue_summary` never replaces it. Quote its `steps` word for word in the
+confirm's review, numbered when there are several (no `steps`: its `sentence`). When
+[mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies, follow it
+instead of asking.
 
 ---
 
@@ -109,7 +110,7 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
 2. **Then the holders:** with `next_steps`, only when its `holders_to_accept` is above 0: that
    many holders still accept, with its `no_email_reason` when set. With `issue_summary`,
    `holders_to_email` holders get an email to accept; with no email, quote the reason the
-   `sentence` gives. Each security shows accepted once its holder does.
+   `steps` or `sentence` give. Each security shows accepted once its holder does.
 3. **Board approval:** when `held_for_board_rows` is above 0, those rows are drafts held for a
    board consent, not issued: say so, and say Carta sent the consent to the board only when you
    sent `publish_board_consent: true`.

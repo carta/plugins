@@ -237,10 +237,15 @@ Once each:
    date; a letter's equity sentence: quantity, type) or a row's chat line; and `rows: [{draft_pk,
    source, fields}]` with every row: `source` quoting those words, sent only with
    `shared.row_columns` (also with no `shared.fields`), and `fields` (`{<column or save key>: source}`), each with
-   its own quote, for any other value or source. The first rows call also has `shared.fields`
-   (`{<column or save key>: source}`), recorded on every row of the set: each source whose file,
-   page and quote are the same on every row (plan, price, vesting), never a `needs_input`. With
-   rows from several documents, no date goes there, not even one two documents give in the same
+   its own quote, for any other value or source. Only the first call whose `rows` is not empty has `shared.fields`
+   (`{<column or save key>: source}`), recorded on every row of the set, also the rows later calls
+   send, not only that call's: each source whose file, page and quote are the same on every row of
+   the set (plan, price, vesting), never a `needs_input`. It is no default a row's `fields` override:
+   a source that differs on even one row stays out. No other call has `shared.fields`, also one
+   with no rows before it. When the answer lists cells in `shared_not_applied`, send only those
+   cells again, each in its row's own `fields` with the source steps 1–2 set for that holder, from
+   the document that names them; never send again a cell that has its own source. With
+   rows from several documents, no date goes in `shared.fields`, not even one two documents give in the same
    words, nor its `default_used` source: each row's date sources go in its own `fields`, a date
    a document gives as a document source on the file step 2 named for that row, a filled date
    with the source step 1 gives it. A value two documents disagree on goes in its row's
@@ -424,8 +429,11 @@ answers, the reply is these parts, in this order, and no other text:
    fix>` ("- Alexander Wagner Email: ends in .comm in the consent too. Tell me the right one if
    it is a typo."). With none, leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
-   `on_issue`, one line: "When you issue: <`on_issue`>", led by the set's `set_label` when there
-   are several sets, one line per set: each type has its own signers. Only in this reply.
+   `on_issue`, its steps word for word, in order (a plain string is one step): one step on one
+   line as "When you issue: <step>"; several as "When you issue:" then a numbered list, one step
+   per line. With several sets, each set gets its own "<`set_label`> — When you issue:" line,
+   with its one step after it or its numbered steps under it: each type has its own signers.
+   Never one shared "When you issue:" heading that lists the sets. Only in this reply.
 2. The lines the card result's `next_step` quotes, word for word. When they hold no count line,
    first say "N things need you, in the card above.", N the card's items ("1 thing needs you" for
    one). The text names no item,
@@ -457,6 +465,23 @@ When you issue: Dana Cole signs each grant, then 100 holders get an email to acc
 5 things need you, in the card above.
 
 <the close, as § 12 says>
+```
+
+With several steps, such as a PIU with a corresponding interest:
+
+```
+When you issue:
+1. A signatory of Acme LLC signs the corresponding interest.
+2. Acme ManCo accepts it.
+3. Jane Doe signs each profits interest.
+4. Jim Halpert gets an email to accept.
+```
+
+With several sets:
+
+```
+Options #412 — When you issue: Dana Cole signs the grant, then Alex Rivera gets an email to accept.
+RSUs #712 — When you issue: Morgan Hale signs the RSU, then Alex Rivera gets an email to accept.
 ```
 
 With no item, there is no card: go on to [§ 8](#8-issue).
@@ -539,7 +564,7 @@ nothing for that item, and it stays open. Write no text before the first questio
 these parts, in this order, and no other text:
 
 1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
-   line of [The reply](#the-reply).
+   steps of [The reply](#the-reply).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
 3. While items are open, this line word for word: "N things still need you. Say when, and I'll
@@ -717,8 +742,9 @@ confirmed: in the turn that built the set, part 1 of [The reply](#the-reply) fir
 ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
 
 **Asked what Issue does** (who signs, who gets an email): answer with the latest `on_issue` or
-`issue_summary.sentence`. Asked to issue securities whose documents the holders already signed,
-with no request to accept: say plainly that Carta can't. Only when asked.
+`issue_summary.steps` (none: its `sentence`), numbered when there are several. Asked to issue
+securities whose documents the holders already signed, with no request to accept: say plainly
+that Carta can't. Only when asked.
 
 #### What issued
 
@@ -750,10 +776,11 @@ this run, not one type with the others as follow-ups.
    are checked together before the first type's save, and a later document before the save that
    uses it.
 3. One card for all the sets with items, with the sets that have none as its `other_sets`
-   ([The card](#the-card)), then one reply for every set, as § 6 says: one *What I drafted* block, its lines for each set starting with the set's `set_label`,
-   then one *Check before issuing* block, each line starting with its set's `set_label`, then
-   each set's own *When you issue* line, then the close.
-   Each set has its own line, also when the signers are the same.
+   ([The card](#the-card)), then one reply for every set, as § 6 says: one *What I drafted*
+   block, its lines for each set starting with the set's `set_label`, then one *Check before
+   issuing* block, each line starting with its set's `set_label`, then each set's own *When you
+   issue* steps, then the close.
+   Each set has its own steps, also when the signers are the same.
    With no card host, each question starts with its `set_label`.
 
 The app shows an Overview and one tab per type: each pending tab becomes its set's tab as
@@ -813,7 +840,8 @@ now: one `view_remote_panel` with the run's `sets`; a file not filed, its
 sources have no `file_id`; no `view_remote_inline`, ask in the chat; a view refused with
 "Use <tool>(...)", load that tool and call it once, as it says. Send a refused
 `draft_set_sources` call again once, and each `dropped` cell again once, under the key its
-`problem` names.
+`problem` names. After a refused or lost first call with rows, send the cells that still need a
+source in each row's own `fields`, its shared cells too, and never `shared.fields` again.
 
 A refusal that has a row in [mutate-recovery.md § Errors on any call](mutate-recovery.md#errors-on-any-call)
 is not the issuance page being unavailable: stay on this run, and do what its row says.
