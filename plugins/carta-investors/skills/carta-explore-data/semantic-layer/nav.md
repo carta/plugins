@@ -37,6 +37,7 @@ Each row is a month-end snapshot per fund. Use `QUALIFY ROW_NUMBER()` to get the
 | `cumulative_total_distributions` | Total distributions paid to date |
 | `cumulative_commitment_amount` | Total committed capital |
 | `is_firm_rollup` | `TRUE` for firm-level aggregates — always filter to `FALSE` for per-fund rows |
+| `entity_type_name` | `Fund`, `SPV`, `GP` or `Management Company`. The table also holds GP entities and management companies (their NAV can be negative): always filter to `IN ('Fund', 'SPV')` for fund rows |
 
 ## Query 1 — Current NAV with TVPI and DPI by Fund
 
@@ -53,6 +54,7 @@ SELECT
     cumulative_commitment_amount
 FROM FUND_ADMIN.MONTHLY_NAV_CALCULATIONS
 WHERE is_firm_rollup = FALSE
+  AND entity_type_name IN ('Fund', 'SPV')
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY fund_uuid
     ORDER BY month_end_date DESC, last_refreshed_at DESC
@@ -71,6 +73,7 @@ SELECT
     COUNT(DISTINCT fund_uuid)            AS fund_count
 FROM FUND_ADMIN.MONTHLY_NAV_CALCULATIONS
 WHERE is_firm_rollup = FALSE
+  AND entity_type_name IN ('Fund', 'SPV')
   AND month_end_date = (SELECT MAX(month_end_date) FROM FUND_ADMIN.MONTHLY_NAV_CALCULATIONS)
 GROUP BY fund_name
 ORDER BY total_lp_contributions DESC
