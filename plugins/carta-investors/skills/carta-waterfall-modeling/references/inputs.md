@@ -5,6 +5,8 @@ Step 4 detail: how to collect the run inputs from `available_inputs` (the catalo
 your plan; act based on each entry's `input_type` and `required` fields. Collect required
 inputs first, then optional.
 
+**Settle `START_ENTITIES` first**, when `available_inputs` lists it (§`START_ENTITIES`).
+
 **Skip a `NESTED_LIST` option with no rows** — there is nothing to pick, so leave it out of
 every prompt and the "Use defaults" label, and don't count it as an optional. When it carries
 `unavailable`, first say so in one line, named by its `label`: `FORBIDDEN` → _"You don't have
@@ -19,7 +21,7 @@ user already gave, and ask only for what is still missing:
 
 - **The user's message** — an exit or equity value (with several start entities, a value per
   company they name) and a date. A value given for the wrong company, or a range, is not a value
-  for any row: ask for it.
+  for any row: ask for it, unless §`START_ENTITIES` applies.
 - **Saved inputs** — per §Saved inputs below; they fill optionals only. They never carry
   `EQUITY_VALUE` or `ENTITY_VALUES`, so those always come from the user.
 - **Values from earlier this session** — only as `EQUITY_VALUE`'s exception below allows.
@@ -82,7 +84,7 @@ defaults to `None`): collect these after all required inputs.
 Step 3's saved-inputs read: `404` with `error: saved_inputs_not_found` → nothing saved yet. Any other
 error → saved inputs aren't available here. Either way, say nothing and collect the optionals as above. Use
 only the `options` keys whose `available_inputs` entry is not skipped above (no rows or
-`unavailable`), and within a `NESTED_LIST` only the rows still in its `rows` without a `locked_reason`;
+`unavailable`), never `START_ENTITIES`, and within a `NESTED_LIST` only the rows still in its `rows` without a `locked_reason`;
 name each other saved row with the `dropped` line below. None left → no saved inputs.
 
 _{saved}_ is "saved by {saved_by.name} on {saved_at as ISO date}", or "saved on {saved_at as ISO
@@ -120,6 +122,7 @@ this run's optionals from the defaults, as above.
 | `INTEGER`    | Free text. Strip formatting. Send as an integer string.                                                                                                                                                                                                         |
 | `ISO_DATE`   | ISO `YYYY-MM-DD`. Accept whatever the user types and convert to ISO, using the current session date as the anchor for relative terms (e.g. `"next Friday"`, `"EoY"`). Never ask a separate question to confirm the conversion: the Step 5 pre-run review shows the resolved date and is the one place the user corrects it. |
 | `ENUM`       | Render each `choices[i].label` to the user (never the `value`). `AskUserQuestion` with one option per `choices[i].label`. If the input has a `default`, append ` (default)` to the label of the matching choice. Send the matching `choices[i].value` in the body. |
+| `ENUM_LIST`  | `START_ENTITIES` → **`START_ENTITIES` — where the run starts** below. |
 | `STRING`     | Free text. Send as-is.                                                                                                                                                                                                                                          |
 | `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
 
@@ -184,7 +187,7 @@ Its row field is `VALUE` (required).
   user who gives all the values in one message has answered every question that message covers.
 - **Send every row**: `{"id": "<row id>", "VALUE": "<decimal string>"}` in row order, each `VALUE`
   formatted as for `EQUITY_VALUE` (§Formatting by `input_type`).
-- **Never send `EQUITY_VALUE` or `START_ENTITIES`** with it. Carta takes the default start
+- **Never send `EQUITY_VALUE`** with it. Without `START_ENTITIES`, Carta takes the default start
   entities from the rows.
 - **Saved inputs never fill it.** Step 3's saved-inputs read leaves required inputs out, so no row
   value comes back; ask every row afresh, and when a saved `options` still lists `ENTITY_VALUES`
@@ -192,6 +195,44 @@ Its row field is `VALUE` (required).
 - **The total** is the sum of the rows' `VALUE`s, in Step 3's `currency`. Show it wherever the
   values are shown: the pre-run review (`SKILL.md` §Step 5), the results and the save confirmation.
   Add the values as decimals, never as floats.
+
+## `START_ENTITIES` — where the run starts
+
+Only when Step 3's options list `START_ENTITIES`: otherwise the run starts where Step 3 says, and
+never send `start_entity_ids` or `START_ENTITIES`. Each choice is a company of the deal group. The
+**default start entities** are the `ENTITY_VALUES` rows of Step 3's options read, else its `root` (the
+choice whose `value` is its `issuer_id`). They stay when a later read replaces that answer.
+
+- **Never ask for it.** Leave it out of the input questions and the "Use defaults" label, and don't
+  count it as an optional; the pre-run review shows it (`SKILL.md` §Step 5).
+- **The user gives an equity value for a company among its `choices` that is not a current start
+  (the default start entities, or the chosen starts while one holds), or says where the run starts**
+  (e.g. "start from {company}") → the chosen starts are the companies they gave values for or named; a
+  default start entity they gave no value for, or asked to leave out, is left out. Don't ask.
+- **A chosen start holds** for the rest of the flow, later runs included, until the user moves it. A
+  start changed at the pre-run review is settled as above, and its values asked again.
+- **No start chosen, or the chosen starts are the default start entities** → leave `START_ENTITIES` out. If a read for
+  chosen starts has replaced Step 3's answer, read the options again with Step 3's call (no
+  `start_entity_ids`) and use that answer as Step 3's. Nothing else below applies.
+
+Otherwise read the options again for the chosen starts: Step 3's `get:options` call with one more
+argument, `"start_entity_ids": "<chosen choices' values, comma-separated>"`. Its answer replaces
+Step 3's whole options answer (everything `SKILL.md` §Step 3 caches from it) for the rest of the
+flow. Then say in one line where the run starts:
+_"This run starts at **{chosen labels}** and covers them and the companies their proceeds flow down to."_
+`400 invalid_start_entities` → its `message` verbatim, then ask in plain prose which companies the run
+should start from; the reply names the chosen starts. Any other error is handled as in Step 3.
+
+Collect the rest from that answer, with one value per chosen start:
+
+- It lists `ENTITY_VALUES` (several chosen starts) → ask each row as §`ENTITY_VALUES` says.
+- It lists `EQUITY_VALUE` (one chosen start, its `root`) → ask it as §`EQUITY_VALUE` says, and send it
+  as that start's one `ENTITY_VALUES` row: `[{"id": "<the chosen choice's value>", "VALUE": "<decimal
+  string>"}]`, never as `EQUITY_VALUE`. Everywhere else the skill names `EQUITY_VALUE`, use that
+  value.
+
+Send `START_ENTITIES` as the list of chosen choices' `value`s, in `choices` order, beside
+`ENTITY_VALUES` with one row per chosen start, keyed by its id.
 
 ## `NESTED_LIST` — row inputs
 

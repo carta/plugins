@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.10</carta-plugin>
+<carta-plugin>carta-investors:7.104.12</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -317,13 +317,13 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
   - `label` — short human-readable name (e.g. "Equity value"). Show this
     to the user.
   - `description` — longer human explanation. Show this as helper text.
-  - `input_type` — one of `DECIMAL | INTEGER | ISO_DATE | ENUM | STRING | NESTED_LIST`.
+  - `input_type` — one of `DECIMAL | INTEGER | ISO_DATE | ENUM | ENUM_LIST | STRING | NESTED_LIST`.
     Drives how Step 4 collects and formats the value.
   - `required` — boolean. If `true`, you must collect a value.
   - `default` — present for non-required inputs; pre-fill.
   - `unavailable` — `FORBIDDEN` or `ERROR` on a `NESTED_LIST` whose rows couldn't be read
     (its `rows` is then empty); see `references/inputs.md`.
-  - `choices` — present only when `input_type == "ENUM"`. Each entry has
+  - `choices` — present only when `input_type` is `ENUM` or `ENUM_LIST`. Each entry has
     `label` (show) and `value` (send).
   - `row_fields` / `rows` — present only when `input_type == "NESTED_LIST"`.
     `row_fields` are the inputs set per row, shaped like the entries above. Each
@@ -367,13 +367,16 @@ Step 4 handles its response and errors per `references/inputs.md` §Saved inputs
 Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `save_command` (if present), `export_command` and `export_status_command` (if present),
 `formula_spec_command` (if present), `breakpoint_allocations_command` (if present), `currency` (if present),
-`is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow.**
+`is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow**,
+except once each time the user chooses where the run starts (`references/inputs.md` §`START_ENTITIES`).
 
 **Announce the multi-entity structure before collecting inputs.** When
 `is_multi_entity` is `true`, print one sentence before Step 4 — e.g. _"This is a
 multi-entity structure — proceeds are distributed from the top-level operating
 entity, **{root display name}**, and flow down through the ownership chain."_
-Announce for **both** ME cases, including when the user picked the root. With several start
+Announce for **both** ME cases, including when the user picked the root, except when
+`references/inputs.md` §`START_ENTITIES` prints its start line: that line stands in for this one. With
+several start
 entities, name each of them instead — _"This is a multi-entity structure with **{N}** start
 entities — **{label 1}**, **{label 2}**, … — and each one starts the run on its own value."_
 
@@ -391,7 +394,8 @@ names). Pre-fill from the user's message (and, for optionals, the saved inputs) 
 its own widget; required inputs first, then optional. **Read
 [`references/inputs.md`](references/inputs.md) when you reach this step** — it holds the
 collection order & method, the per-`input_type` formatting table
-(DECIMAL/INTEGER/ISO_DATE/ENUM/STRING/NESTED_LIST), the ENUM label/value rules, the
+(DECIMAL/INTEGER/ISO_DATE/ENUM/ENUM_LIST/STRING/NESTED_LIST), the ENUM label/value rules, where the
+run starts (**`START_ENTITIES`**), the
 **`NESTED_LIST`** row inputs, the firm's **saved inputs**, the **`EQUITY_VALUE`** special case (ask in plain
 prose, **never** `AskUserQuestion`; never suggest a value) and the **`ENTITY_VALUES`** one (one such
 question per start entity). Build the `options` dict (each entry's `option` field → collected/mapped
@@ -410,6 +414,8 @@ where a wrong one shows:
 then one line each for:
 
 - the company name;
+- when Step 3 listed `START_ENTITIES`, _"Starts at: {labels}"_: the chosen starts, else the default
+  start entities, each with ` (default)`;
 - `EQUITY_VALUE` as formatted currency (with several start entities, each start entity's `label` with
   its value, then the total);
 - `WATERFALL_DATE` as `MMM d, yyyy` (e.g. Jun 15, 2025; sent as ISO);
@@ -434,7 +440,9 @@ read_tool({"name": "<run_command with all ':' replaced by '__'>", "arguments": {
 `owner_kind`, `owner_id`, `target_kind`, `target_id`, and `options` are the
 required arguments — never omit `options` (its inputs vary, but the key is
 always sent). With several start entities, `options` carries `ENTITY_VALUES` with every row and
-never `EQUITY_VALUE` or `START_ENTITIES`; the server then runs the default start entities.
+never `EQUITY_VALUE`. `START_ENTITIES` goes only with start entities the user chose, beside their
+`ENTITY_VALUES` (`references/inputs.md` §`START_ENTITIES`); without it the server runs the default
+start entities.
 
 Response: `{"execution_id": "<string>"}`. Lock `execution_id` for the
 rest of the flow.
@@ -445,8 +453,9 @@ first `get_command` call in Step 6 is what waits on completion.
 **Error handling** (this step):
 
 - `400 invalid_target_id` → stop and surface the message.
-- `400 invalid_start_entities` → surface `message` verbatim and ask for the start entity values
-  again (Step 4), then re-confirm. Never send `START_ENTITIES` to fix it.
+- `400 invalid_start_entities` → surface `message` verbatim; when the run sent `START_ENTITIES`, ask
+  which companies the run starts from (`references/inputs.md` §`START_ENTITIES`), else ask for the
+  start entity values again (Step 4) and never add `START_ENTITIES`; then re-confirm.
 - `400 invalid_performance_conditions` / `400 invalid_adjustments` / `400 invalid_participating_units` /
   `400 invalid_cap_tables` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
 - `502 waterfall_dispatch_failed` → "Couldn't kick off the waterfall — the request was rejected.
@@ -562,8 +571,7 @@ tab; or, in the chat results-page path, after the link), offer to save the run's
 the follow-up menu and run the chosen action per
 [`references/follow-up.md`](references/follow-up.md) — the save-inputs offer, the **surface-specific
 menu** (you **must** call `AskUserQuestion` with every option for the surface,
-never in prose, never dropped; group only as its **4-option cap** says) and — **only when Step 3 returned `save_command`**
-— the update-holding-values action (confirm-then-post, anchored on the run
+never in prose, never dropped; group only as its **4-option cap** says) and — **only when offered** — the update-holding-values action (confirm-then-post, anchored on the run
 identity), and — **only when the export is offered** — the download action.
 The cut handlers (BY_TYPE / firm-holdings / breakpoints) live in the command's results doc. **Read that file when you reach this step**, and repeat the
 menu after each action until the user is done.

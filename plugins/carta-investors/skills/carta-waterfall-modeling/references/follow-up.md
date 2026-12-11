@@ -10,7 +10,7 @@ written (excel). Table specs live in `references/rendering.<get_command noun>.md
 
 Before the first "What next?" menu of a run, once per run — in a batch, once after the last run and,
 when the user asked for one, its sensitivity analysis (§Follow-up prompt) — offer
-to save its optional inputs when it had any, and the cached saved inputs (`SKILL.md` Step 3) are saved
+to save its optional inputs when it had any and sent no `START_ENTITIES`, and the cached saved inputs (`SKILL.md` Step 3) are saved
 inputs they differ from or `saved_inputs_not_found` (`references/inputs.md` §Saved inputs). Otherwise —
 including when the Step 3 read failed any other way — go straight to the menu.
 
@@ -77,8 +77,9 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
   type, filter to firm holdings, or show breakpoints for this same waterfall."_; when its sub-menu
   drops `Show breakpoints`: _"Group by security type or filter to firm holdings for this same
   waterfall."_) — see **4-option cap**.
-- **Update holding values** — conditional: only when Step 3 returned `save_command` AND this run isn't
-  saved yet (never show one the backend didn't offer; never re-offer once saved). Subtext: _"Update
+- **Update holding values** — conditional: only when Step 3 returned `save_command`, this run sent no
+  `START_ENTITIES` AND it isn't saved yet (never show one the backend didn't offer; never re-offer
+  once saved). Subtext: _"Update
   your firm's current holdings values using these waterfall results."_
 - **Download Carta's waterfall export** — only when the export is offered (`SKILL.md` §Step 3: Step 3
   returned `export_command`, surface `chat`). Subtext: _"Get the link to Carta's waterfall export of
@@ -107,7 +108,7 @@ always reachable when offered. Never collapse a list that already fits (≤4). T
 fits in 4 shows `Group results by security type` · `Show only my firm's holdings` in place of `See a
 different cut`, as the excel rows do:
 
-| Surface | Cap table | `save_command` | Export offered | Top menu |
+| Surface | Cap table | Update offered | Export offered | Top menu |
 |---|---|---|---|---|
 | chat | yes | yes | yes | `Explore the cap table` · `See a different cut` · `Save or export this run` · `No, I'm done` |
 | chat | yes | no | yes | `Explore the cap table` · `See a different cut` · `Download Carta's waterfall export` · `No, I'm done` |
@@ -149,7 +150,7 @@ handlers below are shared.
 
 - `"Update holding values"` → write the **full run** into the Carta database as
   the firm's holding values. See "Update holding values" below. (Only present when
-  `save_command` was returned.)
+  it is offered.)
 
 - `"Download Carta's waterfall export"` → see "Download Carta's waterfall export" below. (Only present
   when the export is offered.)
@@ -165,9 +166,8 @@ user picks "No, I'm done".
 
 ## Update holding values (only when offered)
 
-Shown in the follow-up menu only when Step 3 returned `save_command` **and the
-current run hasn't been updated yet**. Writes the **entire waterfall run** (the
-locked `execution_id`) into the Carta database as the firm's holding values —
+Shown in the follow-up menu only when offered (§The menu's **Update holding values**). Writes the
+**entire waterfall run** (the locked `execution_id`) into the Carta database as the firm's holding values —
 **not** the cut currently on screen. The numbers are identical; the update is the
 full, ungrouped distribution.
 
