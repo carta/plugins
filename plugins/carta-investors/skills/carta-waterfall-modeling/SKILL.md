@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.105.5</carta-plugin>
+<carta-plugin>carta-investors:7.105.6</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -191,11 +191,14 @@ call**. These recur across steps — don't restate them per step:
 | Symptom | Cause | Tell the user |
 | --- | --- | --- |
 | `403` with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, then offer a different portfolio company (back to Step 2). |
-| `403` with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the raw `details.error` code. Then: _"Ask a firm admin for access, or pick a different company."_ and stop. |
-| Bare `403` (no `details.error`) | Permission denied for this action | _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ and stop. |
+| `403` with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the raw `details.error` code. Then, word for word and in place of the error's `fix`: _"Ask a firm admin for access, or pick a different company."_ and stop. |
+| Bare `403` (no `details.error`) | Permission denied for this action | Word for word, in place of the error's `message` and `fix`: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ and stop. |
 | `404 target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
 | `501 waterfall_route_not_supported` | This kind of waterfall isn't supported yet | _"Waterfalls for this company aren't supported yet."_ Offer a different company; point to the Carta waterfall page for this one. |
 | `502 target_lookup_failed` | The upstream data feed didn't respond | _"Couldn't look up the issuer right now — the upstream data feed didn't respond. Want me to retry?"_ |
+
+A refusal's `fix` is written for you, not the user. Never pass on its advice, such as who to ask; the
+user's next step is this table's line.
 
 Each step below adds only its own codes.
 
