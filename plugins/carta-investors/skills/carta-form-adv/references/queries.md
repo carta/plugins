@@ -392,7 +392,7 @@ ORDER BY fund_name, fund_uuid
 
 ### Query 2 — Per-Fund Investor Demographics (US / Non-US Breakdown)
 
-Produces **per-fund** investor counts, US vs. non-US breakdown, and owner-type distribution for Schedule D §7.B.(1) Questions 14–16. Run after Query 1.
+Produces **per-fund** investor counts, US vs. non-US breakdown, and owner-type distribution for Schedule D §7.B.(1) Questions 14–16.
 
 > **Point-in-time:** This rewrite uses `PARTNER_MONTHLY_NAV_CALCULATIONS` to determine which partners were active as of `reporting_date`, instead of the current-snapshot `PARTNER_DATA.is_active` flag. Per-partner NAV is also pulled from PMN (`ending_total_nav`) at reporting date, not from `PARTNER_DATA.total_net_asset_balance` which is current.
 >
@@ -616,7 +616,7 @@ ORDER BY f.fund_name, f.fund_uuid
 
 ### Query 3 — Firm-Level Aggregates (LP Record Count, US/Non-US)
 
-Returns **one row** of firm-wide partner-record counts for Items 5.D and 5.F.(3). Run after Query 1 and Query 2. The artifact generators must read these values from `firm_aggregates` in the JSON data file rather than summing per-fund counts, which counts a partner committed to multiple funds once per fund.
+Returns **one row** of firm-wide partner-record counts for Items 5.D and 5.F.(3). The artifact generators must read these values from `firm_aggregates` in the JSON data file rather than summing per-fund counts, which counts a partner committed to multiple funds once per fund.
 
 This query returns counts only. Partner NAV is an amount, and funds report in different currencies, so NAV is never summed across funds here — Query 4 returns it per currency.
 
@@ -790,7 +790,7 @@ ORDER BY reporting_currency
 
 ### Query 5 — Funds Not Placed (Formed After the Reporting Date, or Onboarding Status Empty)
 
-Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`. The id, entity type and legal structure are what let the user tell two similarly named funds apart. Run it after Query 2, for either adviser type (SKILL.md Step 3). It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
+Returns **one row per Fund/SPV entity** that Queries 1–4 do not place in the filing, with its `fund_uuid`, name, `entity_type_name`, `legal_structure`, `vintage_date` and a `reason`. The id, entity type and legal structure are what let the user tell two similarly named funds apart. Both adviser types use it (SKILL.md Step 3). It uses the same `Fund`/`SPV` filter as their `funds` CTE and has two kinds of row:
 
 - `formed_after_reporting_date`: `is_onboarding` is `FALSE` and `vintage_date` is after the reporting date, the date test reversed from Queries 1–4.
 - `onboarding_status_unknown`: `is_onboarding` is empty (`NULL`), whatever the `vintage_date`. Queries 1–4 test `is_onboarding = FALSE`, which a `NULL` never meets, so they skip these entities. They are often wholly-owned subsidiary vehicles that roll up into a parent fund, so they may not belong on the filing; the user decides.
@@ -1122,4 +1122,4 @@ ORDER BY f.fund_uuid
 
 Both are hand-entered text: ISO two- or three-letter codes (`US`, `KY`, `LUX`) and full names (`United States`, `Cayman Islands`) are mixed, and `fund_domicile.normalize_country` reads them all; a US territory is the US, and text it does not know is shown to the user, never read as the US.
 
-The two columns are separate queries because either can be missing from the warehouse, and a missing column fails the whole query. **Run each once, on its own (SKILL.md Step 3 says when), and never as part of Query 1.** Save Query 9 as `q9.json` and Query 10 as `q10.json`, each only when it succeeds. A failure of one does not stop the other. If one fails for any reason, above all an error saying the column does not exist or is an invalid identifier, make no second attempt with another form of it and carry on: the build and the domicile step work with the column that was read, or with neither, and the intake says once that each fund's state or country comes from SEC filings, then fund names, only when neither query was saved.
+The two columns are separate queries because either can be missing from the warehouse, and a missing column fails the whole query. **Each is its own query in the batch (SKILL.md Step 3), never part of Query 1.** `split-batch` saves Query 9 as `q9.json` and Query 10 as `q10.json`, each only when it succeeds. A failure of one does not stop the other. If one fails for any reason, above all an error saying the column does not exist or is an invalid identifier, make no second attempt with another form of it and carry on: the build and the domicile step work with the column that was read, or with neither, and the intake says once that each fund's state or country comes from SEC filings, then fund names, only when neither query was saved.

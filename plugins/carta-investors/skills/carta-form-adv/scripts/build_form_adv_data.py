@@ -10,6 +10,8 @@ pages of a paged result, and writes the file both generators read.
 
     build_form_adv_data.py run-dir --firm-name NAME --reporting-date YYYY-MM-DD
     build_form_adv_data.py clear --dir DIR
+    build_form_adv_data.py queries --dir DIR --reporting-date YYYY-MM-DD
+    build_form_adv_data.py split-batch --dir DIR --raw FILE
     build_form_adv_data.py forget-prior --dir DIR
     build_form_adv_data.py forget-query --dir DIR --query 7|8
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
@@ -98,8 +100,12 @@ The data file also carries `checks`: the warnings both files show (a negative fu
 against the ledger value, funds with no data and more) and the composition reconciliation. `data_checks.py` holds the rules and
 the wording.
 
-`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `fund_names.json`, `fund_numbers.txt`,
-`form_adv_data.json`, `prior_read.json`, `sec_lookup.json`) and
+`queries` writes the ten queries as one batch payload to DIR/batch_queries.json and prints it; `split-batch` reads the
+batch reply (`--raw`) and writes each query's `qN.json`, or refuses and writes nothing when the reply does not hold
+exactly the ten results (exit 2). Exit 4: a query other than 9 or 10 failed in the batch; run it alone.
+
+`clear` empties DIR of earlier results (`qN.json`, `qN.part*.json`, `batch_queries.json`, `batch.raw`, `fund_names.json`,
+`fund_numbers.txt`, `form_adv_data.json`, `prior_read.json`, `sec_lookup.json`) and
 creates it if missing; run it once before Query 1 so a file from an earlier run is never read.
 
 Files in DIR: `qN.json` for a one-page result, then `qN.part2.json`, `qN.part3.json`, ... for
@@ -128,6 +134,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import actions
+import batch_fetch
 import data_checks
 import filing_checks
 import sec_adviser_lookup as sec
@@ -176,6 +183,10 @@ def skill_line(plugin_root: str = PLUGIN_ROOT) -> str:
 
 # Every query whose result is saved as pages in DIR.
 SAVED_QUERIES = QUERIES + OWN_FUND_QUERIES + (NOT_PLACED_QUERY,) + WAREHOUSE_QUERIES
+# The queries only a registered adviser reads (3, 4, 6 and 8). The batch runs them for an ERA too, so a failed or cut
+# short slice of one is reported and never pages, re-runs or stops an ERA run.
+REGISTERED_ONLY_QUERIES = tuple(n for n in SAVED_QUERIES
+                                if n not in ERA_QUERIES + ERA_OWN_FUND_QUERIES + (NOT_PLACED_QUERY,) + WAREHOUSE_QUERIES)
 # The one intake line that says no fund country was read (neither `q9.json` nor `q10.json`: both queries failed or were
 # skipped). Either one saved, with rows or with no rows, prints nothing.
 NO_FUND_COUNTRY_LINE = ("Carta's fund country could not be read, so each fund's state or country comes from "
@@ -187,6 +198,12 @@ DEFAULT_NAME_FILE = "form_adv_data.json"
 # The column of Query 1 that holds a fund's formation date (`vintage_date AS formation_date` in references/queries.md).
 FORMATION_DATE_COLUMN = "formation_date"
 FUND_NAMES_FILE = "fund_names.json"
+BATCH_QUERIES_FILE = "batch_queries.json"  # written by `queries`: the batch payload and the query numbers it holds
+BATCH_RAW_FILE = "batch.raw"  # where the batch reply is written when it came back inline
+QUERIES_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "references", "queries.md")
+# A failed slice of these is expected (a warehouse without the column) and is skipped; any other failed slice is run alone.
+OPTIONAL_BATCH_QUERIES = WAREHOUSE_QUERIES
+MAX_ERROR_CHARS = 200
 SEC_LOOKUP_FILE = "sec_lookup.json"  # where SKILL.md has `sec_adviser_lookup.py search --out` write its result
 FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
 FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form_d_lookup.py search`, written by `domicile-names`
@@ -443,18 +460,24 @@ def parse_result(text: str) -> Page:
     return Page(rows, meta["total_rows"], offset, offset + len(rows) if truncated else None, truncated)
 
 
-def _page_files(directory: str, n: int) -> List[str]:
-    one = os.path.join(directory, "q%d.json" % n)
-    parts = []
-    pattern = re.compile(r"^q%d\.part(\d+)\.json$" % n)
+def _page_names(directory: str, n: int) -> List[Tuple[Optional[int], str]]:
+    """Every page of query `n` in `directory` as (part, file name): `qN.json` has part None, `qN.partK.json` part K."""
+    pattern = re.compile(r"^q%d(?:\.part(\d+))?\.json$" % n)
+    pages = []  # type: List[Tuple[Optional[int], str]]
     for name in os.listdir(directory):
-        m = pattern.match(name)
-        if m:
-            parts.append((int(m.group(1)), os.path.join(directory, name)))
-    parts.sort()
-    if os.path.exists(one) and parts and parts[0][0] == 1:
+        match = pattern.match(name)
+        if match:
+            pages.append((int(match.group(1)) if match.group(1) else None, name))
+    return pages
+
+
+def _page_files(directory: str, n: int) -> List[str]:
+    pages = _page_names(directory, n)
+    parts = sorted((part, name) for part, name in pages if part is not None)
+    whole = [name for part, name in pages if part is None]
+    if whole and parts and parts[0][0] == 1:
         raise Unusable("both q%d.json and q%d.part1.json exist; keep one of them" % (n, n))
-    return ([one] if os.path.exists(one) else []) + [p for _, p in parts]
+    return [os.path.join(directory, name) for name in whole + [name for _, name in parts]]
 
 
 # Queries whose rows carry a `fund_uuid` and select funds by Query 1's own test (Fund/SPV, not onboarding, formed on
@@ -464,8 +487,8 @@ def _page_files(directory: str, n: int) -> List[str]:
 FIRM_FUND_QUERIES = (2, 7, 8, 9, 10)
 # The one message for a page that holds another firm's funds. %s is the page, %d the rows.
 OTHER_FIRM_MESSAGE = ("%s holds %d row(s) for funds that are not among Query 1's funds, so another chat may have "
-                      "switched the active firm: confirm the firm with list_contexts, set it back, then rerun every "
-                      "query saved since the check right after Query 1 (never edit the saved pages)")
+                      "switched the active firm: confirm the firm with list_contexts, set it back, then run the whole "
+                      "batch again (never edit the saved pages)")
 
 
 def _fund_id(value: Any) -> str:
@@ -1325,7 +1348,7 @@ def build(args: argparse.Namespace) -> int:
 
 
 _OWN_FILE = re.compile(r"^(q\d+(\.part\d+)?\.json|%s)$" % "|".join(
-    re.escape(n) for n in (DEFAULT_NAME_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE, FORM_D_NAMES_FILE,
+    re.escape(n) for n in (DEFAULT_NAME_FILE, BATCH_QUERIES_FILE, BATCH_RAW_FILE, FUND_NAMES_FILE, FUND_NUMBERS_FILE, PRIOR_READ_FILE, FORM_D_NAMES_FILE,
                            FORM_D_READ_FILE, SEC_LOOKUP_FILE)))
 
 
@@ -1357,6 +1380,117 @@ def clear(args: argparse.Namespace) -> int:
     return 0
 
 
+def batch_queries(args: argparse.Namespace) -> int:
+    """Write the batch payload (the ten queries, comments out, date in) to DIR/batch_queries.json and print it."""
+    if not _DATE.match(args.reporting_date or ""):
+        raise Unusable("The reporting date must be written YYYY-MM-DD.")
+    try:
+        with open(QUERIES_MD, encoding="utf-8") as fh:
+            payload = batch_fetch.queries_payload(fh.read(), args.reporting_date, sorted(SAVED_QUERIES))
+    except (OSError, ValueError) as exc:
+        raise Unusable("cannot build the batch: %s" % exc)
+    text = json.dumps(payload, separators=(",", ":"))
+    with open(os.path.join(args.dir, BATCH_QUERIES_FILE), "w", encoding="utf-8") as fh:
+        fh.write(text)
+    print(text)
+    return 0
+
+
+def _batch_numbers(directory: str) -> List[int]:
+    try:
+        with open(os.path.join(directory, BATCH_QUERIES_FILE), encoding="utf-8") as fh:
+            return [int(n) for n in json.load(fh)["numbers"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Unusable("%s is missing or unreadable: run `queries` first and send that batch" % BATCH_QUERIES_FILE)
+
+
+def _is_ndjson_rows(text: str) -> bool:
+    """True when every non-blank line of `text` is a JSON object (a body of rows, with no summary line)."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    for line in lines:
+        try:
+            if not isinstance(json.loads(line), dict):
+                return False
+        except ValueError:
+            return False
+    return bool(lines)
+
+
+def _slice_text(item: Dict[str, Any]) -> str:
+    """The query result text of one batch slice; Unusable for a failed query or a slice with no result."""
+    result = item.get("result")
+    if isinstance(result, list) and _is_blocks(result):
+        result = _blocks_text(result)
+    if isinstance(result, str):
+        if not result.strip() and item.get("total_rows") == 0:
+            return EMPTY_RESULT_TEXT.capitalize()
+        if isinstance(item.get("total_rows"), int) and "total_rows" not in result and _is_ndjson_rows(result):
+            # The slice reports the count beside the body, not inside it: put it where a saved file carries it.
+            header = "total_rows: %d | offset: 0" % item["total_rows"]
+            if isinstance(item.get("next_offset"), int):
+                header += " | next_offset: %d" % item["next_offset"]
+            return header + "\n" + result
+        return result
+    error = item.get("error")
+    detail = " ".join(str(error if error is not None else "the slice has no result").split())
+    raise Unusable(detail[:MAX_ERROR_CHARS])
+
+
+def _clear_pages(directory: str, n: int) -> List[str]:
+    """Remove every saved page of query `n`; the names removed."""
+    names = [name for _, name in _page_names(directory, n)]
+    for name in names:
+        os.remove(os.path.join(directory, name))
+    return names
+
+
+def split_batch(args: argparse.Namespace) -> int:
+    """Write each query's result from the batch reply as `qN.json`, the same text a single query's reply holds.
+    Pages already saved for a query in the batch are replaced. Nothing is written unless the reply holds exactly one
+    result per query."""
+    numbers = _batch_numbers(args.dir)
+    try:
+        with open(os.path.expanduser(args.raw), encoding="utf-8") as fh:
+            reply = fh.read()
+    except (OSError, ValueError) as exc:
+        raise Unusable("cannot read %s: %s" % (args.raw, exc))
+    items = batch_fetch.find_results(reply, len(numbers))
+    if items is None:
+        raise Unusable("%s does not hold exactly %d query results, so nothing was saved: run the queries one at a time"
+                       % (args.raw, len(numbers)))
+    lines, failed, flagged = [], [], []  # type: List[str], List[int], List[int]
+    for n, item in zip(numbers, items):
+        _clear_pages(args.dir, n)
+        registered_only = n in REGISTERED_ONLY_QUERIES
+        label = "q%d: registered advisers only, " % n if registered_only else "q%d: " % n
+        try:
+            text = _slice_text(item)
+            page = parse_result(text)
+        except Unusable as exc:
+            if n in OPTIONAL_BATCH_QUERIES:
+                lines.append("q%d: skipped, the query failed (%s); nothing saved" % (n, exc))
+            elif registered_only:
+                lines.append("%sFAILED (%s); nothing saved" % (label, exc))
+            else:
+                failed.append(n)
+                lines.append("q%d: FAILED (%s); run Query %d again once on its own and save it as q%d.json" % (n, exc, n, n))
+            continue
+        with open(os.path.join(args.dir, "q%d.json" % n), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        if page.truncated:
+            if registered_only:
+                lines.append("%scut short, %d of %d rows saved" % (label, len(page.rows), page.total_rows))
+                continue
+            lines.append("q%d: cut short, %d of %d rows saved; run Query %d again with \"offset\": %d and save it as q%d.part2.json"
+                         % (n, len(page.rows), page.total_rows, n, len(page.rows), n))
+        else:
+            lines.append("q%d: %d rows" % (n, len(page.rows)))
+        flagged.append(n)
+    print("\n".join(lines))
+    print("check_flags: %s" % " ".join("--query %d" % n for n in flagged))
+    return 4 if failed else 0
+
+
 def forget_prior(args: argparse.Namespace) -> int:
     """Remove the saved read of last year's Form ADV (`prior_read.json`) so no later step, in this skill or another that
     reads the folder, uses a filing the user rejected. Other files are left alone."""
@@ -1371,9 +1505,7 @@ def forget_prior(args: argparse.Namespace) -> int:
 def forget_query(args: argparse.Namespace) -> int:
     """Remove the saved pages of one query, so a build without it does not read them from the folder, or so the query
     can be run again and saved from its first page."""
-    removed = [os.path.basename(f) for f in _page_files(args.dir, args.query)]
-    for name in removed:
-        os.remove(os.path.join(args.dir, name))
+    removed = _clear_pages(args.dir, args.query)
     print("forgot %d page file(s) of q%d" % (len(removed), args.query))
     return 0
 
@@ -1393,6 +1525,14 @@ def _parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=run_dir)
     p.add_argument("--firm-name", required=True, help="the firm's name, from list_contexts")
     p.add_argument("--reporting-date", required=True, metavar="YYYY-MM-DD")
+    p = sub.add_parser("queries")
+    p.set_defaults(fn=batch_queries)
+    p.add_argument("--dir", required=True, help="folder for this run's saved results")
+    p.add_argument("--reporting-date", required=True, metavar="YYYY-MM-DD")
+    p = sub.add_parser("split-batch")
+    p.set_defaults(fn=split_batch)
+    p.add_argument("--dir", required=True, help="folder for this run's saved results")
+    p.add_argument("--raw", required=True, metavar="FILE", help="the file the batch reply was saved to")
     for name, fn in (("clear", clear), ("forget-prior", forget_prior), ("forget-query", forget_query), ("check", check), ("domicile-names", domicile_names), ("funds", list_funds), ("gross-method", list_gross_method), ("intake", intake), ("names", write_fund_names), ("own-funds", list_own_funds), ("build", build)):
         p = sub.add_parser(name)
         p.set_defaults(fn=fn)
