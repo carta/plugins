@@ -469,9 +469,19 @@ function pgBlankValue(key, part) {
   return _pg.fills.get(pgBlankId(key, part)) ?? pgBlankText(part);
 }
 
+// Once per open idea, the first time its starter prompt is changed (a typed blank or a dropdown).
+// Tracked by idea title only, never what was typed.
+function pgTrackEdit(idea) {
+  if (_pg.edited) return;
+  _pg.edited = true;
+  trackHome("click", "CartaHome.Ideas.PromptEdited", { value: idea.title });
+}
+
 function pgOnBlankInput(e) {
+  if (e.target.tagName === "SELECT") pgTrackEdit(PG_IDEAS[_pg.idea]);
   const blank = e.target.closest("[data-pg-blank]");
   if (!blank) return;
+  pgTrackEdit(PG_IDEAS[_pg.idea]);
   const text = blank.textContent.replace(/\s+/g, " ").trim();
   if (text && text !== blank.dataset.pgBracket) _pg.fills.set(blank.dataset.pgBlank, text);
   else _pg.fills.delete(blank.dataset.pgBlank);
@@ -536,7 +546,7 @@ function pgGuidedPrompt(idea, picks) {
 // flow: the From idea to outcome step shown, and the prompt picked within it.
 const _pg = {
   topic: PG_ALL, idea: null, spotlight: [], spot: 0,
-  rotating: !prefersReducedMotion(), rise: true, opened: false, fromPreview: false, flow: { step: 0, sub: 0 }, fills: new Map(),
+  rotating: !prefersReducedMotion(), rise: true, opened: false, fromPreview: false, edited: false, flow: { step: 0, sub: 0 }, fills: new Map(),
 };
 
 function pgRoot() {
@@ -818,6 +828,7 @@ function pgRenderSpot() {
 function pgOpenIdea(i) {
   _pg.idea = i;
   _pg.fills = new Map();
+  _pg.edited = false;
   _pg.flow = { step: 0, sub: 0 };
   pgRender();
   const pane = document.getElementById("tab-ideas");
@@ -877,6 +888,7 @@ function pgTryIt() {
     manual.value = text;
     manual.select();
     pgNote(button, PG_COPY_FAILED);
+    trackHome("click", "CartaHome.Ideas.CopyFailed", { value: idea.title });
   });
 }
 

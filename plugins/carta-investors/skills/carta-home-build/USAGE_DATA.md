@@ -63,6 +63,23 @@ workflow to try it. `value`, where an event has one, is the idea's title or the 
 | `CartaHome.Ideas.PreviewOpened` | click | Opened the sample-output preview. `value` = idea title |
 | `CartaHome.Ideas.WorkflowCopied` | click | Copied the guided prompt with Try this workflow. Sent only when the copy worked. `value` = idea title |
 | `CartaHome.Ideas.WorkflowCopiedFromPreview` | click | Same, from the preview window's button |
+| `CartaHome.Ideas.PromptEdited` | click | Once per opened idea, the first time the viewer typed into a blank or changed a dropdown in its starter prompt. Never what was typed. `value` = idea title. Compare with `WorkflowCopied` and `WorkflowCopiedFromPreview` by person and idea for edited vs unedited tries |
+| `CartaHome.Ideas.CopyFailed` | click | Try this workflow couldn't copy, so the prompt was shown to copy by hand. `value` = idea title |
+
+Reading the gallery in Snowflake (shape only; add the usual staff, demo-account and Great Basin filters):
+
+```sql
+SELECT tool_args:event:data:value::string AS idea,
+       COUNT(DISTINCT IFF(element_id IN ('CartaHome.Ideas.WorkflowCopied', 'CartaHome.Ideas.WorkflowCopiedFromPreview'), user_id, NULL)) AS copied,
+       COUNT(DISTINCT IFF(element_id = 'CartaHome.Ideas.PromptEdited', user_id, NULL)) AS edited
+FROM (SELECT *, tool_args:event:data:elementId::string AS element_id
+      FROM PROD_DB.DBT_CORE.CORE_MCP_TOOL_CALLED
+      WHERE tool_name = 'track_ui_event' AND event_timestamp >= '2026-12-04')
+WHERE element_id LIKE 'CartaHome.Ideas.%'
+GROUP BY 1 ORDER BY copied DESC;
+```
+
+Coming back for more ideas: count `CartaHome.Tab.PeerGallery` per firm per week.
 
 ## Widget view
 
