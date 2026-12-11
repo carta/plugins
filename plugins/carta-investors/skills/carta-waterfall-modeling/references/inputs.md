@@ -211,7 +211,8 @@ choice whose `value` is its `issuer_id`). They stay when a later read replaces t
   default start entity they gave no value for, or asked to leave out, is left out. Don't ask.
 - **A chosen start holds** for the rest of the flow, later runs included, until the user moves it. A
   start changed at the pre-run review is settled as above, and its values asked again.
-- **No start chosen, or the chosen starts are the default start entities** → leave `START_ENTITIES` out. If a read for
+- **No start chosen, or the chosen starts are the default start entities** → leave `START_ENTITIES` out of
+  the run; the pre-run review still shows the default start entities on its "Starts at" line. If a read for
   chosen starts has replaced Step 3's answer, read the options again with Step 3's call (no
   `start_entity_ids`) and use that answer as Step 3's. Nothing else below applies.
 

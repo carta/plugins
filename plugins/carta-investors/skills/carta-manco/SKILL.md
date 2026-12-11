@@ -2,7 +2,7 @@
 name: carta-manco
 model: opus
 description: >-
-  ManCo (management company) budgeting in Excel for Carta Fund Admin firms. TRIGGER: build/create/draft a budget, pull/import the budget, add/refresh actuals, Budget/Actual/Variance, sub-account drill-down, pacing/variance analysis, what-if modeling. ALSO a short follow-up on budget work already underway, no firm or ManCo named again: "refresh/update/recheck the budget", "update this budget for 2027". ALSO any generic management-company ask naming no specific report AND no visual surface (shows the capability menu): "help with our ManCo", "ManCo financials", "not sure what I need". NOT FOR: a ManCo microapp/dashboard/visual report, or a firm-named spend/expense ask with no budget open → carta-manco-reporting, whatever the verb ("build" claims this skill only for a budget); single-FUND financials, portfolio valuations, LP reporting, cap tables, loans; a NAMED consolidating statement (P&L, BS, TB) → carta-consolidating-financial-reports.
+  ManCo (management company) budgeting in Excel for Carta Fund Admin firms. TRIGGER: build/create/draft a budget, pull/import the budget, add/refresh actuals, Budget/Actual/Variance, sub-account drill-down, pacing/variance analysis, what-if modeling. ALSO a short follow-up on budget work already underway, no firm or ManCo named again: "refresh/update/recheck the budget", "update this budget for 2027". ALSO any generic management-company ask naming no specific report AND no visual surface (shows the capability menu): "help with our ManCo", "ManCo financials", "not sure what I need". NOT FOR: a ManCo microapp/dashboard/visual report, or a firm-named spend/expense ask with no budget open → carta-manco-reporting, whatever the verb ("build" claims this skill only for a budget); single-FUND financials, portfolio valuations, LP reporting, cap tables, loans; a NAMED consolidating statement (P&L, BS, TB) → carta-consolidating-financial-reports; credit cards → carta-credit-card-reconciliation.
 version: 1.0.0
 allowed-tools:
   # Production
@@ -36,13 +36,14 @@ allowed-tools:
   - read_skill
   - Skill(carta-investors:carta-manco-reporting)
   - Skill(carta-investors:carta-consolidating-financial-reports)
+  - Skill(carta-investors:carta-credit-card-reconciliation)
   - Read
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/read_workbook.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/scripts/write_workbook.py *)
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.105.3</carta-plugin>
+<carta-plugin>carta-investors:7.105.4</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -57,7 +58,7 @@ allowed-tools:
 
 Unified ManCo budgeting skill. Routes to one of five capabilities.
 
-**Prerequisites:** a Carta Fund Admin connection + an active management company. Gate 0.75 (below) confirms both before dispatching to any capability.
+**Prerequisites:** a Carta Fund Admin connection + an active management company. Gate 0.75 (below) confirms both before dispatching to any budgeting or consolidating capability (immediate Router Gate handoffs, such as credit card reconciliation and ManCo Microapp, bypass these gates).
 
 - [`references/fetch-budget.md`](references/fetch-budget.md) — pull a stored ManCo budget from Carta Fund Admin into Excel.
 - [`references/create-budget.md`](references/create-budget.md) — build a new budget workbook from prior-year actuals (or a template, recommendation, tag slice, restructure, or inflation buffer).
@@ -71,12 +72,13 @@ Use this table to jump straight to the right reference. Determining the
 capability (this table, or the Router Gate's `AskUserQuestion` menu) happens
 **before** Gate 0 / Gate 0.5 / Gate 0.75 so the user sees what this skill can
 do without waiting on any MCP round-trip. Actually loading the **Load first**
-reference (or dispatching to an external consolidating skill), however, still
+reference (or dispatching to the external consolidating skill), however, still
 waits until Gate 0 has resolved `<SERVER>`, Gate 0.5 has detected `<RUNTIME>`,
 and Gate 0.75 has confirmed ManCo eligibility — never invoke a downstream
-reference or skill before all three gates pass. The "Pair with" file is
-loaded only when the capability reference itself delegates to it, not
-upfront.
+budgeting reference or consolidating skill before all three gates pass.
+(Immediate Router Gate handoffs — credit card reconciliation and ManCo
+Microapp — bypass these gates.) The "Pair with" file is loaded only when the
+capability reference itself delegates to it, not upfront.
 
 | If the user needs… | Capability | Load first | Pair with (load only when capability delegates) | Minimal first check |
 |---|---|---|---|---|
@@ -106,6 +108,7 @@ produce an exact match — before falling back to the welcome screen +
 | See firm-wide profitability across entities | "how's the ManCo doing overall", "our total income and expenses", "firm-wide earnings" | consolidating-pnl (external) |
 | See firm-wide assets/liabilities across entities | "what's the ManCo's financial position", "firm-wide assets and liabilities" | consolidating-balance-sheet (external) |
 | See account-level detail across entities | "give me every account balance across the firm" | consolidating-trial-balance (external) |
+| Review, categorize, split, or book credit card transactions | "reconcile our credit card", "code our card charges", "review our card transactions", "open the credit card companion" | credit-card-reconciliation (external, immediate handoff) |
 
 ---
 
@@ -173,7 +176,7 @@ budgeting skill call in the same session:
 - `<HAS_MANCO>` — whether `fa:get:manco_eligibility` confirmed active Fund Admin + an active ManCo this session
 - `<CAPABILITY>` — previously routed capability (if re-entering from a next-step menu)
 
-**Step order is always: Router Gate → Gate 0 → Gate 0.5 → Gate 0.75 → dispatch.**
+**Step order for every budgeting or consolidating capability: Router Gate → Gate 0 → Gate 0.5 → Gate 0.75 → dispatch.** Immediate Router Gate handoffs (STOP rows such as ManCo Microapp and credit card reconciliation, or Step 1 menu category 4) hand off at the Router Gate and run none of these gates.
 
 **If `<CAPABILITY>` is already set:** skip the Router Gate entirely — the user
 already picked (or named) a capability in this session. Go straight to the
@@ -187,7 +190,7 @@ tool call — to determine it (specific-prompt match, or the welcome screen +
 `<ENTITY_UUID>`, and `<RUNTIME>` are all already set, skip Gate 0 and Gate 0.5
 and proceed directly to Gate 0.75. Otherwise run Gate 0 and Gate 0.5 first.
 
-**Gate 0.75 always runs** — `fa:get:manco_eligibility` is never skipped, even when `<HAS_MANCO>` is already known. The call is fast and cached, and its `_instrumentation` records the skill invocation.
+**Gate 0.75 always runs for budgeting and consolidating capabilities** — `fa:get:manco_eligibility` is never skipped, even when `<HAS_MANCO>` is already known. The call is fast and cached, and its `_instrumentation` records the skill invocation.
 
 **If `<HAS_MANCO>` is true after Gate 0.75:** dispatch to `<CAPABILITY>` directly — the Router Gate already ran, so there is no menu left to show.
 
@@ -195,7 +198,7 @@ and proceed directly to Gate 0.75. Otherwise run Gate 0 and Gate 0.5 first.
 
 ## Router Gate — Determine the right capability
 
-Ambiguous requests use a two-step menu (category, then drill-down) instead of one flat list — `AskUserQuestion` caps at 4 options in Claude for Excel, and the 9 capabilities/dispatches don't fit in one question.
+Ambiguous requests use a two-step menu (category, then drill-down) instead of one flat list — `AskUserQuestion` caps at 4 options in Claude for Excel, and the capabilities/dispatches don't fit in one question.
 
 **STOP rows — handle before routing:** check these first, before attempting
 any capability match below. A match here means the request is out of scope
@@ -203,8 +206,9 @@ for this skill entirely — redirect and stop; do not proceed to Gate 0.
 
 | Message signals | Action |
 |---|---|
-| A firm-named spend/expense question — "what did we spend on [X]", "what are [firm]'s expenses" — when no budget workbook is open (the active workbook holds no budget) and no file path is supplied | **Stop.** With no budget workbook open or path supplied, this is the visual ManCo dashboard's territory, not a budget edit. Hand off immediately: `Skill("carta-investors:carta-manco-reporting")`. Requests to pull/refresh actuals or compare budget vs actuals never match this row — they use their route rows below, whether or not the message itself names a workbook. |
+| A firm-named spend/expense question — "what did we spend on [X]", "what are [firm]'s expenses" — when no budget workbook is open (the active workbook holds no budget) and no file path is supplied | **Stop.** With no budget workbook open or path supplied, this is the visual ManCo dashboard's territory, not a budget edit. Hand off immediately: `Skill("carta-investors:carta-manco-reporting")`. Requests to pull/refresh actuals or compare budget vs actuals never match this row — they use their route rows below, whether or not the message itself names a workbook. Credit card transaction reconciliation asks are handled by the credit-card row below instead. |
 | "microapp", "dashboard", "app", "visual report" paired with ManCo / management company — at any verb, "build" included | **Stop.** The user wants the visual ManCo surface, not a budget workbook. Hand off immediately: `Skill("carta-investors:carta-manco-reporting")`. Do not show the capability menu and do not ask which capability they meant — a microapp/dashboard ask is unambiguous. (Exception: "loan dashboard" matches the loans row below instead.) |
+| "reconcile / code / categorize / split / book credit card transactions", "card transactions", "credit card companion", "reconcile [firm/ManCo/fund]'s credit card" | **Stop.** Credit card reconciliation lives in its own skill with the Credit Card Companion, not an Excel budget workbook. Hand off immediately: `Skill("carta-investors:carta-credit-card-reconciliation")`. Do not show the capability menu and do not proceed to Gate 0. Budget, actuals, or variance asks that name a credit card expense line (e.g., credit card fees or interest) never match this row — they use their route rows below. |
 | "loan dashboard", "loan portfolio", "draw balance", "loan overview" | **Stop.** Loans are a separate domain. Tell the user: "Loans live in a separate skill — try `carta-investors:carta-loan-dashboard` directly." |
 | "Fund Forecasting", "Tactyc", "forecasting metrics" | **Stop.** Fund Forecasting is a separate domain from Fund Admin ManCo budgeting. Tell the user: "Fund Forecasting / Tactyc metrics are handled by a different skill — try `carta-investors:carta-fund-forecasting`." |
 | "single-fund financials", "this fund's financials", "portfolio valuations", "fund marks", "portfolio company valuation" | **Stop.** Single-fund and portfolio-level financials/valuations are out of scope for ManCo budgeting. Tell the user: "That's single-fund/portfolio territory, not the ManCo — try Carta's portfolio valuations tools." |
@@ -258,6 +262,7 @@ Here's what I can help you with:
 - **Analyze pacing & variance** — Compare actuals to budget, assess on-track status, drill into over/under lines.
 - **Model a what-if scenario** — Simulate headcount cuts, revenue shocks, new fund raises, or expansion hires.
 - **Consolidating financials** — Firm-wide P&L, balance sheet, or trial balance.
+- **Credit card reconciliation** — Review, categorize, split, and book credit card transactions using the Credit Card Companion.
 - **ManCo Microapp** — Open the interactive ManCo reporting microapp instead of a spreadsheet.
 
 **Headline variant:** swap the first line for *"**Connected to [FIRM] via Carta
@@ -266,26 +271,27 @@ this session. Never emit a bracketed placeholder.
 
 **Format rule for `AskUserQuestion`:** pass each `question`, `label`, and `description` as **plain text** — no markdown (`**bold**`, backticks), no emoji, no line breaks. The chooser renders the string verbatim, so any markup shows as literal characters. The `**…**` in the tables below is doc formatting only; strip it when you pass the value.
 
-**`AskUserQuestion` renders at most 4 options per question** (any beyond the fourth are silently dropped by the client — a hard runtime cap in Claude for Excel, not a display setting). The nine capabilities therefore CANNOT be listed in one question. Use a **two-step grouped menu** — a category question, then a drill-down only for the categories that map to more than one capability.
+**`AskUserQuestion` renders at most 4 options per question** (any beyond the fourth are silently dropped by the client — a hard runtime cap in Claude for Excel, not a display setting). All capabilities therefore CANNOT be listed in one question. Use a **two-step grouped menu** — a category question, then a drill-down only for the categories that map to more than one capability.
 
 **Step 1 — category** (one `AskUserQuestion`, 4 options):
 
-> What would you like to do with your budget?
+> What would you like to do with your ManCo?
 
 | # | Label | Description | Routes to |
 |---|---|---|---|
-| 1 | **Work with the budget itself** | Pull the ManCo budget from Carta, or build a new one. | drill-down A |
+| 1 | **Work with the budget** | Pull the ManCo budget from Carta, build a new one, or model a what-if scenario. | drill-down A |
 | 2 | **Actuals & variance** | Write/refresh actuals into a budget, or analyze pacing vs budget. | drill-down B |
-| 3 | **Model a what-if scenario** | Headcount cuts, revenue shocks, new fund raises, or expansion hires. | `budget-scenarios` (no drill-down) |
-| 4 | **Consolidating financials** | Firm-wide P&L, balance sheet, or trial balance across all entities. | `Skill("carta-investors:carta-consolidating-financial-reports")` (no drill-down) |
+| 3 | **Consolidating financials** | Firm-wide P&L, balance sheet, or trial balance across all entities. | `Skill("carta-investors:carta-consolidating-financial-reports")` (no drill-down) |
+| 4 | **Credit card reconciliation** | Review, categorize, split, and book credit card transactions via the Credit Card Companion. | `Skill("carta-investors:carta-credit-card-reconciliation")` (no drill-down; immediate handoff) |
 
-**Step 2 — drill-down** (a second `AskUserQuestion`, ≤4 options; skip entirely for categories 3 and 4 — each maps to exactly one capability):
+**Step 2 — drill-down** (a second `AskUserQuestion`, ≤4 options; skip entirely for categories 3 and 4 — each maps to a single external skill):
 
-- **Drill-down A — budget itself:**
+- **Drill-down A — budget & scenarios:**
   | # | Label | `<CAPABILITY>` | Load |
   |---|---|---|---|
   | 1 | **Fetch the ManCo budget from Carta** | fetch-budget | `read_skill(file_path="references/fetch-budget.md")` |
   | 2 | **Build a new budget from prior-year actuals** | create-budget | `read_skill(file_path="references/create-budget.md")` |
+  | 3 | **Model a what-if scenario** | budget-scenarios | `read_skill(file_path="references/budget-scenarios.md")` |
 - **Drill-down B — actuals & variance:**
   | # | Label | `<CAPABILITY>` | Load |
   |---|---|---|---|
@@ -296,10 +302,12 @@ this session. Never emit a bracketed placeholder.
 > another grouped question instead. A flat 5+ option menu loses every option past
 > the fourth.
 
-Store `<CAPABILITY>` from the final chosen option, then proceed to Gate 0 (or
+If the user picks **Credit card reconciliation** (category 4), hand off immediately via `Skill("carta-investors:carta-credit-card-reconciliation")` — skip Gate 0, Gate 0.5, and Gate 0.75, since that skill is not an Excel budgeting flow and runs its own Carta server, firm/entity, and companion checks end to end.
+
+For all other choices, store `<CAPABILITY>` from the final chosen option, then proceed to Gate 0 (or
 straight to Gate 0.5 / Gate 0.75 if `<SERVER>`/`<ENTITY_NAME>`/`<ENTITY_UUID>`/
 `<RUNTIME>` are already resolved from a prior chained call). **Do not load the
-reference or invoke the external skill yet** — dispatch only happens after
+reference or invoke the consolidating skill yet** — dispatch only happens after
 Gate 0.75 confirms eligibility (see the Dispatch step at the end of Gate
 0.75).
 
@@ -337,7 +345,7 @@ Set `<RUNTIME>`:
 
 ## Gate 0.75 — ManCo eligibility (HARD GATE)
 
-> **STOP. This is a hard gate.** ManCo budgeting and consolidating-financials capabilities require an active Carta Fund Admin subscription AND an active management company. Verify here; do not route, load a reference file, or invoke any external skill until eligibility is confirmed.
+> **STOP. This is a hard gate.** ManCo budgeting and consolidating-financials capabilities require an active Carta Fund Admin subscription AND an active management company. Verify here; do not route, load a budgeting reference file, or invoke the consolidating-financials skill until eligibility is confirmed. (Immediate Router Gate handoffs never reach Gate 0.75.)
 
 Runs once per session after the firm is resolved (Gate 0). Call the eligibility pre-check:
 
