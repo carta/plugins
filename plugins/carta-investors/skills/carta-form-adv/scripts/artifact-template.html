@@ -127,7 +127,7 @@
     .aum-check { padding-top: 0; padding-bottom: 0; border-bottom: none; }
     .aum-check:not(:empty) { padding: 6px 16px; }
     .clients-table th:nth-child(2) { width: 72px; } .clients-table th:nth-child(3) { width: 132px; } .clients-table th:nth-child(4) { width: 100px; }
-    .clients-table th:nth-child(5) { width: 180px; } .clients-table th:nth-child(6) { width: 200px; }
+    .clients-table th:nth-child(5) { width: 210px; } .clients-table th:nth-child(6) { width: 200px; }
     .cl-select { display: block; width: auto; min-width: 5em; max-width: 100%; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); text-overflow: ellipsis; }
     .cl-select:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
     .clients-table .cl-source { display: flex; align-items: center; gap: 6px; }
@@ -660,9 +660,8 @@ const CLIENT_TYPES = [
 const CLIENT_TYPE_HELP = 'Choose one of the client types of Item 5.D.';
 const CLIENT_TYPE_FIELD_LABEL = 'Client type (Item 5.D)';
 const CLIENTS_COLUMNS = { fund: 'Fund', currency: 'Currency', raum: CLIENT_RAUM_HEADER, outside: 'Organized outside the US?', source: 'Source', client: 'Client type' };
-// The short words the build wrote: a Source tag per domicile source, a short label per client type, and the order of the firm totals.
+// The short words the build wrote: a short label per client type and the order of the firm totals.
 const SCHEDULE_D_BLOCK = DATA.schedule_d_answers || {};
-const DOMICILE_SOURCE_TAGS = SCHEDULE_D_BLOCK.domicile_source_tags || {};
 const CLIENT_TYPE_SHORT_LABELS = SCHEDULE_D_BLOCK.client_type_short_labels || {};
 const FIRM_TOTALS_ORDER = SCHEDULE_D_BLOCK.firm_totals_order || [];
 const NOT_ANSWERED_OPTION = '—';
@@ -1063,6 +1062,7 @@ function specLabel(spec) { return typeof spec.label === 'function' ? spec.label(
 
 const RECALCULATED_LABEL = 'Recalculated from your edits';
 const RESET_FIELD_LABEL = "Reset to Carta's value";
+const CLIENTS_RESET_LABEL = 'Reset';
 const RESET_ALL_LABEL = 'Reset all values on this fund';
 const CHECK_LABEL = 'Inputs add up to';
 const EMPTY_BOX_NOTE = 'A box is empty: the totals it feeds show a dash until it is filled in or reset.';
@@ -1152,8 +1152,9 @@ function editBoxText(fundId, key, shown) {
   const problem = cardProblems[fundKey(fundId, key)];
   return problem ? problem.text : shown;
 }
-function resetButtonHtml(f, key, label, handler) {
-  return `<button type="button" class="kv-reset" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(`Reset ${label} to Carta's value for ${fundLabel(f)}`)}" onclick="${handler}(this)">${esc(RESET_FIELD_LABEL)}</button>`;
+// `text` is what the button shows. The fund table passes CLIENTS_RESET_LABEL because its Source cell is one line that must hold "You confirmed" beside the button. The aria-label always names the field and the fund.
+function resetButtonHtml(f, key, label, handler, text = RESET_FIELD_LABEL) {
+  return `<button type="button" class="kv-reset" data-fund="${escRaw(f.fund_uuid)}" data-key="${key}" aria-label="${escRaw(`Reset ${label} to Carta's value for ${fundLabel(f)}`)}" onclick="${handler}(this)">${esc(text)}</button>`;
 }
 function cardFieldId(f, key) { return fundDomId('fc', f.fund_uuid, key); }
 function sameCardValue(kind, a, b) {
@@ -1211,13 +1212,14 @@ function splitCheckLine(f, key) {
   if (sum == null || shown == null || sameCardValue(s.kind, sum, shown)) return '';
   return `${CHECK_LABEL} ${cardText(s, sum, cardCurrency(f))} ${SPLIT_CHECK_NOTE}`;
 }
-// Where the domicile answer on the card comes from: the words the build wrote for its source (the user's own once they
-// typed one), then the state or country a record gave, as text (Schedule D Q2 holds it as the box to edit). An answer
-// with no source words is a suggestion unless it came from a record or the user.
+// The words for where a fund's yes or no came from: the build's label for a record or the user, else the suggestion flag.
+function domicileSourceLabel(e) { return (DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source) && e.domicile_label) || SUGGESTION_LABEL; }
+// Where the domicile answer on the card comes from: those words, then the state or country a record gave, as text
+// (Schedule D Q2 holds it as the box to edit).
 function domicileTag(f) {
   const e = effectiveFund(f);
   if (typeof e.organized_outside_us !== 'boolean') return '';
-  const label = e.domicile_label || (DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source) ? '' : SUGGESTION_LABEL);
+  const label = domicileSourceLabel(e);
   const place = e.domicile_source !== DOMICILE_USER && DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source) ? String(e.domicile_value || '').trim() : '';
   return place ? `${label}: ${place}` : label;
 }
@@ -2215,17 +2217,13 @@ function domicileMismatchWarning(f) {
 }
 
 function clientsDomId(f, part) { return fundDomId('cl', f.fund_uuid, part); }
-// The Source cell: the short tag of where the yes or no came from (the build's words for each source) with the full wording
-// as its title; "Suggestion, not confirmed" is a flag and stays the visible text. A reset button follows an edited answer.
+// The Source cell: `domicileSourceLabel` for where the yes or no came from. A reset button follows an edited answer.
 function clientsSourceHtml(f) {
-  const e = effectiveFund(f), reset = isEdited(f.fund_uuid, 'organized_outside_us') ? resetButtonHtml(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, 'clientsReset') : '';
+  const e = effectiveFund(f), reset = isEdited(f.fund_uuid, 'organized_outside_us') ? resetButtonHtml(f, 'organized_outside_us', CLIENTS_COLUMNS.outside, 'clientsReset', CLIENTS_RESET_LABEL) : '';
   if (typeof e.organized_outside_us !== 'boolean') return reset;
-  const confirmed = DOMICILE_CONFIRMED_SOURCES.includes(e.domicile_source);
-  const tag = (confirmed ? DOMICILE_SOURCE_TAGS[e.domicile_source] : '') || SUGGESTION_LABEL;
-  const title = confirmed && e.domicile_label ? ` title="${escRaw(e.domicile_label)}"` : '';
-  return `<span class="kv-tag"${title}>${esc(tag)}</span>${reset}`;
+  return `<span class="kv-tag">${esc(domicileSourceLabel(e))}</span>${reset}`;
 }
-function clientsClientResetHtml(f) { return isEdited(f.fund_uuid, 'client_type') ? resetButtonHtml(f, 'client_type', CLIENTS_COLUMNS.client, 'clientsReset') : ''; }
+function clientsClientResetHtml(f) { return isEdited(f.fund_uuid, 'client_type') ? resetButtonHtml(f, 'client_type', CLIENTS_COLUMNS.client, 'clientsReset', CLIENTS_RESET_LABEL) : ''; }
 // Under the table: a fund whose Q2 place sits on the other side of the US line from its yes or no (the answer follows the yes or no).
 function clientsWarningsHtml() {
   return (DATA.funds || []).map(f => { const w = domicileMismatchWarning(f); return w ? `<div class="kv-check">${esc(fundLabel(f))}: ${esc(w.headline)}</div>` : ''; }).join('');

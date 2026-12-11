@@ -69,14 +69,10 @@ SUGGESTION_LABEL = "Suggestion, not confirmed"
 # The dash is also what the Excel answers table's Carta column shows when Carta has no value, so the Source column matches it.
 DASH = "—"
 SOURCE_LABELS = {SOURCE_DATA: "Carta data", SOURCE_HINT: SUGGESTION_LABEL, SOURCE_USER: "You confirmed",
-                 SOURCE_NONE: DASH, SOURCE_ADV: "From the Form ADV filing", SOURCE_FORMD: "From the SEC Form D filing",
-                 SOURCE_WAREHOUSE_INCORPORATION: "From Carta's incorporation address",
-                 SOURCE_WAREHOUSE_DOMICILE: "From Carta's fund terms"}
+                 SOURCE_NONE: DASH, SOURCE_ADV: "Form ADV", SOURCE_FORMD: "SEC Form D",
+                 SOURCE_WAREHOUSE_INCORPORATION: "Carta incorporation address",
+                 SOURCE_WAREHOUSE_DOMICILE: "Carta fund terms"}
 
-# The Source column of the guide's fund table: the short tag of each domicile source, one line wide. A cell keeps the full
-# wording (SOURCE_LABELS) as its title; a source with no tag here is a suggestion.
-DOMICILE_SOURCE_TAGS = {SOURCE_USER: "You", SOURCE_ADV: "Form ADV filing", SOURCE_FORMD: "SEC Form D",
-                        SOURCE_WAREHOUSE_INCORPORATION: "Carta", SOURCE_WAREHOUSE_DOMICILE: "Carta"}
 # The client type select shows the short label, one line wide; the full type stays the option's value and the select's name.
 # Every type of the guide's CLIENT_TYPES has one.
 CLIENT_TYPE_SHORT_LABELS = {
@@ -603,7 +599,7 @@ def attach(data: Dict[str, Any]) -> None:
     # Q14 once per fund, for the per-fund row, the ERA table and the comparison with last year.
     q14 = {f["fund_uuid"]: q14_answer(f, demos.get(f["fund_uuid"]) or {}, is_era(data)) for f in funds if f.get("fund_uuid")}
     block = {"title": SECTION_TITLE, "answer_labels": ANSWER_LABELS,
-             "domicile_source_tags": DOMICILE_SOURCE_TAGS, "client_type_short_labels": CLIENT_TYPE_SHORT_LABELS,
+             "client_type_short_labels": CLIENT_TYPE_SHORT_LABELS,
              "firm_totals_order": list(FIRM_TOTALS_ORDER),
              "shared_answer_ids": list(SHARED_ANSWER_IDS), "suggestion_source": SOURCE_HINT, "confirm_reasons": list(CONFIRM_ALL_REASONS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):

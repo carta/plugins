@@ -482,7 +482,7 @@ def source_counts(decisions: List[Dict[str, Any]]) -> Dict[str, int]:
 
 
 def source_counts_text(decisions: List[Dict[str, Any]]) -> str:
-    """`source_counts` as one line, `From the Form ADV filing: 9; From the SEC Form D filing: 2`; empty when no fund is
+    """`source_counts` as one line, `Form ADV: 9; SEC Form D: 2`; empty when no fund is
     settled. Both commands print this, and SKILL.md builds the user's sentence from it."""
     return "; ".join("%s: %d" % item for item in source_counts(decisions).items())
 

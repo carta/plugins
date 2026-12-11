@@ -74,9 +74,9 @@ VERIFY_TEXT = "Check {label}: {shows} {display}."
 VERIFY_SUGGESTION_TEXT = "Check {label}: {display} ({suggestion})."
 # Who the value in a Verify row came from, said as the subject of "... shows <value>". A Form ADV value names its filing's
 # type and date instead (the row's `origin`).
-SHOWS_BY_SOURCE = {answers.SOURCE_ADV: "the Form ADV filing shows", answers.SOURCE_FORMD: "the SEC Form D filing shows",
-                   answers.SOURCE_WAREHOUSE_INCORPORATION: "Carta's incorporation address shows",
-                   answers.SOURCE_WAREHOUSE_DOMICILE: "Carta's fund terms show"}
+SHOWS_BY_SOURCE = {s: "%s %s" % (answers.SOURCE_LABELS[s], "show" if s == answers.SOURCE_WAREHOUSE_DOMICILE else "shows")
+                   for s in (answers.SOURCE_ADV, answers.SOURCE_FORMD, answers.SOURCE_WAREHOUSE_INCORPORATION,
+                             answers.SOURCE_WAREHOUSE_DOMICILE)}
 SHOWS_DEFAULT = "Carta shows"
 # Q2's suggestion is only a guess at in or outside the US, so its rows ask for a confirmation instead of presenting it as Carta's value.
 Q2_CONFIRM_TEXT = "{label}: confirm; suggested {suggested}."
