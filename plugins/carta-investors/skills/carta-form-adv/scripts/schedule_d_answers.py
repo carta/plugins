@@ -17,6 +17,7 @@ Excel file prints `note`, the same text. Only the rows in `ROWS_WITH_NOTES` carr
 
 For an ERA the block also holds Section 2.B private fund assets, one total per fund currency.
 """
+import json
 from typing import Any, Dict, List, Optional
 
 from data_checks import is_era, looks_like_fund, money, share_pct
@@ -24,6 +25,28 @@ import required_fields
 from own_funds import ROLE_HOLDS, merge_source, name_role_words
 from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q10_type, q11_figures, q14_figure, to_number)
+
+# The data file's block of these answers. Its keys come from data (the full client types, fund ids), so a load keeps them as written.
+ANSWERS_KEY = "schedule_d_answers"
+
+
+def _lowercase_keys(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {k.lower(): _lowercase_keys(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_lowercase_keys(item) for item in obj]
+    return obj
+
+
+def load_data_file(text: str) -> Dict[str, Any]:
+    """The data file's JSON with every key lowercased, except those under `schedule_d_answers`, which keep their case.
+    The guide and the Excel file both load the file here."""
+    raw = json.loads(text)
+    data = _lowercase_keys(raw)
+    if isinstance(raw, dict) and ANSWERS_KEY in raw:
+        data[ANSWERS_KEY] = raw[ANSWERS_KEY]
+    return data
+
 
 VERIFY = "Verify"
 MANUAL = "Manual"
@@ -585,4 +608,4 @@ def attach(data: Dict[str, Any]) -> None:
              "shared_answer_ids": list(SHARED_ANSWER_IDS), "suggestion_source": SOURCE_HINT, "confirm_reasons": list(CONFIRM_ALL_REASONS), "q2_words": Q2_WORDS, "q2_places": q2_place_keys(), "by_fund": by_fund, "q14_by_fund": q14}  # type: Dict[str, Any]
     if is_era(data):
         block["private_fund_assets"] = private_fund_assets(funds, isinstance(data.get("own_funds"), dict))
-    data["schedule_d_answers"] = block
+    data[ANSWERS_KEY] = block

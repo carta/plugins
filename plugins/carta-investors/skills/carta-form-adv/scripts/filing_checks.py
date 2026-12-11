@@ -13,8 +13,9 @@ the read is the Annual Amendment for the same reporting period as the run (`prio
 `build` writes `comparison` and the six findings below only then; otherwise nothing about the comparison is written, so no tab,
 no Verify row and no Data check appear.
 
-Only the funds Carta serves are compared; a finding is raised when a fund's gap is over both `FUND_GAP_PCT` and `FUND_GAP_MIN`. `pair_funds` matches each filing fund to a Carta fund in two passes (`prior_filing.match_prior_funds`, the ID first in each):
-the same normalised name, then the loose rule (a vehicle word may differ) among the funds the first pass left unclaimed. Every
+Only the funds Carta serves are compared; a finding is raised when a fund's gap is over both `FUND_GAP_PCT` and `FUND_GAP_MIN`. `pair_funds` matches each filing fund to a Carta fund (`prior_filing.match_prior_funds`): the ID first, then the same strict name
+(legal form and series letter kept, so "Fund IV" and "Fund IV-A" each pair with their own), then the same loose name (legal form may
+differ), then the vehicle-word rule (a vehicle word may differ), each among the funds those before left unpaired. Every
 fund then falls in one bucket:
 
 * compared: in Carta with data and matched to one filing fund (a row of the fund table);
@@ -171,16 +172,10 @@ def match_basis(carta_name: str, filing_name: str, how: Optional[str]) -> str:
 
 def pair_funds(carta_funds: List[Dict[str, Any]], filing_funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Per Carta fund, in order: {"fund", "filing" (the filing fund or None), "basis"}. A filing fund pairs with at most one
-    Carta fund and the reverse. The first pass pairs equal normalised names (so "X Fund I LP" and "X Fund I Feeder LP" each pair
-    with their own); the second pairs the loose rule among the funds that pass left unclaimed. An ambiguous pair stays unpaired."""
-    matches = list(pf.match_prior_funds(carta_funds, filing_funds, same_name=lambda a, b: a == b))
-    claimed = {index for index, _ in matches if index is not None}
-    open_carta = [n for n, (index, _) in enumerate(matches) if index is None]
-    open_filing = [i for i in range(len(filing_funds)) if i not in claimed]
-    loose = pf.match_prior_funds([carta_funds[n] for n in open_carta], [filing_funds[i] for i in open_filing])
-    for n, (index, how) in zip(open_carta, loose):
-        if index is not None:
-            matches[n] = (open_filing[index], how)
+    Carta fund and the reverse. `pf.match_prior_funds` decides (private fund ID, then the strict name, so "X Fund IV" and
+    "X Fund IV-A" each pair with their own, then the exact loose name, then the vehicle-word rule, each among the funds
+    left); an ambiguous pair stays unpaired."""
+    matches = pf.match_prior_funds(carta_funds, filing_funds)
     out = []  # type: List[Dict[str, Any]]
     for fund, (index, how) in zip(carta_funds, matches):
         filing = filing_funds[index] if index is not None else None

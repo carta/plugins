@@ -819,16 +819,11 @@ def _item_rows(fund: Dict[str, Any], carta: Dict[str, Optional[float]], prior: O
     return rows
 
 
-def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]],
-                      same_name: Callable[[str, str], bool] = sec._same_fund,
-                      strict: bool = False) -> List[Tuple[Optional[int], Optional[str]]]:
-    """Per Carta fund, in order: (index of the matching fund in last year's filing, how it matched).
-
-    The private fund ID (805-...) matches first, when the Carta row holds one (`private_fund_id`). Otherwise
-    `same_name`, given two names as `sec.normalize_fund` spells them (with its `strict` argument as given here), decides:
-    the `sec._same_fund` rule by default (a feeder's name is its main fund's plus a vehicle word), or exact equality, or
-    `sec.same_fund_strict` on strict names for a caller that must not match across a legal form or series letter. A fund that matches more than one fund in the other
-    list, or that two funds of the other list match, is left unmatched rather than guessed."""
+def _pair_once(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]],
+               same_name: Callable[[str, str], bool], strict: bool) -> List[Tuple[Optional[int], Optional[str]]]:
+    """One matching rule over two fund lists: the private fund ID (805-...) first, when the Carta row holds one
+    (`private_fund_id`), else `same_name` on the names as `sec.normalize_fund` spells them (with `strict` as given). A fund
+    that matches more than one fund of the other list, or that two funds of the other list match, is left unmatched."""
     prior_ids = [(f.get("fund_id") or "").strip().lower() for f in prior_funds]
     prior_names = [sec.normalize_fund(f.get("name") or "", strict) for f in prior_funds]
     candidates = []  # type: List[Tuple[List[int], str]]
@@ -851,6 +846,40 @@ def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[
             out.append((hits[0], how))
         else:
             out.append((None, None))
+    return out
+
+
+def _same_loose_name(a: str, b: str) -> bool:
+    return a == b
+
+
+def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[str, Any]],
+                      same_name: Optional[Callable[[str, str], bool]] = None,
+                      strict: bool = False) -> List[Tuple[Optional[int], Optional[str]]]:
+    """Per Carta fund, in order: (index of the matching fund in the other filing list, how it matched).
+
+    By default four rules run in turn, each over the funds the one before left unpaired: the private fund ID, then the
+    strict name (`sec.same_fund_strict` on `sec.normalize_fund(strict=True)`, which keeps the legal form and the series
+    letter, so "Fund IV" and "Fund IV-A" each find their own), then the exact loose name (`sec.normalize_fund` names that are
+    equal, so "Fund I, L.P." pairs "Fund I, Ltd." and a feeder pairs its own feeder), then the vehicle-word rule
+    (`sec._same_fund`: a feeder's name is its main fund's plus a vehicle word). Each of the last two pairs a fund only when it
+    is the one fund of its side that fits one fund of the other side, so a series letter they cannot see never decides
+    between two funds.
+
+    A caller that must not match across a legal form or series letter passes `same_name` (and `strict`) to run that one rule
+    after the private fund ID instead. A fund that matches more than one fund in the other list, or that two funds of the
+    other list match, is left unmatched rather than guessed."""
+    if same_name is not None:
+        return _pair_once(carta_funds, prior_funds, same_name, strict)
+    out = _pair_once(carta_funds, prior_funds, sec.same_fund_strict, True)
+    for rule in (_same_loose_name, sec._same_fund):
+        open_carta = [n for n, (index, _) in enumerate(out) if index is None]
+        claimed = {index for index, _ in out if index is not None}
+        open_prior = [i for i in range(len(prior_funds)) if i not in claimed]
+        rest = _pair_once([carta_funds[n] for n in open_carta], [prior_funds[i] for i in open_prior], rule, False)
+        for n, (index, how) in zip(open_carta, rest):
+            if index is not None:
+                out[n] = (open_prior[index], how)
     return out
 
 

@@ -21,15 +21,7 @@ import actions
 import saved_answers
 from data_checks import NO_NAV_TEXTS
 from form_adv_ledger_gate import no_ledger_data_message
-from schedule_d_answers import ANSWER_CARTA, BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY
-
-
-def _lowercase_keys(obj):
-    if isinstance(obj, dict):
-        return {k.lower(): _lowercase_keys(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_lowercase_keys(item) for item in obj]
-    return obj
+from schedule_d_answers import ANSWER_CARTA, BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, load_data_file
 
 
 def main() -> None:
@@ -53,7 +45,7 @@ def main() -> None:
     if not data_path.exists():
         print(f"ERROR: Data file not found at {data_path}", file=sys.stderr)
         sys.exit(1)
-    data = _lowercase_keys(json.loads(data_path.read_text(encoding="utf-8")))
+    data = load_data_file(data_path.read_text(encoding="utf-8"))
 
     message = no_ledger_data_message(data.get("funds") or [], data.get("reporting_date"))
     if message:

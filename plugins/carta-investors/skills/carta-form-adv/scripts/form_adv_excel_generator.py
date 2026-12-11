@@ -11,7 +11,7 @@ Black text  = calculated by a formula over the blue values; do not type over it.
 Orange cells = Must be entered manually in the IARD web portal.
 """
 
-import json, argparse, re, sys, textwrap
+import argparse, re, sys, textwrap
 from datetime import datetime
 from pathlib import Path
 from openpyxl import Workbook
@@ -32,7 +32,7 @@ from data_checks import is_era, no_nav_note
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
                                 FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, Q14_ROW, SUGGESTION_LABEL,
-                                UNCALLED_UNKNOWN_NOTE, domicile_confirmed, unconfirmed_domicile_funds)
+                                UNCALLED_UNKNOWN_NOTE, domicile_confirmed, load_data_file, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label, FIRM_TOTALS_ORDER
 from schedule_d_answers import ANSWER_CARTA as answers_carta_label
 from prior_filing import (
@@ -1995,14 +1995,6 @@ def polish_sheet(ws):
 
 # ── Entry point ──────────────────────────────────────────────────────────────
 
-def _lowercase_keys(obj):
-    if isinstance(obj, dict):
-        return {k.lower(): _lowercase_keys(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [_lowercase_keys(item) for item in obj]
-    return obj
-
-
 def main():
     parser = argparse.ArgumentParser(description="Generate Form ADV Excel filing reference")
     parser.add_argument("--data",  required=True, help="Path to form_adv_data.json")
@@ -2010,8 +2002,7 @@ def main():
     parser.add_argument("--title", default="Form ADV Filing Reference")
     args = parser.parse_args()
 
-    with open(args.data) as fh:
-        data = _lowercase_keys(json.load(fh))
+    data = load_data_file(Path(args.data).read_text(encoding="utf-8"))
 
     firm_name        = data.get("firm_name", "Firm")
     reporting_date   = data.get("reporting_date", "")
