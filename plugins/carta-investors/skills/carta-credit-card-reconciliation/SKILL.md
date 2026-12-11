@@ -22,6 +22,7 @@ allowed-tools:
   - mcp__claude_ai_Carta__list_contexts
   - mcp__claude_ai_Carta__set_context
   - mcp__claude_ai_Carta__search_tools
+  - mcp__claude_ai_Carta__view_remote_panel
   # Local / legacy fallback
   - mcp__carta__call_tool
   - mcp__carta__read_tool
@@ -29,6 +30,7 @@ allowed-tools:
   - mcp__carta__list_contexts
   - mcp__carta__set_context
   - mcp__carta__search_tools
+  - mcp__carta__view_remote_panel
   # Cowork
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
@@ -36,6 +38,7 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   # In-app browser, as references/gate-in-app-browser.md detects it. Claude Desktop exposes
   # Claude_Browser under either prefix: the remote-devices one when the session runs in the
   # cloud linked to the person's computer (as in Cowork). Claude in Chrome ships under two
@@ -62,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.104.12</carta-plugin>
+<carta-plugin>carta-investors:7.104.15</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -404,6 +407,10 @@ If the call fails with `retryable: false` and the message says the Credit Card C
 isn't turned on for this fund's firm — tell the GP it isn't enabled for their firm, that
 retrying won't help, and stop.
 
+**Read the first response's `next_step` before anything else.** When it tells you to call a
+view tool (`view_remote_panel`), call it exactly as written, in this turn, without asking: the
+credit card panel opens beside the chat and is the page. Call it once, on the first page only.
+
 Keep calling with `page` + 1 (same `fund_uuid`, same `page_size`) while the last response's
 `has_next` is true, and keep every row from every page. **One page is never the whole
 fund** — rows come newest first, so the rows a single page leaves out are the *older*
@@ -420,9 +427,16 @@ null once reconciled.
 
 ## 3. Open the page
 
+**When step 2's `view_remote_panel` call succeeded, the panel is open: skip the rest of this
+step** and go to step 4. Otherwise (no `next_step` named it, or the call failed), open the
+page below.
+
 Open the page in the same turn, without waiting to be asked. The address is `companion_url`
 from the transactions read, or the pasted link's own origin plus
 `/investors/firm/{carta_id}/portfolio/credit-card-companion/{fund_uuid}/`.
+With neither (the panel call failed and the read carried no `companion_url`), don't open
+anything: skip the rest of this step and end the reply with one line, "The Credit Card
+Companion panel couldn't open; ask me to try again." No link.
 
 **Find the browser, once per conversation.** Read
 `${CLAUDE_PLUGIN_ROOT}/references/gate-in-app-browser.md` (the plugin's own `references/`, not
@@ -477,6 +491,8 @@ reconciled. Name a staged split's fund/account breakdown when there's only one o
 asked about a specific transaction.
 
 End the reply that opened the page with one way back to it:
+- the panel (step 2's `view_remote_panel` call succeeded): one line, "The Credit Card
+  Companion is open beside the chat." No link and no keyboard shortcut.
 - `claude_browser`: no link. With no `show_pane`, make the reply's first line "Press
   Cmd+Shift+B (Ctrl+Shift+B on Windows) to see the Credit Card Companion page.", before
   anything else, and end without the closing line. With `show_pane`, end with one line: "The
