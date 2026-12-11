@@ -25,7 +25,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.6</carta-plugin>
 
 # Carta start
 
@@ -63,12 +63,14 @@ Make one call. Do not call `list_accounts` first. Pass no company unless the use
 read_tool({"name": "cap_table__get__company", "arguments": {}})
 ```
 
-When the user named a company: `"arguments": {"company": "<company name>"}`. On an
-error, see Error Handling.
+When the user named a company: `"arguments": {"company": "<corporation_id>"}` with the
+numeric id they gave, else `"arguments": {"company": "<company name>"}` as they said it. A
+name two companies share is ambiguous; the id is not. On an error, see Error Handling.
 
 Read these fields of the result:
 
-- the company: `meta.company.name`
+- the company: `meta.company.name`, or the company as the user named or picked it when that
+  name is empty (a read sent an id can return an empty name)
 - the role: `sections.access.role` and `sections.access.is_limited_admin`
 - the facts: `sections.share_classes.count`, `sections.equity_plans` (count and
   `available_quantity` per plan), the first row of `sections.valuations` (price and
@@ -93,7 +95,7 @@ reply in this shape, and keep it short:
 > 2. "<prompt>"
 > 3. "<prompt>"
 
-Write each prompt with the company name in place of `{{COMPANY}}`. Keep every
+Write each prompt with that company in place of `{{COMPANY}}`. Keep every
 `[square bracket]` blank: the user fills it in. Never tell the user to type a message that
 starts with `/`.
 
