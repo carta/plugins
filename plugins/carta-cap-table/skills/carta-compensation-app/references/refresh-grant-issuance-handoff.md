@@ -69,7 +69,7 @@ Launching Claude session
   -> reads handoff-request.json
   -> invokes carta-issuance
   -> its gates run (equity plan, vesting template, document set) — the real HITL
-  -> cap_table:mutate:save_drafts          DRAFT ONLY, never issue_securities
+  -> cap_table:mutate:save_drafts          DRAFT ONLY, never the issue preview or apply_plan
   -> writes receipt.json to the data dir
 
 App

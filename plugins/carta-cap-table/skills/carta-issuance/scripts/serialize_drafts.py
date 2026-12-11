@@ -2,8 +2,7 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""Turn resolved rows into the exact `drafts` array `save_drafts` /
-`issue_securities` expect.
+"""Turn resolved rows into the exact `drafts` array `save_drafts` expects.
 
 Three rules used to live only as prose in SKILL.md, which meant the model had to
 remember them at mutate time — the single most dangerous moment in the flow:

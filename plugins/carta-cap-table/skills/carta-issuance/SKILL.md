@@ -64,7 +64,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.10</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.12</carta-plugin>
 
 # Issue Securities
 
@@ -241,7 +241,7 @@ named, no plural-**person** language → one recipient getting 100; only people-
 Where the issuance app shows, the admin issues from it; with no app, **you** preview, confirm
 and apply the issue with the **named** `cap_table__mutate__apply_plan` tool, so the host's own
 confirmation prompt fires, as [companion-surface.md § 8](references/companion-surface.md#8-issue)
-says. Never call `issue_securities`, and send no `drafts` ([hard rule 6](#hard-rules)).
+says. The issue sends the plan only, never `drafts` ([hard rule 6](#hard-rules)).
 
 ## Say what is live after every write
 
