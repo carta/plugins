@@ -11,8 +11,8 @@ description: >-
   share count", or when no other carta-cap-table skill matches. Also answers total,
   indirect or look-through ownership through a holding entity (trust, Stichting, SPV,
   holdco or fund): "direct and indirect holders", "who ultimately owns 25%", "beneficial
-  owners". For every row of a list, a table, a report or a file, for ownership by holder
-  group (founders, investors, employees) and for the liquidation seniority stack, use
+  owners". To list one security type, use carta-manage-securities. For other lists,
+  reports or files, ownership by holder group and the liquidation seniority stack, use
   carta-reporting.
 when_to_use: >-
   For one equity plan's terms, status, amendments or sub-pools, or to create, approve,
@@ -26,14 +26,17 @@ allowed-tools:
   - mcp__carta__read_tool
   - mcp__carta__call_tool
   - mcp__carta__search_tools
+  - mcp__carta__view_remote_panel
   - mcp__carta__list_accounts
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__search_tools
+  - mcp__claude_ai_Carta__view_remote_panel
   - mcp__claude_ai_Carta__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
   - AskUserQuestion
   - Read
@@ -41,7 +44,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.133.8</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -104,9 +107,20 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
 - For data not in this table, call `search_tools` with a short description of the data,
   then call the command it returns with the arguments its input schema names. Do not
   guess command names or arguments.
-- For every row of a list, a table, a report or a file, load carta-reporting.
-- To show one security, or list one type of security ("show ES-54", "list Jane Doe's option
-  grants"), load carta-manage-securities: it shows them in an app.
+- To show one security, or list one type of security ("show ES-54", "list all option grants",
+  "list Jane Doe's option grants"), load carta-manage-securities: it shows them in an app. To
+  see the rows, this rule comes before the carta-reporting rule below and the commands in the
+  table above. Counts, totals and the largest N stay with the table above.
+  If carta-manage-securities does not load, try once more. If it still does not load, show the
+  list yourself: one `view_remote_panel` with `name: cap_table:view:securities` and params
+  `corporation_id`, `type` (such as `option_grant`, `rsu`, `sar` or `certificate`) and only the
+  other filters the user named: `status`, `holder` (a list), `label` (a list) and `linked`
+  (`true` for "which PIUs are linked"; only for `certificate`, `rsa` and `piu`). The app reads
+  the rows. It takes only a numeric company id: with none, first read
+  `cap_table__list__securities` with `type` and `size: 1`, and send its `meta.company.id`. Tell
+  the user in one line that the skill did not load.
+- For every other list, table, report or file (more than one security type, columns or
+  totals the securities app does not show, or an export), load carta-reporting.
 - To compare the user's spreadsheet, HR export or register with Carta, call `read_tool`
   with `cap_table__compute__reconciliation` once per security type with all the rows. Do
   not page through holders to compare them yourself. The company goes in `company` as a
