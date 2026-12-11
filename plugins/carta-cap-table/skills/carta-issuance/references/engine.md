@@ -488,7 +488,7 @@ The keys:
 
 | Key | Severity | Means |
 |---|---|---|
-| `option_plan.none_selectable` | `hard_stop` | No plan this grant could issue from — every one expired, or none with shares available: for a live plan, offer [the pool increase](mutate-recovery.md#fix-it-in-this-chat) |
+| `option_plan.none_selectable` | `hard_stop` | No live plan this grant could issue from: every one expired, or the company has none. A live plan with no shares left does not fire it: see below |
 | `grant_expiration.before_issue_date` | `hard_stop` | The plan-derived expiry lands before the issue date, so the server rejects the grant |
 | `grant_expiration.unchecked_no_issue_date` | `informational` | No `issue_date` was passed, so the server did not run the check above; carries each plan's derived expiry instead. Compare each expiry with `knowns_seed.today_iso`: an expiry before it is the `before_issue_date` hard stop |
 | `valuation.no_active_fmv` | `needs_decision` | No live valuation to price from. A [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction) gets the 409A offer in [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat). Every other company gets no offer: give the link to `BASE_URL/corporations/<CORP_ID>/valuations/international/`, where an admin adds the valuation |
@@ -507,13 +507,18 @@ exists to prevent.
 mutate, so a corporation with no plan this grant could issue from cannot issue at all — and
 nothing downstream says so. The account-setup gate reads `document_sets` and passes, the admin
 answers every field, and the run dies at `save_drafts` after that.
-`option_plan.none_selectable` is the mechanism: it catches expired plans **and** plans with no
-available shares. For no plan or an expired plan (named, with its date), stop with its message and
-end it as [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says:
+`option_plan.none_selectable` is the mechanism: it catches no plan and expired plans. For no plan
+or an expired plan (named, with its date), stop with its message and end it as
+[Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says:
 
 > *"\<Company\>'s only [equity plan](<article>), \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an
 > option grant without a live plan — adopt a new one or extend that one in the Carta app, then
 > come back."*
+
+**A live plan with no shares left, or too few, is not a stop.** Save the drafts on it, so the set
+is on the issuance page with the other sets of the run. Carta refuses the issue until the pool
+grows, and the set's checks name the shortfall. Tell the user, in one line, that the set issues
+once the pool has room, and offer [the pool increase](mutate-recovery.md#fix-it-in-this-chat).
 
 **If `blockers` is absent** — the bootstrap extras failed, or `include_bootstrap` was omitted —
 run that one check by hand before the first save: count the `option_plans` rows whose `is_expired` is
@@ -709,7 +714,8 @@ silently changes the pool math. `equity_plan_id` is never passed on a PIU mutate
 Use the `option_plans` section from the Phase 0.5 `issuance_init` payload.
 
 - **The files or prompt name it** → use that plan.
-- **Otherwise** → default to the latest non-expired plan with shares left (the highest `id`).
+- **Otherwise** → default to the latest non-expired plan with shares left (the highest `id`), or,
+  when no live plan has shares left, the latest non-expired plan.
 - **Zero non-expired** → you should never arrive here: [Phase 0.5's live-plan
   check](#blockers--act-on-them-first) already stopped the run. If you do, stop now with that
   same message rather than issuing off an expired plan.

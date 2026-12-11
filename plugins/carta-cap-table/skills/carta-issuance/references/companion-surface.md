@@ -478,7 +478,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Dividend accrual start date | `- Dividend accrual start date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
-| Plan | `- Plan <name> — the newest live plan with room left` |
+| Plan | `- Plan <name> — the newest live plan with room left` when a live plan has shares left; else `- Plan <name> — the newest live plan. It has no shares left, so the set issues once the pool has room.` |
 | Note or warrant block | `- Block <name> — the only block the files fit` |
 | Legend | `- Legend <name> — your default legend` (or `the legend that names <class>`) |
 | New holder's type | `- Holder type Individual — a person, Carta's default`, `- Holder type Non-individual — <name> is an entity`, or for a preferred class `- Holder type Non-individual — funds buy most preferred shares` |
