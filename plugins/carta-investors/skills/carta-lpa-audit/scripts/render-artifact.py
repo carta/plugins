@@ -45,11 +45,12 @@ CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 
 
 def _load_entity(i: int, item):
-    """Normalize one fund-file entry to {name, carta_id, entity_type, currency}, or None on error.
+    """Normalize one fund-file entry to {name, carta_id, uuid, entity_type, currency}, or None on error.
 
     An entry is a bare name, or an object from fa__list__entities. carta_id lands in
     an href, so it must be digits; entity_type is display text, so it must be short;
-    currency, the fund's Carta reporting currency, must be an ISO code.
+    currency, the fund's Carta reporting currency, must be an ISO code; uuid, the
+    fund's id that Document AI resolves documents to, must be a UUID.
     """
     if isinstance(item, str):
         item = {"name": item}
@@ -78,16 +79,23 @@ def _load_entity(i: int, item):
             print(f"error: fund #{i} currency must be a three-letter ISO code, got {currency!r}", file=sys.stderr)
             return None
         currency = currency.strip().upper()
+    uuid = item.get("uuid")
+    if uuid is not None:
+        if not isinstance(uuid, str) or not UUID_RE.match(uuid.strip()):
+            print(f"error: fund #{i} uuid must be a UUID, got {uuid!r}", file=sys.stderr)
+            return None
+        uuid = uuid.strip().lower()
     return {
         "name": name.strip(),
         "carta_id": carta_id,
+        "uuid": uuid,
         "entity_type": entity_type.strip() if entity_type else None,
         "currency": currency,
     }
 
 
 def load_funds(path: Path):
-    """Read the firm's entities as [{name, carta_id, entity_type, currency}], or return None on error."""
+    """Read the firm's entities as [{name, carta_id, uuid, entity_type, currency}], or return None on error."""
     if not path.is_file():
         print(f"error: fund_names_file not found or not a regular file: {path}", file=sys.stderr)
         return None

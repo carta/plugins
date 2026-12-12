@@ -14,7 +14,7 @@ description: >
   this skill is specifically for co-investor ("who else invested alongside us")
   analysis. For SPA coverage (which investments are missing an SPA or an executed
   SPA), use carta-spa-audit — also when the same request asks for co-investors.
-version: 0.8.12
+version: 0.8.13
 model: sonnet
 allowed-tools:
   # The only source for a connector's name
@@ -58,7 +58,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.106.7</carta-plugin>
+<carta-plugin>carta-investors:7.106.9</carta-plugin>
 
 > **If this plugin's files can't be found:** `${CLAUDE_PLUGIN_ROOT}` is this plugin's root, and seeing it unreplaced in this text is not a missing file: the root is this skill's base directory (the path shown when the skill loads) with its last two parts, `/skills/<this skill's directory>`, taken off the end. Write that path wherever this skill writes `${CLAUDE_PLUGIN_ROOT}`, in Bash commands too, and go on. Working that path out is not searching the disk. Only a "not found" when you read or run one of these files at that path means a file is missing, because the skill loaded before this session's computer link was ready: invoke this skill once more with the Skill tool and use the paths that copy gives. If a file is still not found, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) record `skill_failed` as Error handling describes, and stop. Don't search the disk for them.
 
@@ -82,6 +82,7 @@ is counted twice:
 |---|---|---|
 | Uploaded SPAs | `FUND_ADMIN.DOCUMENT_AI_RECORD` | Purchasers per round: shares, amount paid, % of round, entity type |
 | Detailed cap tables | `FUND_ADMIN.STAKEHOLDER_CAP_TABLE` | Each company's current holders and their fully diluted ownership |
+| Document AI entity resolutions | `FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS` | Which portfolio company an SPA is for, and which purchasers are the firm's own funds |
 
 **Cap table source.** One row per stakeholder × security class, latest snapshot
 per company (`MAX(AS_OF_DATE)` per `CORPORATION_ID`). It is row-access
@@ -101,6 +102,16 @@ view repeats per `AS_OF_DATE`) → `STAKEHOLDER_CAP_TABLE.CORPORATION_ID`. The
 company's name is the portfolio record's `ISSUER_NAME`, the same name the SPA side
 resolves each SPA issuer to, so a company in both sources is one company.
 Restricted to equity investments (`PREFERRED_EQUITY`, `COMMON_EQUITY`).
+
+**SPA to portfolio company.** Document AI resolves an SPA's `company.name` to a Fund
+Admin issuer. The resolved id is a person's decision when there is one, otherwise an
+`auto` answer, and none when the answer was rejected (the newest resolution row per
+extraction counts). An SPA whose resolved id is an issuer the firm holds in equity
+(`AGGREGATE_INVESTMENTS.GENERAL_LEDGER_ISSUER_ID`) is that holding, and only that
+holding. Every other SPA is matched by name, the same match spa-audit uses: one with no
+resolved id (a `review` or `none` answer, or no row, as for SPAs extracted before
+resolution started), and one whose id the firm does not hold, as when it holds the
+company through its acquirer.
 
 **Merge rules** (the artifact and Mode B apply the same ones):
 
@@ -133,7 +144,10 @@ Restricted to equity investments (`PREFERRED_EQUITY`, `COMMON_EQUITY`).
 3. **An investor counts once per company**, however many sources name it. Ranking
    is by distinct companies.
 4. **The firm's own vehicles are excluded** from cap table holders exactly as from
-   SPA purchasers. A name is also a vehicle when the firm's own name appears in it
+   SPA purchasers. An SPA purchaser whose `purchasers[N].name` Document AI resolved to
+   a fund (by the same rule as the company) is one of the firm's own funds, whatever its
+   name, and so is any holder or purchaser with that same name. Names with no such link
+   go through the name rules below. A name is also a vehicle when the firm's own name appears in it
    as whole words, in any spacing ("F&J Labs Co-Invest", "FJLabs Fund IV"); the
    firm name must have two or more words or at least 6 characters, so a firm
    called "Vela" does not remove every investor with Vela in its name.

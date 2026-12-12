@@ -234,6 +234,12 @@ def _load_raw_json(row: dict) -> dict:
     return {}
 
 
+def _resolved_uuid(row: dict) -> str | None:
+    """The row's RESOLVED_FUND_UUID, lowercased, or None."""
+    value = _to_str(row.get("RESOLVED_FUND_UUID"))
+    return value.lower() if value else None
+
+
 def _unwrap(node: Any) -> Any:
     """Unwrap one citation envelope to its scalar value; pass a bare scalar
     through unchanged. A null-valued envelope unwraps to None."""
@@ -581,6 +587,9 @@ _NON_ALNUM_RE = re.compile(r"[^A-Z0-9]+")
 FUND_MATCH_EXACT = 3        # same words, same (or unstated) legal form
 FUND_MATCH_FORM_DIFFERS = 2  # same words, different legal form (LP vs LLC)
 FUND_MATCH_CLOSE = 1         # words line up, with typo-level spelling differences
+# Above every name tier: Document AI resolved the document to this fund's uuid.
+FUND_MATCH_ID = 4
+LPA_MATCH_LABELS = {FUND_MATCH_ID: "id", FUND_MATCH_EXACT: "exact"}
 
 
 def _fund_tokens(text: str) -> list[str]:
@@ -1066,6 +1075,7 @@ def build_lpas(lpa_rows: list[dict], document_type: str = LPA_DOCUMENT_TYPE) -> 
         terms_extracted = False
         currency_codes: list[str] = []
         raw_json: dict = {}
+        resolved_fund_uuid: str | None = None
 
         for row in rows:
             record_type = (row.get("RECORD_TYPE") or "").lower()
@@ -1081,6 +1091,7 @@ def build_lpas(lpa_rows: list[dict], document_type: str = LPA_DOCUMENT_TYPE) -> 
                 currency_codes.append(ccy)
             if not raw_json:
                 raw_json = _load_raw_json(row)
+            resolved_fund_uuid = resolved_fund_uuid or _resolved_uuid(row)
 
             if kind == "entity" and record_type == "limited_partner":
                 lp_record_indexes.append(_to_int(row.get("RECORD_INDEX")) or 0)
@@ -1159,6 +1170,8 @@ def build_lpas(lpa_rows: list[dict], document_type: str = LPA_DOCUMENT_TYPE) -> 
             "documentId": rows[0].get("DOCUMENT_ID"),
             "extractionId": eid,
             "documentType": document_type,
+            # The firm's fund Document AI linked fund_info.fund_name to, or None (see resolved_targets).
+            "resolvedFundUuid": resolved_fund_uuid,
             "notFundLpa": not_fund_lpa,
             # "Original", "Amended and Restated" or "Amendment"; an amendment states only what it changes.
             "documentVariant": _rj_field(raw_json, ("document_metadata", "document_variant"), _to_str),
@@ -1243,6 +1256,7 @@ def build_side_letters(sl_rows: list[dict]) -> list[dict]:
 
         # Extraction-level, same for every side letter in this extraction.
         fund_name = _to_str(_rj_get(raw_json, "issuer_name"))
+        resolved_fund_uuid = next((u for r in rows if (u := _resolved_uuid(r))), None)
 
         # Pair each LP entity with the next side_letter event row; sl_idx
         # tracks that row's position for the positional RAW_JSON join.
@@ -1271,6 +1285,8 @@ def build_side_letters(sl_rows: list[dict]) -> list[dict]:
                     "documentId": did,
                     "extractionId": eid,
                     "fundName": fund_name,
+                    # The firm's fund Document AI linked issuer_name to, or None (see resolved_targets).
+                    "resolvedFundUuid": resolved_fund_uuid,
                     "lpName": _sl_field("investor", _to_str),
                     "lpCapitalCommitment": _to_str((pending_lp or {}).get("capital_commitment")),
                     # From RAW_JSON (~6.7% coverage) — see SKILL.md Caveats.
@@ -1533,29 +1549,70 @@ def _letter_key(sl: dict) -> tuple[str, str]:
     return (sl.get("extractionId") or "", sl.get("lpName") or "")
 
 
+def names_by_uuid(entities: list[dict]) -> dict[str, str]:
+    """The firm's entity names keyed by their lowercased fund uuid; entities without one are left out."""
+    return {e["uuid"].lower(): e["name"] for e in entities if e.get("uuid")}
+
+
+def resolved_targets(resolved_uuid: str | None, by_uuid: dict[str, str]) -> list[str] | None:
+    """The fund a document goes to by its resolved id, before any name matching.
+
+    None: the document has no resolved id (or the fund list carries no uuids), so
+    the name rule decides. [name]: the firm's fund with that uuid. []: the id names
+    a fund this list does not hold; the document stays unmatched and is never
+    re-routed by name.
+    """
+    if not resolved_uuid or not by_uuid:
+        return None
+    name = by_uuid.get(resolved_uuid.lower())
+    return [name] if name else []
+
+
+def resolved_elsewhere(doc: dict, by_uuid: dict[str, str] | None) -> bool:
+    """Whether Document AI resolved the document to a fund this list does not hold."""
+    return resolved_targets(doc.get("resolvedFundUuid"), by_uuid or {}) == []
+
+
+def _name_reach_keeps(fund: str, funds: list[str], lpa: dict) -> bool:
+    """Whether the name rule, narrowed to the agreement's series, still reaches the resolved fund:
+    it receives the agreement, or is governed by it as its parent LLC's."""
+    if fund not in funds:
+        return False
+    return len(funds) == 1 or fund in _series_for_agreement(funds, lpa) or _is_parent_agreement(funds, lpa)
+
+
 def match_funds(
     firm_fund_names: list[str],
     lpas: dict[str, dict],
     side_letters: list[dict],
+    by_uuid: dict[str, str] | None = None,
 ) -> list[dict]:
     """For each of the firm's funds, resolve LPA extraction + side letter list.
 
     Returns a list of fund dicts in the order supplied.
     """
-    return match_all(firm_fund_names, lpas, side_letters)[0]
+    return match_all(firm_fund_names, lpas, side_letters, by_uuid)[0]
 
 
 def match_all(
     firm_fund_names: list[str],
     lpas: dict[str, dict],
     side_letters: list[dict],
+    by_uuid: dict[str, str] | None = None,
 ) -> tuple[list[dict], set[str], set[tuple[str, str]]]:
     """match_funds, plus what it did not use.
 
     Returns (funds, claimed extraction ids, attributed side-letter keys). An
     extraction no fund claimed, or a letter no fund received, is what the report
     lists as unmatched instead of dropping it.
+
+    by_uuid (names_by_uuid) maps the firm's fund uuids to their names. A document
+    whose fund Document AI resolved always reaches that fund: the name rule's reach
+    (every round of one vehicle, a parent LLC's series) stands only when it keeps the
+    resolved fund, and otherwise the document goes to the resolved fund alone.
+    Documents with no resolved id go through the name rule.
     """
+    by_uuid = by_uuid or {}
     resolved: dict[str, tuple[list[str], int | None, list[str]]] = {}
 
     def resolve(name: str) -> tuple[list[str], int | None, list[str]]:
@@ -1572,10 +1629,17 @@ def match_all(
     parent_agreements: dict[str, list[dict]] = {}
     governing: set[str] = set()
     for eid, lpa in lpas.items():
+        by_id = resolved_targets(lpa.get("resolvedFundUuid"), by_uuid)
         lpa_name = lpa["fund"]["name"]
+        if by_id is not None and not (by_id and lpa_name and _name_reach_keeps(by_id[0], resolve(lpa_name)[0], lpa)):
+            for fund in by_id:
+                lpa_hits.setdefault(fund, []).append((eid, FUND_MATCH_ID, fund in _agreement_series(by_id, lpa)))
+            continue
         if not lpa_name:
             continue
         funds, tier, tied = resolve(lpa_name)
+        if by_id is not None:
+            tier = FUND_MATCH_ID
         if len(funds) > 1:
             series = _series_for_agreement(funds, lpa)
             if _is_parent_agreement(funds, lpa):
@@ -1607,10 +1671,20 @@ def match_all(
     for sl in side_letters:
         fund_name = sl.get("fundName")
         lp_name = sl.get("lpName")
-        targets, _, issuer_tied = resolve(fund_name) if fund_name else ([], None, [])
+        by_id = resolved_targets(sl.get("resolvedFundUuid"), by_uuid)
+        if by_id is not None:
+            # Every round or series of the resolved fund's vehicle the issuer name reaches, narrowed
+            # below, when the narrowed set keeps the resolved fund; else the resolved fund alone.
+            named = resolve(fund_name)[0] if fund_name and by_id else []
+            narrowed = _narrow_to_named_series(named, fund_name, {}) if len(named) > 1 else named
+            targets, issuer_tied = (named if by_id and by_id[0] in narrowed else by_id), []
+        else:
+            targets, _, issuer_tied = resolve(fund_name) if fund_name else ([], None, [])
         if targets:
             attributed = {**sl, "role": "issuer", "counterpartyName": lp_name}
             letter_name = fund_name
+        elif by_id is not None:
+            continue
         elif not issuer_tied and lp_name and not is_company_letter(sl) and (targets := resolve(lp_name)[0]):
             attributed = {**sl, "role": "investor", "counterpartyName": fund_name}
             letter_name = lp_name
@@ -1625,7 +1699,8 @@ def match_all(
     funds_out: list[dict] = []
     for firm_name in firm_fund_names:
         # Prefer the agreement stating the most headline terms, then any populated terms, then an
-        # agreement naming this fund's series, then the stronger name match, then recency.
+        # agreement naming this fund's series, then the stronger match (a resolved id above every name
+        # tier), then recency. The id decides which agreements are this fund's, not which of them wins.
         matched_lpa: dict | None = None
         match_tier: int | None = None
         hits = lpa_hits.get(firm_name) or []
@@ -1699,9 +1774,10 @@ def match_all(
             "sideLetterCount": granted_count(matching_sls),
             "documentId": matched_lpa["documentId"] if matched_lpa else None,
             "lpa": matched_lpa,
-            # "exact" = same name; "close" = typo-level or legal-form difference.
+            # "id" = Document AI resolved the agreement to this fund; "exact" = same name;
+            # "close" = typo-level or legal-form difference.
             "amendments": amendments,
-            "lpaMatch": None if match_tier is None else ("exact" if match_tier == FUND_MATCH_EXACT else "close"),
+            "lpaMatch": None if match_tier is None else LPA_MATCH_LABELS.get(match_tier, "close"),
             # LPAs that tie between this fund and a sibling, so neither got them.
             "possibleLpaNames": possible_names.get(firm_name, []) if matched_lpa is None else [],
             "parentAgreements": parent_refs,
@@ -1717,6 +1793,7 @@ def match_all(
         sl for sl in side_letters
         if _is_gp_entity(sl.get("fundName"))
         and _letter_key(sl) not in attributed_sl_keys
+        and resolved_targets(sl.get("resolvedFundUuid"), by_uuid) is None
     ]
     if gp_sls:
         print(f"  {len(gp_sls)} GP-entity side letter(s) found — attempting fallback attribution…", flush=True)
@@ -1809,12 +1886,13 @@ def granted_letters(funds: list[dict]) -> list[dict]:
 NOT_AUDITED_TYPES = frozenset({"GP Entity", "Management Co", "Elimination Entity"})
 
 
-# A fund's Carta reporting currency; render-artifact.py's _load_entity applies the same rule.
+# A fund's Carta reporting currency and uuid; render-artifact.py's _load_entity applies the same rules.
 _ENTITY_CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
+_ENTITY_UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 def parse_firm_entities(value: Any) -> list[dict]:
-    """The firm's entities as {name, carta_id, entity_type, currency}; a bare name has no type and is always audited.
+    """The firm's entities as {name, carta_id, uuid, entity_type, currency}; a bare name has no type and is always audited.
 
     Strips and validates name and entity_type as render-artifact.py's _load_entity does,
     so one funds file splits the same way in both modes.
@@ -1835,9 +1913,15 @@ def parse_firm_entities(value: Any) -> list[dict]:
             if not isinstance(currency, str) or not _ENTITY_CURRENCY_RE.match(currency.strip().upper()):
                 raise ValueError(f"firm-fund-names currency must be a three-letter ISO code: {item!r}")
             currency = currency.strip().upper()
+        uuid = item.get("uuid")
+        if uuid is not None:
+            if not isinstance(uuid, str) or not _ENTITY_UUID_RE.match(uuid.strip().lower()):
+                raise ValueError(f"firm-fund-names uuid must be a UUID: {item!r}")
+            uuid = uuid.strip().lower()
         out.append({
             "name": item["name"].strip(),
             "carta_id": item.get("carta_id"),
+            "uuid": uuid,
             "entity_type": entity_type.strip() if entity_type else None,
             "currency": currency,
         })
@@ -1995,7 +2079,7 @@ def _invests_in(lpa: dict, firm_names: list[str]) -> bool:
 
 
 def split_unclaimed(
-    lpas: dict[str, dict], claimed: set[str], firm_names: list[str]
+    lpas: dict[str, dict], claimed: set[str], firm_names: list[str], by_uuid: dict[str, str] | None = None
 ) -> tuple[list[dict], list[dict]]:
     """Sort extractions no fund claimed into (unmatched, received from other managers).
 
@@ -2007,11 +2091,18 @@ def split_unclaimed(
     them to the firm, so the report neither lists nor counts them. An agreement
     whose fund name is a GP, manager or adviser entity's ("Acme Fund I GP, LLC")
     is dropped too: it governs the manager, so linking it to a fund is never the fix.
+    One Document AI resolved to a fund outside the list is the firm's own by its id,
+    so it is listed as unmatched whatever its name says.
     """
     own_words = _own_words(firm_names)
     unmatched, received = [], []
     for eid, lpa in lpas.items():
-        if eid in claimed or _MANAGER_ENTITY_RE.search((lpa["fund"]["name"] or "").strip()):
+        if eid in claimed:
+            continue
+        if resolved_elsewhere(lpa, by_uuid):
+            unmatched.append(_document_entry(lpa))
+            continue
+        if _MANAGER_ENTITY_RE.search((lpa["fund"]["name"] or "").strip()):
             continue
         words = _brand_words(lpa["fund"]["name"]) | _brand_words(lpa["generalPartner"]["name"])
         if words & own_words:
@@ -2086,7 +2177,8 @@ def _could_be_fund(fund_name: str, document: dict, family: set[str]) -> bool:
 
 
 def assign_coverage_states(
-    funds: list[dict], lpas: dict[str, dict], unmatched: list[dict], firm_name: str, entity_names: list[str]
+    funds: list[dict], lpas: dict[str, dict], unmatched: list[dict], firm_name: str, entity_names: list[str],
+    by_uuid: dict[str, str] | None = None,
 ) -> None:
     """Split MISSING into why: nothing extracted, or a document that did not match.
 
@@ -2096,8 +2188,13 @@ def assign_coverage_states(
     candidates' fund names go in possibleLpaNames. MISSING stays for a fund with no
     sign of a document among the firm's own. An unmatched document elsewhere at the
     firm is no sign: a firm that invests in other managers' funds always has some.
+    Nor is one Document AI resolved to a fund outside the list: its id says whose it is.
     """
     family = _family_words(firm_name, entity_names)
+    unmatched = [
+        d for d in unmatched
+        if not resolved_elsewhere(lpas[d["extractionId"]], by_uuid)
+    ]
     for fund in funds:
         if fund["lpaStatus"] != "MISSING":
             continue
@@ -2206,7 +2303,8 @@ def _names_the_firm(sl: dict, firm_names: list[str], own_words: set[str]) -> boo
 
 
 def side_letter_summary(
-    funds: list[dict], side_letters: list[dict], attributed: set[tuple[str, str]], firm_names: list[str]
+    funds: list[dict], side_letters: list[dict], attributed: set[tuple[str, str]], firm_names: list[str],
+    by_uuid: dict[str, str] | None = None,
 ) -> tuple[dict[str, int], list[dict]]:
     """Counts of letters granted, received, from companies and unmatched, and the unmatched ones.
 
@@ -2216,18 +2314,22 @@ def side_letter_summary(
     ones. A letter no fund claimed whose parties could not be the firm is between
     another manager's fund and its investors: it is dropped, neither listed nor
     counted, and left out of `extracted` too. firm_names are the firm's and its
-    entities' names.
+    entities' names. A letter Document AI resolved to a fund outside the list was
+    issued by one of the firm's funds, so it is unmatched whatever its names say.
     """
     unclaimed = [sl for sl in side_letters if _letter_key(sl) not in attributed]
-    not_company = [sl for sl in unclaimed if not is_company_letter(sl)]
+    elsewhere = [sl for sl in unclaimed if resolved_elsewhere(sl, by_uuid)]
+    by_name = [sl for sl in unclaimed if not resolved_elsewhere(sl, by_uuid)]
+    not_company = [sl for sl in by_name if not is_company_letter(sl)]
     own_words = _own_words(firm_names)
-    unmatched = [sl for sl in not_company if _names_the_firm(sl, firm_names, own_words)]
-    other_parties = len(not_company) - len(unmatched)
+    named = [sl for sl in not_company if _names_the_firm(sl, firm_names, own_words)]
+    other_parties = len(not_company) - len(named)
+    unmatched = elsewhere + named
     received = {_letter_key(sl) for fund in funds for sl in fund["sideLetters"] if sl.get("role") == "investor"}
     counts = {
         "granted": len(granted_letters(funds)),
         "received": len(received),
-        "company": len(unclaimed) - len(not_company),
+        "company": len(by_name) - len(not_company),
         "unmatched": len(unmatched),
         "extracted": len(side_letters) - other_parties,
     }
@@ -2275,7 +2377,7 @@ def main() -> None:
     fund_names = parser.add_mutually_exclusive_group(required=True)
     fund_names.add_argument("--firm-fund-names",
                             help="JSON array of the firm's entities (from fa__list__entities): "
-                                 '{"name", "carta_id", "entity_type"} objects, or bare names.')
+                                 '{"name", "carta_id", "uuid", "entity_type", "currency"} objects, or bare names.')
     fund_names.add_argument("--firm-fund-names-file",
                             help="Path to a file holding the --firm-fund-names JSON array.")
     parser.add_argument("--out", required=True)
@@ -2313,15 +2415,16 @@ def main() -> None:
 
     print("Matching firm funds…", flush=True)
     entity_names = [e["name"] for e in firm_entities]
-    matched, claimed, attributed = match_all(entity_names, lpas, side_letters)
+    by_uuid = names_by_uuid(firm_entities)
+    matched, claimed, attributed = match_all(entity_names, lpas, side_letters, by_uuid)
     firm_names = [args.firm_name, *entity_names]
-    unmatched_docs, received_docs = split_unclaimed(lpas, claimed, firm_names)
-    assign_coverage_states(matched, lpas, unmatched_docs, args.firm_name, entity_names)
+    unmatched_docs, received_docs = split_unclaimed(lpas, claimed, firm_names, by_uuid)
+    assign_coverage_states(matched, lpas, unmatched_docs, args.firm_name, entity_names, by_uuid)
     mark_inherited(matched)
     funds, not_audited = split_audited(matched, firm_entities, args.firm_name)
     mark_vehicle_agreements(funds)
     coverage = coverage_counts(funds)
-    letter_counts, unmatched_letters = side_letter_summary(funds, side_letters, attributed, firm_names)
+    letter_counts, unmatched_letters = side_letter_summary(funds, side_letters, attributed, firm_names, by_uuid)
     print(
         f"  {coverage['extracted']} extracted, {coverage['vehicleAgreement']} vehicle agreements, "
         f"{coverage['partial']} partial, "

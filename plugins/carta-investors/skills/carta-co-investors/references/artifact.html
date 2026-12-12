@@ -1021,6 +1021,16 @@
     // load, so that reads as a company renaming itself between reloads.
     // IS_ALIAS also settles it correctly: a match on the record's own name
     // beats a match on someone's former name.
+    //
+    // spa_match is the one SPA -> portfolio company answer every query reads, per
+    // extraction. Document AI resolves an SPA's company.name to a Fund Admin issuer;
+    // the resolved id is a person's decision when there is one, else an `auto`
+    // answer, and nothing when the answer was rejected (newest row per extraction).
+    // An SPA whose resolved id is an issuer the firm holds in priced equity
+    // (GENERAL_LEDGER_ISSUER_ID) matches that holding only. Every other SPA takes
+    // the name match above: no id (review, none, no row, extracted before
+    // resolution started), or an id the firm does not hold, as when the firm holds
+    // the company through its acquirer.
     const SPA_CTE = `
       WITH spa_rec AS (SELECT * FROM FUND_ADMIN.DOCUMENT_AI_RECORD WHERE DOCUMENT_TYPE = 'stock_purchase_agreement' AND FIRM_ID = '${FIRM_UUID}'),
       spa_issuer AS (SELECT EXTRACTION_ID, FIRM_ID, CASE WHEN TYPEOF(RAW_JSON:company:name) = 'OBJECT' AND RAW_JSON:company:name:value::VARCHAR IS NOT NULL THEN RAW_JSON:company:name:value::VARCHAR WHEN TYPEOF(RAW_JSON:company:name) != 'OBJECT' AND RAW_JSON:company:name IS NOT NULL THEN RAW_JSON:company:name::VARCHAR ELSE ATTRIBUTES:name::VARCHAR END AS ISSUER_NAME FROM spa_rec WHERE RECORD_TYPE = 'company'),
@@ -1030,7 +1040,10 @@
       norm_investments AS (SELECT INV_NAME, NAME_NORM, 0 AS IS_ALIAS FROM norm_investments_base UNION ALL SELECT INV_NAME, TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(UPPER(ALIAS_RAW), '([ ,]+(INCORPORATED|INC|LLC|LTD|LIMITED|CORPORATION|CORP|L[.]P[.]|LLP|LP|PBC|PLC|CO[.]?|HOLDINGS? +COMPANY|HOLDINGS?|TECHNOLOGIES|TECHNOLOGY|TECH)[.]?)+ *$', '')), '[,.]', '')) AS NAME_NORM, 1 AS IS_ALIAS FROM norm_investments_base WHERE ALIAS_RAW IS NOT NULL AND TRIM(ALIAS_RAW) <> ''),
       norm_spa AS (SELECT DISTINCT i.ISSUER_NAME AS SPA_NAME, LOWER(TRIM(i.ISSUER_NAME)) AS NORM_KEY, TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(UPPER(i.ISSUER_NAME), ' *[(][^)]*[)].*$', '')), ' +(D[.]?/?B[.]?/?A[.]?|F[.]?/?K[.]?/?A[.]?|N[.]?/?K[.]?/?A[.]?|A[.]?K[.]?A[.]?|FORMERLY( +KNOWN +AS)?) +.*$', '')), '([ ,]+(INCORPORATED|INC|LLC|LTD|LIMITED|CORPORATION|CORP|L[.]P[.]|LLP|LP|PBC|PLC|CO[.]?|HOLDINGS? +COMPANY|HOLDINGS?|TECHNOLOGIES|TECHNOLOGY|TECH)[.]?)+ *$', '')), '[,.]', '')) AS NAME_NORM FROM spa_issuer i WHERE i.FIRM_ID = '${FIRM_UUID}' AND i.ISSUER_NAME IS NOT NULL AND TRIM(i.ISSUER_NAME) <> ''),
       spa_fuzzy AS (SELECT s.SPA_NAME, s.NORM_KEY, i.INV_NAME AS MATCHED_INV_NAME, ROW_NUMBER() OVER (PARTITION BY s.SPA_NAME ORDER BY JAROWINKLER_SIMILARITY(s.NAME_NORM, i.NAME_NORM) DESC NULLS LAST, i.IS_ALIAS, i.INV_NAME) AS RN FROM (SELECT s.*, COALESCE(e.n, 0) = 1 AS IS_SOLE_EXTENDER FROM norm_spa s LEFT JOIN (SELECT x.NAME_NORM, COUNT(DISTINCT y.INV_NAME) AS n FROM norm_spa x JOIN norm_investments y ON LEAST(LENGTH(x.NAME_NORM), LENGTH(y.NAME_NORM)) >= 6 AND (STARTSWITH(x.NAME_NORM || ' ', y.NAME_NORM || ' ') OR STARTSWITH(y.NAME_NORM || ' ', x.NAME_NORM || ' ')) GROUP BY x.NAME_NORM) e ON e.NAME_NORM = s.NAME_NORM) s LEFT JOIN norm_investments i ON JAROWINKLER_SIMILARITY(s.NAME_NORM, i.NAME_NORM) >= 90 OR (s.IS_SOLE_EXTENDER AND LEAST(LENGTH(s.NAME_NORM), LENGTH(i.NAME_NORM)) >= 6 AND (STARTSWITH(s.NAME_NORM || ' ', i.NAME_NORM || ' ') OR STARTSWITH(i.NAME_NORM || ' ', s.NAME_NORM || ' ')))),
-      canonical_company AS (SELECT NORM_KEY, COALESCE(MIN(MATCHED_INV_NAME), MAX(SPA_NAME)) AS CANONICAL_NAME FROM spa_fuzzy WHERE RN = 1 GROUP BY NORM_KEY)`;
+      canonical_company AS (SELECT NORM_KEY, COALESCE(MIN(MATCHED_INV_NAME), MAX(SPA_NAME)) AS CANONICAL_NAME FROM spa_fuzzy WHERE RN = 1 GROUP BY NORM_KEY),
+      spa_issuer_resolution AS (SELECT EXTRACTION_ID, IFF(DECISION_OUTCOME = 'rejected', NULL, COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_ISSUER_ID, NULL), IFF(BAND = 'auto', ISSUER_ID, NULL))) AS RESOLVED_ISSUER_ID FROM FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS WHERE FIRM_ID = '${FIRM_UUID}' AND FIELD = 'company.name' AND EXTRACTION_ID IN (SELECT EXTRACTION_ID FROM spa_rec) QUALIFY ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RESOLVED_AT DESC NULLS LAST, RESOLUTION_ID DESC) = 1),
+      spa_id_match AS (SELECT r.EXTRACTION_ID, MIN(h.ISSUER_NAME) AS INV_NAME FROM spa_issuer_resolution r JOIN (SELECT DISTINCT GENERAL_LEDGER_ISSUER_ID, ISSUER_NAME FROM FUND_ADMIN.AGGREGATE_INVESTMENTS WHERE FIRM_ID = '${FIRM_UUID}' AND ISSUER_NAME IN (SELECT INV_NAME FROM norm_investments_base)) h ON h.GENERAL_LEDGER_ISSUER_ID = r.RESOLVED_ISSUER_ID GROUP BY r.EXTRACTION_ID),
+      spa_match AS (SELECT i.EXTRACTION_ID, IFF(m.EXTRACTION_ID IS NULL, f.MATCHED_INV_NAME, m.INV_NAME) AS MATCHED_INV_NAME, IFF(m.EXTRACTION_ID IS NULL, cc.CANONICAL_NAME, m.INV_NAME) AS CANONICAL_NAME, m.EXTRACTION_ID IS NOT NULL AS IS_ID_MATCH FROM spa_issuer i JOIN canonical_company cc ON LOWER(TRIM(i.ISSUER_NAME)) = cc.NORM_KEY JOIN spa_fuzzy f ON f.SPA_NAME = i.ISSUER_NAME AND f.RN = 1 LEFT JOIN spa_id_match m ON m.EXTRACTION_ID = i.EXTRACTION_ID)`;
 
     // Query S — one row per purchaser, with the companies they appear alongside
     // and the portfolio size embedded on every row.
@@ -1041,14 +1054,16 @@
     // unordered, and pages overlap and skip rows with no error.
     function buildSummarySql() {
       return `${SPA_CTE},
-        doc_metadata AS (SELECT i.EXTRACTION_ID, cc.CANONICAL_NAME AS ISSUER_NAME, s.CLOSING_DATE, MIN(p.SHARE_CLASS_NAME) AS SHARE_CLASS_NAME FROM spa_issuer i JOIN canonical_company cc ON LOWER(TRIM(i.ISSUER_NAME)) = cc.NORM_KEY LEFT JOIN spa_deal s ON i.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_purchaser p ON i.EXTRACTION_ID = p.EXTRACTION_ID WHERE i.FIRM_ID = '${FIRM_UUID}' AND i.ISSUER_NAME IS NOT NULL AND TRIM(i.ISSUER_NAME) <> '' GROUP BY i.EXTRACTION_ID, cc.CANONICAL_NAME, s.CLOSING_DATE),
+        doc_metadata AS (SELECT i.EXTRACTION_ID, cc.CANONICAL_NAME AS ISSUER_NAME, s.CLOSING_DATE, MIN(p.SHARE_CLASS_NAME) AS SHARE_CLASS_NAME FROM spa_issuer i JOIN spa_match cc ON cc.EXTRACTION_ID = i.EXTRACTION_ID LEFT JOIN spa_deal s ON i.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_purchaser p ON i.EXTRACTION_ID = p.EXTRACTION_ID WHERE i.FIRM_ID = '${FIRM_UUID}' AND i.ISSUER_NAME IS NOT NULL AND TRIM(i.ISSUER_NAME) <> '' GROUP BY i.EXTRACTION_ID, cc.CANONICAL_NAME, s.CLOSING_DATE),
         dedup_docs AS (SELECT MAX(EXTRACTION_ID) AS EXTRACTION_ID FROM doc_metadata GROUP BY ISSUER_NAME, COALESCE(CAST(CLOSING_DATE AS VARCHAR), SHARE_CLASS_NAME, 'undated')),
-        coverage AS (SELECT (SELECT COUNT(*) FROM norm_investments_base) AS TOTAL_COMPANIES)
-        SELECT p.PURCHASER_NAME, p.ENTITY_TYPE, ARRAY_AGG(DISTINCT cc.CANONICAL_NAME) WITHIN GROUP (ORDER BY cc.CANONICAL_NAME) AS COMPANIES, (SELECT TOTAL_COMPANIES FROM coverage) AS TOTAL_COMPANIES
+        coverage AS (SELECT (SELECT COUNT(*) FROM norm_investments_base) AS TOTAL_COMPANIES),
+        own_fund_purchaser AS (SELECT DISTINCT MENTION_TEXT AS PURCHASER_NAME FROM FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS WHERE FIRM_ID = '${FIRM_UUID}' AND FIELD LIKE 'purchasers[%].name' AND MENTION_TEXT IS NOT NULL AND EXTRACTION_ID IN (SELECT EXTRACTION_ID FROM spa_rec) QUALIFY ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID, FIELD ORDER BY RESOLVED_AT DESC NULLS LAST, RESOLUTION_ID DESC) = 1 AND IFF(DECISION_OUTCOME = 'rejected', NULL, COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_FUND_UUID, NULL), IFF(BAND = 'auto', FUND_UUID, NULL))) IS NOT NULL)
+        SELECT p.PURCHASER_NAME, p.ENTITY_TYPE, ARRAY_AGG(DISTINCT cc.CANONICAL_NAME) WITHIN GROUP (ORDER BY cc.CANONICAL_NAME) AS COMPANIES, (SELECT TOTAL_COMPANIES FROM coverage) AS TOTAL_COMPANIES, MAX(IFF(o.PURCHASER_NAME IS NULL, 0, 1)) AS IS_OWN_FUND
         FROM dedup_docs dd
         JOIN spa_issuer i ON dd.EXTRACTION_ID = i.EXTRACTION_ID
-        JOIN canonical_company cc ON LOWER(TRIM(i.ISSUER_NAME)) = cc.NORM_KEY
+        JOIN spa_match cc ON cc.EXTRACTION_ID = i.EXTRACTION_ID
         JOIN spa_purchaser p ON dd.EXTRACTION_ID = p.EXTRACTION_ID
+        LEFT JOIN own_fund_purchaser o ON o.PURCHASER_NAME = p.PURCHASER_NAME
         WHERE p.ENTITY_TYPE NOT ILIKE '%notice%' AND p.ENTITY_TYPE NOT ILIKE '%law firm%'
         GROUP BY p.PURCHASER_NAME, p.ENTITY_TYPE
         ORDER BY ARRAY_SIZE(COMPANIES) DESC, PURCHASER_NAME, ENTITY_TYPE`;
@@ -1071,10 +1086,10 @@
     // order.
     function buildRoundsSql() {
       return `${SPA_CTE},
-        doc_metadata AS (SELECT i.EXTRACTION_ID, cc.CANONICAL_NAME AS ISSUER_NAME, s.CLOSING_DATE, MIN(p.SHARE_CLASS_NAME) AS SHARE_CLASS_NAME FROM spa_issuer i JOIN canonical_company cc ON LOWER(TRIM(i.ISSUER_NAME)) = cc.NORM_KEY LEFT JOIN spa_deal s ON i.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_purchaser p ON i.EXTRACTION_ID = p.EXTRACTION_ID WHERE i.FIRM_ID = '${FIRM_UUID}' GROUP BY i.EXTRACTION_ID, cc.CANONICAL_NAME, s.CLOSING_DATE),
+        doc_metadata AS (SELECT i.EXTRACTION_ID, cc.CANONICAL_NAME AS ISSUER_NAME, s.CLOSING_DATE, MIN(p.SHARE_CLASS_NAME) AS SHARE_CLASS_NAME FROM spa_issuer i JOIN spa_match cc ON cc.EXTRACTION_ID = i.EXTRACTION_ID LEFT JOIN spa_deal s ON i.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_purchaser p ON i.EXTRACTION_ID = p.EXTRACTION_ID WHERE i.FIRM_ID = '${FIRM_UUID}' GROUP BY i.EXTRACTION_ID, cc.CANONICAL_NAME, s.CLOSING_DATE),
         dedup_docs AS (SELECT MAX(EXTRACTION_ID) AS EXTRACTION_ID FROM doc_metadata GROUP BY ISSUER_NAME, COALESCE(CAST(CLOSING_DATE AS VARCHAR), SHARE_CLASS_NAME, 'undated')),
         spa_currency AS (SELECT EXTRACTION_ID, CASE WHEN REGEXP_LIKE(CUR_RAW, '[A-Z]{3}') THEN CUR_RAW WHEN REGEXP_LIKE(CUR_RAW, 'US[$]|U[.]?S[.]? DOLLARS?|UNITED STATES (DOLLARS?|CURRENCY)') THEN 'USD' WHEN REGEXP_LIKE(CUR_RAW, 'CANADIAN (DOLLARS?|CURRENCY)') THEN 'CAD' WHEN REGEXP_LIKE(CUR_RAW, 'AUSTRALIAN DOLLARS?') THEN 'AUD' END AS CURRENCY FROM (SELECT EXTRACTION_ID, UPPER(TRIM(CASE WHEN TYPEOF(RAW_JSON:currency) = 'OBJECT' THEN RAW_JSON:currency:value::VARCHAR ELSE RAW_JSON:currency::VARCHAR END)) AS CUR_RAW FROM spa_rec WHERE RECORD_TYPE = 'company')),
-        investor_rows AS (SELECT cc.CANONICAL_NAME AS ISSUER_NAME, p.SHARE_CLASS_NAME, s.CLOSING_DATE, cur.CURRENCY, dd.EXTRACTION_ID, p.PURCHASER_NAME, p.ENTITY_TYPE, p.SHARES_PURCHASED, p.TOTAL_AMOUNT_PAID, p.SHARES_PURCHASED / NULLIF(SUM(p.SHARES_PURCHASED) OVER (PARTITION BY dd.EXTRACTION_ID), 0) AS PCT_OF_ROUND, ROW_NUMBER() OVER (PARTITION BY dd.EXTRACTION_ID ORDER BY p.SHARES_PURCHASED DESC NULLS LAST, p.PURCHASER_NAME) AS RN FROM dedup_docs dd JOIN spa_issuer i ON dd.EXTRACTION_ID = i.EXTRACTION_ID JOIN canonical_company cc ON LOWER(TRIM(i.ISSUER_NAME)) = cc.NORM_KEY JOIN spa_purchaser p ON dd.EXTRACTION_ID = p.EXTRACTION_ID LEFT JOIN spa_deal s ON dd.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_currency cur ON dd.EXTRACTION_ID = cur.EXTRACTION_ID WHERE p.ENTITY_TYPE NOT ILIKE '%notice%' AND p.ENTITY_TYPE NOT ILIKE '%law firm%'),
+        investor_rows AS (SELECT cc.CANONICAL_NAME AS ISSUER_NAME, p.SHARE_CLASS_NAME, s.CLOSING_DATE, cur.CURRENCY, dd.EXTRACTION_ID, p.PURCHASER_NAME, p.ENTITY_TYPE, p.SHARES_PURCHASED, p.TOTAL_AMOUNT_PAID, p.SHARES_PURCHASED / NULLIF(SUM(p.SHARES_PURCHASED) OVER (PARTITION BY dd.EXTRACTION_ID), 0) AS PCT_OF_ROUND, ROW_NUMBER() OVER (PARTITION BY dd.EXTRACTION_ID ORDER BY p.SHARES_PURCHASED DESC NULLS LAST, p.PURCHASER_NAME) AS RN FROM dedup_docs dd JOIN spa_issuer i ON dd.EXTRACTION_ID = i.EXTRACTION_ID JOIN spa_match cc ON cc.EXTRACTION_ID = i.EXTRACTION_ID JOIN spa_purchaser p ON dd.EXTRACTION_ID = p.EXTRACTION_ID LEFT JOIN spa_deal s ON dd.EXTRACTION_ID = s.EXTRACTION_ID LEFT JOIN spa_currency cur ON dd.EXTRACTION_ID = cur.EXTRACTION_ID WHERE p.ENTITY_TYPE NOT ILIKE '%notice%' AND p.ENTITY_TYPE NOT ILIKE '%law firm%'),
         per_round AS (SELECT ISSUER_NAME, SHARE_CLASS_NAME, CLOSING_DATE, CURRENCY, EXTRACTION_ID, ARRAY_AGG(OBJECT_CONSTRUCT('n', PURCHASER_NAME, 't', ENTITY_TYPE, 'p', ROUND(PCT_OF_ROUND, 4), 'a', TOTAL_AMOUNT_PAID)) WITHIN GROUP (ORDER BY PCT_OF_ROUND DESC NULLS LAST, PURCHASER_NAME) AS INVESTORS FROM investor_rows WHERE RN <= 15 GROUP BY ISSUER_NAME, SHARE_CLASS_NAME, CLOSING_DATE, CURRENCY, EXTRACTION_ID)
         SELECT ISSUER_NAME, TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('sc', SHARE_CLASS_NAME, 'cd', CLOSING_DATE, 'cur', CURRENCY, 'inv', INVESTORS)) WITHIN GROUP (ORDER BY CLOSING_DATE DESC NULLS LAST, SHARE_CLASS_NAME, EXTRACTION_ID)) AS ROUNDS_JSON
         FROM per_round GROUP BY ISSUER_NAME ORDER BY ISSUER_NAME`;
@@ -1112,7 +1127,7 @@
     // key: offset paging returns each row once only when the sort key is unique.
     function buildStatusSql() {
       return `${SPA_CTE},
-        spa_cov AS (SELECT DISTINCT MATCHED_INV_NAME AS INV_NAME FROM spa_fuzzy WHERE RN = 1 AND MATCHED_INV_NAME IS NOT NULL)
+        spa_cov AS (SELECT DISTINCT MATCHED_INV_NAME AS INV_NAME FROM spa_match WHERE MATCHED_INV_NAME IS NOT NULL)
         SELECT ISSUER_NAME, MAX(CASE WHEN IS_ACTIVE_INVESTMENT = TRUE THEN 1 ELSE 0 END) AS IS_ACTIVE_INVESTMENT,
           MAX(CASE WHEN INV_NAME IS NOT NULL THEN 1 ELSE 0 END) AS HAS_SPA
         FROM FUND_ADMIN.AGGREGATE_INVESTMENTS
@@ -1138,7 +1153,7 @@
     //
     // Company identity is the SOI record: AGGREGATE_INVESTMENTS.ENTITY_LINK_ID ->
     // CORPORATION_ENTITY_LINKS_V2 -> CORPORATION_ID, so ISSUER_NAME is the same
-    // INV_NAME that Query S's canonical_company resolves SPA issuers to. The table
+    // INV_NAME that Query S's spa_match resolves SPA issuers to. The table
     // is row-access controlled; a company the firm cannot see yields no rows.
     //
     // Investor holders only: note blocks, and preferred share classes and warrants
@@ -1392,6 +1407,16 @@
     let FIRM_VEHICLE_BAGS = new Set();
     let FIRM_BRAND = null;
 
+    // SPA purchaser names that Document AI linked to one of the firm's own funds (Query S's
+    // IS_OWN_FUND). A linked name is the firm's fund whatever it is called, so it is excluded
+    // before the name rules below run; names with no link go through those rules.
+    let OWN_FUND_NAMES = new Set();
+
+    function setOwnFunds(summaryRows) {
+      OWN_FUND_NAMES = new Set(summaryRows.filter(r => toInt(r.IS_OWN_FUND) === 1)
+        .map(r => normalizeName(r.PURCHASER_NAME)).filter(Boolean));
+    }
+
     function setFirmVehicles(vehicleRows) {
       const names = vehicleRows.map(r => (r.FUND_NAME || '').trim());
       FIRM_VEHICLE_MATCHERS = vehicleMatchers([FIRM_NAME, ...names]);
@@ -1445,6 +1470,7 @@
     function matchesFirmVehicle(purchaserName) {
       const norm = normalizeName(purchaserName);
       if (!norm) return false;
+      if (OWN_FUND_NAMES.has(norm)) return true;
       if (FIRM_NAME_COMPACT !== null && containsFirmName(norm, FIRM_NAME_COMPACT)) return true;
       if (FIRM_BRAND !== null && (norm === FIRM_BRAND || norm.startsWith(FIRM_BRAND + ' '))) return true;
       const bag = wordBagKey(norm);
@@ -1799,6 +1825,7 @@
       setLoadingStatus('Building your report…');
 
       setFirmVehicles(vehicleRows);
+      setOwnFunds(summaryRows);
       setFirmTeam(teamRows);
       const { coInvestors, companyHolders, capCompanies } = buildCoInvestors(summaryRows, capRows);
       const summaryTotal = portfolioSizeFromSummary(summaryRows);

@@ -747,9 +747,9 @@
     const FIRM_NAME = STATE.firm_name;
     const FIRM_CARTA_ID = STATE.firm_carta_id;
     const FIRM_FUND_NAMES = STATE.firm_fund_names;
-    // Per-entity carta_id, entity_type and currency, for the fund deep link, the
-    // not-audited filter and amounts an agreement states no currency for. Older
-    // renders carry names only.
+    // Per-entity carta_id, uuid, entity_type and currency, for the fund deep link, the
+    // id-first document match, the not-audited filter and amounts an agreement states
+    // no currency for. Older renders carry names only.
     const FIRM_FUNDS = STATE.firm_funds || FIRM_FUND_NAMES.map(name => ({ name, carta_id: null, entity_type: null }));
     const CARTA_MCP_SERVER = '{{CARTA_MCP_SERVER}}';
     const BASE_URL = STATE.base_url;
@@ -1153,7 +1153,7 @@
     // bare and extraction.-prefixed shapes are tried since one extractor
     // version wraps the whole payload a level deeper; see SKILL.md Caveats.
     function buildLpaRowsSql() {
-      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('currency', COALESCE(RJ:currency:value, RJ:currency), 'fund_info', OBJECT_CONSTRUCT('fund_name', COALESCE(RJ:fund_info:fund_name:value, RJ:fund_info:fund_name), 'state_of_formation', COALESCE(RJ:fund_info:state_of_formation:value, RJ:fund_info:state_of_formation), 'lpa_date', COALESCE(RJ:fund_info:lpa_date:value, RJ:fund_info:lpa_date), 'master_series', COALESCE(RJ:fund_info:master_series:value, RJ:fund_info:master_series), 'fund_purpose', COALESCE(RJ:fund_info:fund_purpose:value, RJ:fund_info:fund_purpose), 'registered_agent_name', COALESCE(RJ:fund_info:registered_agent_name:value, RJ:fund_info:registered_agent_name), 'principal_office_address', COALESCE(RJ:fund_info:principal_office_address:value, RJ:fund_info:principal_office_address)), 'document_metadata', OBJECT_CONSTRUCT('governing_law', COALESCE(RJ:document_metadata:governing_law:value, RJ:document_metadata:governing_law), 'document_variant', COALESCE(RJ:document_metadata:document_variant:value, RJ:document_metadata:document_variant), 'amendment_number', COALESCE(RJ:document_metadata:amendment_number:value, RJ:document_metadata:amendment_number)), 'parties', OBJECT_CONSTRUCT('general_partner', OBJECT_CONSTRUCT('name', COALESCE(RJ:parties:general_partner:name:value, RJ:parties:general_partner:name), 'entity_type', COALESCE(RJ:parties:general_partner:entity_type:value, RJ:parties:general_partner:entity_type), 'state_of_formation', COALESCE(RJ:parties:general_partner:state_of_formation:value, RJ:parties:general_partner:state_of_formation), 'commitment_amount', COALESCE(RJ:parties:general_partner:commitment_amount:value, RJ:parties:general_partner:commitment_amount), 'commitment_percentage', COALESCE(RJ:parties:general_partner:commitment_percentage:value, RJ:parties:general_partner:commitment_percentage), 'commitment_formula', COALESCE(RJ:parties:general_partner:commitment_formula:value, RJ:parties:general_partner:commitment_formula), 'address', COALESCE(RJ:parties:general_partner:address:value, RJ:parties:general_partner:address), 'members', TRANSFORM(RJ:parties:general_partner:members, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name)))), 'initial_limited_partner', COALESCE(RJ:parties:initial_limited_partner:value, RJ:parties:initial_limited_partner), 'limited_partners', TRANSFORM(RJ:parties:limited_partners, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name), 'entity_type', COALESCE(x:entity_type:value, x:entity_type), 'commitment_amount', COALESCE(x:commitment_amount:value, x:commitment_amount), 'percentage_interest', COALESCE(x:percentage_interest:value, x:percentage_interest), 'address', COALESCE(x:address:value, x:address)))), 'carried_interest', OBJECT_CONSTRUCT('carried_interest_rate', COALESCE(RJ:carried_interest:carried_interest_rate:value, RJ:carried_interest:carried_interest_rate), 'preferred_return_rate', COALESCE(RJ:carried_interest:preferred_return_rate:value, RJ:carried_interest:preferred_return_rate), 'preferred_return_multiple', COALESCE(RJ:carried_interest:preferred_return_multiple:value, RJ:carried_interest:preferred_return_multiple), 'distribution_waterfall_type', COALESCE(RJ:carried_interest:distribution_waterfall_type:value, RJ:carried_interest:distribution_waterfall_type), 'waterfall_tiers', TRANSFORM(RJ:carried_interest:waterfall_tiers, x VARIANT -> OBJECT_CONSTRUCT('kind', COALESCE(x:kind:value, x:kind), 'percentage_to_gp', COALESCE(x:percentage_to_gp:value, x:percentage_to_gp)))), 'management_fee', OBJECT_CONSTRUCT('pays_management_fee', COALESCE(RJ:management_fee:pays_management_fee:value, RJ:management_fee:pays_management_fee), 'management_fee_rate_investment_period', COALESCE(RJ:management_fee:management_fee_rate_investment_period:value, RJ:management_fee:management_fee_rate_investment_period), 'management_fee_rate_post_investment', COALESCE(RJ:management_fee:management_fee_rate_post_investment:value, RJ:management_fee:management_fee_rate_post_investment), 'management_fee_basis_investment_period', COALESCE(RJ:management_fee:management_fee_basis_investment_period:value, RJ:management_fee:management_fee_basis_investment_period), 'management_fee_basis_post_investment', COALESCE(RJ:management_fee:management_fee_basis_post_investment:value, RJ:management_fee:management_fee_basis_post_investment)), 'fund_terms', OBJECT_CONSTRUCT('fund_term_years', COALESCE(RJ:fund_terms:fund_term_years:value, RJ:fund_terms:fund_term_years), 'investment_period_years', COALESCE(RJ:fund_terms:investment_period_years:value, RJ:fund_terms:investment_period_years), 'initial_closing_date', COALESCE(RJ:fund_terms:initial_closing_date:value, RJ:fund_terms:initial_closing_date)), 'capital_provisions', OBJECT_CONSTRUCT('capital_call_notice_days', COALESCE(RJ:capital_provisions:capital_call_notice_days:value, RJ:capital_provisions:capital_call_notice_days))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ FROM FUND_ADMIN.DOCUMENT_AI_RECORD WHERE DOCUMENT_TYPE = 'limited_partnership_agreement' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
+      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('currency', COALESCE(RJ:currency:value, RJ:currency), 'fund_info', OBJECT_CONSTRUCT('fund_name', COALESCE(RJ:fund_info:fund_name:value, RJ:fund_info:fund_name), 'state_of_formation', COALESCE(RJ:fund_info:state_of_formation:value, RJ:fund_info:state_of_formation), 'lpa_date', COALESCE(RJ:fund_info:lpa_date:value, RJ:fund_info:lpa_date), 'master_series', COALESCE(RJ:fund_info:master_series:value, RJ:fund_info:master_series), 'fund_purpose', COALESCE(RJ:fund_info:fund_purpose:value, RJ:fund_info:fund_purpose), 'registered_agent_name', COALESCE(RJ:fund_info:registered_agent_name:value, RJ:fund_info:registered_agent_name), 'principal_office_address', COALESCE(RJ:fund_info:principal_office_address:value, RJ:fund_info:principal_office_address)), 'document_metadata', OBJECT_CONSTRUCT('governing_law', COALESCE(RJ:document_metadata:governing_law:value, RJ:document_metadata:governing_law), 'document_variant', COALESCE(RJ:document_metadata:document_variant:value, RJ:document_metadata:document_variant), 'amendment_number', COALESCE(RJ:document_metadata:amendment_number:value, RJ:document_metadata:amendment_number)), 'parties', OBJECT_CONSTRUCT('general_partner', OBJECT_CONSTRUCT('name', COALESCE(RJ:parties:general_partner:name:value, RJ:parties:general_partner:name), 'entity_type', COALESCE(RJ:parties:general_partner:entity_type:value, RJ:parties:general_partner:entity_type), 'state_of_formation', COALESCE(RJ:parties:general_partner:state_of_formation:value, RJ:parties:general_partner:state_of_formation), 'commitment_amount', COALESCE(RJ:parties:general_partner:commitment_amount:value, RJ:parties:general_partner:commitment_amount), 'commitment_percentage', COALESCE(RJ:parties:general_partner:commitment_percentage:value, RJ:parties:general_partner:commitment_percentage), 'commitment_formula', COALESCE(RJ:parties:general_partner:commitment_formula:value, RJ:parties:general_partner:commitment_formula), 'address', COALESCE(RJ:parties:general_partner:address:value, RJ:parties:general_partner:address), 'members', TRANSFORM(RJ:parties:general_partner:members, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name)))), 'initial_limited_partner', COALESCE(RJ:parties:initial_limited_partner:value, RJ:parties:initial_limited_partner), 'limited_partners', TRANSFORM(RJ:parties:limited_partners, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name), 'entity_type', COALESCE(x:entity_type:value, x:entity_type), 'commitment_amount', COALESCE(x:commitment_amount:value, x:commitment_amount), 'percentage_interest', COALESCE(x:percentage_interest:value, x:percentage_interest), 'address', COALESCE(x:address:value, x:address)))), 'carried_interest', OBJECT_CONSTRUCT('carried_interest_rate', COALESCE(RJ:carried_interest:carried_interest_rate:value, RJ:carried_interest:carried_interest_rate), 'preferred_return_rate', COALESCE(RJ:carried_interest:preferred_return_rate:value, RJ:carried_interest:preferred_return_rate), 'preferred_return_multiple', COALESCE(RJ:carried_interest:preferred_return_multiple:value, RJ:carried_interest:preferred_return_multiple), 'distribution_waterfall_type', COALESCE(RJ:carried_interest:distribution_waterfall_type:value, RJ:carried_interest:distribution_waterfall_type), 'waterfall_tiers', TRANSFORM(RJ:carried_interest:waterfall_tiers, x VARIANT -> OBJECT_CONSTRUCT('kind', COALESCE(x:kind:value, x:kind), 'percentage_to_gp', COALESCE(x:percentage_to_gp:value, x:percentage_to_gp)))), 'management_fee', OBJECT_CONSTRUCT('pays_management_fee', COALESCE(RJ:management_fee:pays_management_fee:value, RJ:management_fee:pays_management_fee), 'management_fee_rate_investment_period', COALESCE(RJ:management_fee:management_fee_rate_investment_period:value, RJ:management_fee:management_fee_rate_investment_period), 'management_fee_rate_post_investment', COALESCE(RJ:management_fee:management_fee_rate_post_investment:value, RJ:management_fee:management_fee_rate_post_investment), 'management_fee_basis_investment_period', COALESCE(RJ:management_fee:management_fee_basis_investment_period:value, RJ:management_fee:management_fee_basis_investment_period), 'management_fee_basis_post_investment', COALESCE(RJ:management_fee:management_fee_basis_post_investment:value, RJ:management_fee:management_fee_basis_post_investment)), 'fund_terms', OBJECT_CONSTRUCT('fund_term_years', COALESCE(RJ:fund_terms:fund_term_years:value, RJ:fund_terms:fund_term_years), 'investment_period_years', COALESCE(RJ:fund_terms:investment_period_years:value, RJ:fund_terms:investment_period_years), 'initial_closing_date', COALESCE(RJ:fund_terms:initial_closing_date:value, RJ:fund_terms:initial_closing_date)), 'capital_provisions', OBJECT_CONSTRUCT('capital_call_notice_days', COALESCE(RJ:capital_provisions:capital_call_notice_days:value, RJ:capital_provisions:capital_call_notice_days))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE, RESOLVED_FUND_UUID FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ, RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RECORD LEFT JOIN (SELECT EXTRACTION_ID AS RESOLVED_EXTRACTION_ID, IFF(DECISION_OUTCOME = 'rejected', NULL, COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_FUND_UUID, NULL), IFF(BAND = 'auto', FUND_UUID, NULL))) AS RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS WHERE FIRM_ID = '${FIRM_UUID}' AND FIELD = 'fund_info.fund_name' QUALIFY ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RESOLVED_AT DESC NULLS LAST, RESOLUTION_ID) = 1) ON RESOLVED_EXTRACTION_ID = EXTRACTION_ID WHERE DOCUMENT_TYPE = 'limited_partnership_agreement' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
     }
 
     // Query O — the same projection under DOCUMENT_TYPE = 'operating_agreement'. An LLC
@@ -1161,7 +1161,7 @@
     // types, so buildLpas assembles both. A second query rather than an IN list keeps
     // each response under the connector's 16 MB cap.
     function buildOperatingAgreementRowsSql() {
-      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('currency', COALESCE(RJ:currency:value, RJ:currency), 'fund_info', OBJECT_CONSTRUCT('fund_name', COALESCE(RJ:fund_info:fund_name:value, RJ:fund_info:fund_name), 'state_of_formation', COALESCE(RJ:fund_info:state_of_formation:value, RJ:fund_info:state_of_formation), 'lpa_date', COALESCE(RJ:fund_info:lpa_date:value, RJ:fund_info:lpa_date), 'master_series', COALESCE(RJ:fund_info:master_series:value, RJ:fund_info:master_series), 'fund_purpose', COALESCE(RJ:fund_info:fund_purpose:value, RJ:fund_info:fund_purpose), 'registered_agent_name', COALESCE(RJ:fund_info:registered_agent_name:value, RJ:fund_info:registered_agent_name), 'principal_office_address', COALESCE(RJ:fund_info:principal_office_address:value, RJ:fund_info:principal_office_address)), 'document_metadata', OBJECT_CONSTRUCT('governing_law', COALESCE(RJ:document_metadata:governing_law:value, RJ:document_metadata:governing_law), 'document_variant', COALESCE(RJ:document_metadata:document_variant:value, RJ:document_metadata:document_variant), 'amendment_number', COALESCE(RJ:document_metadata:amendment_number:value, RJ:document_metadata:amendment_number)), 'parties', OBJECT_CONSTRUCT('general_partner', OBJECT_CONSTRUCT('name', COALESCE(RJ:parties:general_partner:name:value, RJ:parties:general_partner:name), 'entity_type', COALESCE(RJ:parties:general_partner:entity_type:value, RJ:parties:general_partner:entity_type), 'state_of_formation', COALESCE(RJ:parties:general_partner:state_of_formation:value, RJ:parties:general_partner:state_of_formation), 'commitment_amount', COALESCE(RJ:parties:general_partner:commitment_amount:value, RJ:parties:general_partner:commitment_amount), 'commitment_percentage', COALESCE(RJ:parties:general_partner:commitment_percentage:value, RJ:parties:general_partner:commitment_percentage), 'commitment_formula', COALESCE(RJ:parties:general_partner:commitment_formula:value, RJ:parties:general_partner:commitment_formula), 'address', COALESCE(RJ:parties:general_partner:address:value, RJ:parties:general_partner:address), 'members', TRANSFORM(RJ:parties:general_partner:members, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name)))), 'initial_limited_partner', COALESCE(RJ:parties:initial_limited_partner:value, RJ:parties:initial_limited_partner), 'limited_partners', TRANSFORM(RJ:parties:limited_partners, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name), 'entity_type', COALESCE(x:entity_type:value, x:entity_type), 'commitment_amount', COALESCE(x:commitment_amount:value, x:commitment_amount), 'percentage_interest', COALESCE(x:percentage_interest:value, x:percentage_interest), 'address', COALESCE(x:address:value, x:address)))), 'carried_interest', OBJECT_CONSTRUCT('carried_interest_rate', COALESCE(RJ:carried_interest:carried_interest_rate:value, RJ:carried_interest:carried_interest_rate), 'preferred_return_rate', COALESCE(RJ:carried_interest:preferred_return_rate:value, RJ:carried_interest:preferred_return_rate), 'preferred_return_multiple', COALESCE(RJ:carried_interest:preferred_return_multiple:value, RJ:carried_interest:preferred_return_multiple), 'distribution_waterfall_type', COALESCE(RJ:carried_interest:distribution_waterfall_type:value, RJ:carried_interest:distribution_waterfall_type), 'waterfall_tiers', TRANSFORM(RJ:carried_interest:waterfall_tiers, x VARIANT -> OBJECT_CONSTRUCT('kind', COALESCE(x:kind:value, x:kind), 'percentage_to_gp', COALESCE(x:percentage_to_gp:value, x:percentage_to_gp)))), 'management_fee', OBJECT_CONSTRUCT('pays_management_fee', COALESCE(RJ:management_fee:pays_management_fee:value, RJ:management_fee:pays_management_fee), 'management_fee_rate_investment_period', COALESCE(RJ:management_fee:management_fee_rate_investment_period:value, RJ:management_fee:management_fee_rate_investment_period), 'management_fee_rate_post_investment', COALESCE(RJ:management_fee:management_fee_rate_post_investment:value, RJ:management_fee:management_fee_rate_post_investment), 'management_fee_basis_investment_period', COALESCE(RJ:management_fee:management_fee_basis_investment_period:value, RJ:management_fee:management_fee_basis_investment_period), 'management_fee_basis_post_investment', COALESCE(RJ:management_fee:management_fee_basis_post_investment:value, RJ:management_fee:management_fee_basis_post_investment)), 'fund_terms', OBJECT_CONSTRUCT('fund_term_years', COALESCE(RJ:fund_terms:fund_term_years:value, RJ:fund_terms:fund_term_years), 'investment_period_years', COALESCE(RJ:fund_terms:investment_period_years:value, RJ:fund_terms:investment_period_years), 'initial_closing_date', COALESCE(RJ:fund_terms:initial_closing_date:value, RJ:fund_terms:initial_closing_date)), 'capital_provisions', OBJECT_CONSTRUCT('capital_call_notice_days', COALESCE(RJ:capital_provisions:capital_call_notice_days:value, RJ:capital_provisions:capital_call_notice_days))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ FROM FUND_ADMIN.DOCUMENT_AI_RECORD WHERE DOCUMENT_TYPE = 'operating_agreement' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
+      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('currency', COALESCE(RJ:currency:value, RJ:currency), 'fund_info', OBJECT_CONSTRUCT('fund_name', COALESCE(RJ:fund_info:fund_name:value, RJ:fund_info:fund_name), 'state_of_formation', COALESCE(RJ:fund_info:state_of_formation:value, RJ:fund_info:state_of_formation), 'lpa_date', COALESCE(RJ:fund_info:lpa_date:value, RJ:fund_info:lpa_date), 'master_series', COALESCE(RJ:fund_info:master_series:value, RJ:fund_info:master_series), 'fund_purpose', COALESCE(RJ:fund_info:fund_purpose:value, RJ:fund_info:fund_purpose), 'registered_agent_name', COALESCE(RJ:fund_info:registered_agent_name:value, RJ:fund_info:registered_agent_name), 'principal_office_address', COALESCE(RJ:fund_info:principal_office_address:value, RJ:fund_info:principal_office_address)), 'document_metadata', OBJECT_CONSTRUCT('governing_law', COALESCE(RJ:document_metadata:governing_law:value, RJ:document_metadata:governing_law), 'document_variant', COALESCE(RJ:document_metadata:document_variant:value, RJ:document_metadata:document_variant), 'amendment_number', COALESCE(RJ:document_metadata:amendment_number:value, RJ:document_metadata:amendment_number)), 'parties', OBJECT_CONSTRUCT('general_partner', OBJECT_CONSTRUCT('name', COALESCE(RJ:parties:general_partner:name:value, RJ:parties:general_partner:name), 'entity_type', COALESCE(RJ:parties:general_partner:entity_type:value, RJ:parties:general_partner:entity_type), 'state_of_formation', COALESCE(RJ:parties:general_partner:state_of_formation:value, RJ:parties:general_partner:state_of_formation), 'commitment_amount', COALESCE(RJ:parties:general_partner:commitment_amount:value, RJ:parties:general_partner:commitment_amount), 'commitment_percentage', COALESCE(RJ:parties:general_partner:commitment_percentage:value, RJ:parties:general_partner:commitment_percentage), 'commitment_formula', COALESCE(RJ:parties:general_partner:commitment_formula:value, RJ:parties:general_partner:commitment_formula), 'address', COALESCE(RJ:parties:general_partner:address:value, RJ:parties:general_partner:address), 'members', TRANSFORM(RJ:parties:general_partner:members, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name)))), 'initial_limited_partner', COALESCE(RJ:parties:initial_limited_partner:value, RJ:parties:initial_limited_partner), 'limited_partners', TRANSFORM(RJ:parties:limited_partners, x VARIANT -> OBJECT_CONSTRUCT('name', COALESCE(x:name:value, x:name), 'entity_type', COALESCE(x:entity_type:value, x:entity_type), 'commitment_amount', COALESCE(x:commitment_amount:value, x:commitment_amount), 'percentage_interest', COALESCE(x:percentage_interest:value, x:percentage_interest), 'address', COALESCE(x:address:value, x:address)))), 'carried_interest', OBJECT_CONSTRUCT('carried_interest_rate', COALESCE(RJ:carried_interest:carried_interest_rate:value, RJ:carried_interest:carried_interest_rate), 'preferred_return_rate', COALESCE(RJ:carried_interest:preferred_return_rate:value, RJ:carried_interest:preferred_return_rate), 'preferred_return_multiple', COALESCE(RJ:carried_interest:preferred_return_multiple:value, RJ:carried_interest:preferred_return_multiple), 'distribution_waterfall_type', COALESCE(RJ:carried_interest:distribution_waterfall_type:value, RJ:carried_interest:distribution_waterfall_type), 'waterfall_tiers', TRANSFORM(RJ:carried_interest:waterfall_tiers, x VARIANT -> OBJECT_CONSTRUCT('kind', COALESCE(x:kind:value, x:kind), 'percentage_to_gp', COALESCE(x:percentage_to_gp:value, x:percentage_to_gp)))), 'management_fee', OBJECT_CONSTRUCT('pays_management_fee', COALESCE(RJ:management_fee:pays_management_fee:value, RJ:management_fee:pays_management_fee), 'management_fee_rate_investment_period', COALESCE(RJ:management_fee:management_fee_rate_investment_period:value, RJ:management_fee:management_fee_rate_investment_period), 'management_fee_rate_post_investment', COALESCE(RJ:management_fee:management_fee_rate_post_investment:value, RJ:management_fee:management_fee_rate_post_investment), 'management_fee_basis_investment_period', COALESCE(RJ:management_fee:management_fee_basis_investment_period:value, RJ:management_fee:management_fee_basis_investment_period), 'management_fee_basis_post_investment', COALESCE(RJ:management_fee:management_fee_basis_post_investment:value, RJ:management_fee:management_fee_basis_post_investment)), 'fund_terms', OBJECT_CONSTRUCT('fund_term_years', COALESCE(RJ:fund_terms:fund_term_years:value, RJ:fund_terms:fund_term_years), 'investment_period_years', COALESCE(RJ:fund_terms:investment_period_years:value, RJ:fund_terms:investment_period_years), 'initial_closing_date', COALESCE(RJ:fund_terms:initial_closing_date:value, RJ:fund_terms:initial_closing_date)), 'capital_provisions', OBJECT_CONSTRUCT('capital_call_notice_days', COALESCE(RJ:capital_provisions:capital_call_notice_days:value, RJ:capital_provisions:capital_call_notice_days))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:gp_commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:target_fund_size:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:fund_size:minimum_lp_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:parties:limited_partners[0]:commitment_amount:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE, RESOLVED_FUND_UUID FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ, RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RECORD LEFT JOIN (SELECT EXTRACTION_ID AS RESOLVED_EXTRACTION_ID, IFF(DECISION_OUTCOME = 'rejected', NULL, COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_FUND_UUID, NULL), IFF(BAND = 'auto', FUND_UUID, NULL))) AS RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS WHERE FIRM_ID = '${FIRM_UUID}' AND FIELD = 'fund_info.fund_name' QUALIFY ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RESOLVED_AT DESC NULLS LAST, RESOLUTION_ID) = 1) ON RESOLVED_EXTRACTION_ID = EXTRACTION_ID WHERE DOCUMENT_TYPE = 'operating_agreement' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
     }
 
     // Query L — every side-letter extraction row for the firm. Both roles come
@@ -1171,7 +1171,7 @@
     // DOCUMENT_CURRENCY_CODE here is the side letter's own capital_commitment
     // currency, independent of Query T's — see SKILL.md Caveats.
     function buildSideLetterRowsSql() {
-      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, OBJECT_CONSTRUCT('capital_commitment', ATTRIBUTES:capital_commitment, 'economic_provisions', ATTRIBUTES:economic_provisions) AS ATTRIBUTES, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('issuer_name', COALESCE(RJ:issuer_name:value, RJ:issuer_name), 'executed_by_issuer', COALESCE(RJ:executed_by_issuer:value, RJ:executed_by_issuer), 'has_draft_markings', COALESCE(RJ:has_draft_markings:value, RJ:has_draft_markings), 'has_unfilled_placeholders', COALESCE(RJ:has_unfilled_placeholders:value, RJ:has_unfilled_placeholders), 'side_letters', TRANSFORM(RJ:side_letters, x VARIANT -> OBJECT_CONSTRUCT('investor', COALESCE(x:investor:value, x:investor), 'issue_date', COALESCE(x:issue_date:value, x:issue_date), 'executed_by_investor', COALESCE(x:executed_by_investor:value, x:executed_by_investor), 'complex_management_fee', OBJECT_CONSTRUCT('summary', COALESCE(x:complex_management_fee:summary:value, x:complex_management_fee:summary)), 'complex_carry', OBJECT_CONSTRUCT('summary', COALESCE(x:complex_carry:summary:value, x:complex_carry:summary)), 'mfn_provision', OBJECT_CONSTRUCT('summary', COALESCE(x:mfn_provision:summary:value, x:mfn_provision:summary)), 'excuse_right', OBJECT_CONSTRUCT('summary', COALESCE(x:excuse_right:summary:value, x:excuse_right:summary)), 'transfer_restriction_modification', OBJECT_CONSTRUCT('summary', COALESCE(x:transfer_restriction_modification:summary:value, x:transfer_restriction_modification:summary))))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:side_letters[0]:capital_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:side_letters[0]:capital_commitment:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, ATTRIBUTES, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ FROM FUND_ADMIN.DOCUMENT_AI_RECORD WHERE DOCUMENT_TYPE = 'side_letter' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
+      return `SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, OBJECT_CONSTRUCT('capital_commitment', ATTRIBUTES:capital_commitment, 'economic_provisions', ATTRIBUTES:economic_provisions) AS ATTRIBUTES, IFF(ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RECORD_INDEX) = 1 AND RJ IS NOT NULL, OBJECT_CONSTRUCT('issuer_name', COALESCE(RJ:issuer_name:value, RJ:issuer_name), 'executed_by_issuer', COALESCE(RJ:executed_by_issuer:value, RJ:executed_by_issuer), 'has_draft_markings', COALESCE(RJ:has_draft_markings:value, RJ:has_draft_markings), 'has_unfilled_placeholders', COALESCE(RJ:has_unfilled_placeholders:value, RJ:has_unfilled_placeholders), 'side_letters', TRANSFORM(RJ:side_letters, x VARIANT -> OBJECT_CONSTRUCT('investor', COALESCE(x:investor:value, x:investor), 'issue_date', COALESCE(x:issue_date:value, x:issue_date), 'executed_by_investor', COALESCE(x:executed_by_investor:value, x:executed_by_investor), 'complex_management_fee', OBJECT_CONSTRUCT('summary', COALESCE(x:complex_management_fee:summary:value, x:complex_management_fee:summary)), 'complex_carry', OBJECT_CONSTRUCT('summary', COALESCE(x:complex_carry:summary:value, x:complex_carry:summary)), 'mfn_provision', OBJECT_CONSTRUCT('summary', COALESCE(x:mfn_provision:summary:value, x:mfn_provision:summary)), 'excuse_right', OBJECT_CONSTRUCT('summary', COALESCE(x:excuse_right:summary:value, x:excuse_right:summary)), 'transfer_restriction_modification', OBJECT_CONSTRUCT('summary', COALESCE(x:transfer_restriction_modification:summary:value, x:transfer_restriction_modification:summary))))), NULL) AS RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(NULLIF(RAW_JSON:side_letters[0]:capital_commitment:currency_code::VARCHAR, 'null'), NULLIF(RAW_JSON:extraction:side_letters[0]:capital_commitment:currency_code::VARCHAR, 'null')) AS DOCUMENT_CURRENCY_CODE, RESOLVED_FUND_UUID FROM (SELECT DOCUMENT_ID, EXTRACTION_ID, RECORD_TYPE, KIND, RECORD_INDEX, ATTRIBUTES, RAW_JSON, BOUNDING_BOXES, CREATED_AT, COALESCE(RAW_JSON:extraction, RAW_JSON) AS RJ, RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RECORD LEFT JOIN (SELECT EXTRACTION_ID AS RESOLVED_EXTRACTION_ID, IFF(DECISION_OUTCOME = 'rejected', NULL, COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_FUND_UUID, NULL), IFF(BAND = 'auto', FUND_UUID, NULL))) AS RESOLVED_FUND_UUID FROM FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS WHERE FIRM_ID = '${FIRM_UUID}' AND FIELD = 'issuer_name' QUALIFY ROW_NUMBER() OVER (PARTITION BY EXTRACTION_ID ORDER BY RESOLVED_AT DESC NULLS LAST, RESOLUTION_ID) = 1) ON RESOLVED_EXTRACTION_ID = EXTRACTION_ID WHERE DOCUMENT_TYPE = 'side_letter' AND FIRM_ID = '${FIRM_UUID}') ORDER BY DOCUMENT_ID, EXTRACTION_ID, RECORD_INDEX`;
     }
 
     // ── Value coercion ────────────────────────────────────────────────────────
@@ -1609,6 +1609,36 @@
     const FUND_MATCH_EXACT = 3;
     const FUND_MATCH_FORM_DIFFERS = 2;
     const FUND_MATCH_CLOSE = 1;
+    // Above every name tier: Document AI resolved the document to this fund's uuid.
+    const FUND_MATCH_ID = 4;
+    const LPA_MATCH_LABELS = new Map([[FUND_MATCH_ID, 'id'], [FUND_MATCH_EXACT, 'exact']]);
+
+    // The row's RESOLVED_FUND_UUID, lowercased, or null.
+    function resolvedUuid(row) {
+      const value = toStr(row.RESOLVED_FUND_UUID);
+      return value ? value.toLowerCase() : null;
+    }
+
+    // The firm's entity names keyed by their lowercased fund uuid; entities without one are left out.
+    function namesByUuid(entities) {
+      return new Map(entities.filter(e => e.uuid).map(e => [e.uuid.toLowerCase(), e.name]));
+    }
+
+    // The fund a document goes to by its resolved id, before any name matching. null: no
+    // resolved id (or the fund list carries no uuids), so the name rule decides. [name]: the
+    // firm's fund with that uuid. []: the id names a fund this list does not hold; the
+    // document stays unmatched and is never re-routed by name.
+    function resolvedTargets(uuid, byUuid) {
+      if (!uuid || !byUuid.size) return null;
+      const name = byUuid.get(uuid.toLowerCase());
+      return name ? [name] : [];
+    }
+
+    // Whether Document AI resolved the document to a fund this list does not hold.
+    function resolvedElsewhere(doc, byUuid) {
+      const ids = resolvedTargets(doc.resolvedFundUuid, byUuid || new Map());
+      return ids !== null && !ids.length;
+    }
 
     function fundTokens(text) {
       const s = text.toUpperCase().replace(/&/g, ' AND ').replace(/[.'’]/g, '');
@@ -1882,6 +1912,13 @@
       return !agreementSeries(targets, lpa).length && !statesSeries(lpa);
     }
 
+    // Whether the name rule, narrowed to the agreement's series, still reaches the resolved fund:
+    // it receives the agreement, or is governed by it as its parent LLC's.
+    function nameReachKeeps(fund, funds, lpa) {
+      if (!funds.includes(fund)) return false;
+      return funds.length === 1 || seriesForAgreement(funds, lpa).includes(fund) || isParentAgreement(funds, lpa);
+    }
+
     // The series of one LLC a side letter belongs to: the one it names, or that
     // series' classes when Carta splits it. One naming only the parent LLC, or a
     // series Carta doesn't list, stays on every series. A letter left on several is
@@ -1979,6 +2016,7 @@
         let termsExtracted = false;
         const currencyCodes = [];
         let rawJson = {};
+        let resolvedFundUuid = null;
 
         for (const row of rows) {
           const recordType = (row.RECORD_TYPE || '').toLowerCase();
@@ -1990,6 +2028,7 @@
           const ccy = cleanCurrency(row.DOCUMENT_CURRENCY_CODE);
           if (ccy) currencyCodes.push(ccy);
           if (!rawJson || !Object.keys(rawJson).length) rawJson = loadRawJson(row);
+          resolvedFundUuid = resolvedFundUuid || resolvedUuid(row);
 
           if (kind === 'entity' && recordType === 'limited_partner') {
             lpRecordIndexes.push(toInt(row.RECORD_INDEX) || 0);
@@ -2065,6 +2104,8 @@
           documentId: rows[0].DOCUMENT_ID,
           extractionId: eid,
           documentType,
+          // The firm's fund Document AI linked fund_info.fund_name to, or null (see resolvedTargets).
+          resolvedFundUuid,
           notFundLpa,
           // "Original", "Amended and Restated" or "Amendment"; an amendment states only what it changes.
           documentVariant: rjField(rawJson, ['document_metadata', 'document_variant'], toStr),
@@ -2139,6 +2180,7 @@
 
         // Extraction-level, same for every side letter in this extraction.
         const fundName = toStr(rjGet(rawJson, 'issuer_name'));
+        const resolvedFundUuid = rows.map(resolvedUuid).find(Boolean) || null;
 
         // Pair each LP entity with the next side_letter event row; slIdx
         // tracks that row's position for the positional RAW_JSON join.
@@ -2166,6 +2208,8 @@
               documentId: rows[0].DOCUMENT_ID,
               extractionId: eid,
               fundName: fundName,
+              // The firm's fund Document AI linked issuer_name to, or null (see resolvedTargets).
+              resolvedFundUuid,
               lpName: slField('investor', toStr),
               lpCapitalCommitment: pendingLp ? toStr(pendingLp.capital_commitment) : null,
               // From RAW_JSON (~6.7% coverage) — see SKILL.md Caveats.
@@ -2409,14 +2453,19 @@
     // ── Firm-fund matching + coverage assembly ────────────────────────────────
     // For each of the firm's funds, resolves the LPA extraction + side letter
     // list. Returns fund objects in the order firmFundNames was supplied.
-    function matchFunds(firmFundNames, lpas, sideLetters) {
-      return matchAll(firmFundNames, lpas, sideLetters).funds;
+    function matchFunds(firmFundNames, lpas, sideLetters, byUuid = new Map()) {
+      return matchAll(firmFundNames, lpas, sideLetters, byUuid).funds;
     }
 
     // matchFunds, plus what it did not use: the extraction ids a fund claimed and the
     // side-letter keys a fund received. The rest is listed as unmatched, not dropped.
     const slKeyOf = sl => (sl.extractionId || '') + '\u0001' + (sl.lpName || '');
-    function matchAll(firmFundNames, lpas, sideLetters) {
+    // byUuid (namesByUuid) maps the firm's fund uuids to their names. A document whose fund
+    // Document AI resolved always reaches that fund: the name rule's reach (every round of one
+    // vehicle, a parent LLC's series) stands only when it keeps the resolved fund, and otherwise
+    // the document goes to the resolved fund alone. Documents with no resolved id go through
+    // the name rule.
+    function matchAll(firmFundNames, lpas, sideLetters, byUuid = new Map()) {
       const resolved = new Map();
       const resolve = (name) => {
         if (!resolved.has(name)) resolved.set(name, resolveFund(name, firmFundNames));
@@ -2431,9 +2480,18 @@
       const parentAgreements = new Map();
       const governing = new Set();
       for (const [eid, lpa] of lpas) {
+        const byId = resolvedTargets(lpa.resolvedFundUuid, byUuid);
         const lpaName = lpa.fund.name;
+        if (byId !== null && !(byId.length && lpaName && nameReachKeeps(byId[0], resolve(lpaName).funds, lpa))) {
+          for (const fund of byId) {
+            if (!lpaHits.has(fund)) lpaHits.set(fund, []);
+            lpaHits.get(fund).push([eid, FUND_MATCH_ID, agreementSeries(byId, lpa).includes(fund)]);
+          }
+          continue;
+        }
         if (!lpaName) continue;
         let { funds, tier, tied } = resolve(lpaName);
+        if (byId !== null) tier = FUND_MATCH_ID;
         if (funds.length > 1) {
           const series = seriesForAgreement(funds, lpa);
           if (isParentAgreement(funds, lpa)) {
@@ -2472,13 +2530,19 @@
       for (const sl of sideLetters) {
         const fundName = sl.fundName;
         const lpName = sl.lpName;
-        const issuer = fundName ? resolve(fundName) : { funds: [], tier: null, tied: [] };
+        const byId = resolvedTargets(sl.resolvedFundUuid, byUuid);
+        // Every round or series of the resolved fund's vehicle the issuer name reaches, narrowed
+        // below, when the narrowed set keeps the resolved fund; else the resolved fund alone.
+        const named = byId !== null && byId.length && fundName ? resolve(fundName).funds : [];
+        const narrowed = named.length > 1 ? narrowToNamedSeries(named, fundName, {}) : named;
+        const issuer = byId !== null ? { funds: byId.length && narrowed.includes(byId[0]) ? named : byId, tier: FUND_MATCH_ID, tied: [] }
+          : fundName ? resolve(fundName) : { funds: [], tier: null, tied: [] };
         let targets = [], attributed = null, letterName = null;
         if (issuer.funds.length) {
           targets = issuer.funds;
           attributed = { ...sl, role: 'issuer', counterpartyName: lpName };
           letterName = fundName;
-        } else if (!issuer.tied.length && lpName && !isCompanyLetter(sl)) {
+        } else if (byId === null && !issuer.tied.length && lpName && !isCompanyLetter(sl)) {
           targets = resolve(lpName).funds;
           attributed = { ...sl, role: 'investor', counterpartyName: fundName };
           letterName = lpName;
@@ -2495,7 +2559,8 @@
       const fundsOut = [];
       for (const firmName of firmFundNames) {
         // Prefer the agreement stating the most headline terms, then any populated terms, then an
-        // agreement naming this fund's series, then the stronger name match, then recency.
+        // agreement naming this fund's series, then the stronger match (a resolved id above every name
+        // tier), then recency. The id decides which agreements are this fund's, not which of them wins.
         // First maximum wins, mirroring Python's max().
         let matchedEid = null, matchedLpa = null, matchTier = null;
         const hits = lpaHits.get(firmName) || [];
@@ -2567,7 +2632,9 @@
           documentId: matchedLpa ? matchedLpa.documentId : null,
           lpa: matchedLpa,
           amendments,
-          lpaMatch: matchTier === null ? null : (matchTier === FUND_MATCH_EXACT ? 'exact' : 'close'),
+          // 'id' = Document AI resolved the agreement to this fund; 'exact' = same name;
+          // 'close' = typo-level or legal-form difference.
+          lpaMatch: matchTier === null ? null : (LPA_MATCH_LABELS.get(matchTier) || 'close'),
           possibleLpaNames: matchedLpa === null ? (possibleNames.get(firmName) || []) : [],
           parentAgreements: parentRefs,
           sideLetters: matchingSls,
@@ -2578,6 +2645,7 @@
       // don't match any fund vehicle by name.
       const gpSls = sideLetters.filter(sl =>
         isGpEntity(sl.fundName) && !attributedSlKeys.has(slKeyOf(sl))
+        && resolvedTargets(sl.resolvedFundUuid, byUuid) === null
       );
       if (gpSls.length) {
         gpEntityFallback(gpSls, fundsOut);
@@ -2670,11 +2738,15 @@
     // investor, and otherwise dropped: nothing ties them to the firm, so the report neither lists
     // nor counts them. An agreement whose fund name is a GP, manager or adviser entity's ("Acme
     // Fund I GP, LLC") is dropped too: it governs the manager, so linking it to a fund is never the fix.
-    function splitUnclaimed(lpas, claimed, firmNames) {
+    // One Document AI resolved to a fund outside the list is the firm's own by its id, so it
+    // is listed as unmatched whatever its name says.
+    function splitUnclaimed(lpas, claimed, firmNames, byUuid = new Map()) {
       const ownWords = ownWordsOf(firmNames);
       const unmatched = [], received = [];
       for (const [eid, lpa] of lpas) {
-        if (claimed.has(eid) || MANAGER_ENTITY_RE.test((lpa.fund.name || '').trim())) continue;
+        if (claimed.has(eid)) continue;
+        if (resolvedElsewhere(lpa, byUuid)) { unmatched.push(documentEntry(lpa)); continue; }
+        if (MANAGER_ENTITY_RE.test((lpa.fund.name || '').trim())) continue;
         const words = [...brandWords(lpa.fund.name), ...brandWords(lpa.generalPartner.name)];
         if (words.some(w => ownWords.has(w))) unmatched.push(documentEntry(lpa));
         else if (investsIn(lpa, firmNames)) received.push(documentEntry(lpa));
@@ -2742,8 +2814,10 @@
     // candidates' fund names go in possibleLpaNames. MISSING stays for a fund with no sign of a document among the firm's own. An unmatched
     // document elsewhere at the firm is no sign: a firm that invests in other managers'
     // funds always has some.
-    function assignCoverageStates(funds, lpas, unmatched, firmName, entityNames) {
+    // A document Document AI resolved to a fund outside the list is no sign either: its id says whose it is.
+    function assignCoverageStates(funds, lpas, unmatched, firmName, entityNames, byUuid = new Map()) {
       const family = familyWords(firmName, entityNames);
+      unmatched = unmatched.filter(d => !resolvedElsewhere(lpas.get(d.extractionId), byUuid));
       for (const fund of funds) {
         if (fund.lpaStatus !== 'MISSING') continue;
         if (!lpas.size) fund.lpaStatus = 'NO_DOCUMENTS';
@@ -2816,18 +2890,23 @@
     // never listed with, the unmatched ones. A letter no fund claimed whose parties could not be the
     // firm is between another manager's fund and its investors: it is dropped, neither listed nor
     // counted, and left out of `extracted` too. firmNames are the firm's and its entities' names.
-    function sideLetterSummary(funds, sideLetters, attributed, firmNames) {
+    // A letter Document AI resolved to a fund outside the list was issued by one of the firm's
+    // funds, so it is unmatched whatever its names say.
+    function sideLetterSummary(funds, sideLetters, attributed, firmNames, byUuid = new Map()) {
       const unclaimed = sideLetters.filter(sl => !attributed.has(slKeyOf(sl)));
-      const notCompany = unclaimed.filter(sl => !isCompanyLetter(sl));
+      const elsewhere = unclaimed.filter(sl => resolvedElsewhere(sl, byUuid));
+      const byName = unclaimed.filter(sl => !resolvedElsewhere(sl, byUuid));
+      const notCompany = byName.filter(sl => !isCompanyLetter(sl));
       const ownWords = ownWordsOf(firmNames);
-      const unmatched = notCompany.filter(sl => namesTheFirm(sl, firmNames, ownWords));
-      const otherParties = notCompany.length - unmatched.length;
+      const named = notCompany.filter(sl => namesTheFirm(sl, firmNames, ownWords));
+      const otherParties = notCompany.length - named.length;
+      const unmatched = [...elsewhere, ...named];
       const received = new Set(funds.flatMap(f => f.sideLetters).filter(sl => sl.role === 'investor').map(slKeyOf));
       return {
         counts: {
           granted: grantedLetters(funds).length,
           received: received.size,
-          company: unclaimed.length - notCompany.length,
+          company: byName.length - notCompany.length,
           unmatched: unmatched.length,
           extracted: sideLetters.length - otherParties,
         },
@@ -2885,13 +2964,14 @@
     function assembleReport(firmName, entities, lpas, sideLetters) {
       const names = entities.map(e => e.name);
       const firmNames = [firmName, ...names];
-      const { funds: matched, claimed, attributedSlKeys } = matchAll(names, lpas, sideLetters);
-      const { unmatched, received } = splitUnclaimed(lpas, claimed, firmNames);
-      assignCoverageStates(matched, lpas, unmatched, firmName, names);
+      const byUuid = namesByUuid(entities);
+      const { funds: matched, claimed, attributedSlKeys } = matchAll(names, lpas, sideLetters, byUuid);
+      const { unmatched, received } = splitUnclaimed(lpas, claimed, firmNames, byUuid);
+      assignCoverageStates(matched, lpas, unmatched, firmName, names, byUuid);
       markInherited(matched);
       const { funds, notAudited } = splitAudited(matched, entities, firmName);
       markVehicleAgreements(funds);
-      const letters = sideLetterSummary(funds, sideLetters, attributedSlKeys, firmNames);
+      const letters = sideLetterSummary(funds, sideLetters, attributedSlKeys, firmNames, byUuid);
       return {
         coverage: coverageCounts(funds),
         funds,
