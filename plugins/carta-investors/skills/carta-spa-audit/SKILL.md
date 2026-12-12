@@ -2,7 +2,7 @@
 name: carta-spa-audit
 description: >-
   SPA (stock purchase agreement) coverage audit across your portfolio — categorizes every equity investment as missing, unexecuted, executed, or not needed, and can drill into a specific company's SPA documents. Use for any question about which investments are missing an SPA or an executed or signed SPA ("Which of our investments are missing an executed SPA?", "what's our SPA status?"), SPA coverage, document completeness, or a named company's SPA — even when the same request also asks for another skill, such as co-investors: run both. Not for general portfolio metrics; for who else invested alongside you, use carta-co-investors.
-version: 0.9.8
+version: 0.9.9
 model: sonnet
 allowed-tools:
   # The only source for a connector's name
@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.106.6</carta-plugin>
+<carta-plugin>carta-investors:7.106.7</carta-plugin>
 
 > **If this plugin's files can't be found:** `${CLAUDE_PLUGIN_ROOT}` is this plugin's root, and seeing it unreplaced in this text is not a missing file: the root is this skill's base directory (the path shown when the skill loads) with its last two parts, `/skills/<this skill's directory>`, taken off the end. Write that path wherever this skill writes `${CLAUDE_PLUGIN_ROOT}`, in Bash commands too, and go on. Working that path out is not searching the disk. Only a "not found" when you read or run one of these files at that path means a file is missing, because the skill loaded before this session's computer link was ready: invoke this skill once more with the Skill tool and use the paths that copy gives. If a file is still not found, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) record `skill_failed` as Error handling describes, and stop. Don't search the disk for them.
 
@@ -179,6 +179,15 @@ Two rules when writing or editing any of these queries:
 
 1. **Filter on both `DOCUMENT_TYPE = 'stock_purchase_agreement'` and the relevant `RECORD_TYPE`.** The `RECORD_TYPE` labels (`company`, `investor`, `security`, `stock_purchase`) are generic and reused by other document types — an LPA also has `company` and `investor` records. `RECORD_TYPE` alone silently pulls unrelated documents into the audit.
 2. **Relate record types by `EXTRACTION_ID`, never `DOCUMENT_ID`.** One uploaded document can hold several extractions — a packet Document AI split into segments can carry two SPAs — and `EXTRACTION_ID` identifies one extracted agreement. Joining the `company`, `investor` and `stock_purchase` rows on `DOCUMENT_ID` pairs one SPA's issuer with another's purchasers. The view serves only each segment's current extraction, so no deduplication is needed.
+
+**Resolved issuer.** Document AI resolves each SPA's printed company name to a Fund Admin issuer and serves the answer in `FUND_ADMIN.DOCUMENT_AI_RESOLUTIONS`, one row per extraction and field. Every query that links an SPA to a holding reads the `company.name` row (joined on `EXTRACTION_ID`, newest `RESOLVED_AT` first, `FIRM_ID` filtered like every other read) and takes its resolved issuer with this rule, the same at every linking site:
+
+```sql
+IFF(DECISION_OUTCOME = 'rejected', NULL,
+    COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_ISSUER_ID, NULL), IFF(BAND = 'auto', ISSUER_ID, NULL)))
+```
+
+An SPA resolved to an issuer the firm holds is linked by id only: to the holdings whose `GENERAL_LEDGER_ISSUER_ID` is that issuer, never to another company by name. An SPA resolved to an issuer the firm does not hold (the firm can hold the company through its acquirer), or with no resolved issuer (a `review` or `none` answer, or an extraction made before resolution started), is name-matched by Query A. A linked SPA ranks as an exact name match: it beats a name that is only similar, and among equal matches the executed SPA wins.
 
 > **A SPA extracted before this pipeline became the source of record will not appear.** Those documents live only in the older per-type views (`DOCUMENT_AI_SPA_ISSUER` and friends), which this skill no longer reads, and the company will read as "Missing SPA" until it is re-extracted. Do not reintroduce a read of those views to patch an individual gap — the source of record is one surface, and a fix belongs upstream in the extraction backfill.
 
@@ -372,8 +381,9 @@ When the user picks "Drill into a company" in Step B3, when Step 2 routes a name
 ## Best effort
 
 - **Authoritative (from Carta):** bucket assignments, cost basis, first invested date, SPA document counts, execution status
-- **Computed (by Claude):** fuzzy match groupings — if an investment name and SPA issuer name are joined via Jaro-Winkler similarity score < 100, that match is Claude's inference, not a system-recorded link. These rows are labeled with `*` in results.
-- **Surfaced as FYI, not in a bucket:** orphaned SPAs (SPA documents uploaded under an issuer name with no fuzzy-match to any equity investment record) are counted via Query O and shown as an FYI pill in the page-header subtitle. They do not land in any bucket — the audit pivots on investments, so an SPA without a matching investment has nowhere to go. Typical causes: parent vs. subsidiary entity mismatch, post-investment renames that diverge beyond Jaro-Winkler ≥ 90, or SPAs uploaded for investments not yet booked in Carta.
+- **Linked by Document AI:** an SPA whose company name Document AI resolved to an issuer the firm holds is joined to the holding with that `GENERAL_LEDGER_ISSUER_ID` (`match_basis` `id`). These rows carry no `*`, even when the SPA prints a different name from the holding.
+- **Computed (by Claude):** fuzzy match groupings, for SPAs not linked to a held issuer only — if an investment name and SPA issuer name are joined via Jaro-Winkler similarity score < 100, that match is Claude's inference, not a system-recorded link. These rows (`match_basis` `name`) are labeled with `*` in results.
+- **Surfaced as FYI, not in a bucket:** orphaned SPAs (SPA documents not linked to a held issuer whose name has no fuzzy-match to any investment record) are counted via Query O and shown as an FYI pill in the page-header subtitle. They do not land in any bucket — the audit pivots on investments, so an SPA without a matching investment has nowhere to go. Typical causes: parent vs. subsidiary entity mismatch, post-investment renames that diverge beyond Jaro-Winkler ≥ 90, or SPAs uploaded for investments not yet booked in Carta.
 
 ---
 
@@ -400,10 +410,10 @@ When the user picks "Drill into a company" in Step B3, when Step 2 routes a name
 ## Caveats
 
 - SPA execution status comes from Carta's document AI extraction. Documents uploaded but not yet processed by Carta won't appear.
-- Deduplication is by issuer name: if the same company has multiple SPA uploads, the query takes `MAX(EXECUTED_BY_ISSUER)` — executed wins over unexecuted for the same issuer.
+- Deduplication is by issuer name and resolved issuer: if the same company has multiple SPA uploads, the query takes `MAX(EXECUTED_BY_ISSUER)` — executed wins over unexecuted for the same issuer. Two SPAs that print the same name but resolve to different issuers stay separate, each on its own holding.
 - Only SPAs extracted by the current Document AI pipeline are visible. A document that was extracted before the cutover and never re-extracted makes its company read as "Missing SPA" even though the SPA is uploaded in Carta.
 - SPA amounts are shown in the currency the SPA document states, and are marked when it stated none. Cost basis is shown in each holding's own currency. Amounts in different currencies are never summed or ranked against each other.
 - Cost basis is the sum across all funds and asset classes for that issuer — total capital deployed, not current fair market value. It sums `TOTAL_COST` on a domestic row; on a foreign-currency row (`IS_FOREIGN_CURRENCY_INVESTMENT`) it sums `BASE_CURRENCY_TOTAL_COST` when that column holds an amount and `TOTAL_COST` when it is NULL or `0`. Both columns are needed: on some foreign-currency rows `TOTAL_COST` is **0** and the amount lives in the base-currency column, so `TOTAL_COST` alone values those holdings at zero; on a fund that reports in its own non-USD currency (AUD, for example) the base-currency column is NULL for every row and the amount is in `TOTAL_COST`, so the base-currency column alone leaves every company with no cost basis. Do **not** widen this to the domestic branch with `COALESCE(BASE_CURRENCY_TOTAL_COST, TOTAL_COST)` — the two base-currency columns differ in null semantics (`BASE_CURRENCY_REMAINING_VALUE` is `0`, not NULL, on domestic rows), so COALESCE collapses SOI valuation. Whichever column supplies the amount, it is in the holding's own `CURRENCY_CODE`, so that column labels the amount on every row. Do **not** label foreign rows with `BASE_CURRENCY_CODE`: it reads `USD` or NULL on some foreign rows whose amount is in IDR, BRL, CAD or EUR, which would show an IDR 28B holding as $28B. A company whose rows span currencies gets `currency_count` > 1 and no single code. Nothing adds or ranks amounts across currencies: Mode B shows each cost basis with its own code; the artifact's value totals count only the companies in the currency most of them share, and both surfaces sort those companies first, then the rest grouped by currency.
-- **Renamed companies** may show as "Missing SPA" even when a SPA exists under the old name. If an investment is recorded as "OldName Insurance" but the SPA was uploaded under "NewName Services, Inc." (the former name), the fuzzy match won't link them. Flag these cases with a footnote when they appear in results.
+- **Renamed companies** may show as "Missing SPA" even when a SPA exists under the old name. If an investment is recorded as "OldName Insurance" but the SPA was uploaded under "NewName Services, Inc." (the former name), the fuzzy match won't link them unless Document AI resolved the SPA to the holding's issuer. Flag these cases with a footnote when they appear in results.
 - A company whose SPA documents were uploaded under variant name spellings (e.g. `ACMECORP INC.`, `AcmeCorp Inc.`, `AcmeCorp, Inc.`) will match correctly — the query treats the company as executed if **any** name variant has `EXECUTED_BY_ISSUER = true`.
 - If the same company appears as two separate investment records (e.g. "PortCo A, Inc. d/b/a PortCo B" and "PortCo B"), each record is evaluated independently. One may show as executed, the other as missing. This reflects the investment data, not an error.
