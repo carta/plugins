@@ -296,7 +296,7 @@ fund_detail AS (
         -- The generators match each fund to its Query 2 row by this id.
         f.fund_uuid,
         f.fund_name,
-        -- The firm's name: `build_form_adv_data.py names` reads it from here, so the SEC lookup has it.
+        -- The firm's name: `build_form_adv_data.py lookups` reads it from here, so the SEC lookup has it.
         f.firm_name,
         -- The firm's id: a saved answers file is matched to the firm by it (`saved_answers.py`), never by the name.
         f.firm_id,

@@ -3380,23 +3380,40 @@ function savedAnswersFileName() {
   return SAVE_SPEC.file_name.replace('{firm}', safe(DATA.firm_id)).replace('{date}', safe(DATA.reporting_date));
 }
 function saveStatus(msg) { const el = document.getElementById(SAVE_STATUS_ID); if (el) el.textContent = msg; }
-// Start the download and always show the same text selected in a box: a sandboxed view can ignore the download without an
-// error, so the page cannot tell whether a file arrived.
+// The one place the guide hands the viewer a file. A published guide gets no plain download link, only the `downloads`
+// capability the viewer grants through `window.claude.use('downloads')` (the same call the plugin's other artifacts make);
+// the saved HTML opened in a browser has no capability, so it uses a download link.
+// `done` is called once, with 'saved' (the viewer confirmed), 'started' (a link was clicked; nothing says a file arrived) or 'failed'.
+function saveFile(name, text, mime, done) {
+  const use = typeof window !== 'undefined' && window.claude && window.claude.use;
+  // Inside a `.then`, so a `use` that throws at once is a rejection too; every failure to get the capability takes the link.
+  Promise.resolve().then(() => (use ? window.claude.use('downloads') : null)).catch(() => null).then(dl => {
+    if (dl && typeof dl.save === 'function') {
+      return Promise.resolve().then(() => dl.save({ filename: name, data: new Blob([text], { type: mime }) }))
+        .then(() => done('saved'), () => done('failed'));
+    }
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: mime }));
+      const link = document.createElement('a');
+      link.setAttribute('href', url); link.download = name;
+      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      if (URL.revokeObjectURL) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      done('failed');
+      return;
+    }
+    done('started');
+  });
+}
+// Save the answers file and always show the same text selected in a box: a sandboxed view can ignore a download link
+// without an error, so the page cannot tell whether a file arrived by that route.
 function saveAnswers() {
   const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
-  try {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.setAttribute('href', url); link.download = name;
-    document.body.appendChild(link); link.click(); document.body.removeChild(link);
-    if (URL.revokeObjectURL) setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch (e) {
-    showAnswersFile(SAVE_LABELS.blocked);
-    return;
-  }
-  showAnswersFile(SAVE_LABELS.saved);
+  saveFile(name, text, 'application/json', outcome => {
+    showAnswersFile({ saved: SAVE_LABELS.viewer_saved, started: SAVE_LABELS.saved, failed: SAVE_LABELS.blocked }[outcome]);
+  });
 }
-// Show the file's text selected in the box; `status` says why (it may hold {name}, replaced by the file name; the blocked status names no file).
+// Show the file's text selected in the box; `status` says why (it may hold {name}, replaced by the file name).
 function showAnswersFile(status) {
   const text = JSON.stringify(savedAnswersFile(), null, 1), name = savedAnswersFileName();
   const box = document.getElementById(SAVE_BOX_ID);

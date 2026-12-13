@@ -95,10 +95,12 @@ FILL_IN_EITHER_NOTE = ("You can fill in the filing from either file: work throug
 GUIDE_EXCEL_NOTE = ("Edits in one file are not copied into the other. To carry guide edits into the Excel file, press {save} "
                     "and attach the file it saves in the chat (a typed Q11 amount, the firm's other clients and a client type stay in the guide only); a rebuild replaces the Excel file."
                     ).format(save=SAVE_LABEL)
-# The page cannot confirm a download arrived, so the status says it started and the file's text is always in the box below it.
+# Inside the viewer the save call says whether the file was saved; a plain download link cannot say, so its status says
+# the download started and the file's text is always in the box below it.
+VIEWER_SAVED_STATUS = "Saved {name}. Attach it in the chat and I will update the Excel file."
 SAVED_STATUS = "Download started for {name}. Attach it in the chat and I will update the Excel file. If no file appears, copy the text below and paste it in the chat."
 SHOWN_STATUS = "The text below is selected: copy it and paste it in the chat, and I will update the Excel file."
-SAVE_BLOCKED = "Saving a file was blocked here. " + SHOWN_STATUS
+SAVE_BLOCKED = "Could not save {name}. " + SHOWN_STATUS
 BANNER_TEMPLATE = "Saved answers from {file}: {summary}"
 # The sentence for a saved answer whose Carta value changed: the guide shows it under the value, the Choose row repeats it.
 CONFLICT_TEXT = "You had {earlier}; Carta now says {now}."
@@ -460,7 +462,7 @@ def spec() -> Dict[str, Any]:
             "firm_edits_id": FIRM_EDITS_ID, "firm_keys": list(FIRM_KEYS), "q11_key": Q11_KEY,
             "lp_country": LP_COUNTRY, "lp_nav": LP_NAV, "lp_nav_min": LP_NAV_MIN, "lp_nav_negative": LP_NAV_NEGATIVE,
             "lp_countries": {"list": fund_domicile.investor_countries(), "refusal": fund_domicile.INVESTOR_COUNTRY_REFUSAL},
-            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "blocked": SAVE_BLOCKED,
+            "labels": {"earlier": EARLIER_LABEL, "earlier_last_year": EARLIER_LAST_YEAR_LABEL, "save": SAVE_LABEL, "banner": BANNER_TEMPLATE, "conflict": CONFLICT_TEXT, "saved": SAVED_STATUS, "viewer_saved": VIEWER_SAVED_STATUS, "blocked": SAVE_BLOCKED,
                        "lp_country": LP_COUNTRY_LABEL, "lp_nav": LP_NAV_LABEL}}
 
 
