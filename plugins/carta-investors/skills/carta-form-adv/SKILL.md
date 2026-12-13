@@ -42,8 +42,10 @@ allowed-tools:
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/generate_form_adv_artifact.py *)
   - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/scripts/form_adv_excel_generator.py *)
   - Bash(pwd)
-  - Bash(test -d *)
   - Write(~/.cache/carta-form-adv/**)
+  - mcp__claude-artifacts__list_artifacts
+  - mcp__claude-artifacts__publish_files
+  - mcp__claude-artifacts__publish_version
   - Artifact
   - Read
   - AskUserQuestion
@@ -51,7 +53,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.106.10</carta-plugin>
+<carta-plugin>carta-investors:7.106.11</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -347,14 +349,14 @@ Run these in order:
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/carta-form-adv/references/filing-guide.md` and execute its six steps in order, every time:
 
-1. Resolve `<WORKDIR>`, the folder the user can open.
+1. Resolve `<WORKDIR>`, the session's working folder (`$HOME/mnt/outputs/carta-form-adv` only in Cowork).
 2. Check the saved results and build `<DATA_DIR>/form_adv_data.json` with `build_form_adv_data.py`; it refuses an incomplete or unreadable result. Give it `--sec-lookup <DATA_DIR>/sec_lookup.json` exactly when the intake had it.
 3. Run `generate_form_adv_artifact.py` → the HTML filing guide, written into `<WORKDIR>`.
 4. Run `form_adv_excel_generator.py` → the Excel filing reference, written into `<WORKDIR>`.
-5. Deliver the guide. With the `Artifact` tool, publish the HTML as an artifact and keep its link. Without it, keep the HTML file's full path.
+5. Deliver the guide, publishing it from `<WORKDIR>` with the first tool the session has: the `claude-artifacts` tools (`publish_files`, or `publish_version` for a rebuild of the same guide), else the `Artifact` tool, else keep the HTML file's full path.
 6. Keep the Excel file's full path.
 
-Check for the `Artifact` tool the way `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` describes (the plugin's own `references/`, not this skill's; do not search for it): if it is not loaded, load it once with `ToolSearch` `select:Artifact`. This skill has its own answer when the tool is absent, so a failed check does not stop it. Say nothing about the check.
+Check for the `claude-artifacts` tools first: if they are not loaded, load them once with `ToolSearch` `select:mcp__claude-artifacts__list_artifacts,mcp__claude-artifacts__publish_files,mcp__claude-artifacts__publish_version`. When they are not there, check for the `Artifact` tool the way `${CLAUDE_PLUGIN_ROOT}/references/gate-has-artifact-tool.md` describes (the plugin's own `references/`, not this skill's; do not search for it): if it is not loaded, load it once with `ToolSearch` `select:Artifact`. This skill has its own answer when no publishing tool is there, so a failed check does not stop it. Say nothing about the check.
 
 If any sub-step fails, see **Error Handling** — do not silently skip.
 
@@ -362,9 +364,9 @@ If any sub-step fails, see **Error Handling** — do not silently skip.
 
 Send a brief message. Substitute the resolved values.
 
-Publishing the guide is the delivery, not an option: never ask whether to publish the guide, never offer to keep it local and never end on a question about the artifact, because with the `Artifact` tool the guide is published and its link is in the acknowledgment, and without it the saved path is.
+Publishing the guide is the delivery, not an option: never ask whether to publish the guide, never offer to keep it local and never end on a question about the artifact, because where a publishing tool exists the guide is published and its link is in the acknowledgment, and without one the saved path is.
 
-With the `Artifact` tool:
+With a publishing tool (the `claude-artifacts` tools or `Artifact`):
 
 > Pulled your Form ADV Part 1A data for **{reporting_date}** across **{N} funds**. Two files are ready:
 >
@@ -381,7 +383,7 @@ With the `Artifact` tool:
 >
 > {the `client_responsibility` line}
 
-Without it, the guide is a saved file:
+Without one, the guide is a saved file:
 
 > Pulled your Form ADV Part 1A data for **{reporting_date}** across **{N} funds**. Two files are saved:
 >
@@ -495,7 +497,7 @@ Then close with the Response Closing.
 | A query's `total_rows` is over 50,000 (Queries 3, 4, 6 and 8 only for a registered adviser) | The firm's data is too large to pull in one run | "Your firm's data is larger than I can pull in one run, so I stopped rather than build a guide from part of it. Open an issue so this can be handled for your firm." |
 | HTML generator fails | Missing `uv`, malformed JSON, or unwritable output path | "I couldn't generate the interactive filing guide. Try again, or open an issue if it persists." If the Excel file was saved, add its full path. |
 | Excel generator fails | Missing `uv`/`openpyxl`, malformed JSON, or unwritable path | "I couldn't generate the Excel filing reference. Try again or contact support." If the guide was published or saved, add its link or full path. |
-| `Artifact` publish fails | The tool rejects the call or returns no link | "I couldn't open the filing guide as an artifact, so it's saved at `<full path to the .html>`; open it in a browser." Deliver it as the saved file. |
+| Publish fails (`publish_files`, `publish_version` or `Artifact`) | The tool rejects the call or returns no link | "I couldn't open the filing guide as an artifact, so it's saved at `<full path to the .html>`; open it in a browser." Deliver it as the saved file. |
 
 ---
 

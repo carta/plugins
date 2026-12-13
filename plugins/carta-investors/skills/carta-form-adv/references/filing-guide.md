@@ -6,10 +6,10 @@ Tell the user once at the start: *"Building your Form ADV interactive filing gui
 
 ### Step 1 — Resolve the folder for the files
 
-Both files go in `<WORKDIR>`, a folder the user can open. Never a temp directory: a Cowork host cannot see one, and its path differs per platform. Run each command below as its own Bash call, exactly as written:
+Both files go in `<WORKDIR>`, a folder the user can open and the session may read. Never a temp directory: a host cannot see one, and its path differs per platform. Run `pwd` as its own Bash call, exactly as written:
 
-1. `test -d "$HOME/mnt/outputs"` — succeeds in Cowork, where `mnt/outputs/` is the session's outputs folder, readable by the host too. `<WORKDIR>` is `$HOME/mnt/outputs/carta-form-adv`.
-2. Otherwise `pwd`. `<WORKDIR>` is that directory plus `/carta-form-adv` — the user's working folder.
+1. `pwd` starts with `/sessions/` — Cowork, where the session's outputs folder is `mnt/outputs/` under the home folder and the host reads it too. `<WORKDIR>` is `$HOME/mnt/outputs/carta-form-adv`. A `mnt/outputs` folder left on a Mac by an older Cowork is not this signal; only the `/sessions/` working folder is.
+2. Any other `pwd`: `<WORKDIR>` is that directory plus `/carta-form-adv` — the session's working folder, a place the session may read, so the guide can be published from it.
 
 Write `<WORKDIR>` literally into the commands below (for the first case, `$HOME/mnt/outputs/carta-form-adv`, inside the double quotes so the shell expands it). The generators create the folder.
 
@@ -171,9 +171,12 @@ It prints `Saved: <the Excel file's absolute path>`, then a `Formula cells with 
 
 ### Step 5 — Deliver the filing guide
 
-Publishing the guide is the delivery, not an option: never ask whether to publish the guide, never offer to keep it local and never end on a question about the artifact, because with the `Artifact` tool the guide is published and its link is in the acknowledgment, and without it the saved path is.
+Publishing the guide is the delivery, not an option: never ask whether to publish the guide, never offer to keep it local and never end on a question about the artifact, because where a publishing tool exists the guide is published and its link is in the acknowledgment, and without one the saved path is.
 
-**With the `Artifact` tool** (loaded, or loaded with `ToolSearch` `select:Artifact` as `SKILL.md` Step 4 says): publish the HTML from Step 3 as an artifact. Publish the guide every time the tool is there: the guide's investor lists under the Item 5.F.(3) tables name investors, the filer needs them, and they are not a reason to skip the artifact, to ask first or to hand over only the saved file. First look for an existing one:
+Pick the first route whose tool is in the session, loading a deferred tool once with `ToolSearch` `select:<tool name>`. Publish the guide every time a tool is there: the guide's investor lists under the Item 5.F.(3) tables name investors, the filer needs them, and they are not a reason to skip publishing, to ask first or to hand over only the saved file. Publish the HTML saved in Step 3 where it is, from `<WORKDIR>`; never copy it to a second folder. The page already carries its `claude:search` tag, so the file is published as built. The data is baked into the page and it makes no calls to Carta, so the publish asks for no `capabilities`. Use the same title on every run, `<FirmName> — Form ADV <Year>`, so the same artifact updates in place.
+
+1. **The `claude-artifacts` tools** (`list_artifacts`, `publish_files`, `publish_version`; `mcp__claude-artifacts__…`). Call `list_artifacts` first and look for an artifact titled `<FirmName> — Form ADV <Year>`. None: call `publish_files` with the HTML file Step 3 printed. One exists (a rebuild of the same guide): call `publish_version` on that artifact with the new HTML file. Keep the link the call returned. Do not call `guide`: the template already follows the page rules.
+2. **The `Artifact` tool**: first look for an existing one:
 
 ```
 Artifact({action: "list", scope: "mine"})
@@ -191,11 +194,11 @@ Artifact({
 })
 ```
 
-The data is baked into the page and it makes no calls to Carta, so the call carries no `capabilities`. Keep `title` and `favicon` the same on every re-run so the same artifact updates in place. Keep the `url` the publish returned for the acknowledgment.
+Keep `title` and `favicon` the same on every re-run. Keep the `url` the publish returned for the acknowledgment.
 
-If the publish fails, deliver the saved file as below and say so (see the `Artifact` publish row of Error Handling in `SKILL.md`).
+3. **No publishing tool**: the HTML saved in Step 3 is the deliverable. Keep its full path for the acknowledgment, and tell the user to open it in a browser and that File → Print → Save as PDF exports it.
 
-**Without the `Artifact` tool**: the HTML saved in Step 3 is the deliverable. Keep its full path for the acknowledgment, and tell the user to open it in a browser and that File → Print → Save as PDF exports it.
+If a publish fails, deliver the saved file as in route 3 and say so (see the publish row of Error Handling in `SKILL.md`).
 
 ### Step 6 — Keep the Excel path
 
