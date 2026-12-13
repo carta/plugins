@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.106.12</carta-plugin>
+<carta-plugin>carta-investors:7.106.13</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -61,8 +61,6 @@ Call each command in this table through `call_tool` on whichever Carta MCP serve
 | Change a commitment | `call_tool({"name": "fa__mutate__closing_contact_commitment", "arguments": {"fund_uuid": "<fund_uuid>", "contact_id": "<public_id>", "investor_name": "<partner_name>", "current_amount": "<commitment_amount>", "new_amount": "<number>", "currency": "<fund currency>"}})` |
 | Add a prospect | `call_tool({"name": "fa__create__closing_prospect", "arguments": {"fund_uuid": "<fund_uuid>", "partner_name": "<legal name>", "contacts": [{"name": "<contact name>", "email": "<contact email>"}], "commitment_amount": "<number>"}})`; for a commitment the investor enters, send `"variable_commitment_enabled": true` and `"expected_commitment_amount"` (optionally `"minimum_commitment"` and `"maximum_commitment"`) in place of `commitment_amount`; for a capital call, `"call_capital_on_countersign": true` and `"capcall_percent_of_commitment": "<whole percent>"` |
 | Edit a prospect | `call_tool({"name": "fa__mutate__closing_prospect", "arguments": {"fund_uuid": "<fund_uuid>", "contact_id": "<public_id>"}})`, plus only the fields to change: `"partner_name"`, `"call_capital_on_countersign"`, `"capcall_percent_of_commitment": "<whole percent>"` |
-
-**Adding and editing a prospect is not open to every user.** If either command is refused as not enabled for this user, say that adding and editing prospects from chat is not available to them yet, tell them to use Add prospective investors in the Closings tab in Carta, and stop. Do not retry, and do not build a URL.
 
 ## Step 1: connector and firm
 
