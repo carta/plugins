@@ -128,7 +128,9 @@
     .aum-check:not(:empty) { padding: 6px 16px; }
     .clients-table th:nth-child(2) { width: 72px; } .clients-table th:nth-child(3) { width: 132px; } .clients-table th:nth-child(4) { width: 100px; }
     .clients-table th:nth-child(5) { width: 210px; } .clients-table th:nth-child(6) { width: 200px; }
-    .cl-select { display: block; width: auto; min-width: 5em; max-width: 100%; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); text-overflow: ellipsis; }
+    /* A select is as wide as its longest option, never wider than its cell. */
+    .cl-select, select.kv-input { width: auto; min-width: 5em; max-width: 100%; text-overflow: ellipsis; }
+    .cl-select { display: block; font: inherit; font-size: 13px; padding: 6px 4px; color: var(--text-default); background: var(--surface-bg); border: 1px solid var(--text-subtle); }
     .cl-select:focus-visible { outline: 2px solid var(--info-strong); outline-offset: 2px; }
     .clients-table .cl-source { display: flex; align-items: center; gap: 6px; }
     .cl-warnings { font-size: 13px; margin: 8px 0; }
@@ -1780,10 +1782,9 @@ const LEFT_OUT_LABEL = 'Left out (zero commitment and zero NAV)';
 
 // The investors' country and LP NAV as the user has them. An edit is one entry of the store under FIRM_EDITS_ID, keyed by
 // partner id (and currency for an LP NAV); the count table's lists and the NAV table's lists read and write the same
-// entries, so one edit shows in both. A country typed but not yet confirmed is only in `lpPending`.
+// entries, so one edit shows in both. A country picked but not yet confirmed is only in `lpPending`.
 const LP_COUNTRY_KEY = (SAVE_SPEC || {}).lp_country, LP_NAV_KEY = (SAVE_SPEC || {}).lp_nav;
 const LP_COUNTRIES = (SAVE_SPEC || {}).lp_countries || { list: [], refusal: '' };
-const LP_COUNTRY_LIST_ID = 'lp-countries';
 const CONFIRM_CHANGES_LABEL = 'Confirm changes';
 const LP_NAV_MIN = (SAVE_SPEC || {}).lp_nav_min, LP_NAV_NEGATIVE = (SAVE_SPEC || {}).lp_nav_negative;
 const LP_COUNTRY_LABEL = SAVE_LABELS.lp_country || '{name}', LP_NAV_LABEL = SAVE_LABELS.lp_nav || '{name}';
@@ -1843,25 +1844,27 @@ function lpEditMoves() {
   });
   return { navs, counts, countryEdited: seen.size > 0 };
 }
-// What an investor's country box shows: the text typed and not yet confirmed, else the text a refusal holds, else the country.
+// What an investor's country picker shows: the country picked and not yet confirmed, else the text a refusal holds, else the country.
 function lpCountryText(r) {
   if (Object.prototype.hasOwnProperty.call(lpPending, r.id)) return lpPending[r.id];
   return editBoxText(FIRM_EDITS_ID, lpCountryKey(r.id), r.country || '');
 }
-function lpCountryType(input) {
+function lpCountryPick(input) {
   lpPending[input.dataset.id] = input.value;
   Array.from(document.querySelectorAll('.lp-country')).filter(b => b !== input && b.dataset.id === input.dataset.id).forEach(b => { b.value = input.value; });
 }
-// Apply every country typed so far: a listed country moves its investor between the groups, a blank box gives back Carta's
-// country, anything else is refused with its reason beside the box. `button` is the Confirm button pressed: the keyboard
+// Apply every country picked so far: a listed country moves its investor between the groups, the blank pick or Carta's own
+// country gives back Carta's country, anything else is refused with its reason beside the picker. `button` is the Confirm button pressed: the keyboard
 // focus goes back to it after the redraw.
 function lpConfirmChanges(button) {
   Object.keys(lpPending).forEach(id => {
-    const key = lpCountryKey(id), text = lpPending[id], r = editRead(FIRM_EDITS_ID, key, text, parseLpCountry);
+    const key = lpCountryKey(id), text = lpPending[id], row = (getLpDetail() || []).find(d => String(d.id) === id);
     delete lpPending[id];
+    // Carta's own country is a pick even when it is not on the list, so it gives Carta's country back without a reading.
+    if (row && text.trim() !== '' && sameCountryText(text, row.builtCountry)) { editReset(FIRM_EDITS_ID, key); return; }
+    const r = editRead(FIRM_EDITS_ID, key, text, parseLpCountry);
     if (!r.ok) return;
-    const row = (getLpDetail() || []).find(d => String(d.id) === id);
-    if (r.value === null || (row && sameCountryText(r.value, row.builtCountry))) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value);
+    if (r.value === null) clearOverride(FIRM_EDITS_ID, key); else setOverride(FIRM_EDITS_ID, key, r.value);
   });
   redrawPage(button && button.id);
 }
@@ -1880,10 +1883,19 @@ function lpProblemHtml(key) {
   return p ? `<div class="kv-problem" role="alert">${esc(p.message)}</div>` : '';
 }
 function lpControlId(kind, panelId, ...parts) { return ['lp', kind, panelId, ...parts].join('-'); }
+// The investor's country as a picker over the list. A country that is not on the list (Carta's own text, or the text a
+// refusal holds) is an option of its own, and the blank option is there only when Carta has no country for the investor.
 function lpCountryCell(r, panelId) {
   if (r.id == null) return esc(r.country);
   const key = lpCountryKey(r.id), bad = cardProblems[fundKey(FIRM_EDITS_ID, key)] && !Object.prototype.hasOwnProperty.call(lpPending, r.id);
-  return `<input type="text" class="kv-input lp-country" id="${escRaw(lpControlId('country', panelId, r.id))}" list="${LP_COUNTRY_LIST_ID}" data-id="${escRaw(r.id)}" value="${escRaw(lpCountryText(r))}" aria-label="${escRaw(lpBoxLabel(LP_COUNTRY_LABEL, r))}"${bad ? ' aria-invalid="true"' : ''} oninput="lpCountryType(this)">${lpProblemHtml(key)}`;
+  const current = String(lpCountryText(r)).trim();
+  const listed = text => LP_COUNTRIES.list.find(c => sameCountryText(c.name, text));
+  const own = [current, String(r.builtCountry || '').trim()].filter((t, i, all) => t !== '' && !listed(t) && all.findIndex(u => sameCountryText(u, t)) === i);
+  const selected = listed(current) ? listed(current).name : current;
+  const option = (value, label) => `<option value="${escRaw(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`;
+  const options = (String(r.builtCountry || '').trim() === '' ? [option('', RESIDENCY.no_country)] : [])
+    .concat(own.map(t => option(t, t)), LP_COUNTRIES.list.map(c => option(c.name, c.name))).join('');
+  return `<select class="kv-input kv-text lp-country" id="${escRaw(lpControlId('country', panelId, r.id))}" data-id="${escRaw(r.id)}" aria-label="${escRaw(lpBoxLabel(LP_COUNTRY_LABEL, r))}"${bad ? ' aria-invalid="true"' : ''} onchange="lpCountryPick(this)">${options}</select>${lpProblemHtml(key)}`;
 }
 function lpNavCell(r, panelId) {
   return r.navs.map(n => {
@@ -1892,11 +1904,6 @@ function lpNavCell(r, panelId) {
     return `<input type="text" class="kv-input lp-nav" id="${escRaw(lpControlId('nav', panelId, r.id, n.currency || ''))}" inputmode="decimal" data-id="${escRaw(r.id)}" data-currency="${escRaw(n.currency || '')}" value="${escRaw(editBoxText(FIRM_EDITS_ID, key, n.amount === null ? '' : fmtMoney(n.amount, n.currency)))}" aria-label="${escRaw(lpBoxLabel(LP_NAV_LABEL, r))}"${problem ? ' aria-invalid="true"' : ''} onchange="lpNavChange(this)">${lpProblemHtml(key)}`;
   }).join(r.id == null ? ' · ' : ' ');
 }
-// The list the country boxes pick from: the United States first, then the other countries A-Z.
-function lpCountryListHtml() {
-  return `<datalist id="${LP_COUNTRY_LIST_ID}">${LP_COUNTRIES.list.map(c => `<option value="${escRaw(c.name)}"></option>`).join('')}</datalist>`;
-}
-
 // A table cell label that opens the panel `panelId`; a plain label when there is nothing to open.
 function drillLabel(panelId, label, hasRows) {
   if (!hasRows) return label;
@@ -1999,14 +2006,14 @@ function drillPanel(panelId, colspan, rows) {
 function investorsByCount(detail, residency) {
   const byId = new Map();
   detail.filter(r => r.firmResidency === residency).forEach(r => {
-    if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name, country: r.firmCountry, navs: [] });
+    if (!byId.has(r.id)) byId.set(r.id, { id: r.id, name: r.name, country: r.firmCountry, builtCountry: r.builtCountry, navs: [] });
     byId.get(r.id).navs.push({ currency: r.currency, amount: numOrNull(r.nav) });
   });
   return [...byId.values()];
 }
 function investorsByNav(detail, residency, currency) {
   return detail.filter(r => r.residency === residency && r.currency === currency)
-    .map(r => ({ id: r.id, name: r.name, country: r.country, navs: [{ currency: r.currency, amount: numOrNull(r.nav) }] }));
+    .map(r => ({ id: r.id, name: r.name, country: r.country, builtCountry: r.builtCountry, navs: [{ currency: r.currency, amount: numOrNull(r.nav) }] }));
 }
 // The investors' LP NAV added up per currency (never across currencies), as { currency, amount } entries.
 function navTotals(rows) {
@@ -2494,7 +2501,6 @@ function renderFirmTab() {
       <div id="clients-totals">${clientsTotalsHtml()}</div>
 
       <div class="section-title" style="margin-top:18px">${LOOK_THROUGH_TITLE} ${cartaBadge()} ${badge('manual','Verify')}</div>
-      ${lpCountryListHtml()}
       <div class="tbl-wrap">
         ${countTableHtml(countGroupsData)}
       </div>

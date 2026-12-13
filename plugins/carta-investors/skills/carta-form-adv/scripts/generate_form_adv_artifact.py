@@ -18,6 +18,7 @@ import json
 import sys
 from pathlib import Path
 import actions
+import fund_domicile
 import saved_answers
 from data_checks import NO_NAV_TEXTS
 from form_adv_ledger_gate import no_ledger_data_message
@@ -46,6 +47,7 @@ def main() -> None:
         print(f"ERROR: Data file not found at {data_path}", file=sys.stderr)
         sys.exit(1)
     data = load_data_file(data_path.read_text(encoding="utf-8"))
+    fund_domicile.title_case_investor_countries(data)
 
     message = no_ledger_data_message(data.get("funds") or [], data.get("reporting_date"))
     if message:

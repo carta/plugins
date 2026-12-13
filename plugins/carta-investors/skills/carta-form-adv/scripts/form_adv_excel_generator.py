@@ -24,6 +24,7 @@ from form_adv_excel_live import (
     RESIDENCY_COUNT_FIELDS, RESIDENCY_NAV_FIELDS, TYPE_FIELDS, TYPE_LABELS, US_COUNTRY_NAMES, US_NAMES_COLUMN, US_NAMES_HEADER, ListRanges, Tally, key_is_usable,
     list_column, list_index, quote, residency_key, sheet_ref,
 )
+import fund_domicile
 import required_fields
 import saved_answers
 from form_adv_ledger_gate import no_ledger_data_message
@@ -2003,6 +2004,7 @@ def main():
     args = parser.parse_args()
 
     data = load_data_file(Path(args.data).read_text(encoding="utf-8"))
+    fund_domicile.title_case_investor_countries(data)
 
     firm_name        = data.get("firm_name", "Firm")
     reporting_date   = data.get("reporting_date", "")

@@ -178,6 +178,45 @@ def investor_country(text: Any) -> Optional[str]:
     return next((c["name"] for c in investor_countries() if c["name"].casefold() == key), None) if key else None
 
 
+_COUNTRY_SMALL_WORDS = {"and", "of", "the"}
+
+# Where an LP record's country text sits in the data file: the lists of rows and the fields of a row that hold it.
+_INVESTOR_COUNTRY_LISTS = ("lp_detail", "lp_detail_left_out", "lp_records", "lp_records_left_out", "lp_left_out_investors")
+_INVESTOR_COUNTRY_FIELDS = ("partner_country", "firm_partner_country")
+
+
+def title_case_country(text: Any) -> Any:
+    """A country text as the guide and the Excel file show it: a listed country by its listed name, any other text in
+    title case word by word ("channel islands" is "Channel Islands"; "and", "of" and "the" are never a code: lower case
+    inside a name, capitalised first, even in an all-capitals entry; any other word whose letters are at most three
+    capitals, such as "UK", "U.S.A.", "ST." or "(US)", stays as written, whatever punctuation surrounds the letters). Anything that is not text is returned as it is."""
+    if not isinstance(text, str) or not text.strip():
+        return text
+    listed = investor_country(text)
+    if listed:
+        return listed
+    words = []
+    for i, word in enumerate(text.split()):
+        letters = "".join(ch for ch in word if ch.isalpha())
+        if letters and len(letters) <= 3 and letters.isupper() and word.lower() not in _COUNTRY_SMALL_WORDS:
+            words.append(word)
+        elif i and word.lower() in _COUNTRY_SMALL_WORDS:
+            words.append(word.lower())
+        else:
+            words.append("-".join(part[:1].upper() + part[1:].lower() for part in word.split("-")))
+    return " ".join(words)
+
+
+def title_case_investor_countries(data: Dict[str, Any]) -> None:
+    """Puts every investor country of the data file in `title_case_country`'s form, in place. The one place the rule
+    runs: the guide and the Excel file both call it before they read a country."""
+    for name in _INVESTOR_COUNTRY_LISTS:
+        for row in data.get(name) or []:
+            for field in _INVESTOR_COUNTRY_FIELDS:
+                if field in row:
+                    row[field] = title_case_country(row[field])
+
+
 def place_from_filing(state: Any, country: Any) -> Optional[Dict[str, Any]]:
     """Q2 of Schedule D 7.B.(1) gives a state and a country. A US country with a state is that state; a country alone
     is that country; a state alone is a US state. Text this module does not know comes back as filed, with `in_us`
