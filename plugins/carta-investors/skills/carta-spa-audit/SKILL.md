@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.109.2</carta-plugin>
+<carta-plugin>carta-investors:7.109.3</carta-plugin>
 
 > **If this plugin's files can't be found:** `${CLAUDE_PLUGIN_ROOT}` is this plugin's root, and seeing it unreplaced in this text is not a missing file: the root is this skill's base directory (the path shown when the skill loads) with its last two parts, `/skills/<this skill's directory>`, taken off the end. Write that path wherever this skill writes `${CLAUDE_PLUGIN_ROOT}`, in Bash commands too, and go on. Working that path out is not searching the disk. Only a "not found" when you read or run one of these files at that path means a file is missing, because the skill loaded before this session's computer link was ready: invoke this skill once more with the Skill tool and use the paths that copy gives. If a file is still not found, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) record `skill_failed` as Error handling describes, and stop. Don't search the disk for them.
 
@@ -410,6 +410,7 @@ When the user picks "Drill into a company" in Step B3, when Step 2 routes a name
 ## Caveats
 
 - SPA execution status comes from Carta's document AI extraction. Documents uploaded but not yet processed by Carta won't appear.
+- An SPA with no executed copy reads `Signature not confirmed`, not `SPA not executed`, when Document AI could not see the issuer's signature on one of its documents: `executed_by_issuer` came back with no answer (a JSON `null`, bare or inside its envelope), or `execution_signals.signature_pages_present` is false. Both mean the model never saw a signature block to judge, so the `false` that `ATTRIBUTES:executed_by_issuer` stores for no answer no longer makes them read as not executed. A PDF holding several agreements is split by start page, and a wrong start can hand an SPA's signature pages to the next agreement.
 - Deduplication is by issuer name and resolved issuer: if the same company has multiple SPA uploads, the query takes `MAX(EXECUTED_BY_ISSUER)` — executed wins over unexecuted for the same issuer. Two SPAs that print the same name but resolve to different issuers stay separate, each on its own holding.
 - Only SPAs extracted by the current Document AI pipeline are visible. A document that was extracted before the cutover and never re-extracted makes its company read as "Missing SPA" even though the SPA is uploaded in Carta.
 - SPA amounts are shown in the currency the SPA document states, and are marked when it stated none. Cost basis is shown in each holding's own currency. Amounts in different currencies are never summed or ranked against each other.
