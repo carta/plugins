@@ -117,22 +117,32 @@ sends you here:
 
    A valuation cap gets no choices. A discount over 50% needs one more question before step 2:
    an "80% discount rate" usually means 20% off the price.
-   - Note block, `cap_table:mutate:create_note_block`: `name`; `note_type`, the one the user
-     named (`safe`, `convertible_debt` or `convertible_equity`); `interest_cash`; and only the
-     terms the user gives, such as `price_cap`, `discount_percent`, `interest_rate` (a debt note
-     needs it) and `board_approval_date` (send none the user or the files do not give). A SAFE sends `interest_cash` false and no interest terms.
+   - Note block, `cap_table:compute:create_note_block_preview` (a `read_tool` call): `name`;
+     `note_type`, the one the user named (`safe`, `convertible_debt` or `convertible_equity`);
+     `interest_cash`; and only the terms the user gives, such as `price_cap`, `discount_percent`,
+     `interest_rate` (a debt note needs it) and `board_approval_date` (send none the user or the
+     files do not give). A SAFE sends `interest_cash` false and no interest terms.
    - Warrant block, `cap_table:mutate:create_warrant_block`: `name`; `share_class`, an `id` from
      `cap_table:list:share_classes` (a `read_tool` call), never a name; `prefix`; `exercise_price`; and
      `board_approval_date` when the user gives it.
-2. Once every term it needs is known, one `AskUserQuestion` shows every term you will send,
-   defaults included, and confirms them. Confirm the block once: a picked `Create <name>
-   (<terms>)` that shows every term you will send is that confirm. That question asks only about
-   the block: a row's gap, such as a warrant's expiration date, is not a block term. It is a
-   `needs_input` cell that the run's § 6 asks after the save.
-3. Call the command with `company` and the terms. Its `id` is the note set's `note_block_id`;
-   its `prefix` is each warrant row's `prefix`. A refused term (a prefix in use, a share class
-   outside the user's scope): ask it again, confirm, and call once more. Refused as not allowed:
-   say a company admin must add the block in Carta, and stop.
+2. Once every term it needs is known, confirm the block once. A block command with no `_preview`
+   writes at once: ask the question below before you call it, with every term you will send,
+   defaults included. Call the type's command from step 1 with `company` and the terms. A
+   `_preview` command writes nothing: show every term of its answer's block (`note_block`) as a
+   `| Term | Value |` table in the `preview` of the approval option (`Create <name>`, first) of one
+   `AskUserQuestion`, never as text before the question. On the account gate's path, its `Create
+   <name> (<terms>)` pick only chooses to create the block; this question is its one confirm. That
+   question asks only about the block: a row's gap, such as a warrant's expiration date, is not a
+   block term. It is a `needs_input` cell that the run's § 6 asks after the save.
+3. On approval of a preview, apply it as
+   [issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan) says: the named tool,
+   with `company`, the preview's `plan_id` and its `summary` unchanged. Its label,
+   `<name> (note block <id>)`, gives the id that is the note set's `note_block_id`. A warrant
+   block's `prefix` is each warrant row's `prefix`. A term the user changes, a blocked preview (no
+   `plan_id`: tell the user each failed check) or a refused term (a prefix in use, a share class
+   outside the user's scope): ask it again and go back to step 2, sending the last preview's
+   `thread_id` with a new preview; only the latest preview applies. Refused as not allowed: say a
+   company admin must add the block in Carta, and stop.
 4. Go on with the run's § 5 from step 1: its first save carries the new `note_block_id` or
    `prefix`.
 
