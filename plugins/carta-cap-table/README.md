@@ -30,7 +30,7 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 
 | Skill | Description |
 |-------|-------------|
-| `carta-cap-table` | Answer rules for every cap table answer, and a single fact or a short answer — ownership, one stakeholder, largest grants, totals |
+| `carta-cap-table` | Answer rules for every cap table answer, and a single fact or a short answer — ownership, one stakeholder, largest grants, totals; company profile changes, previewed for approval |
 | `carta-portfolio-alerts` | Detect red flags and time-sensitive issues |
 | `carta-reporting` | Custom cap table reports and files — filtered, sorted tables, Excel and markdown exports |
 | `carta-field-definitions` | Explain a column or field within a specific Carta report |

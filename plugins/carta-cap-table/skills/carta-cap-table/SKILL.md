@@ -19,7 +19,8 @@ when_to_use: >-
   amend or terminate a plan or add to its pool, use carta-equity-plans. For a share
   class's settings (prefix, par value, votes, authorized shares), or to create or change
   a share class, use carta-share-classes. How many options are left in the pool and
-  ownership by share class stay here.
+  ownership by share class stay here. Use it to change the company profile: legal name,
+  entity type, address, country, phone, tax id, registration number or incorporation.
 user-invocable: false
 model: inherit
 allowed-tools:
@@ -44,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.3</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -158,6 +159,18 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   send preview's `plan_id` and `summary`. The emails cannot be taken back. If the apply tool
   is not there, say: "Carta's apply tool isn't available in this chat, so nothing was
   changed. Reconnect Carta and ask again."
+- To change the company profile (legal name, entity type, address, country, phone, tax id,
+  registration number, or incorporation date or state), call `read_tool` with
+  `cap_table__compute__company_details_preview`, the company in `company` as a number, and
+  only the fields that change. Show its `changes` as a table with the header
+  `| Field | Before | After |` in the `preview` of the **Apply** option of
+  `AskUserQuestion`, never as text before the question: the host shows text between tool
+  calls only as a one-line summary. A `blocked` preview has no plan: say what each failed
+  check says and ask for the value to send instead. **Send the first preview's `thread_id`
+  with every later preview of the same change.** Each one is the next `revision`, and only
+  the plan of the latest revision applies: `apply_plan` refuses an older one with
+  `plan_stale`. After the user picks Apply, call the named `cap_table__mutate__apply_plan`
+  tool as for a company update, with the latest preview's `plan_id` and `summary`.
 
 ## Total, indirect or look-through ownership
 
