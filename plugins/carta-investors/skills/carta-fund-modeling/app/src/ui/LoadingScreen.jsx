@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { FS, sans } from "./theme.js";
+import { SCREEN_HEIGHT } from "./DeprecationBanner.jsx";
 
 // The determinate fill carries a sweeping sheen, so the bar reads as alive even while its width holds
 // still; reduced-motion users get a static bar. The sheen is the surface color, which contrasts with
@@ -31,7 +32,7 @@ export default function LoadingScreen({ label, progress = null, children }) {
   const determinate = from != null;
   const fill = determinate ? (creeping ? to : from) : 0;
   return (
-    <div style={{ ...sans, minHeight: "100vh", background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-subtle)", display: "grid", placeItems: "center" }}>
+    <div style={{ ...sans, minHeight: SCREEN_HEIGHT, background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-subtle)", display: "grid", placeItems: "center" }}>
       <style>{KEYFRAMES}</style>
       <div style={{ textAlign: "center", width: 320, maxWidth: "80vw" }}>
         {children}

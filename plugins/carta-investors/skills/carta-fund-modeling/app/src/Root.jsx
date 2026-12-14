@@ -14,10 +14,21 @@ import { postToOuter } from "./bridge-client.js";
 import { FirmAccess } from "./firm-access.js";
 import { runFirmLoad, stepProgress, CONNECTING_STEP } from "./state/firmLoad.js";
 import { asksToSignInAgain, signInAgain } from "./sign-out.js";
+import DeprecationBanner, { SCREEN_HEIGHT } from "./ui/DeprecationBanner.jsx";
 
+// The shutdown banner sits above every screen Root shows: the chooser, loading, errors and the app.
 export default function Root({ features }) {
   // The URL path is the source of truth for the selected firm.
   const firm = useSyncExternalStore(subscribeNav, () => parseRoute().firm, () => null);
+  return (
+    <>
+      <DeprecationBanner deprecation={features.deprecation} firm={firm} />
+      <RootScreen features={features} firm={firm} />
+    </>
+  );
+}
+
+function RootScreen({ features, firm }) {
   const [extras, setExtras] = useState(null); // { slug, pacing, ownership, lpBase, gpBase, feeHistory, expenseHistory, opsBenchmarks } for `firm`
   const [error, setError] = useState(null);
   const [signInNeeded, setSignInNeeded] = useState(false);
@@ -122,7 +133,7 @@ export default function Root({ features }) {
 
   if (!firm) return <FundChooser onPick={choose} autoOpen={autoOpen} />;
 
-  const messageScreen = { ...sans, minHeight: "100vh", background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-subtle)", display: "grid", placeItems: "center" };
+  const messageScreen = { ...sans, minHeight: SCREEN_HEIGHT, background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-subtle)", display: "grid", placeItems: "center" };
   // A button, never a redirect: a lookup that keeps failing would otherwise loop through sign-in.
   if (signInNeeded && !error) {
     return (

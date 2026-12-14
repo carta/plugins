@@ -74,7 +74,8 @@ defaults to `None`): collect these after all required inputs.
   description subtext does not always render): spell each one inline,
   mapping each ENUM `default` to its `choices[].label`, e.g. `"Use
   defaults — Time-based vesting: Accelerate vesting; Performance-based
-  vesting: None"`; semicolon-separate when there are several.
+  vesting: None"`; semicolon-separate when there are several. `ASSUMPTIONS` is one item there,
+  counted instead of spelled out (§`ASSUMPTIONS`).
 - **The user already asked for one** — their request names something an optional's `label` or
   `description` covers (e.g. granting units from an authorized pool) → collect that optional
   directly, without the "Use defaults" prompt, then walk the rest as above.
@@ -124,7 +125,7 @@ this run's optionals from the defaults, as above.
 | `ENUM`       | Render each `choices[i].label` to the user (never the `value`). `AskUserQuestion` with one option per `choices[i].label`. If the input has a `default`, append ` (default)` to the label of the matching choice. Send the matching `choices[i].value` in the body. |
 | `ENUM_LIST`  | `START_ENTITIES` → **`START_ENTITIES` — where the run starts** below. |
 | `STRING`     | Free text. Send as-is.                                                                                                                                                                                                                                          |
-| `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
+| `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. `ASSUMPTIONS` → **`ASSUMPTIONS` — the models' assumptions** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
 
 **Never show raw enum values to the user.** Always use `label` /
 `description` (option level) and `choices[].label` (choice level). When
@@ -234,6 +235,28 @@ Collect the rest from that answer, with one value per chosen start:
 
 Send `START_ENTITIES` as the list of chosen choices' `value`s, in `choices` order, beside
 `ENTITY_VALUES` with one row per chosen start, keyed by its id.
+
+## `ASSUMPTIONS` — the models' assumptions
+
+An optional `NESTED_LIST`: one row per assumption a company's waterfall model declares. Each row is one
+assumption: `id` (send), `label` (its company and assumption; show) and `defaults.ASSUMPTION_VALUE`
+(its default). Its row field is `ASSUMPTION_VALUE`.
+
+- **Show a value in its row's `facts.format`**: `PERCENT` is a fraction, shown ×100 as `X.XX%` (`"0.08"`
+  → `8.00%`); `MULTIPLE` is the number with an `x` (`"2.5"` → `2.5x`); `CURRENCY` as a `_value` fact;
+  `NUMBER`, or any other format, as a `_quantity` fact (§`NESTED_LIST`).
+- **"Use defaults"** names them as one count: `{N} assumptions at their model defaults` (`1 assumption
+  at its model default`), N the rows without a `locked_reason`; none → leave them out.
+- **On "Change"**, render the rows as §`NESTED_LIST` says, with these columns only: `#`, the row
+  `label`, Default (its default, in its format), Help (`facts.help`; blank when absent) and Locked. Then
+  ask in plain prose: _"Which assumptions should I change? Give the number and the new value for each
+  (e.g. 2 at 3x)."_
+- A percent (`8%`, or a bare `8`) is sent as a fraction (`"0.08"`); a multiple (`3x`, or a bare `3`) as
+  the plain number (`"3"`). Never check a value against `facts.min` or `facts.max`: the run refuses one
+  out of range (`SKILL.md` §Step 5).
+- Send `{"id": "<row id>", "ASSUMPTION_VALUE": "<decimal string>"}` for every row whose value, typed or
+  kept from saved inputs, differs from its `defaults.ASSUMPTION_VALUE`. A row at that default is **not**
+  sent.
 
 ## `NESTED_LIST` — row inputs
 

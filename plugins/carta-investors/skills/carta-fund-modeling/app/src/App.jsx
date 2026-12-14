@@ -4,6 +4,7 @@ import { computeFundStates, firmRollup, isPooledScope, isLiveScope, scopeFundIds
 import { scenarioFirmFigures } from "./model/report.js";
 import { effectiveExitHorizons } from "./model/reprice.js";
 import { FS, tightSans, sans, GLOBAL_CSS, GRAD_DARK, PINNED_Z } from "./ui/theme.js";
+import { SCREEN_HEIGHT } from "./ui/DeprecationBanner.jsx";
 import { Btn, ScenarioMarker, CartaLogo, SunIcon, MoonIcon, ChatIcon, ALL_FUNDS, H3, landBelowPinnedBars, SideNavButton, SignOutIcon, icon } from "./ui/components.jsx";
 import { fmtAsOf, setDisplayCurrency } from "./ui/format.js";
 import UpdateDataButton from "./ui/UpdateDataButton.jsx";
@@ -407,7 +408,7 @@ export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
   const sidebar = (
     <aside style={{ width: 240, flex: "none", background: "var(--ink-color-global-surface-background-default)", borderRight: `1px solid var(--ink-color-global-border-subtle)`,
       display: "flex", flexDirection: "column", gap: 1, padding: "14px 10px 10px",
-      position: "sticky", top: 0, height: "100vh", overflowY: "auto", zIndex: SIDEBAR_Z }}>
+      position: "sticky", top: 0, height: SCREEN_HEIGHT, overflowY: "auto", zIndex: SIDEBAR_Z }}>
       {/* Logo's left edge lines up with the nav icon tiles (row inset 20px, minus the
           aside's 10px). Nudged up 5px — (20px line − 30px logo) / 2 — so a one-line
           firm name centres on the logo and a second line hangs below it. */}
@@ -526,17 +527,17 @@ export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
   );
 
   return (
-    <div style={{ ...sans, minHeight: "100vh", background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-default)" }}>
+    <div style={{ ...sans, minHeight: SCREEN_HEIGHT, background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-default)" }}>
       <style>{GLOBAL_CSS}</style>
       <WarnToast />
       <SharePopover share={share} onUpdateAnyway={share.updateAnyway} onPullFirst={share.loadTheirs}
         onPublishAsNew={share.publishAsNew}
         onKeepPrivate={() => { if (share.sliceId) unshareSlice(share.sliceId); share.dismiss(); }} />
 
-      <div id="app-screen" style={{ display: "flex", alignItems: "flex-start", gap: 0, padding: 0, height: "100vh", overflow: "clip" }}>
+      <div id="app-screen" style={{ display: "flex", alignItems: "flex-start", gap: 0, padding: 0, height: SCREEN_HEIGHT, overflow: "clip" }}>
         {!narrow && sidebar}
 
-        <div ref={contentRef} style={{ flex: 1, minWidth: 0, height: "100vh", overflowY: "auto" }}>
+        <div ref={contentRef} style={{ flex: 1, minWidth: 0, height: SCREEN_HEIGHT, overflowY: "auto" }}>
           {narrow ? narrowHeader : !scenariosOff && topBar}
 
           <main style={{ maxWidth: 1320, padding: narrow ? "22px 18px 48px" : "28px 40px 64px" }}>

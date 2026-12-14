@@ -9,13 +9,23 @@ export const FEATURES = {
 export const PANEL_FEATURES = { ...FEATURES.hosted, share: false };
 
 // A local server older than /api/app-config answers 404 and a hosted one always has the route,
-// so anything unreadable is local.
+// so anything unreadable is local. A Worker set to shut down adds `deprecation`, which
+// DeprecationBanner shows.
 export async function loadFeatures() {
   try {
     const res = await fetch("/api/app-config");
     const config = res.ok ? await res.json() : null;
-    return FEATURES[config?.mode] ?? FEATURES.local;
+    const features = FEATURES[config?.mode] ?? FEATURES.local;
+    const deprecation = deprecationOf(config?.deprecation);
+    return deprecation ? { ...features, deprecation } : features;
   } catch {
     return FEATURES.local;
   }
+}
+
+// The Worker's deprecationNotice already checked the date and the origin; this only checks the shape.
+function deprecationOf(value) {
+  const { shutdownDate, cartaOrigin } = value || {};
+  if (typeof shutdownDate !== "string" || typeof cartaOrigin !== "string") return null;
+  return { shutdownDate, cartaOrigin };
 }

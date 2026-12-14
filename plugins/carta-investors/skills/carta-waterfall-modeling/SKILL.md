@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.109.4</carta-plugin>
+<carta-plugin>carta-investors:7.109.5</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -399,7 +399,7 @@ its own widget; required inputs first, then optional. **Read
 collection order & method, the per-`input_type` formatting table
 (DECIMAL/INTEGER/ISO_DATE/ENUM/ENUM_LIST/STRING/NESTED_LIST), the ENUM label/value rules, where the
 run starts (**`START_ENTITIES`**), the
-**`NESTED_LIST`** row inputs, the firm's **saved inputs**, the **`EQUITY_VALUE`** special case (ask in plain
+**`NESTED_LIST`** row inputs, the models' **`ASSUMPTIONS`**, the firm's **saved inputs**, the **`EQUITY_VALUE`** special case (ask in plain
 prose, **never** `AskUserQuestion`; never suggest a value) and the **`ENTITY_VALUES`** one (one such
 question per start entity). Build the `options` dict (each entry's `option` field → collected/mapped
 value), then go to Step 5.
@@ -460,7 +460,7 @@ first `get_command` call in Step 6 is what waits on completion.
   which companies the run starts from (`references/inputs.md` §`START_ENTITIES`), else ask for the
   start entity values again (Step 4) and never add `START_ENTITIES`; then re-confirm.
 - `400 invalid_performance_conditions` / `400 invalid_adjustments` / `400 invalid_participating_units` /
-  `400 invalid_cap_tables` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
+  `400 invalid_cap_tables` / `400 invalid_assumptions` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
 - `502 waterfall_dispatch_failed` → "Couldn't kick off the waterfall — the request was rejected.
   Want me to try again?" Retry uses the same body.
 - Shared: `403`, `404 target_not_found`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.

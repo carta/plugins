@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { FS, tightSans, sans, inkNum, GLOBAL_CSS } from "./ui/theme.js";
 import { Mark, H3 } from "./ui/components.jsx";
 import { FirmAccess, getJson } from "./firm-access.js";
+import { SCREEN_HEIGHT } from "./ui/DeprecationBanner.jsx";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -56,7 +57,7 @@ export default function FundChooser({ onPick, autoOpen = true }) {
 
   const shown = firms || [];
   return (
-    <div style={{ ...sans, minHeight: "100vh", background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-default)", display: "flex", justifyContent: "center" }}>
+    <div style={{ ...sans, minHeight: SCREEN_HEIGHT, background: "var(--ink-color-global-surface-background-default)", color: "var(--ink-color-global-text-default)", display: "flex", justifyContent: "center" }}>
       <style>{GLOBAL_CSS}</style>
       <style>{`.firm-card:hover{border-color:var(--ink-button-background-color-primary-base-default)!important;transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.06)}`}</style>
       <div style={{ width: "100%", maxWidth: 760, padding: "72px 28px 56px" }}>
