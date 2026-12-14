@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.7</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.8</carta-plugin>
 
 # Manage securities
 
@@ -76,6 +76,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 |---|---|
 | Edit fields | `cap_table__compute__modify_securities_preview` |
 | Cancel a whole security | `cap_table__compute__cancel_security_preview` |
+| Cancel 2 or more certificates, RSAs or PIUs with one date and reason | `cap_table__compute__cancel_certificates_preview` |
 | Cancel part of an option grant or CBU | `cap_table__compute__partial_cancel_security_preview` |
 | Reverse a cancellation | `cap_table__compute__reverse_cancel_security_preview` |
 | Undo a termination | `cap_table__compute__undo_termination_preview` |
@@ -117,7 +118,7 @@ the Carta web app, and offer the fields the bootstrap marks `eligible`. Then sto
 `security_type` is one of `certificate`, `option_grant`, `convertible_note`, `rsu`, `rsa`, `sar`,
 `cbu`, `piu` or `warrant`. The action narrows it: a transfer or buyback of shares is
 `certificate`, `rsa` or `piu`, a warrant or note transfer is `warrant` or `convertible_note`, a
-recorded exercise is `option_grant`, a warrant exercise is `warrant`, an RSA payment is `rsa`, an
+recorded exercise is `option_grant`, a cancel of 2 or more securities is `certificate`, `rsa` or `piu`, a warrant exercise is `warrant`, an RSA payment is `rsa`, an
 RSU settlement is `rsu`, an
 exercise period change is `option_grant`, `rsu`, `sar` or `cbu`, and a cancel of a pending exercise is
 `option_grant`, `rsu` or `cbu`. Offer only those types for that action. Take it from the
@@ -360,7 +361,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
    are one change, also when the types are different. Do not say the split sentence for them. Send dates as `YYYY-MM-DD`. Turn a relative date ("last Friday") into a date from
    the bootstrap's `today`, and show it; an exercise window takes dates only as
    [exercise-windows.md § Inputs](references/exercise-windows.md#inputs) says. Every preview takes
-   `company`. The modify, cancel, partial cancel, reverse cancel, undo termination,
+   `company`. The modify, cancel, cancel of many, partial cancel, reverse cancel, undo termination,
    `transfer_other_security_preview`, `change_exercise_window_preview` and
    `cancel_pending_exercise_preview` previews also take
    `security_type`, the same as the
@@ -380,6 +381,11 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
      should not exist), the reason is `Clerical error`, and a refused reason is never swapped for
      another: follow [change-flow.md § Recorded in error](references/change-flow.md#recorded-in-error).
+   - **Cancel 2 or more certificates, RSAs or PIUs:** the cancel inputs above, with `securities`
+     (a list of up to 20 ids, all of one `security_type`) in place of `security`. They share one
+     `cancel_date`, `cancel_reason`, `notes` and `return_shares`. For more than 20, or for
+     different dates or reasons, make one preview per group, each its own approval, as
+     [§ Several changes](#several-changes) says.
    - **Partial cancel:** `security`, `effective_date` and `quantity`. The last tranches go first.
    - **Reverse cancel:** `security` and `reason`. `notes` is required when the reason is
      `Other - describe below`.
@@ -480,7 +486,9 @@ Quote Carta's `message` word for word in each case ([Hard rule 4](#hard-rules)).
 One approval applies one change: one action and one reason. An edit can change securities of
 several types, each with its own values, in one preview with `changes`, up to
 `limits.max_securities` securities
-([change-flow.md § Several securities](references/change-flow.md#several-securities)). Cancels,
+([change-flow.md § Several securities](references/change-flow.md#several-securities)). A cancel
+of certificates, RSAs or PIUs of one type with one date and reason is one change of up to 20
+securities. Other cancels,
 partial cancels, reverse cancels, undone terminations, transfers, buybacks, RSA payments, RSU settlements and option
 and warrant exercises take one security each, and an approval, a rejection or a cancel of a pending
 exercise one exercise request. An exercise
