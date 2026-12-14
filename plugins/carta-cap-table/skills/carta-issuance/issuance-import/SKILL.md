@@ -11,7 +11,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.6</carta-plugin>
 
 # issuance-import
 
@@ -75,7 +75,7 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/pars
 
 stdout is `KEY=value` lines (`IMPORT_KNOWNS` or `IMPORT_RECORDS`, `IMPORT_REPORT`, `ROW_COUNT`,
 `SECURITY_TYPE`). Exit 0 parsed, exit 2 nothing usable — the stderr line says
-which (`ERROR:` or `AMBIGUOUS:` plus `CANDIDATES=`).
+which (`ERROR:`, `MULTI_ENTITY_FILE:`, or `AMBIGUOUS:` plus `CANDIDATES=`).
 
 ## Running the phase — step by step
 
@@ -122,6 +122,10 @@ prints `SECURITY_TYPE=`, `ROW_COUNT=`, and the paths it wrote.
 - **Exit 2 with `AMBIGUOUS:` + `CANDIDATES=[…]`** — the workbook has more than one importable
   sheet. `AskUserQuestion` which, then re-run with `--sheet "<name>"`. **Never merge two
   sheets into one batch** (carta-issuance hard rule 1) and never pick for the user.
+- **Exit 2 with `MULTI_ENTITY_FILE:`** — the file has `Deal group` and `Entity` columns: it
+  issues across several entities, not on one company's cap table. Say the message, then
+  redirect as carta-issuance's rule on requests across entities says. Do not fall back to the
+  prompt-driven flow, and issue nothing from the file.
 - **Exit 2 with `ERROR:`** — nothing usable. Surface the message verbatim and fall back to the
   ordinary prompt-driven flow; do not guess at rows.
 

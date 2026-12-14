@@ -140,10 +140,9 @@ substitute the prefix
 picks; the names after it never change. Zero matches on the literal `mcp__carta__`
 names means the wrong prefix, not a disconnected server — re-run the `select:` with that prefix.
 
-**This call is the only place this skill concludes anything about the connection.** Only when
-no tool ending in `read_tool` / `call_tool` / `list_accounts` / `welcome` exists, under any prefix, is Carta
-gone: say so and stop. Everything else that looks like an answer is not one
-([SKILL.md § Do not diagnose the Carta connection](../SKILL.md#do-not-diagnose-the-carta-connection)).
+Step 1's `ToolSearch` is the only check for connector availability. If no prefix
+exposes the [Carta connector](../SKILL.md#identify-the-carta-connector), report that
+it is unavailable and stop.
 
 `view_remote_inline`, `view_remote_panel` and
 `cap_table__get__draft_set_companion` serve [the run](companion-surface.md): a host with no app
@@ -237,10 +236,9 @@ the one behind the `read_tool` and `call_tool` you loaded in Step 1 — its name
 
 #### When a call fails
 
-Classify the failure before you report it: no Carta tool under any prefix means
-disconnected: stop ([Step 1](#step-1--load-every-tool-in-one-toolsearch-call)); a 5xx,
-gateway error, HTML body or timeout is transient and gets **one** retry
-([SKILL.md § Do not diagnose the Carta connection](../SKILL.md#do-not-diagnose-the-carta-connection)).
+If [Step 1](#step-1--load-every-tool-in-one-toolsearch-call) finds no usable connector, stop.
+A 5xx, gateway error, HTML body or timeout is transient and gets **one** retry
+([SKILL.md § Identify the Carta connector](../SKILL.md#identify-the-carta-connector)).
 
 **The retry cap is one, and it is a hard cap.** It counts **the failing operation, not the
 call**: if `save_drafts` fails twice, a follow-up issue preview against the same draft set

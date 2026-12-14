@@ -303,6 +303,27 @@ class AmbiguousInput(RuntimeError):
         self.candidates = list(candidates)
 
 
+class MultiEntityFile(ParseError):
+    """A file that issues across several entities and deal groups, which another skill handles."""
+
+
+# Headers that mark a file across a firm's entities: one company's sheet never has both.
+MULTI_ENTITY_HEADERS = {_norm("Deal group"), _norm("Entity")}
+MULTI_ENTITY_FILE = (
+    "This file issues across several entities and deal groups. This skill issues on one "
+    "company's cap table, so it issues nothing from this file. To issue here, send a sheet "
+    "for one company's cap table."
+)
+
+
+def refuse_multi_entity_file(sheets: Sequence["Sheet"]) -> None:
+    """Raise MultiEntityFile when any row of a sheet names a deal group and an entity."""
+    for sheet in sheets:
+        for row in sheet.rows:
+            if MULTI_ENTITY_HEADERS <= {_norm(c) for c in row}:
+                raise MultiEntityFile(MULTI_ENTITY_FILE)
+
+
 class Sheet:
     """A rectangular grid of raw cell values, plus where it came from."""
 
@@ -938,6 +959,7 @@ def _candidate_sheets(
         [read_sheet(path)] if path.suffix.lower() in {".csv", ".tsv"}
         else _read_xlsx_sheets(path)
     )
+    refuse_multi_entity_file(sheets)
     out = []
     for sheet in sheets:
         header_idx = find_header_row(sheet)
@@ -1021,6 +1043,7 @@ def parse_file(
 
     if sheet is not None:
         target = read_sheet(path, sheet)
+        refuse_multi_entity_file([target])
         header_idx = find_header_row(target)
         if header_idx is None:
             raise ParseError(
@@ -1480,6 +1503,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     except AmbiguousInput as exc:
         print("AMBIGUOUS: {}".format(exc), file=sys.stderr)
         print("CANDIDATES={}".format(json.dumps(exc.candidates)), file=sys.stderr)
+        return 2
+    except MultiEntityFile as exc:
+        print("MULTI_ENTITY_FILE: {}".format(exc), file=sys.stderr)
         return 2
     except ParseError as exc:
         print("ERROR: {}".format(exc), file=sys.stderr)

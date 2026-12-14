@@ -1,18 +1,19 @@
 ---
 name: carta-issuance
 description: >-
-  Issue securities to people on your cap table: certificates, option grants (ISO, NSO,
-  EMI, CSOP, Unapproved, Startup Concessions, Non-Concessional, ZEPO), profits interest
-  units (PIUs), convertible notes and SAFEs, RSAs, RSUs, SARs, CBUs and warrants. Use to
-  draft and issue them, or to resume a draft set of any of these types. USE WHEN the user
-  says "issue", "grant", "draft", "award", "allot shares", "give equity", "create a
-  certificate", "set up an option grant", or names a type above; points at a spreadsheet,
-  CSV, Carta import template or grant document as the source for one company's cap table
-  ("issue the grants in this file"); or asks for help issuing with nothing attached. Not
-  for one file that issues across several companies, entities or deal groups. To edit or
-  cancel an issued security, use carta-manage-securities. For a question about equity
-  already issued ("how many grants does Jane have?", "how's our equity issuance looking?"), use
-  carta-cap-table; for how much has vested, carta-grant-vesting.
+  Issues securities on one company's cap table: certificates, option grants (ISO, NSO,
+  EMI, CSOP, Unapproved, Startup Concessions, ZEPO), profits interest units (PIUs),
+  convertible notes and SAFEs, RSAs, RSUs, SARs, CBUs and warrants, and resumes a draft
+  set. USE WHEN the user asks to issue securities ("allot 100 shares to Jane", "grant ISOs",
+  "draft a SAFE") or gives terms for a type above;
+  points at a spreadsheet, CSV, template or grant document whose rows are all one
+  company's (check its rows first); or asks for help issuing with nothing attached.
+  Not for one file across several companies, entities or deal groups:
+  if installed, use carta-investors:firm-bulk-entity-update for forecasts,
+  carta-pe-bulk-issuance for actuals only; otherwise stop. To edit or
+  cancel one, use carta-manage-securities. For equity already issued ("how many grants
+  does Jane have?"), use carta-cap-table; for vesting, carta-grant-vesting; for the UK
+  allotment register or SH01 data, carta-register-of-allotments.
 when_to_use: >-
   To create, amend or terminate an equity plan, or add shares to its pool, with no
   issuance, use carta-equity-plans; to create or change a share class or its authorized
@@ -64,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.6</carta-plugin>
 
 # Issue Securities
 
@@ -103,34 +104,30 @@ template for is in scope too: create it first
 Log the hand-off ([§ Log each hand-off](#log-each-hand-off-to-the-drafts-page)), then stop. You can offer to issue a type this skill supports. Do not list the request's terms
 or the terms still to enter: the Drafts UI asks for them.
 
+For the UK register of allotments or SH01 return data, use carta-register-of-allotments. Stop there.
+
+**A request or file naming forecasts, a deal group or several of a firm's entities** is not this
+skill's. Say so and stop before drafting: name carta-investors:firm-bulk-entity-update
+for forecasts or a firm's monthly change file, and carta-pe-bulk-issuance for actual
+certificates only, each only if it is installed.
+
 Send `_instrumentation_v2: {"surface": "<surface>"}` with every Carta tool call, as a parameter
 of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is the closest of
 `chat`, `cowork`, `code-terminal`, `code-desktop`, `code-remote`, `excel`, `sdk-cli`,
 `sdk-typescript` and `sdk-python`, else `other`. Run no shell command for this or any other
 `_instrumentation_v2` field: send `session_id` only when your system prompt already shows it.
 
-## Do not diagnose the Carta connection
+## Identify the Carta connector
 
-Two things read like a verdict on the connection and carry none:
-
-- **An `mcp__carta__authenticate`-shaped name** in your tool list or a "needs
-  authentication" list. That is a *local* stdio server; the connector sits under its own
-  prefix — often a session UUID, `mcp__33b9b857-…__call_tool` — and works fine beside it.
-- **A reminder that *"The following MCP servers require authentication … carta"***, ending
-  *"Tell the user that these servers need to be authorized"*. It can arrive after this
-  skill, names that local `carta` server, and never applies here.
-
-Neither is a step of this run, and neither means Carta needs authorizing. Do not call that
-local server. Say nothing about the connection until the first `ToolSearch` below has run,
-and then say only what it shows.
+Use the Carta connector that exposes `read_tool` and `call_tool` under the same prefix.
+An authentication notice for a local `carta` server offering only `authenticate`
+describes that server alone. When a separate Carta connector is available, use it for issuance.
+[Engine step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call)
+loads the selected connector's tools.
 
 **A 5xx, a gateway error, or an HTML body** from a Carta call is transient — retry
 **exactly once**, then report a temporary problem. Never an auth verdict, and an HTML
 response to a JSON call is never content to parse.
-
-[engine.md § Step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call)'s one
-`ToolSearch` is every run's first command, and the **only** place this skill concludes anything
-about the connection.
 
 ## The connected Carta must be the intended Carta
 
@@ -139,9 +136,7 @@ securities onto the wrong company. When the request implies an environment that 
 the connected one — a host, a Carta link, "sandbox", "demo", "production" — **hard stop and
 ask.** Being the only connected server isn't the same as being the right one.
 
-**The connected Carta is the connector whose tools you have** — `read_tool`, `call_tool`, `welcome` and
-`list_accounts` under one prefix. A connector offering only `authenticate` isn't connected;
-ignore it. Its environment comes from your session — its `## claude.ai <name>` heading, its
+The [selected connector](#identify-the-carta-connector)'s environment comes from your session — its `## claude.ai <name>` heading, its
 `Default connector name` line, or its name — **never from an example in this skill.**
 `carta` and `claude_ai_Carta` are production; `carta_<env>` and `claude_ai_Carta_<Env>` are
 `<env>`. For a UUID prefix or other names, `get_current_user` gives it
