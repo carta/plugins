@@ -2,6 +2,9 @@
 # An organization whose MCP_UI_HOME_ENABLED is off gets no resource from crm-api, so Step 1
 # finds nothing to publish and the skill stops there rather than publishing an empty page.
 name: carta-crm-home-build
+# `/crm-home` is the one Home command a user types. It hands a publish ask ("publish my crm home") to
+# this skill, so two Home commands in the slash menu would only make the user choose between them.
+user-invocable: false
 description: >
   Publishes the Carta CRM Home as a live artifact — a standalone page, at a stable URL,
   showing pipeline by stage, recent deals and contacts, object counts, latest notes and
@@ -40,7 +43,7 @@ version: 1.0.0
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.21.4</carta-plugin>
+<carta-plugin>carta-crm:1.21.5</carta-plugin>
 
 # Carta CRM Home — publish
 

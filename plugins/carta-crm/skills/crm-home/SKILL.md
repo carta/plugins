@@ -33,7 +33,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.21.4</carta-plugin>
+<carta-plugin>carta-crm:1.21.5</carta-plugin>
 
 # Carta CRM Home
 
@@ -49,7 +49,8 @@ before it and no hand-off before it.
 
 ## Step 0 — Read the plugin features
 
-Make this call first, alone:
+The Home is the Carta app this conversation opens, so do not call the Carta `welcome` tool before
+it: its connection card would draw first and push the Home down. Make this call first, alone:
 
 ```
 crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
