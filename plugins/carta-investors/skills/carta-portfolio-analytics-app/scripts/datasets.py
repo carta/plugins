@@ -28,6 +28,11 @@ DATASETS = [
     {"key": "tags", "label": "Company tags",
      "blurb": "Carta investment tags on every company the firm tagged.",
      "stems": ["investment_tags"]},
+    # Its own dataset, so a firm with no custom KPI order saved (or without access to the
+    # settings view) keeps Operating KPIs and Holdings healthy either way.
+    {"key": "kpi_order", "label": "KPI order",
+     "blurb": "Per-company KPI display order configured in Carta.",
+     "stems": ["entity_settings"]},
 ]
 
 STEM_TO_DATASET = {s: ds["key"] for ds in DATASETS for s in ds["stems"]}

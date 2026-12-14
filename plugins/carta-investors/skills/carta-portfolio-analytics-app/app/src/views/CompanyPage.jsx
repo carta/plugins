@@ -15,7 +15,7 @@ import { H2, Dropdown, Segmented, TabBar, MultiSelect, KVTableRow, Badge, Btn, R
   useStickyClone, StatusLine, BasisToggle, useDismissable, useFocusOnOpen, MenuItem, SearchInput, POPOVER_SHADOW, filterByLabel, ChevronDownIcon, SectionHeader, Banner, bannerLink } from "../ui/components.jsx";
 import Chart, { fmtVal, fmtFull, shortDate, TrendSparkline, TREND_SPARK_W, InkKpiChart } from "../ui/charts.jsx";
 import {
-  companyOf, metricOf, metricOptions, latest, pointsFor, metricsFor,
+  companyOf, metricOf, metricOptions, latest, pointsFor, metricsFor, applyKpiOrder,
   metricKeyByLabel, runwayLatest, forecastMetricsFor,
   metricCadence, cadenceLabel, seriesPoints, latestPoint, periodChange, CHANGE_BASIS,
   isQualitative, isCharted, numericMetrics, MONTHS_TO_SUFFIX, ltmValue,
@@ -644,11 +644,13 @@ function sinceKpiRow(data, company, k) {
 function KpiSnapshot({ data, company, dashboard, basis, setBasis }) {
   const [configuring, setConfiguring] = useState(false);
   const doc = dashboard?.doc;
-  // Default (unconfigured) selection: the headline metrics this company reports.
+  // Default (unconfigured) selection: the headline metrics this company reports,
+  // ordered by its Carta kpiOrder when saved.
   const defaultKeys = useMemo(() => {
     const out = [];
     for (const re of HEADLINE) { const k = metricKeyByLabel(data, re); if (k && latest(company, k) && !out.includes(k)) out.push(k); }
-    return out;
+    if (!company?.kpiOrder?.length) return out;
+    return applyKpiOrder(out.map((k) => metricOf(data, k)).filter(Boolean), company.kpiOrder).map((m) => m.key);
   }, [data, company]);
   const overridden = hasKpiOverride(doc, company.id);
   const keys = resolveKpiKeys(doc, company.id, defaultKeys).filter((k) => metricOf(data, k));

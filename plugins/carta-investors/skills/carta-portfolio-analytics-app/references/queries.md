@@ -520,6 +520,25 @@ The builder unions these tags with §3's per company. A row reaches a company th
 `gl:` / `corp:` id a KPI-only company keys as. It never creates a company, never sets a company's
 `keyType`, and never feeds the GL issuer ↔ entity link bridge, so no company id moves.
 
+## 9. Portfolio entity settings (KPI order) → `entity_settings` stem · optional
+
+One row per (firm, portfolio company) where the firm saved a custom KPI display order in Carta.
+```sql
+SELECT entity_type, corporation_id, llc_entity_id, general_ledger_issuer_id, kpi_display_order, _pk
+FROM FUND_ADMIN.PORTFOLIO_ENTITY_SETTINGS
+WHERE kpi_display_order IS NOT NULL
+ORDER BY _pk
+```
+`--firm-uuid` adds `, firm_id` and `AND firm_id = '<firm_uuid>'`. No fund column: KPI display order
+belongs to the company for the whole firm. Fetch it singly,
+`save_query_result.py <result_path> "<raw_dir>/entity_settings.ndjson" --verify-complete --unique-key "_pk" --expect-firm "<firm_uuid>"`.
+A missing or empty file uses the default KPI order.
+
+The builder flattens `kpi_display_order` (`groups` → `group_rows` → `standalone_custom_kpis`) into
+`companies[].kpiOrder` and attaches it through `company_key` or the company's `gl:` / `llc:` / `corp:`
+id. It never creates a company, never sets a company's `keyType`, and never feeds the GL issuer ↔
+entity link bridge, so no company id moves.
+
 ## meta.json (written by hand before the build)
 `{"name":"<canonical firm name>","slug":"<slug>","currency":"<code>"?,
   "mark":{"text":"<≤3 chars>","bg":"<hex>","fg":"<hex>"}?,

@@ -535,10 +535,56 @@ export function companiesWith(data, key) {
   return (data.companies || []).filter((c) => pointsFor(c, key).length);
 }
 
-/** Metrics a given company reports, in display order (qualitative first). */
+/** Order metrics by a company's Carta kpiOrder token list when present; unordered
+ *  metrics stay in their incoming (default) order at the end. */
+export function applyKpiOrder(metrics, kpiOrder) {
+  if (!Array.isArray(kpiOrder) || !kpiOrder.length || !metrics || metrics.length < 2) return metrics;
+  const rank = new Map();
+  const add = (k, i) => { if (k && !rank.has(k)) rank.set(k, i); };
+  // Pass 1: exact token matches (mnemonics and top-level custom KPI labels).
+  kpiOrder.forEach((raw, i) => {
+    if (typeof raw !== "string") return;
+    const trimmed = raw.trim();
+    if (trimmed) add(trimmed.toUpperCase(), i);
+  });
+  // Pass 2: leaf segment after "/" for flat multi-line custom KPI keys ("Table/Line").
+  kpiOrder.forEach((raw, i) => {
+    if (typeof raw !== "string") return;
+    const slash = raw.lastIndexOf("/");
+    if (slash < 0) return;
+    const leaf = raw.slice(slash + 1).trim();
+    if (leaf) add(leaf.toUpperCase(), i);
+  });
+  if (!rank.size) return metrics;
+  const fallback = kpiOrder.length;
+  const rankOfMetric = (m) => {
+    if (!m) return fallback;
+    if (m.key) {
+      const byKey = rank.get(String(m.key).trim().toUpperCase());
+      if (byKey !== undefined) return byKey;
+    }
+    if (m.mnemonic) {
+      const byMn = rank.get(String(m.mnemonic).trim().toUpperCase());
+      if (byMn !== undefined) return byMn;
+    }
+    const lbl = m.label ? String(m.label).trim() : "";
+    if (lbl) {
+      const byLbl = rank.get(lbl.toUpperCase());
+      if (byLbl !== undefined) return byLbl;
+    }
+    return fallback;
+  };
+  return metrics
+    .map((m, idx) => ({ m, idx, r: rankOfMetric(m) }))
+    .sort((a, b) => (a.r - b.r) || (a.idx - b.idx))
+    .map((x) => x.m);
+}
+
+/** Metrics a given company reports, in Carta kpiOrder when saved else display order. */
 export function metricsFor(data, company) {
-  const has = new Set(Object.keys(company.series || {}));
-  return orderMetrics((data.metrics || []).filter((m) => has.has(m.key)));
+  const has = new Set(Object.keys((company && company.series) || {}));
+  const ordered = orderMetrics((data.metrics || []).filter((m) => has.has(m.key)));
+  return applyKpiOrder(ordered, company && company.kpiOrder);
 }
 
 /** Metrics safe for arithmetic — drops flags, dates and prose, but KEEPS the

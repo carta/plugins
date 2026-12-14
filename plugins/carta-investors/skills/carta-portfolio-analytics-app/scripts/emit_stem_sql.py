@@ -53,7 +53,7 @@ Usage:
   uv run emit_stem_sql.py sql <stem> [--firm-uuid UUID] [--since YYYY-MM-DD] [--after-instance N] [--companies-file PATH]
       Prints one stem's SQL verbatim (for paging or re-running a single stem;
       resolves any stem in `_ORDER`, including the paged-separately
-      financials/forecasts/holdings_history/entity_identity/investment_tags).
+      financials/forecasts/holdings_history/entity_identity/investment_tags/entity_settings).
 
 Stdlib-only, Python 3.9-safe.
 """
@@ -64,7 +64,7 @@ import sys
 
 _ORDER = ["funds", "financials", "forecasts", "holdings", "fdshares",
           "deal_irr", "capstack", "holdings_history", "entity_identity", "corporation_links",
-          "investment_tags"]
+          "investment_tags", "entity_settings"]
 # The batch is deliberately a SUBSET of _ORDER: financials/forecasts are large
 # paged stems (dedup over COMPANY_FINANCIALS, ~4.7MB on a large firm) that can
 # push a single parallel dwh__execute__queries call past the MCP session/exec
@@ -303,6 +303,16 @@ _INVESTMENT_TAGS_SQL = (
     "ORDER BY _pk"
 )
 
+# Per-entity KPI display order saved in Carta Web, filtered to entities that have one.
+# Firm-wide (no fund column); corporation_id is a UUID. _pk is unique per row.
+_ENTITY_SETTINGS_SQL = (
+    "SELECT entity_type, corporation_id, llc_entity_id, general_ledger_issuer_id, kpi_display_order, _pk{firm_col}\n"
+    "FROM FUND_ADMIN.PORTFOLIO_ENTITY_SETTINGS\n"
+    "WHERE kpi_display_order IS NOT NULL\n"
+    "{firm_pred}"
+    "ORDER BY _pk"
+)
+
 
 def _check_since(since):
     if since is not None and not _DATE_RE.match(since):
@@ -432,6 +442,7 @@ def _stems(since=None, after_instance=None, firm_uuid=None, gl_issuer_ids=None,
         "entity_identity": _ENTITY_IDENTITY_SQL.format(**kw),
         "corporation_links": _CORPORATION_LINKS_SQL.format(**kw),
         "investment_tags": _INVESTMENT_TAGS_SQL.format(**kw),
+        "entity_settings": _ENTITY_SETTINGS_SQL.format(**kw),
     }
     return {stem: out[stem] for stem in _ORDER}
 

@@ -26,6 +26,9 @@ Inputs (ndjson, one JSON object per line — the shape save_query_result.py writ
   <raw>/investment_tags.ndjson optional      INVESTMENT_TAGS (§8): entity_link_id,
                             general_ledger_issuer_id, corporation_id, tags_json — firm-wide
                             company tags, joined with the holdings tags.
+  <raw>/entity_settings.ndjson optional      PORTFOLIO_ENTITY_SETTINGS (§9): corporation_id,
+                            llc_entity_id, general_ledger_issuer_id, kpi_display_order —
+                            per-company KPI display order saved in Carta.
   <raw>/funds.ndjson        optional          §0 directory: fund_uuid, fund_name
   <raw>/meta.json           REQUIRED          {"name","slug","navAsOf"?,"currency"?,
                             "mark":{"text","bg","fg"}?, "firmId"?, "firmUuid"?}
@@ -172,6 +175,80 @@ def parse_tags(raw):
                 clean.append(s)
         if clean:
             out.setdefault(cat, []).extend(clean)
+    return out
+
+
+_UNIT_SUFFIX_RE = re.compile(r"^[A-Z_]+$")
+
+
+def _kpi_order_token(raw):
+    if not isinstance(raw, str):
+        return ""
+    s = raw.strip()
+    if not s:
+        return ""
+    if "|" in s:
+        left, right = s.rsplit("|", 1)
+        if left.strip() and _UNIT_SUFFIX_RE.match(right.strip()):
+            return left.strip()
+    return s
+
+
+def parse_kpi_display_order(raw):
+    """PORTFOLIO_ENTITY_SETTINGS.KPI_DISPLAY_ORDER -> flattened ordered metric tokens.
+
+    Flattens Carta Web's {groups, group_rows, standalone_custom_kpis} into one
+    deduplicated list in display order (groups -> group_rows -> unreferenced group_rows
+    -> standalone_custom_kpis), stripping trailing |UNIT suffixes. Malformed or empty
+    payloads yield an empty list rather than failing the build.
+    """
+    if not raw:
+        return []
+    try:
+        obj = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return []
+    if not isinstance(obj, dict):
+        return []
+    rows_by_group = {}
+    group_rows_order = []
+    group_rows = obj.get("group_rows")
+    if isinstance(group_rows, list):
+        for item in group_rows:
+            if not isinstance(item, dict):
+                continue
+            grp = item.get("group")
+            rows = item.get("rows")
+            if not isinstance(grp, str) or not grp or not isinstance(rows, list):
+                continue
+            if grp not in rows_by_group:
+                rows_by_group[grp] = rows
+                group_rows_order.append(grp)
+    ordered_raw = []
+    visited = set()
+    groups = obj.get("groups")
+    if isinstance(groups, list):
+        for grp in groups:
+            if isinstance(grp, str) and grp in rows_by_group and grp not in visited:
+                visited.add(grp)
+                ordered_raw.extend(rows_by_group[grp])
+    for grp in group_rows_order:
+        if grp not in visited:
+            visited.add(grp)
+            ordered_raw.extend(rows_by_group[grp])
+    standalone = obj.get("standalone_custom_kpis")
+    if isinstance(standalone, list):
+        ordered_raw.extend(standalone)
+    out = []
+    seen = set()
+    for item in ordered_raw:
+        tok = _kpi_order_token(item)
+        if not tok:
+            continue
+        norm = tok.upper()
+        if norm not in seen:
+            seen.add(norm)
+            out.append(tok)
     return out
 
 
@@ -730,6 +807,12 @@ def build(raw, out, meta, as_of_max=None):
         if row_tags:
             for cid in _tag_row_ids(r, ident):
                 add_tags(cid, row_tags)
+    kpi_order_by = {}
+    for r in read_ndjson(raw / "entity_settings.ndjson"):
+        order = parse_kpi_display_order(col(r, "kpi_display_order"))
+        if order:
+            for cid in _tag_row_ids(r, ident):
+                kpi_order_by.setdefault(cid, order)
     for r in read_ndjson(raw / "holdings.ndjson"):
         issuer = col(r, "issuer_name", "issuer")
         nm = ckey(r, issuer)
@@ -1159,6 +1242,8 @@ def build(raw, out, meta, as_of_max=None):
         # at least two points to draw a line, so a single-snapshot company is skipped.
         if len(soi_hist_by.get(nm_norm, [])) >= 2:
             entry["soiHistory"] = soi_hist_by[nm_norm]
+        if nm_norm in kpi_order_by:
+            entry["kpiOrder"] = kpi_order_by[nm_norm]
         companies.append(entry)
 
     _unplaced = sum(1 for c in companies if c["entityKind"] is None)
