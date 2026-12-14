@@ -64,7 +64,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.3</carta-plugin>
+<carta-plugin>carta-investors:7.110.4</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -169,7 +169,7 @@ Run Step 2's settings check on **every** candidate, in parallel, in one reply. T
 | Result | Do this |
 |---|---|
 | Exactly one has data collection enabled | Use it. Say which firm you picked and move on. |
-| None has it enabled | Say data collection is not set up for any firm of that name. Then `AskUserQuestion`: `Try a different firm name` / `Cancel`. |
+| None has it enabled | Say data collection is not set up for any firm of that name. Then `AskUserQuestion`: `Try a different firm name` / `Cancel`. When every candidate answered a permission error, say the user has no data collection access at those firms instead, as Step 2 words it. |
 | More than one has it enabled | Now ask, listing only the enabled ones. |
 
 A firm the user cannot reach comes back as a 404 or a permission error — that counts as not
@@ -204,6 +204,12 @@ read_tool({"name": "data_collection__get__firm_settings",
 **Stop unless `data_collection_enabled` is true** — without it the firm collects no data. A 404
 means the firm has no data collection configuration at all — treat it the same way and do not
 retry. Say *"Data collection isn't set up for &lt;firm&gt; yet"*, then `AskUserQuestion`: `Try a different firm` / `Cancel`.
+
+A permission error (`role_required`) is not the same as off: the user is in the firm but has no
+data collection access there. Say *"You don't have data collection access at &lt;firm&gt;. A firm
+admin can give it to you in the firm's settings."*, never that data collection isn't set up, and
+do not call other data collection commands for that firm. Then `AskUserQuestion`: `Try a different
+firm` / `Cancel`.
 
 Hold the whole response. `flexible_data_collection`, `cadence` and `organization_name` are inputs
 to the actions, not gates here. `flexible_data_collection` is the one that follows the dashboard —
