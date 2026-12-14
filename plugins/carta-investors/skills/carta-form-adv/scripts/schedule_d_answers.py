@@ -140,14 +140,9 @@ ANSWER_LABELS = {"reviewed": ANSWER_REVIEWED, "entered": ANSWER_ENTERED, "manual
                  "confirm_all_done_one": CONFIRM_ALL_DONE_ONE, "confirm_all_left": CONFIRM_ALL_LEFT, "confirm_all_or": CONFIRM_ALL_OR, "confirm_row": CONFIRM_ROW_LABEL,
                  **{"confirm_all_" + k: v for k, v in CONFIRM_ALL_REASONS.items()}}
 
-# The answers a firm often gives the same for every fund: who the general partner or manager is, the master or feeder answer
-# (Q6) and whether a fund is a fund of funds (Q8.(a)), the auditor and the administrator.
-# The guide shows "Apply to all funds" in the Action column of these rows only (`shared_answer_ids` in the data file); it never
-# overwrites a fund's box that is typed, confirmed or holds a different Carta value, nor a fund whose box is a suggestion or whose row
-# has a note under it (Q3, Q23 and Q26 have neither). Every other answer is computed from the
-# fund's own data or differs by fund: state or country, Q8.(b), the fund type, Q14 and Q15.
-# Q26.(a) is Carta's own mark of whether Carta administers this fund, so it stays a per-fund check.
-SHARED_ANSWER_IDS = ("Q3", "Q6", "Q8.(a)", "Q23", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
+# Rows eligible for "Apply to all funds" (shared_answer_ids in the guide data).
+# See references/filing-guide.md for which answers the guide can copy.
+SHARED_ANSWER_IDS = ("Q3", "Q6", "Q8.(a)", "Q8.(b)", "Q23", "Q26.(a)", "Q26.(b)", "Q26.(c)-(f)", "Q26.(b)-(f)")
 
 # What an empty Manual box says. The only line under a box is the note of a row in ROWS_WITH_NOTES: a warning that keeps
 # a wrong answer out of the filing, or the action a linked Q6 needs.
