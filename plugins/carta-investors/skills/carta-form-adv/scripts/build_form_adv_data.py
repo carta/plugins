@@ -1185,8 +1185,8 @@ def apply_saved_answers(args: argparse.Namespace, data: Dict[str, Any]) -> None:
 def intake(args: argparse.Namespace) -> int:
     """The one confirmation before the build: what was decided for the user, in plain words, from the same functions
     the build uses (the domicile plan, the own-fund findings, the prior filing read), and whether anything needs the
-    user. Ends with `ask: none` (build, then say what was decided) or `ask: confirm` (show these lines in the one
-    confirmation question), and `build_flags:`, the answers "Build with these" stands for."""
+    user. Ends with `ask: none` (build, then say what was decided) or `ask: confirm` (ask about the open decisions,
+    keeping the full lines for the closing summary), and `build_flags:`, the answers "Build with these" stands for."""
     era = args.adviser_type == "era"
     dom = _Domicile(args)
     _write_fund_numbers(args, dom)
