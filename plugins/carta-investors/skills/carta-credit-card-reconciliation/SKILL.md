@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.108.1</carta-plugin>
+<carta-plugin>carta-investors:7.109.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -97,6 +97,7 @@ a command below does it.
 | `fa:get:companion-focus` | Which entity's companion page is open beside the chat | none; needs an active firm | 1 |
 | `fa:list:credit-txn` | One page of an entity's card transactions | `fund_uuid`, `page`, `page_size` | 2 |
 | `fa:list:credit-txn-account-option` | The accounts in an entity's chart whose name matches the GP's words | `fund_uuid`, `search` | 6 |
+| `fa:list:reporting-tag-category` | The firm's reporting tag categories, each with its tags and their ids; empty when the firm uses none | `firm_uuid` | 6 |
 | `fa:mutate:stage-credit-txn-recommendation` | Stages a split on one or more transactions | `fund_uuid`, `recommendations` | 6 |
 | `fa:delete:credit-txn-recommendation` | Discards staged splits | `fund_uuid`, `credit_txn_uuids` | 7 |
 | `fa:get:credit-txn-recommendation` | Reads what is staged, with its `version` | `fund_uuid`, `credit_txn_uuids` | 8 |
@@ -223,8 +224,10 @@ related-fund chart check runs on this path.
 5. **Once the basis, account and funds are settled**, pass the response's `lines` to
    `fa:mutate:stage-credit-txn-recommendation` — step 6.4's call, with these `lines` in
    place of hand-built ones, keeping every value (`account_type`, `sub_account_code`,
-   `amount`, `vendor_id`, `partner_id`, `related_entity_id`, `description`,
-   `reporting_tag_ids`) exactly as the command returned it. **Drop each line's
+   `amount`, `vendor_id`, `partner_id`, `related_entity_id`, `description`) exactly as the
+   command returned it. The one exception is `reporting_tag_ids`: when the GP named a
+   reporting tag, step 6.1 resolved its id, and it goes on **every** returned line (the
+   command carries no tag); otherwise keep it as returned. **Drop each line's
    `interest_id` first**: the command echoes it (null, on an unbooked line) on every line,
    but the stage call's line schema has no such field and refuses the whole batch with
    "Extra inputs are not permitted" if it's there. Never edit an amount, account, or fund
@@ -615,6 +618,27 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
      fund's line or leave it out of the split; never silently substitute one. Skipping this
      check still fails, just later: the stage call in 4 enforces it per fund and refuses the
      whole batch with "Account type ... not enabled for this fund".
+   - **The GP names a reporting tag** ("tag it Marketing", "Department: Sales"): call
+     `fa:list:reporting-tag-category` for the firm (the active firm's `firm_uuid`). Reuse the
+     answer only while the chosen firm stays the same; look it up again after the firm
+     changes, since tag ids and the "no tags" verdict belong to one firm:
+
+     ```
+     call_tool
+       name: "fa:list:reporting-tag-category"
+       arguments: {"firm_uuid": "<firm_uuid>"}
+       _instrumentation_v2: {"surface": "code-desktop"}
+     ```
+
+     Match the GP's wording to a tag `name` (and to its category `name` when they gave one),
+     case-insensitively, with the same rule as accounts: one exact match → its `id` goes in
+     `reporting_tag_ids` on each line it applies to (every returned line, on a pro-rata
+     split); two to four candidates → ask with `AskUserQuestion`, one option per candidate
+     labeled "Category: Tag"; more than four, or none → say so and ask for other wording. **Never guess an id** and never use one that is not in this
+     list. A line takes at most one tag per category: ask which one when the GP names two
+     from the same category. **`results` empty** means the firm does not use reporting tags:
+     tell the GP so, stage the split without `reporting_tag_ids`, and never offer or mention
+     tags for that firm to a GP who did not ask.
 2. Build one line per piece of the split the GP described: `account_type` (resolved
    above), `amount` (a positive debit amount — the lines sum to the transaction's absolute
    amount, not its signed value; Carta posts the opposite, card/payable side of the entry
@@ -624,8 +648,9 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
    booked for — that fund's **integer `id`**, found by name by the step 1 entity-lookup
    rule, never its `fund_uuid`; sending the uuid there is refused as a validation
    error), `description`,
-   `reporting_tag_ids`. One piece with no amount named takes the transaction's whole
-   absolute amount; several pieces with no amounts → ask how much goes on each.
+   `reporting_tag_ids` (resolved above; leave it out unless the GP named a tag). One piece
+   with no amount named takes the transaction's whole absolute amount; several pieces with
+   no amounts → ask how much goes on each.
 3. Once the transaction, account, funds and amounts are all settled, stage without asking
    the GP to confirm: staging only writes a recommendation, and booking (step 8) is the
    confirmed write. Ask only for what is missing. Staging replaces any split already staged
@@ -648,8 +673,8 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
    whether booking will be refused) — let the booking call in step 8 speak for itself.
 
    In this same turn, before stopping, show a preview of the journal entry: each staged line
-   as a debit (fund, account, amount, in its currency, never assumed USD), plus one line
-   naming what Carta adds automatically and gives no amount for here: the offsetting
+   as a debit (fund, account, amount, in its currency, never assumed USD, and its reporting
+   tags as "Category: Tag"), plus one line naming what Carta adds automatically and gives no amount for here: the offsetting
    card/payable entry, and, for any line with `related_entity_id`, the Due From / Due To
    entries between the two funds. Say plainly that booking posts to the ledger and can't be
    undone from chat.
@@ -767,6 +792,9 @@ before this step runs), then continue straight into this step.
    - **Journal refused (bad request)** — fund-admin refused the journal (lines that don't
      balance, a locked period, an unknown sub-account, a reporting tag). Tell the GP what it
      names; to fix the lines, restage (step 6), then book again from 1.
+     A refusal naming a locked period means the entry is dated in a closed period, tags
+     included: tell the GP which fund it names and that a fund admin has to reopen the
+     period. Never restage without the tags to get around it.
 5. Report what was booked: each transaction's step 5 label and that its journal entry is
    posted. The page (if open) shows it as reconciled, with a link to the journal entry, on
    its next refresh.
