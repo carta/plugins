@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{TITLE}}</title>
+  <style>
+    /* Carta LPA governance — Ink-themed styles, from carta-lpa-audit's page.
+       Every color token is a light-dark(<light>, <dark>) pair, resolved via color-scheme. */
+
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: light dark;
+
+      --ink-color-global-text-default:     light-dark(#1A1A1A, #EDEDED);
+      --ink-color-global-text-subtle:      light-dark(#656B6B, #A7AAAA);
+
+      --ink-color-global-surface-background-default:  light-dark(#FFFFFF, rgb(18 18 18));
+      --ink-color-global-surface-background-underlay: light-dark(#F1F1F1, #2D2D2D);
+
+      --ink-color-global-border-subtle:        light-dark(#DEDFDF, #2D2D2D);
+      --ink-color-global-border-focus-default: light-dark(#285DA3, #8BABD6);
+      --ink-color-global-border-focus-light:   light-dark(#C0D1E9, #1A3E6D);
+
+      --ink-color-global-feedback-warning-subtle:  light-dark(#FFFCED, #341C00);
+      --ink-color-global-feedback-warning-strong:  light-dark(#F8D648, #B58A00);
+      --ink-color-global-feedback-info-subtle:     light-dark(#EAF0F8, #122948);
+      --ink-color-global-feedback-info-strong:     light-dark(#285DA3, #2C67B5);
+
+      --ink-color-global-link-default: light-dark(#285DA3, #8BABD6);
+      --ink-color-global-link-hover:   light-dark(#1A3E6D, #4176BC);
+
+      --ink-size-global-radius-subtle: 4px;
+
+      --ink-spacing-global-vertical-xxsmall: 4px;
+      --ink-spacing-global-vertical-xsmall:  8px;
+      --ink-spacing-global-vertical-small:   12px;
+      --ink-spacing-global-vertical-normal:  16px;
+      --ink-spacing-global-vertical-large:   24px;
+      --ink-spacing-global-vertical-xlarge:  32px;
+      --ink-spacing-global-horizontal-small:  12px;
+      --ink-spacing-global-horizontal-normal: 16px;
+      --ink-spacing-global-horizontal-xlarge: 32px;
+
+      --ink-font-global-family-base:      "Inter", "Inter var", system-ui, sans-serif;
+      --ink-font-global-family-prominent: "SangBleu Versailles", Georgia, serif;
+
+      --ink-font-global-size-small-1:           12px;
+      --ink-font-global-size-body-1:            14px;
+      --ink-font-global-size-heading-3:         16px;
+      --ink-font-global-size-heading-2-desktop: 20px;
+      --ink-font-global-size-display-1:         28px;
+
+      --ink-font-global-leading-small-1:           20px;
+      --ink-font-global-leading-body-1:            24px;
+      --ink-font-global-leading-heading-3:         28px;
+      --ink-font-global-leading-heading-2-desktop: 36px;
+
+      --ink-font-global-weight-body-2:    500;
+      --ink-font-global-weight-body-3:    400;
+      --ink-font-global-weight-heading-1: 400;
+      --ink-font-global-weight-heading-3: 500;
+      --ink-font-global-weight-small-1:   500;
+
+      --ink-focus-ring: 0 0 0 4px var(--ink-color-global-border-focus-light);
+    }
+    /* The host stamps data-theme for an explicit theme choice. light-dark() follows
+       color-scheme, so pinning it lets that choice beat the OS setting. */
+    :root[data-theme="light"] { color-scheme: light; }
+    :root[data-theme="dark"]  { color-scheme: dark; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--ink-color-global-surface-background-default);
+      color: var(--ink-color-global-text-default);
+      font-family: var(--ink-font-global-family-base);
+      font-size: var(--ink-font-global-size-body-1);
+      line-height: var(--ink-font-global-leading-body-1);
+      font-weight: var(--ink-font-global-weight-body-3);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1, h2 {
+      margin: 0;
+      font-family: var(--ink-font-global-family-base);
+      font-weight: var(--ink-font-global-weight-heading-3);
+      color: var(--ink-color-global-text-default);
+    }
+    h1 {
+      font-family: var(--ink-font-global-family-prominent);
+      font-size: var(--ink-font-global-size-display-1);
+      line-height: 40px;
+      font-weight: var(--ink-font-global-weight-heading-1);
+    }
+    @media (max-width: 599px) { h1 { font-size: 22px; line-height: 32px; } }
+    h2 {
+      font-size: var(--ink-font-global-size-heading-2-desktop);
+      line-height: var(--ink-font-global-leading-heading-2-desktop);
+    }
+    p { margin: 0 0 var(--ink-spacing-global-vertical-xsmall); }
+
+    a { color: var(--ink-color-global-link-default); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+    a:hover { color: var(--ink-color-global-link-hover); }
+
+    :focus-visible {
+      outline: 2px solid var(--ink-color-global-border-focus-default);
+      box-shadow: var(--ink-focus-ring);
+      outline-offset: 0;
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    .main {
+      max-width: 960px;
+      padding: var(--ink-spacing-global-vertical-large) var(--ink-spacing-global-horizontal-xlarge) 40px;
+    }
+    @media (max-width: 599px) { .main { padding: var(--ink-spacing-global-vertical-normal); } }
+
+    .carta-logo {
+      display: block;
+      width: 64px;
+      height: 32px;
+      margin-bottom: var(--ink-spacing-global-vertical-large);
+      color: var(--ink-color-global-text-default);
+    }
+    .page-subtitle {
+      margin-top: var(--ink-spacing-global-vertical-xxsmall);
+      font-size: var(--ink-font-global-size-small-1);
+      line-height: var(--ink-font-global-leading-small-1);
+      color: var(--ink-color-global-text-subtle);
+    }
+    .source-line { margin-top: var(--ink-spacing-global-vertical-small); }
+    .source-line .lead,
+    .description,
+    .empty { color: var(--ink-color-global-text-subtle); }
+
+    .notes { margin: var(--ink-spacing-global-vertical-normal) 0 0; }
+    .note {
+      margin: 0 0 var(--ink-spacing-global-vertical-xsmall);
+      padding: var(--ink-spacing-global-vertical-xsmall) var(--ink-spacing-global-horizontal-small);
+      background: var(--ink-color-global-feedback-info-subtle);
+      border-left: 3px solid var(--ink-color-global-feedback-info-strong);
+      border-radius: var(--ink-size-global-radius-subtle);
+    }
+    .note.warning {
+      background: var(--ink-color-global-feedback-warning-subtle);
+      border-left-color: var(--ink-color-global-feedback-warning-strong);
+    }
+
+    .section {
+      margin-top: var(--ink-spacing-global-vertical-xlarge);
+      padding-top: var(--ink-spacing-global-vertical-large);
+      border-top: 1px solid var(--ink-color-global-border-subtle);
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: var(--ink-spacing-global-vertical-xsmall);
+      margin-bottom: var(--ink-spacing-global-vertical-xxsmall);
+    }
+    .badge {
+      padding: 0 var(--ink-spacing-global-vertical-xsmall);
+      border: 1px solid var(--ink-color-global-border-subtle);
+      border-radius: var(--ink-size-global-radius-subtle);
+      font-size: var(--ink-font-global-size-small-1);
+      line-height: var(--ink-font-global-leading-small-1);
+      font-weight: var(--ink-font-global-weight-small-1);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--ink-color-global-border-subtle); margin: var(--ink-spacing-global-vertical-xsmall) 0; }
+    .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .data-table th,
+    .data-table td {
+      padding: 10px var(--ink-spacing-global-horizontal-small);
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--ink-color-global-border-subtle);
+      background: var(--ink-color-global-surface-background-default);
+    }
+    .data-table tbody tr:last-child > * { border-bottom: 0; }
+    .data-table thead th {
+      font-size: var(--ink-font-global-size-small-1);
+      font-weight: var(--ink-font-global-weight-small-1);
+      color: var(--ink-color-global-text-subtle);
+      background: var(--ink-color-global-surface-background-underlay);
+      white-space: nowrap;
+    }
+    .data-table tbody th { font-weight: var(--ink-font-global-weight-body-2); }
+    .data-table th.term { width: 25%; font-weight: var(--ink-font-global-weight-body-3); color: var(--ink-color-global-text-subtle); }
+    .data-table .source { width: 1px; text-align: right; white-space: nowrap; }
+    .data-table .muted { color: var(--ink-color-global-text-subtle); }
+
+    .members { margin-top: var(--ink-spacing-global-vertical-normal); }
+    .members h3 {
+      margin: 0 0 var(--ink-spacing-global-vertical-xxsmall);
+      font-size: var(--ink-font-global-size-heading-3);
+      line-height: var(--ink-font-global-leading-heading-3);
+      font-weight: var(--ink-font-global-weight-heading-3);
+    }
+    .members ul { margin: 0 0 var(--ink-spacing-global-vertical-xsmall); padding-left: 20px; }
+
+    .quote { display: block; font-style: italic; color: var(--ink-color-global-text-subtle); }
+
+    .page-footer {
+      margin-top: var(--ink-spacing-global-vertical-xlarge);
+      font-size: var(--ink-font-global-size-small-1);
+      line-height: var(--ink-font-global-leading-small-1);
+      color: var(--ink-color-global-text-subtle);
+    }
+  </style>
+</head>
+<body>
+  <main class="main">
+    <svg class="carta-logo" role="img" aria-label="Carta" fill="none" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0.64" y="0.64" width="62.72" height="30.72" stroke="currentColor" stroke-width="1.28"/>
+      <path d="M8.4 16.62C8.4 13.42 11.1 11.53 13.53 11.53C15.27 11.53 16.9 12.19 17.76 13.69L16.14 14.63C15.86 14.21 15.48 13.86 15.03 13.62C14.58 13.39 14.08 13.26 13.57 13.27C12.14 13.27 10.44 14.38 10.44 16.59C10.44 18.8 12.06 19.93 13.7 19.93C14.84 19.93 15.79 19.3 16.35 18.32L18.01 19.08C17.07 20.78 15.39 21.68 13.44 21.68C10.98 21.67 8.4 19.79 8.4 16.62L8.4 16.62ZM23.94 21.68C25.29 21.68 26.56 21.08 27.22 20.22V21.4H29.23V11.78H27.22V12.97C26.6 12.1 25.29 11.53 23.94 11.53C20.98 11.53 18.92 13.68 18.92 16.6C18.92 19.52 21 21.68 23.94 21.68V21.68ZM24.13 13.36C25.99 13.36 27.26 14.74 27.26 16.6C27.26 18.47 25.99 19.85 24.13 19.85C22.28 19.85 20.96 18.45 20.96 16.57C20.96 14.68 22.28 13.36 24.13 13.36V13.36ZM40.01 13.69H37.93V11.77H40.03V9.26H42.1V11.77H44.2V13.69H42.1V21.4H40.01V13.69ZM49.96 21.68C51.32 21.68 52.59 21.08 53.25 20.22V21.4H55.26V11.78H53.25V12.97C52.62 12.1 51.32 11.53 49.96 11.53C47.01 11.53 44.94 13.68 44.94 16.6C44.94 19.52 47.03 21.68 49.96 21.68V21.68ZM50.16 13.36C52.01 13.36 53.29 14.74 53.29 16.6C53.29 18.47 52.01 19.85 50.16 19.85C48.31 19.85 46.99 18.45 46.99 16.57C46.99 14.68 48.3 13.36 50.16 13.36V13.36ZM33.77 21.39H31.69V11.77H33.6V13.56C34.07 12.5 34.78 11.8 35.94 11.75C36.18 11.74 36.41 11.75 36.65 11.77L36.62 13.7C34.96 13.7 33.77 14.59 33.77 17.07V21.4H33.77L33.77 21.39Z" fill="currentColor"/>
+    </svg>
+    <header>
+      <h1>LPA governance terms</h1>
+      <p class="page-subtitle" id="page-subtitle"></p>
+      <p class="source-line" id="source-line"></p>
+      <div class="notes" id="notes"></div>
+    </header>
+    <div id="sections"></div>
+    <p class="page-footer">Read from the fund's LPA by Document Intelligence. Check the cited page before relying on a term.</p>
+  </main>
+
+  <script type="application/json" id="lpa-governance-state">{{STATE_JSON}}</script>
+  <script>
+    "use strict";
+    // Every extracted string reaches the page through textContent: extracted text is untrusted.
+    const STATE = JSON.parse(document.getElementById("lpa-governance-state").textContent);
+    const SUPPORT_URL = "https://support.carta.com/kb/guide/en/how-to-get-support-with-carta-help-T8DEfuxhi9/Steps/3724508";
+    let anyPage = false;
+    const NONE_FOUND = "None found in this fund's LPA.";
+    const NO_VALUE = "—";
+
+    function el(tag, attrs, children) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+      for (const child of [].concat(children || [])) {
+        if (child === null || child === undefined || child === false) continue;
+        node.append(typeof child === "string" ? document.createTextNode(child) : child);
+      }
+      return node;
+    }
+
+    function isStated(value) {
+      if (value === null || value === undefined) return false;
+      if (typeof value === "string") return value.trim() !== "";
+      if (Array.isArray(value)) return value.some(isStated);
+      if (typeof value === "object") return Object.values(value).some(isStated);
+      return true;
+    }
+
+    function textOf(value) {
+      if (typeof value === "boolean") return value ? "Yes" : "No";
+      if (Array.isArray(value)) return value.filter(isStated).map(textOf).join("; ");
+      if (value !== null && typeof value === "object") return JSON.stringify(value);
+      return String(value).trim();
+    }
+
+    function formatPercent(value) {
+      if (value === null || value === undefined) return null;
+      if (typeof value === "number") return value + "%";
+      const text = String(value).trim();
+      return /^-?\d+(\.\d+)?$/.test(text) ? text + "%" : text;
+    }
+
+    function formatDate(value) {
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+      if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return String(value);
+      return months[Number(m[2]) - 1] + " " + Number(m[3]) + ", " + m[1];
+    }
+
+    function documentUrl(documentId) {
+      return STATE.base_url + "/investors/firm/" + STATE.org_pk + "/portfolio/documents/" + documentId;
+    }
+
+    // Fund Admin lists a percentage limit only when the LPA states it, and its "with LPAC approval"
+    // ceiling only when the LPA states that too. Digital assets and reinvestment have no ceiling field.
+    function limitRows(restrictions) {
+      const limits = [
+        ["Single investment limit", "single_investment_limit_percentage", "single_investment_limit_with_advisory_approval_percentage"],
+        ["Public company limit", "public_company_limit_percentage", "public_company_limit_with_advisory_approval_percentage"],
+        ["Borrowing limit", "borrowing_limit_percentage", "borrowing_limit_with_advisory_approval_percentage"],
+        ["Digital assets limit", "digital_assets_limit_percentage", null],
+        ["Reinvestment limit", "reinvestment_limit_percentage", null],
+      ];
+      const r = restrictions || {};
+      return limits.filter(([, baseKey]) => isStated(r[baseKey])).map(([label, baseKey, ceilingKey]) => {
+        const stated = ceilingKey !== null && isStated(r[ceilingKey]);
+        return {
+          label: label,
+          baseKey: baseKey,
+          ceilingKey: stated ? ceilingKey : null,
+          base: formatPercent(r[baseKey]),
+          ceiling: stated ? formatPercent(r[ceilingKey]) : null,
+        };
+      });
+    }
+
+    function pageNumber(value) {
+      if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+      const n = Number(value);
+      return Number.isInteger(n) && n > 0 ? n : null;
+    }
+
+    function pageOf(row, key, index) {
+      const value = (row.PAGES || {})[key];
+      if (index === undefined) return pageNumber(Array.isArray(value) ? null : value);
+      return Array.isArray(value) ? pageNumber(value[index]) : null;
+    }
+
+    function pageLink(row, page) {
+      if (page === null) {
+        return el("span", { class: "muted" }, [el("span", { "aria-hidden": "true" }, NO_VALUE), el("span", { class: "sr-only" }, "No source cited")]);
+      }
+      anyPage = true;
+      return el("a", { href: documentUrl(row.DOCUMENT_ID), target: "_blank", rel: "noopener" }, "p. " + page);
+    }
+
+    function table(headers, bodyRows) {
+      const head = el("tr", {}, headers.map(([text, cls]) => el("th", Object.assign({ scope: "col" }, cls ? { class: cls } : {}), text)));
+      return el("div", { class: "table-wrap" }, el("table", { class: "data-table" }, [el("thead", {}, head), el("tbody", {}, bodyRows)]));
+    }
+
+    // Fund Admin's Governance tab lays a section out this way: a title, a count for a list of
+    // matters, a one-line description, then its table.
+    function section(id, title, options, children) {
+      const count = options.count === undefined ? null
+        : el("span", { class: "badge" }, [el("span", { "aria-hidden": "true" }, String(options.count)),
+          el("span", { class: "sr-only" }, options.count + " listed")]);
+      return el("section", { class: "section", "aria-labelledby": id + "-title" }, [
+        el("div", { class: "section-head" }, [el("h2", { id: id + "-title" }, title), count]),
+        options.description ? el("p", { class: "description" }, options.description) : null,
+      ].concat(children));
+    }
+
+    // Each term is {label, text, page, quote}; a matter list leaves out the label.
+    function termsTable(row, textHeading, terms) {
+      if (!terms.length) return el("p", { class: "empty" }, NONE_FOUND);
+      const labelled = terms.some((t) => t.label);
+      const headers = (labelled ? [["Term", "term"]] : []).concat([[textHeading], ["Source", "source"]]);
+      return table(headers, terms.map((t) => el("tr", {}, [
+        labelled ? el("th", { scope: "row", class: "term" }, t.label) : null,
+        el("td", {}, [t.text, t.quote ? el("span", { class: "quote" }, "“" + t.quote + "”") : null]),
+        el("td", { class: "source" }, pageLink(row, t.page)),
+      ])));
+    }
+
+    function stated(row, label, value, key) {
+      return isStated(value) ? [{ label: label, text: textOf(value), page: pageOf(row, key) }] : [];
+    }
+
+    function entries(row, list, key, label) {
+      const terms = [];
+      (Array.isArray(list) ? list : []).forEach((entry, i) => {
+        if (isStated(entry)) terms.push({ label: label, text: textOf(entry), page: pageOf(row, key, i) });
+      });
+      return terms;
+    }
+
+    // Fund Admin's wording for a yes/no term; a term the LPA is silent on reads null and is left out.
+    function yesNo(value) {
+      return typeof value === "boolean" ? (value ? "Yes" : "No") : null;
+    }
+
+    function allowed(value) {
+      return typeof value === "boolean" ? (value ? "Allowed" : "Not allowed") : null;
+    }
+
+    function withDays(value) {
+      const text = textOf(value);
+      return /^\d[\d,]*(\.\d+)?$/.test(text) ? text + " days" : text;
+    }
+
+    function docWord(row) {
+      return row.DOCUMENT_TYPE === "operating_agreement" ? "operating agreement" : "LPA";
+    }
+
+    function kindOf(row) {
+      const variant = ((row.TERMS || {}).document_metadata || {}).document_variant;
+      const base = docWord(row);
+      if (!isStated(variant)) return base;
+      const text = textOf(variant);
+      return /\b(lpa|agreement)\b/i.test(text) ? text : text + " " + base;
+    }
+
+    function lpaDate(row) {
+      const value = ((row.TERMS || {}).fund_info || {}).lpa_date;
+      return isStated(value) ? formatDate(textOf(value)) : null;
+    }
+
+    function isAmendment(row) {
+      const variant = ((row.TERMS || {}).document_metadata || {}).document_variant;
+      return isStated(variant) && textOf(variant).toLowerCase() === "amendment";
+    }
+
+    function openLink(row, label) {
+      return el("a", { href: documentUrl(row.DOCUMENT_ID), target: "_blank", rel: "noopener" }, label);
+    }
+
+    function governanceOf(row) {
+      return (row.TERMS || {}).governance || {};
+    }
+
+    function restrictionsOf(row) {
+      return (row.TERMS || {}).investment_restrictions || {};
+    }
+
+    function lpacApproval(row) {
+      const committee = governanceOf(row).advisory_committee || {};
+      const matters = entries(row, committee.key_powers, "governance.advisory_committee.key_powers");
+      return section("governance-lpac-approval", "Needs Advisory Board (LPAC) approval",
+        { description: "Matters the LPA reserves for the Advisory Board's consent.", count: matters.length },
+        [termsTable(row, "Matter", matters)]);
+    }
+
+    // The fund's LPs tagged "LPAC member" on its Partners tab. A tag marks an LP, not the person
+    // who sits for it, so the page names LPs, each with its primary contact's email when Carta has one.
+    function lpacMembers(members, contacts) {
+      const emails = new Map((Array.isArray(contacts) ? contacts : []).filter((c) => c.email).map((c) => [c.name, c.email]));
+      const member = (name) => emails.has(name)
+        ? el("li", {}, [name, " · ", el("a", { href: "mailto:" + emails.get(name) }, emails.get(name))])
+        : el("li", {}, name);
+      let body;
+      if (!Array.isArray(members)) {
+        body = [el("p", { class: "empty" }, "Carta can't identify this fund's LPAC members. The LPA doesn't name them, and no member tags were available.")];
+      } else if (!members.length) {
+        body = [el("p", { class: "empty" }, "No LPs are tagged “LPAC member” yet, so Carta can't identify this fund's LPAC members. Tag them on the Partners tab.")];
+      } else {
+        body = [
+          el("ul", {}, members.map(member)),
+          el("p", { class: "description" }, "The LPs tagged “LPAC member” on the fund's Partners tab. An LP that isn't tagged isn't listed, and Carta records each LP, not the person who represents it."),
+        ];
+        if (members.some((name) => emails.has(name))) {
+          body.push(el("p", { class: "description" }, "Each email is the LP's primary contact on its Partners record."));
+        }
+      }
+      return el("div", { class: "members" }, [el("h3", {}, "Members")].concat(body));
+    }
+
+    // As on Fund Admin, a fund whose terms aren't read yet still shows its members here.
+    function advisoryBoard(row, withTerms) {
+      const members = lpacMembers(STATE.lpac_members, STATE.lpac_member_contacts);
+      if (!withTerms) return section("governance-advisory-board", "Advisory Board", {}, [members]);
+      const c = governanceOf(row).advisory_committee || {};
+      const base = "governance.advisory_committee.";
+      const terms = [].concat(
+        stated(row, "Has an Advisory Board", yesNo(c.advisory_committee_exists), base + "advisory_committee_exists"),
+        stated(row, "Formed at the GP's discretion", yesNo(c.advisory_committee_discretionary), base + "advisory_committee_discretionary"),
+        stated(row, "Minimum size", c.min_members, base + "min_members"),
+        stated(row, "Maximum size", c.max_members, base + "max_members"),
+        stated(row, "How it votes", c.voting_method, base + "voting_method"),
+        stated(row, "Minimum commitment to sit on it", c.commitment_threshold_for_membership, base + "commitment_threshold_for_membership"),
+      );
+      return section("governance-advisory-board", "Advisory Board", {}, [termsTable(row, "What the LPA says", terms), members]);
+    }
+
+    function lpApproval(row) {
+      const matters = entries(row, governanceOf(row).lp_consent_matters, "governance.lp_consent_matters");
+      return section("governance-lp-approval", "Needs LP approval",
+        { description: "Matters that need the limited partners' consent.", count: matters.length },
+        [termsTable(row, "Matter", matters)]);
+    }
+
+    // Fund Admin's rows and order; the terms it doesn't show (digital assets, reinvestment,
+    // co-investment) follow them. The higher limit the LPAC may approve has its own clause, so it
+    // gets its own row and source.
+    function investmentLimits(row) {
+      const r = restrictionsOf(row);
+      const quotes = row.QUOTES || {};
+      const limits = limitRows(r);
+      const terms = [];
+      const pushLimit = (limit) => {
+        const key = "investment_restrictions." + limit.baseKey;
+        terms.push({ label: limit.label, text: limit.base, page: pageOf(row, key),
+          quote: isStated(quotes[key]) ? textOf(quotes[key]) : null });
+        if (limit.ceilingKey === null) return;
+        terms.push({ label: limit.label + " with LPAC approval", text: limit.ceiling,
+          page: pageOf(row, "investment_restrictions." + limit.ceilingKey) });
+      };
+      const extras = ["digital_assets_limit_percentage", "reinvestment_limit_percentage"];
+      limits.filter((limit) => !extras.includes(limit.baseKey)).forEach(pushLimit);
+      if (isStated(r.borrowing_max_term_days)) {
+        terms.push({ label: "Maximum borrowing term", text: withDays(r.borrowing_max_term_days),
+          page: pageOf(row, "investment_restrictions.borrowing_max_term_days") });
+      }
+      for (const [label, key] of [
+        ["Derivative restrictions", "derivative_restrictions"],
+        ["Geographic restrictions", "geographic_restrictions"],
+        ["Industry restrictions", "industry_restrictions"],
+      ]) terms.push(...stated(row, label, r[key], "investment_restrictions." + key));
+      limits.filter((limit) => extras.includes(limit.baseKey)).forEach(pushLimit);
+      terms.push(...stated(row, "Co-investment provisions", r.co_investment_provisions, "investment_restrictions.co_investment_provisions"));
+      return section("governance-investment-limits", "Investment limits", {}, [termsTable(row, "What the LPA says", terms)]);
+    }
+
+    function keyPerson(row) {
+      const k = governanceOf(row).key_person_provisions || {};
+      const base = "governance.key_person_provisions.";
+      const terms = [].concat(
+        entries(row, k.key_person_names, base + "key_person_names", "Key person"),
+        entries(row, k.key_person_event_triggers, base + "key_person_event_triggers", "What triggers it"),
+        stated(row, "What happens then", k.key_person_consequences, base + "key_person_consequences"),
+        stated(row, "Time they must give the fund", k.devotion_requirement, base + "devotion_requirement"),
+      );
+      return section("governance-key-person", "Key person", {}, [termsTable(row, "What the LPA says", terms)]);
+    }
+
+    function gpRemoval(row) {
+      const g = governanceOf(row);
+      const terms = [].concat(
+        stated(row, "Vote needed", isStated(g.gp_removal_vote_threshold) ? formatPercent(g.gp_removal_vote_threshold) : null, "governance.gp_removal_vote_threshold"),
+        stated(row, "Majority in interest means", g.majority_in_interest_definition, "governance.majority_in_interest_definition"),
+        stated(row, "Without cause", allowed(g.no_fault_divorce_allowed), "governance.no_fault_divorce_allowed"),
+        stated(row, "For cause", allowed(g.for_cause_removal_allowed), "governance.for_cause_removal_allowed"),
+      );
+      return section("governance-gp-removal", "Removing the GP", {}, [termsTable(row, "What the LPA says", terms)]);
+    }
+
+    function otherAgreements(others) {
+      const children = !others.length
+        ? [el("p", { class: "empty" }, "Carta has no other agreements on file for this fund.")]
+        : [table(
+          [["Date"], ["Kind"], ["Amendment"], ["Document"]],
+          others.map((row) => {
+            const amendment = ((row.TERMS || {}).document_metadata || {}).amendment_number;
+            const date = lpaDate(row);
+            return el("tr", {}, [
+              el("th", { scope: "row" }, date || "Undated"),
+              el("td", {}, kindOf(row)),
+              el("td", isStated(amendment) ? {} : { class: "muted" }, isStated(amendment) ? textOf(amendment) : NO_VALUE),
+              el("td", {}, openLink(row, ["Open", el("span", { class: "sr-only" }, " the " + (date ? kindOf(row) + " dated " + date : "undated " + kindOf(row)) + " in Carta")])),
+            ]);
+          }),
+        )];
+      return section("governance-other-agreements", "Other agreements on file", {}, children);
+    }
+
+    // Fund Admin's "Built from <file> (<variant>, <date>)"; the rows carry no file name, so the
+    // agreement's kind stands in for it and links to the document.
+    function builtFrom(row) {
+      const variant = ((row.TERMS || {}).document_metadata || {}).document_variant;
+      const details = [isStated(variant) ? textOf(variant) : null, lpaDate(row)].filter(Boolean).join(", ");
+      return [el("span", { class: "lead" }, "Built from "), "the ",
+        openLink(row, [docWord(row), el("span", { class: "sr-only" }, " (open it in Carta)")]),
+        details ? " (" + details + ")" : ""];
+    }
+
+    function render() {
+      const rows = STATE.rows;
+      const readIndex = rows.findIndex((row) => row.EXTRACTION_ID === STATE.read_from);
+      const read = rows[readIndex];
+      const others = rows.filter((_, i) => i !== readIndex);
+
+      document.getElementById("page-subtitle").textContent = STATE.fund_name + " · " + STATE.firm_name;
+      document.getElementById("source-line").append(...builtFrom(read));
+
+      const notes = document.getElementById("notes");
+      rows.forEach((row, i) => {
+        if (i < readIndex && isAmendment(row)) {
+          const when = lpaDate(row);
+          notes.append(el("p", { class: "note warning" }, [
+            "A later amendment" + (when ? " dated " + when : "") + " may change these terms (", openLink(row, "open the amendment in Carta"), ").",
+          ]));
+        } else if (i !== readIndex && !lpaDate(row)) {
+          notes.append(el("p", { class: "note" }, [
+            "Carta also has an undated " + kindOf(row) + " for this fund (", openLink(row, "open it in Carta"),
+            "); it can't be placed before or after this one.",
+          ]));
+        }
+      });
+
+      const sections = document.getElementById("sections");
+      const terms = read.TERMS || {};
+      if (!isStated(terms.governance) && !isStated(terms.investment_restrictions)) {
+        sections.append(el("p", { class: "note warning" }, [
+          "Governance terms haven't been extracted from this fund's LPA yet. ",
+          el("a", { href: SUPPORT_URL, target: "_blank", rel: "noopener" }, "Contact Carta Support"),
+          " to have it read again.",
+        ]));
+        if (Array.isArray(STATE.lpac_members) && STATE.lpac_members.length) sections.append(advisoryBoard(read, false));
+        sections.append(otherAgreements(others));
+        return;
+      }
+      sections.append(
+        lpacApproval(read),
+        advisoryBoard(read, true),
+        lpApproval(read),
+        investmentLimits(read),
+        keyPerson(read),
+        gpRemoval(read),
+        otherAgreements(others),
+      );
+      if (!anyPage) {
+        notes.prepend(el("p", { class: "note" }, "Pages aren't recorded for these terms yet. They appear once Carta reads this LPA again."));
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

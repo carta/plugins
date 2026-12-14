@@ -169,6 +169,15 @@
       "Which of my funds are missing an LPA?"
     ]
   },
+  "carta-lpa-governance": {
+    "category": "fund-accounting",
+    "name": "LPAC approvals and investment limits",
+    "order": 40,
+    "prompts": [
+      "What needs **LPAC approval** under [fund]'s LPA?",
+      "Can [fund] make a 22% concentration investment with LPAC approval?"
+    ]
+  },
   "carta-loan-dashboard": null,
   "carta-lp-dashboard": null,
   "carta-lp-summary": null,
