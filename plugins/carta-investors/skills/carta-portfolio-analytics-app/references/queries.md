@@ -288,7 +288,8 @@ fin AS (
   SELECT corporation_id, investment_name, round, post_money_valuation,
          COALESCE(closing_date, raised_date) AS round_date
   FROM FUND_ADMIN.FINANCING_HISTORY
-  QUALIFY ROW_NUMBER() OVER (PARTITION BY corporation_id ORDER BY COALESCE(closing_date, raised_date) DESC NULLS LAST)=1
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY corporation_id ORDER BY COALESCE(closing_date, raised_date) DESC NULLS LAST,
+                                post_money_valuation DESC NULLS LAST, share_class_id DESC)=1
 )
 SELECT o.CORPORATION_ID AS corporation_id, f.investment_name AS name,
        o.FUND_ID AS fund_id, o.own_pct, o.OWNERSHIP_QUANTITY AS own_qty,
@@ -299,6 +300,8 @@ JOIN fin f ON o.CORPORATION_ID = f.corporation_id
 WHERE f.investment_name IS NOT NULL
 ORDER BY corporation_id, fund_id
 ```
+`FINANCING_HISTORY` has one row per share class, and a round's classes share a closing date; the `fin` CTE breaks that tie by the highest post-money, then share class id, so every run returns the same row.
+
 Save to `<raw_dir>/fdshares.ndjson`. `own_pct` (per fund) is summed into the dashboard's
 **Ownership %** position metric and kept per-fund for the Company 360 ownership dropdown;
 it is available to any firm with cap-table portcos, fund-admin or not.
