@@ -18,9 +18,9 @@ when_to_use: >-
   For one equity plan's terms, status, amendments or sub-pools, or to create, approve,
   amend or terminate a plan or add to its pool, use carta-equity-plans. For a share
   class's settings (prefix, par value, votes, authorized shares), or to create or change
-  a share class, use carta-share-classes. How many options are left in the pool and
-  ownership by share class stay here. Use it to change the company profile: legal name,
-  entity type, address, country, phone, tax id, registration number or incorporation.
+  one, use carta-share-classes. Options left in the pool, ownership by share class, adding
+  a file to the document library and company profile changes (legal name, entity type,
+  address, country, phone, tax id, registration number, incorporation) stay here.
 user-invocable: false
 model: inherit
 allowed-tools:
@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.9</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -135,8 +135,10 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   buy back an issued security, record an option or warrant exercise, change post-termination
   exercise periods, approve or reject an exercise request, enter an RSA's payment details, or cancel a pending exercise, load carta-manage-securities: it shows a preview before any change. To change vesting, or
   to read the vesting of a certificate, RSA or warrant or on another date, load carta-vesting.
-  For board consents and board members, load carta-boardroom. For the users
-  of the company's Carta account and their access levels, load carta-company-users.
+  For board consents in Boardroom (see, create, change, send, remind, void, delete) and board
+  members, load carta-boardroom. Adding a consent signed outside Carta to the document library
+  stays here. For the users of the company's Carta account and their access levels, load
+  carta-company-users.
 - To send stakeholders their Carta invite again (the stakeholder ledger's Resend invite, for
   holders who have not accepted their securities), call `read_tool` with
   `cap_table__list__stakeholder_pending_invites`. For a resend to all pending holders, leave out
@@ -171,6 +173,23 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   the plan of the latest revision applies: `apply_plan` refuses an older one with
   `plan_stale`. After the user picks Apply, call the named `cap_table__mutate__apply_plan`
   tool as for a company update, with the latest preview's `plan_id` and `summary`.
+
+- To add files to the company document library (an option agreement, a board or stockholder
+  consent signed outside Carta, any document), put every file in one preview. Get a key for each
+  file with `cap_table__mutate__upload_url` (`filenames`, 8 a call) and POST each file as its
+  help says. Then call `read_tool` with `cap_table__compute__add_library_document_preview`,
+  `company` and `files`: up to 20 of `{file_key, document_type, name, date}`. With no shell or a
+  blocked POST, send one file as `filename` and `file_content_base64` instead of `file_key`,
+  and each next one in a revision. Show the preview as a table with the header `| File | Field | Before | After |`
+  (one row each for the type, the library section and the date, with `—` in **Before**) in the
+  `preview` of the **Add** option of `AskUserQuestion`, never as text before the question: the
+  host shows text between tool calls only as a one-line summary. To add or drop a file, preview
+  again with the first preview's `thread_id`: only the latest revision applies. A revision
+  carries every file: send each earlier file again by the `file_key` of its row in the
+  preview's `files`, leave out a dropped one, and add the new one. Apply the latest
+  `plan_id` and its `summary` with the named `cap_table__mutate__apply_plan` tool, as for a
+  company update. After the apply, a file's `file_key` is the `document` that a document set, a
+  draft or an attachment takes.
 
 ## Total, indirect or look-through ownership
 

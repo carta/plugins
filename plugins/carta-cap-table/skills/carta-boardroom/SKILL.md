@@ -11,8 +11,9 @@ when_to_use: >-
   directors to sign", "move the consent's expiration date", "void the approved consent", "delete the draft consent". Also
   for the directors and observers on the board: "who is on our board", "add Jane to the board",
   "end Bob's board term", "remove a director", "resend the board invite". To issue grants, also
-  grants that need board approval, use carta-issuance. Not for stockholder consents, or for
-  spousal or witness signatures on a security.
+  grants that need board approval, use carta-issuance. Not for stockholder consents, for
+  spousal or witness signatures on a security, or for adding a consent signed outside Carta to
+  the document library (use carta-cap-table).
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -31,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.9</carta-plugin>
 
 # Boardroom
 
@@ -63,6 +64,7 @@ No command picks the template or changes an uploaded consent file. No command at
 draft grants, a 409A report or a file. No command signs, cancels or takes back a consent that waits for
 approval. For these, say so in one line. Then say where to do it: on the consent's page in Carta
 Boardroom. Post its link when a result gave one. Directors sign through the link in their email.
+To add a consent signed outside Carta to the company document library, load carta-cap-table.
 
 ## Hard rules
 
