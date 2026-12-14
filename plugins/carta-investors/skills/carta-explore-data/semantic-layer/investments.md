@@ -11,7 +11,7 @@ Query investment-level data: cost basis, fair market value, unrealized gain/loss
 |---|---|---|
 | `INVESTMENTS` / `PORTFOLIO_COMPANIES` / `FUND_INVESTMENTS` | `AGGREGATE_INVESTMENTS` | wrong table names |
 | `COST_BASIS` | `total_cost_basis` | (`AGGREGATE_INVESTMENTS` and `AGGREGATE_INVESTMENTS_HISTORY`) |
-| `QUANTITY` / `SHARES` | `count_remaining_shares` | |
+| `QUANTITY` / `SHARES` | `count_remaining_shares` | shares held now; for the shares a single purchase or sale bought or sold, use `share_quantity` on `JOURNAL_ENTRIES` (see `cash-flows.md`) |
 | `COMPANY_NAME` / `LEGAL_NAME` / `CORPORATION_NAME` / `PORTFOLIO_COMPANY_NAME` / `INVESTMENT_NAME` | `issuer_name` | company name in this table; `INVESTMENT_NAME` is a valid column in the cap-table domain (`FUND_CORPORATION_OWNERSHIP`) but **does not exist** on `AGGREGATE_INVESTMENTS` |
 | `SECURITY_NAME` | `asset_name` (instrument) or `issuer_name` (company) | |
 | `SECURITY_TYPE` / `ASSET_CLASS` | `asset_class_type` | |

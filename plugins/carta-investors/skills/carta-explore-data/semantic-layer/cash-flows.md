@@ -19,6 +19,7 @@ A date range is required — ask the user if not provided.
 - **`effective_date`** is the accounting/GL date — it is **not** the deal/investment date. For "invested in [year]", use `AGGREGATE_INVESTMENTS.investment_date`.
 - **No pre-defined cash flow table** — there is no `CASH_FLOWS`, `FINANCIALS`, `PROFIT_AND_LOSS`, or `FINANCIAL_STATEMENTS` table. Always build cash flow views from `JOURNAL_ENTRIES` using `event_type` grouping.
 - **Always use schema prefix**: `FUND_ADMIN.JOURNAL_ENTRIES`, `FUND_ADMIN.ALLOCATIONS`.
+- **Shares on a transaction are `share_quantity`**, not `QUANTITY` or `SHARES`. It is set on Investment lines (`account_type = 1100`) when a share count is booked, positive for a purchase and negative for a sale, and null or 0 where none is booked (SAFEs, LP interests). For shares held now, use `AGGREGATE_INVESTMENTS.count_remaining_shares` (see `investments.md`).
 
 ## Table: JOURNAL_ENTRIES
 
