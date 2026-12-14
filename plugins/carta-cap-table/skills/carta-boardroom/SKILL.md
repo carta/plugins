@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.5</carta-plugin>
 
 # Boardroom
 
@@ -129,7 +129,9 @@ Connect Carta in your connector settings, then try again."*
      named director already signed, say so and stop: send no preview. Never send `[]`.
 4. **Preview.** Send `company` and the inputs. When `status` is `blocked`, there is no `plan_id`.
    Quote each `checks[].message` with `state: fail`. Ask for the fix when the user can give it.
-   When the fix is in Boardroom, post the link. Ask no approval.
+   When the fix is in Boardroom, post the link. Ask no approval. When a preview answers
+   `thread_id`, send it on every later preview of the same change (after a fix, a change the
+   user asks for, or an error below that says to preview again).
 5. **Approval.** The company name is `meta.company.name` of the first read. When it is empty, call
    `list_accounts` once (with `search` only when the user gave a name: a search matches names, not
    ids). Take the `name` of the row whose `id` is `corporation_pk:<meta.company.id>`. With no
@@ -162,6 +164,7 @@ invitation again, read `${CLAUDE_PLUGIN_ROOT}/skills/carta-boardroom/references/
 | `workflow_unavailable` | Say Carta cannot do this from this chat yet. Say where to do it: in Boardroom. Do not retry. |
 | `not_found` on `consent_id` or `member_id` | Read the list again once and use the `id` of the row. If it fails again, show the list and ask which one. |
 | `not_found` on `plan_id`, `plan_expired` or `plan_stale` | Preview again, then ask for approval of the new preview. |
+| `not_found` on `thread_id` | Preview again with no `thread_id`, then ask for approval of the new preview. |
 | `unknown_param` or `invalid_argument` | Do what its `fix` says, then call again once. Ask the user for a date or a name only when the `fix` needs one. |
 | `summary_mismatch` | Call the apply tool again once, with the `summary` of the latest preview copied with no change. |
 | `throttled` | Say Carta is busy. Wait, then call again once. If it fails again, stop. |
