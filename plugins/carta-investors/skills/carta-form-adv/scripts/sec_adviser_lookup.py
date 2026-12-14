@@ -31,7 +31,7 @@ The JSON result goes to stdout, and to `--out` when given. Every failure is a pl
 on stderr (a failure that shows the session's proxy refused the host, a "Tunnel connection failed: 403" connect error, adds the marker [sec-unreachable] after "SEC lookup failed:"; DNS failures, timeouts, offline machines and the SEC's own HTTP 403/429 do not): no retry, and no attempt to get around a block.
 
 Exit codes: 0 done (a firm that does not verify is a normal result), 1 the SEC could not be
-reached or answered badly on the search itself (a candidate whose own pages fail is listed unverified), 2 unusable input, 3 the SEC blocked the request (HTTP 403 or 429).
+reached or answered badly on the search itself (a candidate whose own pages fail is listed unverified), 2 unusable input or missing PDF reader, 3 the SEC blocked the request (HTTP 403 or 429).
 """
 from __future__ import annotations
 
@@ -89,6 +89,10 @@ class LookupFailed(Exception):
         super().__init__(message)
         self.blocked = blocked
         self.unreachable = unreachable
+
+
+class PdfReaderUnavailable(Exception):
+    """A local setup failure affects every candidate, even when the SEC returns a valid PDF."""
 
 
 class BadInput(Exception):
@@ -725,7 +729,7 @@ def open_pdf(body: bytes) -> Any:
     try:
         from pypdf import PdfReader
     except ImportError:
-        raise LookupFailed("the pypdf package is not available, so the Form ADV PDF cannot be read")
+        raise PdfReaderUnavailable("the pypdf package is not available, so the Form ADV PDF cannot be read")
     try:
         return PdfReader(io.BytesIO(body))
     except Exception as exc:  # a damaged PDF is one file that cannot be read
@@ -1071,7 +1075,7 @@ def run(argv: Optional[List[str]] = None, client: Optional[SecClient] = None) ->
         if not _CRD.match(crd):
             raise BadInput("--crd must be the numeric CRD number, got %r" % args.crd)
         return 0, status(client, crd), ""
-    except BadInput as exc:
+    except (BadInput, PdfReaderUnavailable) as exc:
         return 2, None, str(exc)
     except LookupFailed as exc:
         marker = " " + UNREACHABLE_MARKER if exc.unreachable else ""

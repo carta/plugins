@@ -27,7 +27,7 @@ Yes/No answers sit in checkbox form fields, which text extraction loses. No Yes/
 the other six is the type of fund (`page_q10_marks`).
 
 Exit codes: 0 read (a PDF that cannot be used is a normal result with its own `status`), 1 the file or link could
-not be fetched or read, 2 unusable input, 3 the server blocked the request (HTTP 403 or 429).
+not be fetched or read, 2 unusable input or missing PDF reader, 3 the server blocked the request (HTTP 403 or 429).
 """
 from __future__ import annotations
 
@@ -957,7 +957,7 @@ def run(argv: Optional[List[str]] = None, client: Optional[sec.SecClient] = None
             body = read_local_pdf(args.pdf) if args.pdf else fetch_client_pdf(args.url, client)
             pages, yes_no = read_pdf(body)
             result = interpret(pages, yes_no, "client", args.reporting_date)
-    except BadInput as exc:
+    except (BadInput, sec.PdfReaderUnavailable) as exc:
         return 2, None, str(exc)
     except sec.LookupFailed as exc:
         return (3 if exc.blocked else 1), None, "Reading last year's filing failed: %s" % exc

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.9"
-# dependencies = []
+# dependencies = ["pypdf"]
 # ///
 """Build form_adv_data.json from the saved results of Queries 1, 2, 3, 4, 6, 7 and 8 (Queries 1, 2 and 7 for an ERA).
 
