@@ -2,13 +2,13 @@
 name: carta-boardroom
 description: >-
   Board consents and board members in Carta. See consents and who signed; create, rename, change
-  the date or email, swap grants, send, remind, void, delete. See the board; add, end a term,
+  the text, date or email, swap grants, send, remind, void, delete. See the board; add, end a term,
   remove or invite a member again. Each change has a preview.
 when_to_use: >-
   Use when the user asks about a board consent or a unanimous written consent of the board:
   "which board consents wait for signatures", "who has not signed the board consent", "create a
-  draft board consent", "send the consent to the board", "remind the directors to sign", "move
-  the consent's expiration date", "void the approved consent", "delete the draft consent". Also
+  draft board consent", "rewrite the consent text", "send the consent to the board", "remind the
+  directors to sign", "move the consent's expiration date", "void the approved consent", "delete the draft consent". Also
   for the directors and observers on the board: "who is on our board", "add Jane to the board",
   "end Bob's board term", "remove a director", "resend the board invite". To issue grants, also
   grants that need board approval, use carta-issuance. Not for stockholder consents, or for
@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.7</carta-plugin>
 
 # Boardroom
 
@@ -52,15 +52,15 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | See consents, status, signatures | `cap_table__list__board_consents` | Boardroom users, not limited admins | any |
 | See one consent: text, approvers, attachments | `cap_table__get__board_consent` | Boardroom users, not limited admins | any |
 | Create a draft consent | `cap_table__compute__create_board_consent_preview` | board admin, legal admin | — |
-| Rename, change the email to the directors, swap the draft grants | `cap_table__compute__update_board_consent_preview` | board admin who can edit, legal admin | draft, awaiting legal review |
+| Rename, change the text or the email to the directors, swap the draft grants | `cap_table__compute__update_board_consent_preview` | board admin who can edit, legal admin | draft, awaiting legal review |
 | Change the expiration date | `cap_table__compute__update_board_consent_preview` | board admin who can edit, legal admin | draft, awaiting legal review, awaiting approval, expired |
 | Send for approval | `cap_table__compute__send_board_consent_preview` | legal admin | draft, awaiting legal review |
 | Remind directors who did not sign | `cap_table__compute__notify_board_consent_approvers_preview` | legal admin | awaiting approval |
 | Void | `cap_table__compute__void_board_consent_preview` | board admin who can edit, legal admin | approved |
 | Delete | `cap_table__compute__delete_board_consent_preview` | board admin who can edit, legal admin | draft, awaiting legal review, canceled, expired, void |
 
-No command writes the consent text or picks its template. No command attaches the first draft
-grants, a 409A report or a file. No command signs, cancels or takes back a consent that waits for
+No command picks the template or changes an uploaded consent file. No command attaches the first
+draft grants, a 409A report or a file. No command signs, cancels or takes back a consent that waits for
 approval. For these, say so in one line. Then say where to do it: on the consent's page in Carta
 Boardroom. Post its link when a result gave one. Directors sign through the link in their email.
 
@@ -109,12 +109,16 @@ Connect Carta in your connector settings, then try again."*
    role: Carta checks it.
 3. **Collect the inputs.** Use the user's words. Ask only for what is missing, in one
    `AskUserQuestion`. Every preview except create also takes `consent_id`.
-   - **Create:** `name` only. Before the preview, say the consent starts empty: the text, the
-     grants and the 409A report go in on its Boardroom page.
+   - **Create:** `name` only. Before the preview, say the consent starts empty: the grants and the
+     409A report go in on its Boardroom page, and you can write the text next.
    - **Update:** only the fields to change: `name`, `expiration_date` (today or later),
      `custom_subject_line` and `custom_message` (the email to the directors; `""` clears one).
      A new date on an expired consent that was sent for approval sends it again: Carta emails
      each director who did not sign.
+   - **Change the text:** read `cap_table__get__board_consent`. Start from its `text`, change only
+     what the user asks, and send the whole new text as `text`, one line per paragraph. Before the
+     preview, say the attachments stay and the formatting (bold, lists, alignment) goes. Change the
+     text and swap the draft grants in two previews.
    - **Swap the draft grants:** this replaces the draft set on the consent with another set of the
      same equity plan. Read `cap_table__get__board_consent`. When `attachments.securities` is
      empty, there is no draft set to replace: say to attach one in Boardroom, and stop. Call
@@ -137,8 +141,9 @@ Connect Carta in your connector settings, then try again."*
    ids). Take the `name` of the row whose `id` is `corporation_pk:<meta.company.id>`. With no
    name, ask the user to name the company, and ask no approval. Then ask one `AskUserQuestion`:
    **"Apply this change on <company name>?"**, with options **"Apply"** (first) and **"Not now"**.
-   In the `preview` of **Apply**, put the `summary` word for word, each new value (a date as
-   `MM/DD/YYYY`, a name, the email text) and each `side_effects` label on its own line. Put none
+   In the `preview` of **Apply**, put the `summary` word for word, then the preview's `changes` as
+   a `| Field | Before | After |` table (a date as `MM/DD/YYYY`; for `text`, only the lines that
+   differ), then each `side_effects` label on its own line. Put none
    of this in text before the question: the host shows it as one line. When `side_effects` has an
    `email`, the question also says: *"Carta emails these people as soon as you apply. You can't
    unsend an email."* On "Not now", apply nothing and say so.
@@ -175,5 +180,5 @@ invitation again, read `${CLAUDE_PLUGIN_ROOT}/skills/carta-boardroom/references/
 
 End with one short message and nothing after it. Write one line with what was done and on
 which company, and one line with each person Carta emailed. Post the apply result's
-`meta.web_url` as `[Open in Boardroom](<web_url>)`. After a create, add one line: write the
-text and attach the grants or the 409A report on that page.
+`meta.web_url` as `[Open in Boardroom](<web_url>)`. After a create, add one line: attach the
+grants or the 409A report on that page.
