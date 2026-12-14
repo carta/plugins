@@ -1881,6 +1881,8 @@ body.home-widget .widget-open:focus-visible { outline: 2px solid var(--ink-color
 
 /* Tags: the topic in its colour, then the format and cadence in gray. */
 #tab-ideas .pg-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* .cap-tag pins itself to the top of a flex row; here the tag, back arrow and meta share one centre line. */
+#tab-ideas .pg-tags > * { align-self: center; line-height: 15px; }
 #tab-ideas :is(.pg-trend, .pg-meta, .pg-caps) { font-size: 10px; font-weight: 500; line-height: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
 #tab-ideas .pg-meta, #tab-ideas .pg-caps { color: var(--ink-color-global-text-subtle); }
 #tab-ideas .pg-trend { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; color: var(--pg-on-solid); background: var(--pg-solid); }
@@ -2062,7 +2064,7 @@ body.home-widget .widget-open:focus-visible { outline: 2px solid var(--ink-color
 }
 #tab-ideas .pg-x:hover { color: var(--ink-color-global-text-default); background: var(--ink-color-global-surface-lightgray-hover); }
 #tab-ideas .pg-dlg-stage { flex: 1; min-height: 0; overflow: auto; padding: 44px 20px 16px; background: var(--carta-surface-paper); }
-#tab-ideas .pg-dlg-stage .pg-shot { height: auto; min-height: 480px; background: #FFFFFF; color-scheme: light; box-shadow: 0 0 0 1px var(--ink-color-global-border-subtle); }
+#tab-ideas .pg-dlg-stage .pg-shot { height: auto; min-height: 480px; background: #FFFFFF; color-scheme: light; box-shadow: 0 0 0 1px #DEDFDF; }
 #tab-ideas .pg-dlg-stage .pg-ph { min-height: 480px; }
 #tab-ideas .pg-dlg-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px;
@@ -2165,6 +2167,9 @@ body.home-widget .widget-open:focus-visible { outline: 2px solid var(--ink-color
 #tab-ideas .lpu-chrome { display: flex; justify-content: space-between; margin: 26px 48px 0; padding: 12px 0 20px; border-top: 1px solid #EDEDED; font-size: 11px; color: #8C8C8C; }
 #tab-ideas .lpu-body .fa-foot { margin-top: 14px; }
 #tab-ideas .fa-btn { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 12px; line-height: 18px; font-weight: 600; border: 1px solid #A7AAAA; background: #FFFFFF; }
+/* The slide ideas sample's level switch. */
+#tab-ideas .si-levels button { font: inherit; font-size: 13px; padding: 6px 14px; cursor: pointer; color: #4A5050; background: #fff; border: 1px solid #DEDFDF; border-radius: 4px; }
+#tab-ideas .si-levels button[aria-pressed="true"] { color: #fff; background: var(--carta-series-blue, #1E3CAF); border-color: var(--carta-series-blue, #1E3CAF); }
 #tab-ideas .agm-sl { aspect-ratio: 16 / 9; background: #FFFFFF; color: var(--fa-navy); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; border-top: 4px solid; }
 #tab-ideas .agm-sl > span:first-child { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8C8C8C; }
 #tab-ideas .fa h1, #tab-ideas .fa .fa-h1 { margin-top: 8px; margin-bottom: 12px; font-size: 26px; line-height: 1.2; }

@@ -157,6 +157,18 @@ const PG_IDEAS = [
     build: [["Starts from last year's AGM deck, one tab per slide", ".agm-tabs"], ["Draws every page live from Carta at quarter end", "Slide 3"], ["Exports to Slides or HTML when you're ready", ".agm-export"]],
   },
   {
+    id: "slides",
+    topic: "Investor relations",
+    title: "Slide ideas from your Carta data",
+    blurb: "Six ready-to-present slide options for your firm, a fund or one company.",
+    format: "Deck",
+    prompt: "Build slide ideas for [our firm, a fund or a company] from Carta as of [Q3 2026], in our brand: use the Carta brand extraction skill to take our colors, fonts and logo from [our website] first. Before you build, ask me who this is for (for example [our LPs, our board or a fundraise]) and what they care about most, and tailor the six options to them. Give me about six slide options, each with a short card saying what it's best for, and a Present button. Never estimate a missing number; mark it \"Not in Carta\".",
+    refine: ["Check the math before I pick: totals add up across slides (funds to the firm total, companies to the portfolio total, checks to cost), MOIC equals value over cost, and every gross figure has its net figure beside it.", "Build the same set of slide ideas for [another fund or company]."],
+    refineLabels: ["Check the math", "Another one"],
+    further: "Incorporate the feedback from this session, then build [the three I picked] into a deck I can present.",
+    build: [["Reads the level from what you ask: firm, fund or one company", ".si-levels"], ["Checks the numbers add up before drawing a slide", ".si-check"], ["Lets you pick slides and present them full screen", ".si-present"]],
+  },
+  {
     id: "lpu",
     topic: "Investor relations",
     title: "A personalized LP update, drafted per LP",
@@ -347,6 +359,28 @@ ${pgKpis([["Net IRR","16.8%","pos","Since 2023"],["Net TVPI","1.60x","","$268M o
 <h2 class="fa-h2">Slide 4 · Top contributors</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">${sl(`${pgStatus("Chosen","ok")} Option A · Ranked bars`,`<b style="font-size:18px;font-weight:400">What drove value</b>${[["Harbor Bio",42],["Pine & Oar",28],["Cobalt Robotics",19]].map(([n,v])=>`<div style="display:flex;align-items:center;gap:8px;font-size:11px"><span style="width:90px">${n}</span><i style="height:8px;background:var(--carta-series-blue,#1E3CAF);width:${v*2}%"></i><span>+$${(v*0.5).toFixed(1)}M</span></div>`).join("")}<span style="font-size:10px;color:#656B6B;margin-top:auto;border:1px dashed #A7AAAA;padding:2px 6px;align-self:flex-start">[Placeholder: deal-team commentary]</span>`)}${sl("Option B · Table",`<b style="font-size:18px;font-weight:400">Top contributors</b><div style="font-size:11px;line-height:1.7">Harbor Bio · +$21.0M<br>Pine & Oar · +$14.0M<br>Cobalt Robotics · +$9.5M</div>`)}</div>
 <h2 class="fa-h2">Numbers checked</h2>${pgTable(["Metric","Carta","Our valuation file","Status"],[["NAV","$238.0M","$238.0M",pgStatus("Matches","ok")],["Harbor Bio fair value","$34.5M","$34.5M",pgStatus("Matches","ok")],["Pine & Oar fair value","$13.4M","$13.0M",pgStatus("Differs","warn")]])}
 <p class="fa-foot agm-export">Export when ready: Google Slides · HTML. 2 placeholders left for the deal team.</p>`})()),
+  // Slide ideas from your Carta data
+  slides: pgPage((() => {
+    const LEVELS = [["firm", "Firm"], ["fund", "Fund"], ["company", "Company"]], START = "fund", PICKED = [0, 1, 4];
+    const PERFORMANCE = /TVPI|IRR|MOIC|DPI|\d\.\d\dx/;
+    const mute = "#656B6B", blue = "var(--carta-series-blue,#1E3CAF)";
+    const line = (k, v) => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:${mute}">${k}</span><span style="text-align:right">${v}</span></div>`;
+    const card = (s, i) => {
+      return `<div style="border:1px solid #DEDFDF;border-radius:6px;padding:12px 14px;font-size:12px;display:flex;flex-direction:column;gap:6px">${[["Best for", s.best], ["Scope", s.scope], ["Build effort", s.effort], ["Carta data used", s.data]].map(([k, v]) => line(k, v)).join("")}
+${s.check ? `<span style="margin-top:4px;padding-top:8px;border-top:1px solid #EDEDED;color:${mute}">${pgStatus(s.reported ? "From Carta" : s.check[1] ? "Adds up" : "Check figures", s.check[1] ? "ok" : "warn")} ${s.check[0]}</span>` : ""}
+${PERFORMANCE.test(s.svg.replace(/<[^>]+>/g, " ")) ? `<span style="color:#8A5A00">Shows performance. Check with compliance before sharing.</span>` : ""}
+<span style="padding-top:6px;border-top:1px solid #EDEDED">${PICKED.includes(i) ? "☑" : "☐"} Include in presentation</span></div>`;
+    };
+    const row = (s, i) => `<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start;margin-bottom:16px"><div style="border:1px solid #DEDFDF;border-radius:6px;overflow:hidden;aspect-ratio:16/9">${s.svg.replace("<svg ", '<svg style="display:block;width:100%;height:100%" ')}</div>${card(s, i)}</div>`;
+    const panel = ([level]) => `<div data-si-panel="${level}"${level === START ? "" : " hidden"}><p class="fa-lede" style="margin-bottom:12px">${PG_SLIDE_LEVELS[level].scope} · As of ${PG_SLIDE_LEVELS[level].asOf}</p>${PG_SLIDE_LEVELS[level].slides.map(row).join("")}</div>`;
+    const allOk = PG_SLIDES_TIE.every(([holds]) => holds) && Object.values(PG_SLIDE_LEVELS).every(l => l.slides.every(s => !s.check || s.check[1]));
+    return `${pgHead("Slide ideas", "Slide ideas", "Illustrative data")}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px">
+<span class="si-levels" role="group" aria-label="Level of the slide ideas" style="display:flex;gap:6px">${LEVELS.map(([key, label]) => `<button type="button" data-si-level="${key}" aria-pressed="${key === START}">${label}</button>`).join("")}</span>
+<span class="si-present" style="font-size:13px"><span style="color:${mute};margin-right:10px">${PICKED.length} of ${PG_SLIDE_LEVELS[START].slides.length} selected</span><b style="background:${blue};color:#fff;padding:7px 14px;border-radius:6px;font-weight:600">Present</b></span></div>
+<p class="si-check" style="margin:0 0 14px;font-size:12px;color:${mute}">${pgStatus(allOk ? "Adds up" : "Check figures", allOk ? "ok" : "warn")} Checks cover Fund II totals and performance, plus Northwind Labs cost and value across levels.</p>
+${LEVELS.map(panel).join("")}`;
+  })()),
   // Portco name management
   names: pgPage(`${pgHead("What changes once names are saved","Portfolio · Name rules","Driven by portco-names.md · 18 companies")}
 <p class="fa-lede">Every Carta output now reads one saved name file. Here's the same Q3 LP update paragraph before and after.</p>
@@ -672,7 +706,7 @@ function pgSpotHtml() {
         <div class="pg-dots" role="group" aria-label="Trending ideas">${dots}<button type="button" class="pg-pause"
           data-pg-pause aria-label="${pause[0]} trending ideas" title="${pause[0]} trending ideas">${pause[1]}</button></div>
       </div>
-      <div class="pg-shot" aria-hidden="true">${pgShotInner(idea)}</div>
+      <div class="pg-shot" aria-hidden="true" inert>${pgShotInner(idea)}</div>
     </section>`;
 }
 
@@ -680,7 +714,7 @@ function pgCardHtml(idea, n) {
   const i = PG_IDEAS.indexOf(idea);
   const motion = riseIn(_pg.rise, { n });
   return `<article class="pg-card${motion.cls}"${motion.style} data-pg-card="${i}">
-      <div class="pg-shot" aria-hidden="true">${pgShotInner(idea)}</div>
+      <div class="pg-shot" aria-hidden="true" inert>${pgShotInner(idea)}</div>
       <div class="pg-card-body">
         <div class="pg-tags">${pgTagsHtml(idea, false)}</div>
         <h4>${escHtml(idea.title)}</h4>
@@ -912,6 +946,15 @@ function pgNote(anchor, msg) {
   note._hide = setTimeout(() => note.classList.remove("show"), PG_NOTE_MS);
 }
 
+// The slide ideas sample's Firm / Fund / Company buttons show one level's slides at a time.
+function pgSwitchLevel(button) {
+  const page = button.closest(".fa");
+  page.querySelectorAll("[data-si-level]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+  page.querySelectorAll("[data-si-panel]").forEach(p => { p.hidden = p.dataset.siPanel !== button.dataset.siLevel; });
+  const shot = button.closest(".pg-shot");
+  if (shot) pgFit(shot);
+}
+
 // ── Preview window ──
 function pgOpenPreview(opener) {
   const idea = PG_IDEAS[_pg.idea];
@@ -926,6 +969,7 @@ function pgOpenPreview(opener) {
       <button type="button" class="pg-btn" data-pg-dlg-try>Try this workflow</button></div>`;
   dlg.addEventListener("click", e => {
     if (e.target === dlg || e.target.closest("[data-pg-close]")) dlg.close();
+    else if (e.target.closest("[data-si-level]")) pgSwitchLevel(e.target.closest("[data-si-level]"));
     else if (e.target.closest("[data-pg-dlg-try]")) {
       dlg.close();
       _pg.fromPreview = true;
@@ -973,6 +1017,7 @@ function pgOnClick(e) {
     pgPickFlow(_pg.flow.step, Number(d.pgFlowSub));
     pgRoot().querySelector(`[data-pg-flow-sub="${_pg.flow.sub}"]`)?.focus();
   }
+  else if (d.siLevel != null) pgSwitchLevel(t);
   else if (d.pgPreview != null) pgOpenPreview(t);
 }
 
