@@ -39,7 +39,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.21.2</carta-plugin>
+<carta-plugin>carta-crm:1.21.4</carta-plugin>
 
 ## Overview
 
@@ -151,11 +151,14 @@ a score or an order.
    five, and skip a route whose introducer you already named. When `paths[]` is only a count,
    the routes are `bestWayIn` and `bestWayIn.next`. Take the band from the server. Never work it
    out from the score. Say the word from the table below.
-3. **Who to talk to first, and one next step, last.** The person to talk to first is the first
-   direct hit or, when there is none, the introducer of the first route. When the response has
-   `nextStep`, use it as the next step. Otherwise offer to draft the note to that person. When
-   that person is a colleague's contact the user does not know, offer to draft the ask to the
-   teammate who knows them.
+3. **Who to talk to first, and one next step, last.** When there is a direct hit, the next step
+   is the call to action of the first direct hit, never a ranked route. Say "Talk to <name>
+   first." and offer to draft the note to that person. When the entry's `line` names a colleague
+   who knows them and the user does not, offer to draft the ask to that colleague instead. Do not
+   use `nextStep` when there is a direct hit: the server builds it from the first ranked route,
+   not from the direct hits. When there is no direct hit, the person to talk to first is the
+   introducer of the first route. Use `nextStep` when the response has it. Otherwise offer to draft
+   the note to that introducer.
 
 | `routeBand` | Say |
 |---|---|
