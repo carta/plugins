@@ -380,7 +380,7 @@ def parse_override(spec: Optional[str], funds: List[Dict[str, Any]], flag: str, 
 
 
 def needs_confirmation(found: Dict[str, Any]) -> bool:
-    """True when something the default applies rests on a name or amount match alone, so the user is asked once."""
+    """True when the build marks an exclusion unconfirmed because it rests on a name or amount match alone."""
     return (any(d["source"] == SOURCE_HINT and d["excluded"] > 0 for d in found["funds"].values())
             or any(r["source"] == SOURCE_HINT for r in found["lp_records"]))
 
@@ -789,7 +789,7 @@ def _name_only_effect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any
 def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: List[Dict[str, Any]],
             era: bool = False) -> List[str]:
     """Plain lines for the skill to read before it builds: what is applied without a question, what rests on
-    a name or amount match, what it takes out, and whether to ask. Fund numbers are the ones `funds` prints. An exempt reporting
+    a name or amount match, what it takes out, and whether an exclusion needs review. Fund numbers are the ones `funds` prints. An exempt reporting
     adviser uses the warehouse link alone, so nothing rests on a name or amount match and nothing is asked."""
     found = detect(funds, positions, [] if era else lps, include_hints=not era)
     number = {f["fund_uuid"]: i for i, f in enumerate(funds, 1)}
@@ -832,7 +832,7 @@ def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: L
 
 def intake_lines(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: List[Dict[str, Any]],
                  era: bool = False) -> Tuple[List[str], bool]:
-    """The own-fund lines the intake summary shows, and whether they need the user (`summary`'s `ask: yes`): what the
+    """Detailed evidence and whether intake should set the suggested exclusion flags. Show what the
     build takes out, per currency, and how much of it rests on a name or amount match alone. The same `detect` and
     `_effect_lines` as `summary`, so this text and the build agree."""
     found = detect(funds, positions, [] if era else lps, include_hints=not era)

@@ -17,7 +17,7 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py check --dir DIR [--query N ...] [--adviser-type registered|era]
     build_form_adv_data.py domicile-names --dir DIR [--adviser-type registered|era] [--prior-read FILE]
     build_form_adv_data.py funds --dir DIR [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
-    build_form_adv_data.py intake --dir DIR --adviser-source SOURCE [--legal-name NAME] [--crd CRD] [--offer-prior-filing] [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
+    build_form_adv_data.py intake --dir DIR --adviser-source SOURCE [--legal-name NAME] [--crd CRD] [--details] [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
     build_form_adv_data.py gross-method --dir DIR [--prior-read FILE] [--prior-filing-source sec_latest|user|none] [--crd CRD]
     build_form_adv_data.py names --dir DIR
     build_form_adv_data.py lookups --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--sec search|reuse|skip] [--crd CRD]
@@ -33,20 +33,19 @@ domicile country from the optional Query 10 when it is outside the US, then the 
 The Form ADV comes from `--prior-read` (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`); `domicile-names`, `funds`, `intake` and `build` take it) or, in `build`, `--prior-filing-read`, and the Form D filing from `--form-d-read`. A fund whose records agree is settled and never asked about.
 `domicile-names` writes the funds no record has settled (the ones that look offshore first) to DIR/form_d_names.txt, the
 file `form_d_lookup.py search --funds` reads, and prints its path and count as JSON.
-`funds` prints what the domicile question shows: what the records settled (`settled_count`, `settled_outside_us`,
+`funds` prints the location evidence for corrections: what the records settled (`settled_count`, `settled_outside_us`,
 `settled_sources`, `adv_filing`), the funds whose sources disagree (`conflict_count`, one line each), the funds no record
 settled that look organized outside the US, numbered in Query 1 order, each with why, a count of the other funds, and a
 `question:` line (`exceptions`, `count_only`, `list_all` or `none`). It reads Query 1, and Queries 2 and 9 when they are saved. It also
 writes every fund, numbered the way `--outside-us` reads, to DIR/fund_numbers.txt (`<number>. <name> | id <fund_uuid>`)
-and prints that path as `fund_numbers_file:`: a fund the user names that the question did not show is mapped to its
+and prints that path as `fund_numbers_file:`: a fund the user names is mapped to its
 number from that file only, so the user is never shown a line for every fund.
-`--outside-us` takes the user's answer: `suggested` (keep the suggestion for the funds asked about), `none`, `all`, or the fund
-numbers `funds` printed (`1,4,7`). It covers the funds asked about; a settled fund keeps its record unless its number is
-listed. It sets `organized_outside_us`, `domicile_source` and `domicile_label` on every fund asked about, and
+`--outside-us` sets a correction or keeps the defaults: `suggested` (keep suggestions), `none`, `all`, or the fund
+numbers `funds` printed (`1,4,7`). A settled fund keeps its record unless its number is
+listed. It sets `organized_outside_us`, `domicile_source` and `domicile_label` on each fund, and
 `domicile_value` and `domicile_from` where a record gave a state or country. `suggested`, and no answer, store the suggestion
 as `hint`, which both files label "Suggestion, not confirmed"; only `none`, `all` and numbers are `user` ("You confirmed").
-For an `era` run the answer fills Q2 only for the funds asked about (see `apply_domicile` with `era=True`), and records fill it
-for the funds they settle.
+For an `era` the suggested locations fill Q2 only. A US suggestion supplies no state.
 `--us-state` takes the user's typed state for the funds in the US with no state on record; it fills only that state and never
 changes how sure the split is (a guessed fund stays `hint`; a confirmed one is credited to the user, not to the record).
 
@@ -74,7 +73,7 @@ reads): a JSON list of `{name, formation_date, no_value}`, with the formation da
 `no_value` true for a fund with no NAV and no ledger data at all (`data_checks.funds_without_data`). It prints the firm name, the file
 and the fund count as JSON.
 
-`--sec-lookup` is the file the lookup's `--out` wrote (DIR/sec_lookup.json). `intake` states from it how many of the
+`--sec-lookup` is the file the lookup's `--out` wrote (DIR/sec_lookup.json). `intake --details` states from it how many of the
 funds that existed at the filing's date are in the filing, which are not, and the funds the SEC lists under another
 adviser; `build` keeps that last part as `other_adviser`, which `filing_checks.py` turns into one Verify finding.
 
@@ -223,12 +222,13 @@ FALLBACK_SLUG = "firm"  # a firm name with no letter or digit in it
 MAX_SLUG = 40
 DIGEST_LEN = 8  # hex characters of the firm-name digest in a run folder's name
 PRIOR_FILING_SOURCES = ("sec_latest", "user", "none")
-# Where the adviser type came from, for the intake summary: all the firm's fund names matched an SEC filing; the user
+# Where the adviser type came from, for the optional intake details: all the firm's fund names matched an SEC filing; the user
 # confirmed an SEC filing (a partial match, or the status of the CRD they gave); the user said it; the user was not sure
 # which they are and no CRD settled it.
 ADVISER_SOURCES = ("sec_full", "sec_confirmed", "you", "unsure")
-# The `intake` lines that are for the agent, not the user: SKILL.md lists them once, and `_agent_line` prints only these.
-AGENT_ONLY_LINES = ("adviser_type", "Fund count", "ask", "build_flags")
+# Intake keys for the agent. Only _agent_line formats these fields.
+AGENT_ONLY_LINES = ("adviser_type", "Fund count", "question", "ask", "build_flags")
+PRIOR_QUESTION = "Can you share last year's Form ADV, or should I build without it?"
 ADVISER_LABELS = {"registered": "a registered investment adviser", "era": "an exempt reporting adviser (ERA)"}
 PRIOR_FILING_TYPES = ("annual", "other_than_annual", "other")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -692,10 +692,10 @@ def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], plan:
     and `domicile_from`.
 
     A fund the sources settled takes its answer without being asked. The user's answer (`none`, `all` or fund numbers)
-    covers the other funds, the ones asked about, and is "You confirmed"; a fund number also overrides a settled fund.
+    is "You confirmed" for funds covered by the correction. A number also overrides a settled fund.
     Accepting the suggestion (`suggested`, or no answer) stores the other funds as hints, never as a confirmation.
-    An exempt reporting adviser files no Item 5.F.(3): only Q2 reads these fields, so a fund that was not asked about
-    (no record, no hint) is left unset, and so are the funds asked about when there is no answer."""
+    For an exempt reporting adviser only Q2 reads these fields. Explicit answers for flagged funds must not
+    turn an unflagged US default into a user confirmation."""
     word = None if outside_us is None else outside_us.strip().lower()
     if era and word == "suggested":
         raise Unusable("--outside-us suggested is for a registered adviser; an exempt reporting adviser answers "
@@ -706,12 +706,12 @@ def apply_domicile(funds: List[Dict[str, Any]], outside_us: Optional[str], plan:
     for i, (fund, decision) in enumerate(zip(funds, plan)):
         status = decision["status"]
         fields = fund_domicile.fund_fields(decision)
-        asked = status in (fund_domicile.CONFLICT, fund_domicile.HINT_ONLY) or (status == fund_domicile.UNMATCHED and not era)
+        covered = status in (fund_domicile.CONFLICT, fund_domicile.HINT_ONLY) or (status == fund_domicile.UNMATCHED and not era)
         if numbered and chosen[i]:
-            fields, asked = None, True  # the user listed this fund as outside the US: their own answer wins
-        if fields is None and asked and answered:
+            fields, covered = None, True  # the user listed this fund as outside the US: their own answer wins
+        if fields is None and covered and answered:
             fields = {"organized_outside_us": chosen[i], "domicile_source": DOMICILE_USER}
-        elif fields is None and asked and not era:
+        elif fields is None:
             fields = _hint_fields(decision)
         if fields is not None:
             fund.update(fields, domicile_label=schedule_d_answers.SOURCE_LABELS[fields["domicile_source"]])
@@ -786,10 +786,9 @@ def _plan_inputs(args: argparse.Namespace) -> Tuple[List[Dict[str, Any]], List[D
 
 
 class _Domicile:
-    """Where each fund is organized, sorted into what the user is asked about: `conflicts` and `flagged` (one
+    """Where each fund is organized, grouped by evidence: `conflicts` and `flagged` (one
     `(fund index, text)` per fund; the text is "number. name | currency | why"), the `unmatched` fund indexes, and
-    the `labels` ("<number>. <name>") the numbered lists use. `list_funds` and `intake` both read it, so the domicile
-    question and the intake summary cannot disagree."""
+    the `labels` ("<number>. <name>") the numbered lists use. `list_funds` and `intake` both read it, so the detailed evidence matches the build."""
 
     def __init__(self, args: argparse.Namespace):
         self.era = args.adviser_type == "era"
@@ -830,7 +829,7 @@ class _Domicile:
 
     @property
     def question(self) -> str:
-        """`none`, `exceptions`, `count_only` or `list_all`: what the domicile question has to cover."""
+        """`none`, `exceptions`, `count_only` or `list_all`: which rows the correction list shows."""
         if self.conflicts or self.flagged:
             return "exceptions"
         if self.era or not self.unmatched:
@@ -847,9 +846,9 @@ class _Domicile:
 
 
 def list_funds(args: argparse.Namespace) -> int:
-    """What the domicile question shows: the funds whose sources disagree, the funds likely organized outside the US
+    """Location evidence for corrections: the funds whose sources disagree, the funds likely organized outside the US
     that no record settled (numbered as `--outside-us` reads them) and a count of the rest. Reads Query 1, and Queries 2 and 9,
-    `--prior-read` and `--form-d-read` when given. A fund a record settled is counted, never asked about."""
+    `--prior-read` and `--form-d-read` when given. Settled locations are counted separately."""
     dom = _Domicile(args)
     labels, unmatched = dom.labels, dom.unmatched
     path = _write_fund_numbers(args, dom)
@@ -1183,10 +1182,7 @@ def apply_saved_answers(args: argparse.Namespace, data: Dict[str, Any]) -> None:
 
 
 def intake(args: argparse.Namespace) -> int:
-    """The one confirmation before the build: what was decided for the user, in plain words, from the same functions
-    the build uses (the domicile plan, the own-fund findings, the prior filing read), and whether anything needs the
-    user. Ends with `ask: none` (build, then say what was decided) or `ask: confirm` (ask about the open decisions,
-    keeping the full lines for the closing summary), and `build_flags:`, the answers "Build with these" stands for."""
+    """Only a missing usable prior filing needs input. Keep the report out of the question context."""
     era = args.adviser_type == "era"
     dom = _Domicile(args)
     _write_fund_numbers(args, dom)
@@ -1197,37 +1193,41 @@ def intake(args: argparse.Namespace) -> int:
                      "if you are an exempt reporting adviser, tell me and I will run it again.")
     lines.append(_agent_line("Fund count", len(funds)))
     lines += _fund_name_lines([str(f.get("fund_name") or "") for f in funds])
-    lines += _domicile_lines(dom, era)
+    lines += _domicile_lines(dom)
     if not era and _files_for(args, 6):
         left_out_line = left_out_records.intake_line(left_out_records.investors_left_out(
             *left_out_records.split(_load_all(args, (6,))[6])))
         if left_out_line:
             lines.append(left_out_line)
-    own_ask = False
+    suggest_exclusions = False
     own_inputs = _own_fund_inputs(args, era)
     if own_inputs is None:
         lines.append("Own funds: not checked, because %s not saved." % ("Query 7 was" if era else "Queries 7 and 8 were"))
     else:
-        own_lines, own_ask = own_funds.intake_lines(funds, own_inputs[0], left_out_records.split(own_inputs[1])[0], era=era)
+        own_lines, suggest_exclusions = own_funds.intake_lines(funds, own_inputs[0], left_out_records.split(own_inputs[1])[0], era=era)
         lines += own_lines
     prior_line, offer_last_year = _prior_line(args)
     lines.extend(_sec_match_lines(args))
     lines.append(prior_line)
-    domicile_ask = dom.question != "none"
+    if not args.details:
+        lines = []
+
     flags = []  # type: List[str]
     if not era:
-        if domicile_ask:
+        if dom.question != "none":
             flags.append("--outside-us suggested")
-        if own_ask:
+        if suggest_exclusions:
             flags.append("--feeders suggested --own-fund-lps suggested")
-    lines.append(_agent_line("ask", "confirm" if domicile_ask or own_ask or offer_last_year else "none"))
+    if offer_last_year:
+        lines.append(_agent_line("question", PRIOR_QUESTION))
+    lines.append(_agent_line("ask", "confirm" if offer_last_year else "none"))
     lines.append(_agent_line("build_flags", " ".join(flags) or "none"))
     print("\n".join(lines))
     return 0
 
 
 def _agent_line(key: str, value: Any) -> str:
-    """An `intake` line for the agent, not the user; SKILL.md lists the keys once, as `AGENT_ONLY_LINES`."""
+    """An `intake` line for the agent, not the user; see `AGENT_ONLY_LINES`."""
     assert key in AGENT_ONLY_LINES, key
     return "%s: %s" % (key, value)
 
@@ -1297,10 +1297,8 @@ def _fund_name_lines(names: List[str]) -> List[str]:
             "Form ADV filing, the SEC's records and Form D, and your guide keeps the full name." % (tagged, len(names))]
 
 
-def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
-    """Where each fund is organized, as the build takes it. Only the funds nobody settled are listed. A registered
-    adviser's build keeps a suggestion for them (`--outside-us suggested`); an ERA's build takes only the user's answer
-    for Schedule D Q2, so its lines say the answer fills Q2 and name no suggestion."""
+def _domicile_lines(dom: "_Domicile") -> List[str]:
+    """Detailed location evidence for a requested explanation, including unconfirmed defaults."""
     total = len(dom.funds)
     out = []  # type: List[str]
     if dom.country_unread and total:
@@ -1316,29 +1314,23 @@ def _domicile_lines(dom: "_Domicile", era: bool) -> List[str]:
             out.extend(shown)
         if dom.adv_filing:
             out.append("The Form ADV answers are from %s, so a fund formed since is not in it." % dom.adv_filing)
-    if era:
-        groups = (("Records disagree on these funds (number, name, currency, what each says); your answer fills "
-                   "Schedule D Q2:", dom.conflicts),
-                  ("Look organized outside the US (number, name, currency, why); your answer fills Schedule D Q2:",
-                   dom.flagged))
-    else:
-        groups = (("Records disagree on these funds (number, name, currency, what each says), each taken as shown, "
-                   "not confirmed:", dom.conflicts),
-                  ("Taken as organized outside the US from the name, currency or structure, not confirmed "
-                   "(number, name, currency, why):", dom.flagged))
+    groups = (("Records disagree on these funds (number, name, currency, what each says), each taken as shown, "
+               "not confirmed:", dom.conflicts),
+              ("Taken as organized outside the US from the name, currency or structure, not confirmed "
+               "(number, name, currency, why):", dom.flagged))
     for heading, items in groups:
         if items:
             out.append(heading)
             for i, text in items:
                 is_conflict = dom.plan[i]["status"] == fund_domicile.CONFLICT
                 suffix = ""
-                if is_conflict and not era:
+                if is_conflict:
                     suffix = "; taken as %s" % ("outside the US" if _hint_fields(dom.plan[i])["organized_outside_us"] else "in the US")
                 out.append(text + suffix)
-    if dom.unmatched and not era:
+    if dom.unmatched:
         out.append("%d other fund%s: no filing or record names a place, and none looks offshore, so %s taken as "
                    "organized in the US, not confirmed. None has a state on record: to file them all in one state, type "
-                   "`US funds in <state>` under Other." % (len(dom.unmatched), "" if len(dom.unmatched) == 1 else "s",
+                   "`US funds in <state>` in chat." % (len(dom.unmatched), "" if len(dom.unmatched) == 1 else "s",
                                              "it is" if len(dom.unmatched) == 1 else "they are"))
     if not out:
         out.append("Where funds are organized: no fund to place.")
@@ -1349,26 +1341,18 @@ _SHARE_ANNUAL = "Share last year's Form ADV as a link or a PDF and I will %s."
 
 
 def _prior_line(args: argparse.Namespace) -> Tuple[str, bool]:
-    """(the "Last year's filing" line, whether it offers the filer the chance to share the file). The one place that
-    decides the offer: the read says it is wanted (`prior_read.last_year_offer`), or SKILL.md passed
-    `--offer-prior-filing` because a file was wanted and there is no read to judge. `intake` asks when it is true."""
+    """Diagnostic note and whether the run lacks a usable prior filing."""
     read = _read_json(args.prior_read, "--prior-read") if args.prior_read else None
     reason = prior_read.last_year_offer(read)
-    if read is not None and read.get("status") == prior_read.READ_OK:
-        if reason:
-            return ("Last year's filing: read (%s), but %s, so it %s. %s"
-                    % (prior_read.filing_label(read), reason, prior_read.OTA_CAVEAT, _SHARE_ANNUAL % "use it instead")), True
+    if reason is None:
         line = "Last year's filing: read (%s), so the guide shows it beside Carta's values" % prior_read.filing_label(read)
-        if read.get("filing_use") == "other_than_annual":  # a filer's own interim amendment: read, nothing to offer
+        if read.get("filing_use") == "other_than_annual":
             line += "; it %s" % prior_read.OTA_CAVEAT
         return line + ".", False
-    if reason not in (None, prior_read.OFFER_UNREAD):
+    if reason != prior_read.OFFER_UNREAD:
         return ("Last year's filing: %s, so last year's values are not carried forward. %s"
                 % (reason, _SHARE_ANNUAL % "add it")), True
-    if reason == prior_read.OFFER_UNREAD or args.offer_prior_filing:
-        return ("Last year's filing: not found, so last year's values are not carried forward. %s"
-                % (_SHARE_ANNUAL % "add it")), True
-    return "Last year's filing: none used, so last year's values are not carried forward.", False
+    return ("Last year's filing: not found, so last year's values are not carried forward. " + _SHARE_ANNUAL % "add it"), True
 
 
 def build(args: argparse.Namespace) -> int:
@@ -1460,7 +1444,7 @@ def build(args: argparse.Namespace) -> int:
         print("us_state: %d fund%s in the US with no state on record set to %s"
               % (us_state_funds, "" if us_state_funds == 1 else "s", fund_domicile.normalize_state(args.us_state)))
     if fund_domicile.source_counts_text(plan):
-        print("domicile: %s; asked about or suggested: %d" % (
+        print("domicile: %s; without an agreed record: %d" % (
             fund_domicile.source_counts_text(plan), sum(1 for d in plan if d["status"] != fund_domicile.SETTLED)))
     block = data.get("own_funds")
     if block:
@@ -1693,10 +1677,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--legal-name", help="the adviser's legal name from the SEC match")
             p.add_argument("--sec-lookup", metavar="FILE", help="the result file of sec_adviser_lookup.py search --out; required with sec_full")
             p.add_argument("--crd", help="the adviser's CRD number from the SEC match")
-            p.add_argument("--offer-prior-filing", action="store_true",
-                           help="offer last year's filing when a file was wanted and there is no read to judge (the SEC lists no PDF, the "
-                                "download failed, or a read of a file the user shared exited non-zero); a read that shows the SEC's "
-                                "latest filing is not last year's annual one is offered without it")
+            p.add_argument("--details", action="store_true", help="include the evidence when the filer asks for an explanation")
             continue
         if name in ("funds", "own-funds", "domicile-names"):
             continue

@@ -458,35 +458,27 @@ def repeat_notes(funds: List[Dict[str, Any]]) -> List[str]:
         return []
     return ["%d funds (%s) carry the same Q11, Q13 and Q16 answers in the filing, which is how a misread filing looks; "
             "their values are not used: last year's items show %s, and their state or country comes from another record "
-            "or is asked" % (len(names), "; ".join(names), STATUS_LABELS[NOT_COMPARABLE])]
+            "or a suggestion for review" % (len(names), "; ".join(names), STATUS_LABELS[NOT_COMPARABLE])]
 
 
-OTA_CAVEAT = "may not have refreshed Item 5 or Schedule D"  # the one wording: the intake's last-year line says it in chat, and the read's notes carry it to the guide and the Excel file
-OFFER_UNREAD = "unread"  # `last_year_offer` when the filing could not be read, so the SEC's own statement is not known
+OTA_CAVEAT = "may not have refreshed Item 5 or Schedule D"  # Used in the optional details and both files.
+OFFER_UNREAD = "unread"  # Missing or unreadable prior filing.
 
 
 def last_year_offer(read: Optional[Dict[str, Any]]) -> Optional[str]:
-    """Whether the filer is offered the chance to share last year's Form ADV, given the `read` result. The one home
-    of that rule. None when last year's annual filing is in hand (a filing the filer shared that read ok, or an
-    annual amendment filed on or before the reporting date that read ok) or there is no read to judge. Otherwise
-    what the SEC had, as a clause: the SEC's latest filing is an interim amendment, this season's filing, or has a
-    cover that could not be read. `OFFER_UNREAD` when the file could not be read at all.
-
-    A read that is ok from the SEC but is an Other-Than-Annual Amendment still feeds the guide; the offer lets the
-    filer replace it with the annual filing."""
+    """Return the reason to request a prior filing, or None for any usable read, including an interim one."""
     if not isinstance(read, dict):
+        return OFFER_UNREAD
+    if read.get("status") == READ_OK:
         return None
-    ok = read.get("status") == READ_OK
     if read.get("source") != "sec":
-        return None if ok else OFFER_UNREAD
+        return OFFER_UNREAD
     use, filed = read.get("filing_use"), read.get("filing_date")
-    if use == "other_than_annual" and ok:
-        return "the SEC shows only an Other-Than-Annual Amendment filed %s" % filed
     if use == "current_season":
         return "the SEC's latest filing is this season's, filed %s; last year's annual filing is not on the SEC" % filed
     if use == "unknown":
         return "the SEC's latest filing's type or date could not be read"
-    return None if ok else OFFER_UNREAD
+    return OFFER_UNREAD
 
 
 def interpret(pages: List[str], yes_no: Dict[str, Any], source: str, reporting_date: Optional[str], crd: Optional[str] = None) -> Dict[str, Any]:

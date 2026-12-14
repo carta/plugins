@@ -15,9 +15,9 @@ says which filing or record it came from. `decide` turns a fund's records into o
 
     settled      the sources that name a place agree: the first by precedence is the answer, used without asking
     conflict     two sources disagree (inside against outside the US, or two different countries), or one gave
-                 text that is not a known place: asked, showing each value
-    hint         only the name, currency or structure hint says outside the US: asked
-    unmatched    nothing says anything: assumed to be in the US, asked when the user is asked about the rest
+                 text that is not a known place: use the best evidence and flag it for review
+    hint         only the name, currency or structure hint says outside the US: suggest offshore
+    unmatched    no evidence: suggest US without inferring a state
 
 The one mapping from a text to a place is `normalize_country` (a country field) and `normalize_state` (a state field);
 a US territory is the US, and an unknown text is never the US.
@@ -56,7 +56,7 @@ _COUNTRY_NAME_ONLY_BY_CODE = {"Georgia"}
 
 # EDGAR's own codes for the jurisdiction of a Form D issuer. A US state is its USPS code; these are the other places the
 # skill reads. The value is the country's ISO alpha-2 code, so `normalize_country` holds every name. A code not listed
-# here is unknown, which is asked about, never read as the US.
+# here is unknown, flagged for review, never read as the US.
 EDGAR_COUNTRY_CODES = {"E9": "KY", "D8": "VG", "N4": "LU", "D0": "BM", "K3": "HK", "X0": "GB", "Y7": "GG", "L2": "IE",
                        "U0": "SG"}
 
@@ -504,7 +504,7 @@ def has_own_record(decision: Dict[str, Any]) -> bool:
 
 def needs_form_d(decision: Dict[str, Any]) -> bool:
     """A fund no record settled and none of whose records is for its own name: only these are looked up on EDGAR. A fund
-    whose records disagree already has an answer to ask about; one whose only record is a look-alike ("Fund I Ltd" for
+    whose records disagree already has evidence to review; one whose only record is a look-alike ("Fund I Ltd" for
     "Fund I LP") is still looked up, because its own Form D entity may settle it."""
     return decision["status"] in (HINT_ONLY, UNMATCHED) or not has_own_record(decision)
 
