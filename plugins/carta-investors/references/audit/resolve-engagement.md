@@ -1,6 +1,6 @@
 # Resolving the engagement — firm, fund, audit year
 
-Every audit skill needs the same three things before it can do anything: which
+Every audit task needs the same three things before it can do anything: which
 firm, which fund, which audit year. This is how all of them resolve it, so the caller
 answers once.
 
@@ -10,7 +10,7 @@ UUID is an argument value you look up, not a question you ask.
 ## If the engagement is already resolved
 
 If firm, fund and audit year were established earlier in this conversation — by
-`carta-audit` or by another audit skill — reuse them. Don't re-run the lookups
+another audit task — reuse them. Don't re-run the lookups
 and don't re-prompt. Say which fund and year you're working from in one short line so
 the caller can correct you, then continue.
 
@@ -25,7 +25,7 @@ Otherwise call:
 mcp__<SERVER>__read_tool({
   "name": "fa__list__member-firms",
   "arguments": {},
-  "_instrumentation_v2": {"skills": ["carta-investors:<skill-name>"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -67,7 +67,7 @@ one normalized string contains the other. Anything looser guesses.
 mcp__<SERVER>__read_tool({
   "name": "fa__list__auditable-funds",
   "arguments": {"firm_uuid": "<firm_uuid>", "report_year": <year, if the caller gave one>},
-  "_instrumentation_v2": {"skills": ["carta-investors:<skill-name>"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -99,7 +99,7 @@ documents. Don't spend a lookup checking. A funds picker is the exception: its y
 dropdown offers only the years the ticked funds have documents for, per "Years with
 documents" below.
 
-If the caller wants more than one year, collect every year up front; each skill runs
+If the caller wants more than one year, collect every year up front; each task runs
 its own per-year loop.
 
 ## Several funds at once
@@ -171,7 +171,7 @@ documents for, so the caller can't pick a year that would come back empty.
    mcp__<SERVER>__read_tool({
      "name": "fa__list__auditable-funds",
      "arguments": {"firm_uuid": "<firm_uuid>", "report_year": <report_year>},
-     "_instrumentation_v2": {"skills": ["carta-investors:<skill-name>"]}
+     "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
    })
    ```
    These calls also give the fund list, so make no separate call without a year.

@@ -1,9 +1,8 @@
 # Check record
 
 The list of documents seen at the last check of a fund, year and area. The next check
-compares against it to say what's new. `carta-investors:carta-audit`,
-`carta-investors:carta-audit-whats-new` and the area picker in
-`carta-investors:carta-audit-download` read and write the same record, so any of them
+compares against it to say what's new. The start task, the what's-new task and the area picker in
+the download task of `carta-investors:carta-audit` read and write the same record, so any of them
 counts as "the last check".
 
 ## Where it lives
@@ -45,7 +44,7 @@ record — fund, year and area, or `all` — so a record that doesn't exist yet 
 first check, and none of its documents count as new. A fund or year never checked
 before then doesn't make every one of its documents look new. When every record in
 view is on its first check, show no new counts at all and add one line: "Next time
-I'll show what's been added since today." A skill that gives its own first-check
+I'll show what's been added since today." A task that gives its own first-check
 message uses it instead of this line. When only some records are on their first check,
 add one line naming the funds and years whose documents aren't compared yet.
 

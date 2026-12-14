@@ -1,55 +1,10 @@
----
-name: carta-audit-readiness
-version: 0.1.0
-description: >-
-  Check whether a fund's audit documents are complete and ready to work, area by area
-  — how many documents are ready, which are still processing, which need attention,
-  and which areas have nothing filed. Use when someone asks "is this fund ready for
-  audit", "what's missing for the audit", "do I have everything for the Partners'
-  Equity audit", "which audit documents are still processing", "are the investment
-  audit documents complete", or otherwise asks about the state of audit documents rather than asking to download them. Lists only — it never
-  exports or downloads files; use carta-investors:carta-audit-download for that.
-allowed-tools:
-  - mcp__carta__call_tool
-  - mcp__carta__read_tool
-  - mcp__carta__welcome
-  - mcp__carta__list_contexts
-  - mcp__carta__set_context
-  - mcp__claude_ai_Carta__call_tool
-  - mcp__claude_ai_Carta__read_tool
-  - mcp__claude_ai_Carta__welcome
-  - mcp__claude_ai_Carta__list_contexts
-  - mcp__claude_ai_Carta__set_context
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
-  - AskUserQuestion
-  - Read
-  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py *)
-  - mcp__visualize__read_me
-  - mcp__visualize__show_widget
-model: inherit
-trigger-phrases:
-  - "is this fund ready for audit"
-  - "what audit documents are missing"
-  - "do I have everything for the partners equity audit"
-  - "what audit documents are still processing"
-  - "are the investment audit documents complete"
-  - "check audit readiness"
----
-
-<!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.107.0</carta-plugin>
-
 # Audit readiness
 
 Answer the question an auditor actually asks before they start a section: *do I have
 everything, and if not, what's holding it up?*
 
-This skill lists only. It never exports, downloads, or produces a zip — that's
-`carta-investors:carta-audit-download`. Because it has no side effect, it's safe to
+This task lists only. It never exports, downloads, or produces a zip — that's
+the download task. Because it has no side effect, it's safe to
 re-run as often as the caller likes.
 
 ## Voice
@@ -76,7 +31,7 @@ not this skill's) and follow it. Do not search for the file — read it at that 
 ## Step 1 — Resolve the engagement
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/audit/resolve-engagement.md` and follow it for the
-firm, fund and audit year. If an earlier audit skill (starting the audit, or a download) already
+firm, fund and audit year. If an earlier audit task (starting the audit, or a download) already
 established them in this conversation, reuse them and don't re-ask. For more than one fund, use its
 "Several funds at once" section.
 
@@ -96,7 +51,7 @@ For each area in scope, all calls together rather than serially:
 mcp__<SERVER>__read_tool({
   "name": "fa__list__audit-documents",
   "arguments": {"fund_uuid": "<fund_uuid>", "audit_year": <audit_year>, "audit_area": "<audit_area>"},
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit-readiness"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -171,9 +126,9 @@ Ask what's next per the "Next-step question" section of
 `${CLAUDE_PLUGIN_ROOT}/references/audit/next-step.md` (the plugin's own `references/`, not
 this skill's; do not search for it), with these choices:
 
-- **Download these documents** — "The documents in this check"; route to `carta-investors:carta-audit-download`
+- **Download these documents** — "The documents in this check"; route to the download task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/download.md`)
 - **Check what's new** — "Documents added or changed since your last check"; route to
-  `carta-investors:carta-audit-whats-new`
+  the what's-new task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/whats-new.md`)
 
 Pass the fund and year through so neither re-asks.
 

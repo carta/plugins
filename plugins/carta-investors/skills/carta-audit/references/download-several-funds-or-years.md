@@ -1,7 +1,7 @@
 # Several funds or audit years
 
-The carta-audit-download skill reads this during Step 2 when the caller wants
-more than one fund or audit year. Step numbers are that skill's.
+The download task reads this during Step 2 when the caller wants
+more than one fund or audit year. Step numbers are that task's.
 
 ## Order of work
 

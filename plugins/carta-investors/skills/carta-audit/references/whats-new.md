@@ -1,59 +1,11 @@
----
-name: carta-audit-whats-new
-version: 0.1.0
-description: >-
-  Report which of a fund's audit documents are new, changed, or no longer there since
-  the last time this skill checked that same fund, year and audit area — instead of
-  re-listing everything. Use when someone re-checks a fund they've already pulled
-  once: "anything new in the audit documents since last time", "what's been added to
-  the audit documents since I last checked", "have any audit documents changed",
-  "what changed on the audit portal", "check for new audit documents". Keeps a small local record between runs; it never exports or
-  downloads files.
-allowed-tools:
-  - mcp__carta__call_tool
-  - mcp__carta__read_tool
-  - mcp__carta__welcome
-  - mcp__carta__list_contexts
-  - mcp__carta__set_context
-  - mcp__claude_ai_Carta__call_tool
-  - mcp__claude_ai_Carta__read_tool
-  - mcp__claude_ai_Carta__welcome
-  - mcp__claude_ai_Carta__list_contexts
-  - mcp__claude_ai_Carta__set_context
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
-  - AskUserQuestion
-  - Read
-  - Write(/${CLAUDE_PLUGIN_DATA}/manifests/**)
-  - Write(~/.claude/plugins/data/carta-investors-*/manifests/**)
-  - Bash(mkdir -p *)
-  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py *)
-  - mcp__visualize__read_me
-  - mcp__visualize__show_widget
-model: inherit
-trigger-phrases:
-  - "anything new in the audit documents since last time"
-  - "what's been added to the audit documents since I last checked"
-  - "have any audit documents changed"
-  - "what changed on the audit portal"
-  - "check for new audit documents"
-  - "what's new on this fund's audit documents"
----
-
-<!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.107.0</carta-plugin>
-
 # What's new since last check
 
-Compare a fund's current audit documents against the last time this skill looked at
+Compare a fund's current audit documents against the last time this check looked at
 the same fund, year and area, and report what's **new**, **changed**, or **no longer
 there** — rather than re-listing everything.
 
-Read-only: it calls the same list command `carta-investors:carta-audit-download` uses,
-but never exports a zip. When the caller wants the files themselves, that's the skill
+Read-only: it calls the same list command the download task uses,
+but never exports a zip. When the caller wants the files themselves, that's the task
 to use.
 
 ## Voice
@@ -65,7 +17,7 @@ the words "MCP" or "audit_area", or a raw `lifecycle_status` value.
 
 The comparison record is a small file **on this machine**, kept across plugin updates.
 If the caller is on a surface with no shell — a web or Slack session — tell them this
-check isn't available there and offer `carta-investors:carta-audit-download` instead.
+check isn't available there and offer the download task instead.
 
 ## Impersonation
 
@@ -85,7 +37,7 @@ not this skill's) and follow it. Do not search for the file — read it at that 
 ## Step 1 — Resolve the engagement
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/audit/resolve-engagement.md` and follow it for the
-firm, fund and audit year. If an earlier audit skill already established them in
+firm, fund and audit year. If an earlier audit task already established them in
 this conversation, reuse them.
 
 **The audit year must be settled explicitly here** — don't let it ride on a default
@@ -109,8 +61,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/audit/check-record.md` (the plugin's own
 year and area, using `all` when no area was named. Do not search for the file — read
 it at that path.
 
-If `carta-investors:carta-audit` handed over the record it read earlier in this conversation,
-compare against that one instead: carta-audit has already saved today's list over the
+If the start task handed over the record it read earlier in this conversation,
+compare against that one instead: the start task has already saved today's list over the
 file.
 
 ---
@@ -121,7 +73,7 @@ file.
 mcp__<SERVER>__read_tool({
   "name": "fa__list__audit-documents",
   "arguments": {"fund_uuid": "<fund_uuid>", "audit_year": <audit_year>, "audit_area": "<audit_area or omit for the whole fund>"},
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit-whats-new"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -194,7 +146,7 @@ this skill's; do not search for it), with these choices:
   just the areas you pick" instead.
 - **Done for now** — "I'll compare against today's check next time"
 
-Route a download answer to `carta-investors:carta-audit-download`, passing the fund and
+Route a download answer to the download task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/download.md`), passing the fund and
 year through.
 
 ---

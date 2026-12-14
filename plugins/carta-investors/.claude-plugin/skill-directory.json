@@ -154,11 +154,6 @@
     }
   },
   "carta-home-build": null,
-  "carta-audit": null,
-  "carta-audit-download": null,
-  "carta-audit-home": null,
-  "carta-audit-readiness": null,
-  "carta-audit-whats-new": null,
   "carta-lpa-audit": {
     "category": "fund-accounting",
     "name": "LPA and side letter terms",
@@ -291,17 +286,18 @@
       "body": "Sends one or many files from your computer to your firm's Documents page in Carta, which then classifies each document for you automatically."
     }
   },
-  "carta-audit-upload": {
+  "carta-audit": {
     "category": "fund-admin",
-    "name": "Send audit documents to Carta",
+    "name": "Fund audit documents",
     "order": 22,
     "prompts": [
-      "**Send these to Carta** for the audit",
-      "Upload my **audit docs** for every fund at {{FIRM}}"
+      "**Start an audit** on [fund] and show what's available in each area",
+      "**Download the audit documents** for every fund at {{FIRM}}",
+      "**Send these to Carta** for {{FIRM}}'s audit"
     ],
     "whatsNewCopy": {
-      "headline": "Clear every fund's audit document requests in one go",
-      "body": "Drop your audit documents and Claude matches each file to the items every fund's audit checklist in Carta still needs, then uploads them."
+      "headline": "Run your whole fund audit from one place",
+      "body": "Reads your Audit Documents page and audit checklist, then saves a zip per area, builds Audit Home, or sends files to the checklist in Carta."
     }
   },
   "carta-download-firm-document": {

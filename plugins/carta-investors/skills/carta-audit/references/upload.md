@@ -1,63 +1,7 @@
----
-name: carta-audit-upload
-description: >-
-  Send audit documents to Carta: a GP drops files and Claude matches each one to the documents
-  every open audit task across the firm's funds still asks for, confirms the set once, uploads
-  them and reports per fund which checklist items are cleared and which are still missing.
-  TRIGGER: "send these to Carta for the audit", "upload my audit docs", "upload these audit
-  documents", "here are the documents the auditors asked for", "attach these to my audit
-  checklist", "clear my audit document requests", "these are for the audit, put them in Carta".
-  NOT FOR: putting a document on the firm's Documents page with no audit task behind it (use
-  carta-upload-firm-document); downloading or zipping a fund's audit documents (use
-  carta-audit-download); checking whether a fund is ready for audit or what is missing without
-  uploading anything (use carta-audit-readiness); sending a file to your Fund Admin team with a
-  request (use carta-fund-admin-requests); starting an audit or picking a fund and audit year (use
-  carta-audit).
-version: 0.1.0
-model: inherit
-allowed-tools:
-  # Production
-  - mcp__claude_ai_Carta__call_tool
-  - mcp__claude_ai_Carta__welcome
-  - mcp__claude_ai_Carta__get_current_user
-  - mcp__claude_ai_Carta__list_contexts
-  - mcp__claude_ai_Carta__skill_checkpoint
-  - mcp__claude_ai_Carta__open_workhub
-  - mcp__claude_ai_Carta__search_tools
-  # Local / legacy fallback
-  - mcp__carta__call_tool
-  - mcp__carta__welcome
-  - mcp__carta__get_current_user
-  - mcp__carta__list_contexts
-  - mcp__carta__skill_checkpoint
-  - mcp__carta__open_workhub
-  - mcp__carta__search_tools
-  # Cowork
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__open_workhub
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
-  - Bash(ls -l *)
-  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/scripts/send_to_storage.py" *)
-  - Read
-  - AskUserQuestion
-  - Skill(carta-investors:carta-upload-firm-document)
----
-
-<!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.107.0</carta-plugin>
-
-> **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
-
-<!-- Part of the official Carta AI Agent Plugin -->
-
 # Send audit documents to Carta
 
 A GP's funds each get an audit documents task in Carta: a checklist of the investment documents
-the audit still needs, grouped by company. This skill takes the files the GP drops, matches each
+the audit still needs, grouped by company. This task takes the files the GP drops, matches each
 one to the checklist items it fills across **every** fund of the firm, confirms the whole set
 once, uploads them, and reports fund by fund what is cleared and what is still missing.
 
@@ -67,12 +11,12 @@ Say "Carta MCP" when naming the connection, never "AI assistant".
 
 Names are verbatim. Call each through `call_tool` on whichever Carta MCP server this session has.
 Every Carta call carries
-`"_instrumentation_v2": {"skills": ["carta-investors:carta-audit-upload"]}`; if one is rejected for
+`"_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}`; if one is rejected for
 missing it, send it again with it, without telling the user.
 
 | Step | Call |
 |---|---|
-| Check the audit commands are on | `search_tools({"query": "fa__list__open-audit-document-rows"})` and `search_tools({"query": "fa__create__missing-investment-document-match"})` — Gate 0 |
+| Check the audit commands are on | `search_tools({"query": "fa__list__open-audit-document-rows"})` and `search_tools({"query": "fa__create__missing-investment-document-match"})` — "Before an upload" in SKILL.md |
 | Find the firm | `list_contexts(...)` — Gate 1 |
 | Read the open checklists | `call_tool({"name": "fa__list__open-audit-document-rows", "arguments": {"firm_uuid": "<firm_uuid>", "after": "<next>"}})` — leave out `after` for the first page |
 | 1. Get an upload URL | `call_tool({"name": "fa__create__document-upload-url", "arguments": {"filename": "<file_name>"}})` |
@@ -88,32 +32,13 @@ with its own upload. Never pass one `document_id` to a second item.
 
 ## Gate 0 — session, tools and files
 
-1. Call `welcome`, then `get_current_user`. Keep `base_url` for links and `is_staff` for Gate 1.
-   Do not stop on `fund_admin_access` or any other profile flag: whether this user may fill a
-   fund's checklist is decided by the Carta commands, and only their answer is reported as "no
-   access".
+1. Follow "Before an upload" in this skill's SKILL.md: the session, the `skill_started`
+   checkpoint and the cross-fund commands check. It stops the run when the commands are off.
 
-   > **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit-upload", checkpoint_label="skill_started")` before proceeding. `<SERVER>` is the MCP server name you called `welcome` on in this session.
+2. **No file given** → go to [Upload on the audit screen
+   instead](#upload-on-the-audit-screen-instead) and stop there.
 
-   Each run records each checkpoint at most once, and exactly one of `skill_finished` or
-   `skill_failed`.
-
-2. **Check the cross-fund audit commands are turned on.** Look up
-   `fa__list__open-audit-document-rows` and `fa__create__missing-investment-document-match` with
-   `search_tools`, one call each. They are on only when each comes back first. When either is not
-   found, or a later call says it isn't available, this skill can't run for this user: do not
-   read checklists, upload anything, open the all-funds audit screen, retry, or fall back to
-   `carta-upload-firm-document`. Say, in one plain sentence: "Sending audit files across all your
-   funds isn't turned on for your firm yet, so upload them on each fund's audit task in Workhub."
-   Then call `open_workhub` (no params) so the GP can open that fund's audit task; when it isn't
-   there, leave it at the sentence. Record `skill_failed` with `notes="audit commands not on"`
-   and stop.
-
-3. **No Bash tool** (claude.ai chat), **or no file given** → go to [Upload on the audit
-   screen instead](#upload-on-the-audit-screen-instead) and stop there. This skill sends files from
-   Bash; without it, the files can't leave the user's computer from here.
-
-4. Take every file the user gave or attached in this request: one run handles them all. In Cowork,
+3. Take every file the user gave or attached in this request: one run handles them all. In Cowork,
    a file attached to the conversation has a local path; inside Bash that path is under
    `/sessions/<session_id>/mnt/uploads/`, so use the `/sessions/…` path for `ls` and the send in
    5b. Check them all in one call:
@@ -368,36 +293,27 @@ confirmation. A `Failed at filling` line retries 5d with its kept `<document_id>
 line starts again at 5a. When only refused funds' lines failed, offer no retry. After a
 run-stopping failure, never offer a retry: it would repeat the same failure.
 
-> **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit-upload", checkpoint_label="skill_finished")` with this report whenever at least one line is `Filled`, including a report built from Step 5's results after a failed re-read. A run with no `Filled` line records `skill_failed` instead, as below.
+> **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit", checkpoint_label="skill_finished")` with this report whenever at least one line is `Filled`, including a report built from Step 5's results after a failed re-read. A run with no `Filled` line records `skill_failed` instead, as below.
 
 ---
 
 ## Upload on the audit screen instead
 
-With no Bash tool or no file, the GP uploads on Carta's all-funds audit screen, which matches
-files the same way:
-
-1. Call `open_workhub` (no params) on the Carta connector.
-2. When it opens, call its `open_workflow_item` app tool with `workflow="audit_documents_all_funds"`
-   and `params={}` (the tool needs `params` as an object, even an empty one).
-3. Tell the GP, in a few plain lines: the audit documents screen for all their funds is open; drop
-   the files there and it matches each one to the items the audits still need. With no Bash tool,
-   add that files on their computer can't be sent from this chat.
+With no file, the GP uploads on Carta's all-funds audit screen: follow "Upload on the audit
+screen" in this skill's SKILL.md.
 
 When `open_workhub` fails or isn't there, resolve the firm (Gate 1), read the open checklists as
 in Step 2 and list each fund
 with open items, linked to its `web_url`, with how many items it still needs; the GP uploads on
 those pages. Upload nothing.
 
-Record `skill_finished` when the screen opened or the list was shown, `skill_failed` otherwise.
-
 ## If something goes wrong
 
-> **Checkpoint on every stop before this run has recorded `skill_finished`**: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit-upload", checkpoint_label="skill_failed", notes="<one-line reason>")`. That includes a cancel at the confirm, no open tasks, a read before Gate 4 that failed twice, a run-stopping failure before any line is `Filled`, and a report with no `Filled` line. A report with at least one `Filled` line records `skill_finished` (Step 6), even when its re-read failed. Recovered rows (a fresh upload URL, a retried save, a skipped line) do not checkpoint.
+> **Checkpoint on every stop before this run has recorded `skill_finished`**: call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit", checkpoint_label="skill_failed", notes="<one-line reason>")`. That includes a cancel at the confirm, no open tasks, a read before Gate 4 that failed twice, a run-stopping failure before any line is `Filled`, and a report with no `Filled` line. A report with at least one `Filled` line records `skill_finished` (Step 6), even when its re-read failed. Recovered rows (a fresh upload URL, a retried save, a skipped line) do not checkpoint.
 
 | Situation | Response |
 |---|---|
-| No Bash tool, or no file | Audit screen fallback; stop |
+| No file | Audit screen fallback; stop |
 | You wrote the confirm options as markdown | Stop and call `AskUserQuestion`. Text does not block the upload |
 | A checklist page fails twice before Gate 4 | "Carta couldn't read your audit checklists right now." Nothing uploaded; stop |
 | The Step 6 re-read fails twice | Report from Step 5's line results: each fund's **Cleared this run** and each line's result; say what is still missing couldn't be re-read and link each fund's task. Never say nothing was uploaded |
@@ -405,7 +321,7 @@ Record `skill_finished` when the screen opened or the list was shown, `skill_fai
 | Some funds unreadable | Match against the others; name the unreadable funds under the match table |
 | A file matches nothing | ❌ with the reason; list it in the report with the fund's task link |
 | An unsigned file for a row that needs a signed copy | ⚠ "needs the signed copy"; ask for the executed version; don't send it to that row |
-| An audit command is not found at Gate 0, or says it isn't available | Gate 0's sentence. Open Workhub; stop. No retry, no other upload route |
+| An audit command is not found at "Before an upload", or says it isn't available | That step's sentence. Open Workhub; stop. No retry, no other upload route |
 | Another Carta command is missing or says it isn't available | "Uploading audit documents isn't enabled for your account yet." Stop the run. No retry, no other route |
 | 5d returns 403 / permission denied | "You don't have access to fill <fund_name>'s audit checklist." Skip that fund's remaining lines; the saved document stays in Carta unfiled, so say so |
 | The 5d audit-year refusal | "Carta couldn't tell which audit year <fund_name>'s task is for, so <file_name> was saved but not filed against it." Skip that fund's remaining lines; link the fund's task. No retry |

@@ -1,61 +1,3 @@
----
-name: carta-audit-download
-version: 0.1.0
-description: >-
-  Pull a fund's audit documents — every audit area, or just the areas picked, one zip
-  per area (General, Cash, Investments, Partners' Equity, Income & Expenses, Financial
-  Packages, Supplemental). The equivalent of the investor-portal Audit Documents
-  page's "Download All" button, or a per-tab download. Use when someone asks to
-  download, export, pull, or zip audit documents, get the audit package, or get the
-  financial packages for an audit. For an auditor working their own engagement, or
-  Carta staff assisting one. Also use for "run the audit plugin as an auditor" requests
-  for a firm and reporting year, even when the fund or year isn't named yet; the steps
-  below find them. Not for a firm's own Documents page (use carta-download-firm-document)
-  or documents a GP shares with LPs.
-allowed-tools:
-  - mcp__carta__call_tool
-  - mcp__carta__read_tool
-  - mcp__carta__welcome
-  - mcp__carta__list_contexts
-  - mcp__carta__set_context
-  - mcp__claude_ai_Carta__call_tool
-  - mcp__claude_ai_Carta__read_tool
-  - mcp__claude_ai_Carta__welcome
-  - mcp__claude_ai_Carta__list_contexts
-  - mcp__claude_ai_Carta__set_context
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
-  - AskUserQuestion
-  - Read
-  - Write(/${CLAUDE_PLUGIN_DATA}/manifests/**)
-  - Write(~/.claude/plugins/data/carta-investors-*/manifests/**)
-  - Write(//tmp/carta-audit-documents/**)
-  - Bash(cat /tmp/carta-audit-documents/index-*)
-  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py *)
-  - Bash(mkdir -p *)
-  - Bash(sleep *)
-  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/build_contents_page.py *)
-  - mcp__visualize__read_me
-  - mcp__visualize__show_widget
-  - SendUserFile
-model: inherit
-trigger-phrases:
-  - "download all audit documents"
-  - "get the audit documents for this fund"
-  - "pull the audit package"
-  - "zip the audit documents"
-  - "download audit documents"
-  - "audit download all"
-  - "download the financial packages for audit"
-  - "get the partner equity audit documents"
----
-
-<!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.107.0</carta-plugin>
-
 # Download audit documents
 
 Pull audit documents for a fund — every document across all audit areas
@@ -71,9 +13,9 @@ Funds go by name, areas by their labels.
 
 ## If the caller only wants to know what's there
 
-This skill exports. If the request is really about **readiness** — "is this fund
+This task exports. If the request is really about **readiness** — "is this fund
 ready", "what's missing", "what's still processing" — hand off to
-`carta-investors:carta-audit-readiness` instead of running an export nobody asked for. That
+the readiness task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/readiness.md`) instead of running an export nobody asked for. That
 includes a persona-framed request whose actual subject is readiness rather than
 files.
 
@@ -97,7 +39,7 @@ path.
 ## Step 1 — Resolve the engagement
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/audit/resolve-engagement.md` for the firm, fund and
-audit year rules. If an earlier audit skill already established them in this
+audit year rules. If an earlier audit task already established them in this
 conversation, reuse them rather than re-asking. Otherwise Step 2's picker resolves
 the funds and year, and Step 3b's picker the areas and document types. Step 2 is built
 on that reference's "Several funds at once" section, so the caller can tick one fund
@@ -144,7 +86,7 @@ for the caller to catch before Step 3 runs.
 
 **This picker replaces "Several funds at once" step 3's `audit_funds_picker` for this
 skill — never show both, and never show a funds checklist twice in one run.** When the
-funds and year are already set — by an earlier audit skill, or by a funds picker
+funds and year are already set — by an earlier audit task, or by a funds picker
 the caller already submitted — skip this widget and go straight to Step 3, then Step
 3b's picker for the areas and types.
 
@@ -156,7 +98,7 @@ year pre-selected per "Years with documents" in `resolve-engagement.md`:
    `fa__list__member-firms` is empty (resolve the one firm, then show this picker
    with that firm's funds only — never a single-fund `AskUserQuestion` first). Call
    `fa__list__auditable-funds` once per firm and year, as "Years with documents" in
-   `resolve-engagement.md` says, with `carta-investors:carta-audit-download` as the
+   `resolve-engagement.md` says, with `carta-investors:carta-audit` as the
    skill. Send all of one firm's year calls as separate tool calls in one message, not
    one call per turn.
    - **Zero funds across every firm** → tell the caller they have no funds they can
@@ -207,7 +149,7 @@ above may have used `report_year` to get here — carry the resolved year forwar
 the export call's own `audit_year` name.
 
 **Several funds or years:** when the caller wants more than one fund or more than one
-`audit_year`, read `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/references/several-funds-or-years.md` now, before Step 3.
+`audit_year`, read `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/download-several-funds-or-years.md` now, before Step 3.
 Its "Order of work" sets how Steps 3–5 run for the batch.
 
 ---
@@ -218,7 +160,7 @@ Its "Order of work" sets how Steps 3–5 run for the batch.
 mcp__<SERVER>__read_tool({
   "name": "fa__list__audit-documents",
   "arguments": {"fund_uuid": "<fund_uuid>", "audit_year": <audit_year>, "audit_area": "<audit_area>"},
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit-download"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -230,7 +172,7 @@ Pass exactly one `audit_area` on every call, whatever the fund's size and howeve
 documents you expect — the backend filters server-side, so you're not pulling the whole
 fund's documents just to throw most of them away. A run over several areas, or "All",
 is the "Download all" loop below: one call per area. Several funds or years follow
-the "Order of work" in `several-funds-or-years.md` (this skill's own `references/`, read in Step 2).
+the "Order of work" in `download-several-funds-or-years.md` (this skill's own `references/`, read in Step 2).
 
 **Send the list calls in parallel.** Every (fund, year, area) listing is independent of
 the others, so issue all of them as separate tool calls in ONE message — all seven areas
@@ -245,7 +187,7 @@ named, for every fund, all together, with every page. Keep the rows; Step 3b and
 4 reuse them, and the "Download all" loop below doesn't list them again. In this
 listing a fund-level failure (see "Download all"'s "First, check whether the error is
 fund-level") stops that fund's listing only; with several funds the rest continue, as
-"Multiple funds" in `several-funds-or-years.md` (this skill's own `references/`, read in Step 2) says, and Step 3b names the skipped funds in one line. When no fund
+"Multiple funds" in `download-several-funds-or-years.md` (this skill's own `references/`, read in Step 2) says, and Step 3b names the skipped funds in one line. When no fund
 listed at all, report it per the access guidance in `resolve-engagement.md` and stop;
 show no picker. An empty or
 denied area is that area's problem, and Step 3b shows it as empty or unavailable.
@@ -271,7 +213,7 @@ miscategorised.
 is a stub (`document_returned`, `document_url`) instead of rows can come back even with
 one `audit_area` set. It is neither an empty area nor a failure. Fetch the real rows
 yourself, as "Oversize responses" in `mcp-setup.md` says: save them with
-`uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py "<document_url>" /tmp/carta-audit-documents/listing-<n>.json`, `Read` that file, and carry on with
+`uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/fetch_file.py "<document_url>" /tmp/carta-audit-documents/listing-<n>.json`, `Read` that file, and carry on with
 those rows as if they had come back inline, every page included. Send the fetches for
 several stubs together in one message. Each stub gets one fetch, plus one fresh list
 call for that area if its URL has expired. Do not ask the caller to fetch anything.
@@ -314,9 +256,9 @@ place the badges show). Read
 `${CLAUDE_PLUGIN_ROOT}/references/audit/check-record.md` (the plugin's own `references/`, not
 this skill's; do not search for it) and follow its "Reading it" section for each fund and year's whole-fund record (`all`), with every fund and year's `Read` in one message, then its "What counts as new" section, which decides the
 first check and gives the first-check line to put under the heading.
-If `carta-investors:carta-audit` ran earlier in this conversation for the same fund and year,
-use the record as carta-audit read it, before it saved over it, and its listing too
-rather than listing again: comparing against the record carta-audit just saved would
+If the start task ran earlier in this conversation for the same fund and year,
+use the record as the start task read it, before it saved over it, and its listing too
+rather than listing again: comparing against the record the start task just saved would
 show nothing new.
 
 Then save each fund and year's record per "Writing it" in `check-record.md`, with every
@@ -404,7 +346,7 @@ mcp__<SERVER>__call_tool({
     "audit_area": "<audit_area>",
     "audit_year": <audit_year>
   },
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit-download"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -433,7 +375,7 @@ year.
 them — every (fund, year, area) the run exports — as separate `call_tool` calls in ONE
 message, before any poll. The wait that follows is then the slowest job's, not the sum
 of them. A firm's exports need that firm's context, so with several firms send one
-message per firm, switching context between them (the "Order of work" in `several-funds-or-years.md` (this skill's own `references/`, read in Step 2)).
+message per firm, switching context between them (the "Order of work" in `download-several-funds-or-years.md` (this skill's own `references/`, read in Step 2)).
 
 **When `audit_area` is `partner-equity`** (a named Partners' Equity export, or that
 one iteration of the "Download all" loop), the response also carries
@@ -456,7 +398,7 @@ mcp__<SERVER>__read_tool({
     "task_id": "<task_id>",
     "partners_equity_report_pk": "<only if Step 4 returned one>"
   },
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit-download"]}
+  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
 })
 ```
 
@@ -499,7 +441,7 @@ together with the next round's `sleep 5` when anything is still pending, so down
 overlaps the wait.
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py "<url>" "/tmp/carta-audit-documents/<area label> - <audit_year> - <fund_name> - <firm_name>.zip"
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/fetch_file.py "<url>" "/tmp/carta-audit-documents/<area label> - <audit_year> - <fund_name> - <firm_name>.zip"
 ```
 
 The script makes the folder, follows only https links, and writes only inside it; if it
@@ -559,7 +501,7 @@ Use the same firm and fund names as the zip's filename. Only a single fund given
 UUID or URL has no names: use `"firm": ""` and `"fund": "This fund"` for it. Then run:
 
 ```bash
-uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/build_contents_page.py /tmp/carta-audit-documents/contents-spec.json /tmp/carta-audit-documents/audit-documents-contents.html
+uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/build_contents_page.py /tmp/carta-audit-documents/contents-spec.json /tmp/carta-audit-documents/audit-documents-contents.html
 ```
 
 Run it once. If it fails, skip the page and say in one line that it wasn't produced;
@@ -683,11 +625,11 @@ Route a "download other areas" answer to the Step 3b picker, and show it even th
 areas were already chosen. First list any area Step 3 hasn't listed in this run (same
 listing rules, index parts still deferred), and leave this run's downloaded areas out.
 Run Step 3b's record read and save only if this run hasn't already. Route a "readiness"
-answer to `carta-investors:carta-audit-readiness`, passing the funds and year through
+answer to the readiness task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/readiness.md`), passing the funds and year through
 so it doesn't re-ask. Route an "Open
-Audit Home" answer to `carta-investors:carta-audit-home`, which opens the
+Audit Home" answer to the Audit Home task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/home.md`), which opens the
 caller's page or builds it. A later "anything new?" routes to
-`carta-investors:carta-audit-whats-new`.
+the what's-new task (`${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/whats-new.md`).
 
 ---
 

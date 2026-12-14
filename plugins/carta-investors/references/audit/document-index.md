@@ -27,7 +27,7 @@ document names often contain commas.
 ## Building it as the list arrives
 
 The rows reach you as `fa__list__audit-documents` responses, or from an earlier
-skill's listing, so write each response's rows once, as it arrives, and never list anything a second time for the
+task's listing, so write each response's rows once, as it arrives, and never list anything a second time for the
 index (rows listed before the caller chooses follow "Rows listed before a choice"
 below instead):
 
@@ -49,10 +49,10 @@ below instead):
 
 Sometimes the rows are listed before the caller chooses what to download — for a
 picker of areas and document types, or for document types named in words — or they
-arrive from an earlier skill's listing with no list response here at all. Then write
+arrive from an earlier task's listing with no list response here at all. Then write
 no parts as the rows arrive: keep them. Once the choice is made, write parts (same
 numbering and 200-row limit) for exactly the rows the run exports; the calling
-skill's export step says which rows those are. The index then lists what the run
+task's export step says which rows those are. The index then lists what the run
 pulled, never the rows the caller left out.
 
 ## Saying what it covers

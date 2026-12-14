@@ -14,7 +14,7 @@ slug is an argument value only.
 | Financial Packages | `financial-packages` | Published financial statement packages for the period |
 | Supplemental | `supplemental` | Anything the fund filed outside the six areas above |
 
-"All" means every area above — see each skill's own instructions for how it loops.
+"All" means every area above — see each task's own instructions for how it loops.
 
 ## Document readiness
 

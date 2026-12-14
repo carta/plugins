@@ -9,6 +9,6 @@ proceed with whatever the caller's own connected identity actually has access to
 
 Never ask for or pass a `user_id`.
 
-This applies regardless of which audit skill ends up handling the request — a
+This applies regardless of which audit task ends up handling the request — a
 persona-framed question about readiness, what's new, or starting an engagement gets
 the same disclosure as a persona-framed download.

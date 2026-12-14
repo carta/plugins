@@ -2,215 +2,177 @@
 name: carta-audit
 version: 0.1.0
 description: >-
-  Open an audit engagement on a Carta fund: pick the fund and audit year once, see how many
-  documents sit in each audit area (General, Cash, Investments, Partners' Equity, Income & Expenses,
-  Financial Packages, Supplemental), and choose what to do next. Use when someone starts working an
-  audit rather than naming a specific task — "start my audit", "I'm auditing this fund", "what can I
-  do for this audit", "help me with this audit", "which funds can I audit", "set up my audit
-  engagement" — or when they ask for audit documents without saying which fund or year. Establishes
-  the fund and year the other audit skills reuse, so the caller is not asked twice. NOT FOR:
-  downloading audit documents for a known fund and year (carta-investors:carta-audit-download),
-  checking whether they are complete (carta-investors:carta-audit-readiness), what changed since
-  the last check (carta-investors:carta-audit-whats-new), or uploading files an audit checklist asks
-  for (carta-investors:carta-audit-upload).
+  Fund audit documents on Carta, for an auditor or a GP. TRIGGER: start or set up an audit
+  ("start my audit", "which funds can I audit"); download, export or zip a fund's audit documents
+  or the audit package, by area or for several funds; check readiness ("is this fund ready for
+  audit", "what's missing", "what's still processing"); what's new or changed since the last check;
+  build or open the Carta Audit Home page; a GP sending files the audit checklist asks for ("upload
+  my audit docs", "send these to Carta for the audit"). Also "run the audit plugin as an auditor"
+  for a firm and year, even with no fund or year named. NOT FOR: a firm's Documents page with no
+  audit task behind it (carta-download-firm-document, carta-upload-firm-document); documents a GP
+  shares with LPs; LPA or side-letter terms (carta-lpa-audit); SPA coverage
+  (carta-spa-audit); the firm's Carta Home dashboard (carta-home-build).
 allowed-tools:
   - mcp__carta__call_tool
   - mcp__carta__read_tool
   - mcp__carta__welcome
   - mcp__carta__list_contexts
   - mcp__carta__set_context
+  - mcp__carta__get_current_user
+  - mcp__carta__skill_checkpoint
+  - mcp__carta__open_workhub
+  - mcp__carta__search_tools
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__welcome
   - mcp__claude_ai_Carta__list_contexts
   - mcp__claude_ai_Carta__set_context
+  - mcp__claude_ai_Carta__get_current_user
+  - mcp__claude_ai_Carta__skill_checkpoint
+  - mcp__claude_ai_Carta__open_workhub
+  - mcp__claude_ai_Carta__search_tools
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__open_workhub
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
   - AskUserQuestion
   - Read
   - Write(/${CLAUDE_PLUGIN_DATA}/manifests/**)
   - Write(~/.claude/plugins/data/carta-investors-*/manifests/**)
+  - Write(//tmp/carta-audit-documents/**)
   - Bash(mkdir -p *)
-  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py *)
+  - Bash(sleep *)
+  - Bash(ls -l *)
+  - Bash(cat /tmp/carta-audit-documents/index-*)
+  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/fetch_file.py *)
+  - Bash(uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/build_contents_page.py *)
+  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/build_audit_home.py" *)
+  - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/scripts/send_to_storage.py" *)
+  - Skill(carta-investors:carta-upload-firm-document)
+  # The only source for the connector's name the Audit Home page calls.
+  - list_connectors
+  - Artifact
+  - ToolSearch
+  - SendUserFile
   - mcp__visualize__read_me
   - mcp__visualize__show_widget
 model: inherit
 trigger-phrases:
   - "start my audit"
-  - "I'm auditing this fund"
-  - "help me with this audit"
   - "which funds can I audit"
-  - "set up my audit engagement"
-  - "what can I do for this audit"
+  - "download all audit documents"
+  - "pull the audit package"
+  - "is this fund ready for audit"
+  - "what audit documents are missing"
+  - "check for new audit documents"
+  - "open my audit home"
+  - "upload my audit docs"
+  - "send these to Carta for the audit"
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.107.0</carta-plugin>
+<carta-plugin>carta-investors:7.108.0</carta-plugin>
 
-# Start an audit
+> **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
-Open an engagement on a fund: establish which fund and which year, show what's
-available across the seven audit areas, and hand off to the right next step.
+<!-- Part of the official Carta AI Agent Plugin -->
 
-This skill reads Carta only — it lists documents, it never exports or downloads them.
-The one thing it writes is the local check record, so the next visit can say what's
-new.
+# Carta audit
 
-## Voice
+One skill for a fund audit on Carta. It sends each request to one of six tasks, and each
+task's instructions are in its own file in this skill's `references/` folder.
 
-Write for an external auditor, not a Carta employee. They know audit vocabulary and
-the Audit Documents page; they don't know Carta's internals.
+This plugin's root is `${CLAUDE_PLUGIN_ROOT}`. The task files are read with `Read`, so a
+`${CLAUDE_PLUGIN_ROOT}` written in one is not filled in: read every one as that path. Read
+each task file at the path below; do not search for it.
 
-Never show the caller a fund UUID, a task id, an `fa__*` command name, the words
-"MCP" or "audit_area", or a raw `lifecycle_status` value. Refer to funds by name and
-to areas by their labels.
+## Pick the task
 
-## Impersonation
+| The caller wants to… | Task | Read and follow |
+|---|---|---|
+| Start working an audit, see what they can audit, or asks for audit documents with no fund or year named | Start an audit | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/start.md` |
+| Download, export, pull or zip audit documents, or get the audit package or financial packages, for one fund or several; or "run the audit plugin as an auditor" for a firm and year | Download | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/download.md` |
+| Know whether a fund is ready: what's missing, still processing, or needs attention. Lists only | Readiness | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/readiness.md` |
+| See what's new, changed or gone since they last checked | What's new | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/whats-new.md` |
+| Build, rebuild or open the Carta Audit Home page | Audit Home | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/home.md` |
+| Send files to Carta that a fund's audit checklist asks for (a GP, not an auditor) | Upload | `${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/references/upload.md` |
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/audit/impersonation.md` (the plugin's own
-`references/`, not this skill's) and follow it. Do not search for the file — read it
-at that path.
+When a request could be two tasks, the one that only lists wins over a download: "what's
+missing" is readiness, not a download. A request that names a task but no fund or year
+still goes to that task; each task resolves the fund and year itself.
 
----
+Read only the task you picked. Don't read the others up front.
 
-## Step 0 — Connect
+Never name this skill, a task file or any `carta-investors:` skill id to the caller, even
+when you reload the skill or move between tasks. They see the audit, not the plumbing; each
+task's next-step choices are worded in plain language for that reason.
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/audit/mcp-setup.md` (the plugin's own `references/`,
-not this skill's) and follow it to identify the Carta MCP server and attach
-`_instrumentation_v2` to every call. Do not search for the file — read it at that
-path.
+## Without a Bash tool (claude.ai chat)
 
----
+Check this before reading a task file. Upload and Audit Home both need Bash, and claude.ai
+chat has none and can't read this skill's files, so these two branches live here rather
+than in their task files. They come before the "If this plugin's files can't be found" note.
 
-## Step 1 — Resolve the engagement
+- **Upload:** the files can't leave the caller's computer from here. Follow "Before an
+  upload", then "Upload on the audit screen" below.
+- **Audit Home:** say "Your Carta Audit Home can't be built in claude.ai chat. Open Claude
+  Code or Cowork and ask me again." Then stop.
+- **Any other task:** read its file as usual.
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/audit/resolve-engagement.md` and follow it to
-establish the firm, fund and audit year. When the caller audits more than one fund
-("all my funds", or several named), its "Several funds at once" section picks them
-all, across firms, in one step.
+## Before an upload
 
-Two things to hold onto, because the rest of the session depends on them: the caller
-answers these questions **once**, and when the caller doesn't give an audit year it
-defaults per that reference's Step 3. In a funds picker the year is a dropdown,
-pre-selected per "Years with documents" in that reference.
+Every upload runs these two steps first, with or without Bash and with or without a file,
+before anything opens the all-funds audit screen.
 
----
+1. Call `welcome`, then `get_current_user`. Keep `base_url` for links and `is_staff` for the upload task's Gate 1.
+   Do not stop on `fund_admin_access` or any other profile flag: whether this user may fill a
+   fund's checklist is decided by the Carta commands, and only their answer is reported as "no
+   access".
 
-## Step 2 — Count what's in each area
+   > **Checkpoint**: Call `mcp__<SERVER>__skill_checkpoint(skill_name="carta-investors:carta-audit", checkpoint_label="skill_started")` before proceeding. `<SERVER>` is the MCP server name you called `welcome` on in this session.
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/audit/audit-areas.md` for the seven areas and the
-readiness translation table.
+   Each run records each checkpoint at most once, and exactly one of `skill_finished` or
+   `skill_failed`.
 
-Read `${CLAUDE_PLUGIN_ROOT}/references/audit/check-record.md` and follow its "Reading it"
-section for the whole fund (`all`), so Step 3 can say what's new since the last check.
+2. **Check the cross-fund audit commands are turned on.** Look up
+   `fa__list__open-audit-document-rows` and `fa__create__missing-investment-document-match` with
+   `search_tools`, one call each. They are on only when each comes back first. When either is not
+   found, or a later call says it isn't available, the upload task can't run for this user: do not
+   read checklists, upload anything, open the all-funds audit screen, retry, or fall back to
+   `carta-upload-firm-document`. Say, in one plain sentence: "Sending audit files across all your
+   funds isn't turned on for your firm yet, so upload them on each fund's audit task in Workhub."
+   Then call `open_workhub` (no params) so the GP can open that fund's audit task; when it isn't
+   there, leave it at the sentence. Record `skill_failed` with `notes="audit commands not on"`
+   and stop.
 
-List each area, all seven calls together rather than one at a time:
+## Upload on the audit screen
 
-```
-mcp__<SERVER>__read_tool({
-  "name": "fa__list__audit-documents",
-  "arguments": {"fund_uuid": "<fund_uuid>", "audit_year": <audit_year>, "audit_area": "<audit_area>"},
-  "_instrumentation_v2": {"skills": ["carta-investors:carta-audit"]}
-})
-```
+The upload task comes here when no file was given, and so does an upload request without
+a Bash tool. Carta's all-funds audit screen matches files the same way:
 
-Rows are under `results`; a zero-row match is an envelope with `count: 0`. Take each
-area's document count from `count`, not by counting rows yourself. If `has_next` is
-true, re-run with `after` set to `next` — every page, since the record needs every row.
+1. Call `open_workhub` (no params) on the Carta connector.
+2. When it opens, call its `open_workflow_item` app tool with `workflow="audit_documents_all_funds"`
+   and `params={}` (the tool needs `params` as an object, even an empty one).
+3. Tell the GP, in a few plain lines: the audit documents screen for all their funds is open; drop
+   the files there and it matches each one to the items the audits still need. Without a Bash
+   tool, add that files on their computer can't be sent from this chat.
 
-**If the very first call fails because the fund itself isn't reachable** — "No Fund
-matches the given query", a 404, or a fund-wide permission denial — stop the whole
-loop there. Every remaining area will fail identically, so trying the other six only
-burns calls for no new information. Report it per the access guidance in
-`resolve-engagement.md` and stop.
+When `open_workhub` fails or isn't there, the upload task's "Upload on the audit screen instead"
+section says what to show instead. Without a Bash tool, just tell the GP to open the audit
+documents screen in Carta's Workhub and drop the files there.
 
-Once the fund is confirmed reachable, an error on one area is that area's problem
-only — note it and carry on with the rest.
+Record `skill_finished` when the screen opened or the GP was shown where to upload,
+`skill_failed` otherwise.
 
-Oversize responses come back as a stub rather than a row list; `mcp-setup.md` covers
-how to fetch the real payload.
+## Moving between tasks
 
----
-
-## Step 3 — Present the engagement
-
-Lead with the fund and year in one line, then the seven areas as a table. Counts,
-plain-English readiness, nothing else:
-
-| Audit area | Documents | New since last check | Status | Last updated in Carta |
-|---|---|---|---|---|
-| General | 312 | 3 | All ready | 3 Oct 2026 |
-| Cash | 0 | — | Nothing filed | — |
-| Investments | 140 | 0 | 138 ready, 2 still processing | 14 Oct 2026 |
-| Partners' Equity | 1,090 | 12 | All ready | 9 Oct 2026 |
-| Income & Expenses | 87 | 1 | 85 ready, 1 needs attention, 1 draft | 15 Oct 2026 |
-| Financial Packages | 0 | — | Not published yet | — |
-| Supplemental | 4 | 0 | All ready | 21 Sep 2026 |
-
-Rules for that Status column:
-
-- Translate `lifecycle_status` using the table in `audit-areas.md`. Never print the
-  raw value.
-- An empty area reads "Nothing filed" — except Financial Packages, which reads "Not
-  published yet", because that's what empty actually means there.
-- Don't pad a clean area. "All ready" beats a four-way breakdown where three
-  categories are zero.
-
-**New since last check** counts the area's new documents against the record from
-Step 2, per "What counts as new" in `check-record.md`. An empty area shows "—". On a
-first check, show "—" in every row and put that section's first-check line under the
-table. Changed or removed documents belong to the detailed what's-new check, not this
-table.
-
-The last column is the most recent `updated_at` among the area's documents, shown per
-the "Last updated in Carta" rules in `audit-areas.md`. It tells the auditor where the
-fund has been filing lately.
-
-Then save the whole-fund record per "Writing it" in `check-record.md`, with every
-document listed across the seven areas. Skip it if Step 2 stopped because the fund
-wasn't reachable; that section's all-areas rule covers an area that failed to list.
-
-Then ask what's next per the "Next-step question" section of
-`${CLAUDE_PLUGIN_ROOT}/references/audit/next-step.md` (the plugin's own `references/`, not
-this skill's; do not search for it), with these choices:
-
-- **Download documents** — "The whole fund, or just the areas you pick"
-- **Check readiness in detail** — "Which specific documents aren't ready yet"
-- **See what changed in detail** — "New, changed and removed documents since your
-  last check". On a first check, the description is "Nothing to compare yet — this
-  is useful on your next check".
-
-Route a "download" answer to `carta-investors:carta-audit-download`, a "readiness"
-answer to `carta-investors:carta-audit-readiness`, and a "what's new" answer to
-`carta-investors:carta-audit-whats-new` — passing the fund and year through so none of them
-re-asks. For the what's-new check and for a download, also pass the record as Step 2
-read it, before this skill saved over it, and pass the download Step 2's listing:
-compare against that record, or nothing would show as new.
-
----
-
-## Multiple funds or years
-
-If the caller is auditing more than one fund, or more than one year, resolve each up
-front and run Step 2 for every combination firm by firm, as the "Several funds at
-once" section says. Within a firm, run all its funds together. Don't try to total document counts across funds.
-
-Present one board instead of a summary per fund: a heading per firm, then one row per
-fund (and per year, when there are several). Show each area's document count and mark
-an area that isn't fully ready with a short note:
-
-**Acme Capital**
-
-| Fund | General | Cash | Investments | Partners' Equity | Income & Expenses | Financial Packages | Supplemental | New since last check | Last updated in Carta |
-|---|---|---|---|---|---|---|---|---|---|
-| Growth Fund II | 312 | — | 140 (2 processing) | 1,090 | 87 (1 needs attention) | Not published | 4 | 16 | 15 Oct 2026 |
-
-Each fund (and year) keeps its own record: read and save it per fund as Steps 2 and 3
-say, and show that fund's new-document total across all areas in its row.
-
-A row per fund keeps the board readable at twenty funds, where a full table per fund
-would not be. Follow it with the same next-step question, asked once, its choices
-covering every fund on the board.
+A task ends by offering next steps, and an answer can route to another task. Route it by
+reading that task's file and following it here, in the same conversation, as the
+"Routing an answer to another task" section of `${CLAUDE_PLUGIN_ROOT}/references/audit/next-step.md` says.
+Pass on what is already settled (the firm, funds, audit year, and anything the routing
+line says to carry), so the caller is never asked twice.

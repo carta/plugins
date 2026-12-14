@@ -1,6 +1,6 @@
 # Carta MCP connection
 
-Mechanics every audit skill needs before its first Carta call. None of this is
+Mechanics every audit task needs before its first Carta call. None of this is
 auditor-facing — don't narrate any of it to the caller.
 
 ## Identify the Carta MCP server
@@ -25,10 +25,10 @@ Call `mcp__<SERVER>__welcome` (no parameters) to verify the connection.
 ## Every Carta MCP call carries `_instrumentation_v2`
 
 Pass it on **every** `welcome`, `read_tool` and `call_tool` call, as a bare JSON object — a nested
-structure, never a quoted string — naming the skill that is running:
+structure, never a quoted string — naming the audit skill:
 
 ```
-_instrumentation_v2={"skills": ["carta-investors:<skill-name>"]}
+_instrumentation_v2={"skills": ["carta-investors:carta-audit"]}
 ```
 
 In Claude Code a hook normally injects this automatically. If a call still comes back
@@ -73,6 +73,6 @@ gateway's inline size cap. Instead of the row list, the call returns a stub:
 {"document_returned": true, "document_url": "...", "command": "...", "size_bytes": 000000}
 ```
 
-Detect this shape and fetch the real JSON array with `uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit-download/scripts/fetch_file.py "<document_url>" /tmp/carta-audit-documents/listing-<n>.json` and `Read` the file, before continuing — don't treat the stub itself as an empty or
+Detect this shape and fetch the real JSON array with `uv run ${CLAUDE_PLUGIN_ROOT}/skills/carta-audit/scripts/fetch_file.py "<document_url>" /tmp/carta-audit-documents/listing-<n>.json` and `Read` the file, before continuing — don't treat the stub itself as an empty or
 malformed result. If `document_url` has expired, re-call the original list command
 for a fresh one rather than retrying the dead URL.
