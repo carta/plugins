@@ -81,7 +81,7 @@ defaults to `None`): collect these after all required inputs.
 
 ## Saved inputs
 
-Step 3's saved-inputs read: `404` with `error: saved_inputs_not_found` → nothing saved yet. Any other
+Step 3's saved-inputs read: empty `options` → nothing saved yet. Any
 error → saved inputs aren't available here. Either way, say nothing and collect the optionals as above. Use
 only the `options` keys whose `available_inputs` entry is not skipped above (no rows or
 `unavailable`), never `START_ENTITIES`, and within a `NESTED_LIST` only the rows still in its `rows` without a `locked_reason`;
@@ -111,7 +111,7 @@ call_tool({"name": "waterfall_modeling__delete__saved_inputs", "arguments": {
 ```
 
 Success → _"Reset — **{company}** runs on the defaults again."_ Set the cached saved inputs to
-`saved_inputs_not_found`. Any error → _"Couldn't reset the saved inputs right now."_ Either way, collect
+empty `options`. Any error → _"Couldn't reset the saved inputs right now."_ Either way, collect
 this run's optionals from the defaults, as above.
 
 ## Formatting by `input_type`

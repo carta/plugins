@@ -11,8 +11,8 @@ written (excel). Table specs live in `references/rendering.<get_command noun>.md
 Before the first "What next?" menu of a run, once per run — in a batch, once after the last run and,
 when the user asked for one, its sensitivity analysis (§Follow-up prompt) — offer
 to save its optional inputs when it had any and sent no `START_ENTITIES`, and the cached saved inputs (`SKILL.md` Step 3) are saved
-inputs they differ from or `saved_inputs_not_found` (`references/inputs.md` §Saved inputs). Otherwise —
-including when the Step 3 read failed any other way — go straight to the menu.
+inputs they differ from or empty `options` (`references/inputs.md` §Saved inputs). Otherwise —
+including when the Step 3 read failed — go straight to the menu.
 
 Ask **one** `AskUserQuestion` — options "Save inputs" / "Not now" — listing each optional input as
 `**{label}:** {value}` (an ENUM by its `choices[].label`, a `NESTED_LIST` by each row's `label`):
