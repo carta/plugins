@@ -295,7 +295,7 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
   (padded + merged — a narrow row throws), then one block with its own sub-header row
   (`headerRows: 1`, `merges: []`); `colTypes` per that render doc's column list (Phantom `text`, the
   three quantity columns `qty2`); number formats and widths come from the existing lookup maps.
-  Provenance range: `CartaTab__Cap_Table_Phantom`. Empty `rows` → write nothing. Corp-only.
+  Provenance range: `CartaTab__Cap_Table_Phantom`. Empty `rows` → write nothing. Corp-only. Titled by the render doc's rule; each row whose label differs is one more text row (padded + merged) directly below the block.
 - **The deeper holder view is chat-only, never written to the workbook by default** — it renders in
   chat; write it to the sheet only if the user explicitly asks.
 
