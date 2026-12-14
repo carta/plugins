@@ -9,7 +9,8 @@ description: >-
   periods of option grants, RSUs, SARs or CBUs; opening, changing or canceling an exercise
   window (Option Exercise Off); approving or rejecting exercise requests;
   completing a linked PIU's pending request; entering an RSA's payment details;
-  entering an outside 409A or board-set FMV; and canceling a pending exercise.
+  entering an outside 409A or board-set FMV; settling RSUs; and canceling a pending
+  exercise.
   Also shows securities in an app.
   For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
   Not for a holder who exercises their own options (admins record one here).
@@ -27,7 +28,7 @@ when_to_use: >-
   "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
   shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
   1,000 shares", "extend the exercise window on ES-12 to 12 months", "open an exercise
-  window so Jane can exercise until 06/30/2027", "cancel the Q4 exercise window", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3", "cancel the pending exercise on ES-12", "add the 409A our outside firm did", "enter our board-approved FMV"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
+  window so Jane can exercise until 06/30/2027", "cancel the Q4 exercise window", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3", "cancel the pending exercise on ES-12", "add the 409A our outside firm did", "enter our board-approved FMV", "settle 2,000 vested units of RSU-4"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
   issue new equity, use carta-issuance. "I want to exercise my options",
   from a holder, is not this skill. A grant whose holder is already terminated in Carta can
   get a new exercise period here.
@@ -59,14 +60,14 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.133.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.0</carta-plugin>
 
 # Manage securities
 
 Edit, cancel, partly cancel, uncancel, transfer or buy back an issued security, undo its termination, record an
 option or warrant exercise, change post-termination exercise periods, open, change or cancel an exercise window,
 approve or reject an exercise request, enter an RSA's payment details, enter a 409A done outside
-Carta, or cancel a pending exercise.
+Carta, cancel a pending exercise, or settle vested RSU units.
 Carta checks each change in a
 **preview** and saves it as a plan; nothing changes until the user approves and you apply it. To
 issue new equity, use `carta-issuance`. This skill is not for a departure: when someone left and
@@ -106,11 +107,13 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 | Complete a pending termination request | `cap_table__compute__complete_termination_request_preview` |
 | Enter an RSA's payment details | `cap_table__compute__record_rsa_payment_preview` |
 | Cancel a pending exercise of a grant, RSU or CBU | `cap_table__compute__cancel_pending_exercise_preview` |
+| Settle vested units of an RSU | `cap_table__compute__settle_rsu_preview` |
 
-The inputs of the transfer, buyback, exercise, exercise request, RSA payment, 409A entry and pending exercise cancel previews are in
+The inputs of the transfer, buyback, exercise, exercise request, RSA payment, 409A entry, pending exercise cancel and RSU settlement previews are in
 [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md). Read it also
-for a forfeiture, before you answer: a forfeiture is a buyback or a cancel, and you ask which one
-in one `AskUserQuestion`. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
+before you answer for a forfeiture, which is a buyback or a cancel, so you ask which one in one
+`AskUserQuestion`; and for an RSU settlement that withholds units for tax, which you ask about
+before the bootstrap. The inputs of the exercise period change are in [references/exercise-periods.md](references/exercise-periods.md).
 An exercise window is not a post-termination exercise period: read
 [references/exercise-windows.md](references/exercise-windows.md) to tell them apart and for the window inputs.
 A cancel, buyback or request of a PIU linked to a PIU at another company follows [§ Linked PIUs](#linked-pius).
@@ -119,7 +122,7 @@ Run only the actions in this table. An edit can add signed files to one security
 [change-flow.md § Documents](references/change-flow.md#documents) says. Any other document change,
 such as a replaced or removed stock purchase agreement, is not one of them: make no bootstrap, no
 preview and no upload. The bootstrap can offer other
-actions, such as an RSU settlement: make no preview for them, and never find their tools with
+actions, such as a CBU settlement: make no preview for them, and never find their tools with
 `search_tools`. Say in one line that this skill does not make that change and that it is made in
 the Carta web app, and offer the fields the bootstrap marks `eligible`. Then stop.
 
@@ -127,6 +130,7 @@ the Carta web app, and offer the fields the bootstrap marks `eligible`. Then sto
 `cbu`, `piu` or `warrant`. The action narrows it: a transfer or buyback of shares is
 `certificate`, `rsa` or `piu`, a warrant or note transfer is `warrant` or `convertible_note`, a
 recorded exercise is `option_grant`, a warrant exercise is `warrant`, an RSA payment is `rsa`, an
+RSU settlement is `rsu`, an
 exercise period change is `option_grant`, `rsu`, `sar` or `cbu`, and a cancel of a pending exercise is
 `option_grant`, `rsu` or `cbu`. Offer only those types for that action. Take it from the
 user's words first: "RSU" or "restricted stock unit" is
@@ -334,6 +338,8 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      ([§ Linked PIUs](#linked-pius)).
    - **An exercise window:** read the windows instead
      ([exercise-windows.md](references/exercise-windows.md)).
+   - **An RSU settlement that withholds units for tax:** no bootstrap before the answer: follow
+     [transfer-buyback-exercise.md § Settle an RSU](references/transfer-buyback-exercise.md#settle-an-rsu).
    - **A 409A entry:** no security, no bootstrap and no table: follow
      [transfer-buyback-exercise.md § Enter a 409A valuation](references/transfer-buyback-exercise.md#enter-a-409a-valuation).
    - **No security and no holder named:** show the table first as
@@ -391,7 +397,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      `Other - describe below`.
    - **Undo termination:** `security` only.
    - **Transfer, buy back, record an option or warrant exercise, an exercise request, an RSA
-     payment, a 409A entry, or a pending exercise to cancel:** see
+     payment, a 409A entry, a pending exercise to cancel, or an RSU settlement:** see
      [references/transfer-buyback-exercise.md](references/transfer-buyback-exercise.md).
    - **Change exercise periods:** see [references/exercise-periods.md](references/exercise-periods.md).
    - **Open, change or cancel an exercise window:** see
@@ -487,7 +493,7 @@ One approval applies one change: one action and one reason. An edit can change s
 several types, each with its own values, in one preview with `changes`, up to
 `limits.max_securities` securities
 ([change-flow.md § Several securities](references/change-flow.md#several-securities)). Cancels,
-partial cancels, reverse cancels, undone terminations, transfers, buybacks, RSA payments and option
+partial cancels, reverse cancels, undone terminations, transfers, buybacks, RSA payments, RSU settlements and option
 and warrant exercises take one security each, and an approval, a rejection or a cancel of a pending
 exercise one exercise request. An exercise
 period change takes grants of one type, up to the cap in

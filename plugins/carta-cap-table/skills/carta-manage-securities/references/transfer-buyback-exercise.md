@@ -1,6 +1,6 @@
 # Transfer, buy back and exercise
 
-Read this for the transfer, buyback, exercise, exercise request, RSA payment, 409A entry and pending exercise cancel actions
+Read this for the transfer, buyback, exercise, exercise request, RSA payment, 409A entry, pending exercise cancel and RSU settlement actions
 ([SKILL.md § Actions](../SKILL.md#actions)). Preview, approval, apply and the closing are in
 [SKILL.md § Flow](../SKILL.md#flow).
 
@@ -213,6 +213,33 @@ approved exercise that waits for the holder's payment. On a row of
   Carta web app. Do not retry.
 - `cap_table_updating` on apply: Carta is processing a payment step of the exercise. Follow
   [SKILL.md § Error Handling](../SKILL.md#error-handling).
+
+## Settle an RSU
+
+A settlement releases vested units of one RSU at a private company: the units become a new
+certificate at the FMV of the settlement date. Only a company admin settles an RSU. Bootstrap with
+`security_type` `rsu`. The action is `rsu:settle`. When `available` is false, quote its
+`why_not.message`.
+
+Send `security`, `settlement_date` and `quantity`:
+
+- `security` is the RSU's id from the bootstrap. A label is refused.
+- `settlement_date` is not in the future and not before the issue date. When the user gave no
+  date, ask; never use today by default.
+- `quantity` is the vested units to settle, more than 0. When the user gave no number, ask.
+- No units are withheld for tax, and there is no tax amount. When the user asks to withhold units
+  for tax, ask before the bootstrap: say that this settlement withholds no units, and ask one
+  `AskUserQuestion` with the options **"Settle with none withheld"** (first) and **"Not now"**.
+  Make no bootstrap and no preview before the answer. On "Not now", stop.
+- A blocked preview names the failed check, such as no FMV recorded for the date (a 409A that
+  covers it is needed) or more units than are vested. Quote it and ask for the fix.
+- `workflow_unavailable` (a public company, or a company that does not settle RSUs on the Carta
+  ledger): quote its message and fix. Do not retry.
+- To change the date or the quantity, preview again with the `thread_id` that the last preview
+  returned. Only the latest revision applies.
+- After the apply, the new certificate goes to the certificate signatories to sign when company
+  setup is complete: the preview's `side_effects` say so. Only Carta support can reverse a
+  settlement: say so before the approval.
 
 ## Enter a 409A valuation
 
