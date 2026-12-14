@@ -1,37 +1,25 @@
 ---
 name: carta-manage-securities
 description: >-
-  Edit, cancel, transfer or buy back (repurchase) an issued security, previewed first.
-  Covers fixing, correcting, amending, cancelling, partly cancelling, uncancelling or
-  undoing the termination of a certificate, option grant, SAFE, note, RSU, RSA, SAR, CBU, PIU or
-  warrant; transferring shares, an RSA, a PIU, a warrant or a note; buying back shares;
-  recording an option or warrant exercise; changing the post-termination exercise
-  periods of option grants, RSUs, SARs or CBUs; opening, changing or canceling an exercise
-  window (Option Exercise Off); approving or rejecting exercise requests;
-  completing a linked PIU's pending request; entering an RSA's payment details;
-  entering an outside 409A or board-set FMV; settling RSUs; and canceling a pending
-  exercise.
-  Also shows securities in an app.
-  For a departure (stop vesting, cancel unvested equity), use carta-terminate-stakeholder.
-  Not for a holder who exercises their own options (admins record one here).
-  For a one-line fact about a holder's
-  grants, use carta-cap-table.
+  Edit, cancel, transfer or buy back (repurchase) an issued security, previewed first: fix,
+  correct, amend, partly cancel, uncancel or undo the termination of a certificate, option
+  grant, SAFE, note, RSU, RSA, SAR, CBU, PIU or warrant; record an option or warrant exercise;
+  change post-termination exercise periods; open, change or cancel an exercise window; approve
+  or reject exercise requests; complete a linked PIU's pending request; enter an RSA's payment;
+  enter an outside 409A or board-set FMV; settle RSUs; cancel a pending exercise. Also shows
+  securities in an app. For a departure (stop vesting, cancel unvested equity), use
+  carta-terminate-stakeholder. Not for a holder who exercises their own options (admins record
+  one here). For a one-line fact about a holder's grants, use carta-cap-table.
 when_to_use: >-
-  Not for an equity plan or its pool, such as "increase the pool" (carta-equity-plans), or a
-  share class's settings, such as "update authorized shares" or "rename a share class"
-  (carta-share-classes). Exercise windows of granted options stay here.
-  Use when the user asks to change a security that is already on the cap table, often to
-  match the signed documents: "fix the dates in Carta to match the paperwork", "change the
-  issue date", "update the cost basis", "change the legend", "fix the exercise price",
-  "fix the SAFE's cap or discount", "correct CS-12", "something looks wrong on CS-12, show me
-  first", "I need to fix something on ES-12", "cancel ES-12", "cancel part of this grant",
-  "transfer CS-12 to her trust", "gift shares to my brother", "buy back the founder's unvested
-  shares", "repurchase CS-3", "record the exercise of 5,000 options on ES-12", "W-3 exercised
-  1,000 shares", "extend the exercise window on ES-12 to 12 months", "open an exercise
-  window so Jane can exercise until 06/30/2027", "cancel the Q4 exercise window", "approve the pending exercise requests", "complete the pending repurchase request", "the holder paid for RSA-3", "cancel the pending exercise on ES-12", "add the 409A our outside firm did", "enter our board-approved FMV", "settle 2,000 vested units of RSU-4"; or to see them: "show ES-54", "open Jane Doe's option grants table". To
-  issue new equity, use carta-issuance. "I want to exercise my options",
-  from a holder, is not this skill. A grant whose holder is already terminated in Carta can
-  get a new exercise period here.
+  Use when asked to change a security already on the cap table, often to match the signed
+  documents: "fix the dates to match the paperwork", "correct CS-12", "I need to fix something
+  on ES-12", "cancel ES-12", "transfer CS-12 to her trust", "buy back the founder's unvested
+  shares", "open an exercise window so Jane can exercise until 06/30/2027", "settle RSU-4"; or
+  to see them: "show ES-54", "open Jane Doe's option grants table". A grant whose holder is
+  already terminated in Carta can get a new exercise period here. "I want to exercise my
+  options", from a holder, is not this skill. Not for issuing new equity (carta-issuance), an
+  equity plan or its pool (carta-equity-plans), or a share class's settings
+  (carta-share-classes).
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -60,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.4</carta-plugin>
 
 # Manage securities
 
