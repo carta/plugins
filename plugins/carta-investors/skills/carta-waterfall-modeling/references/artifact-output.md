@@ -85,6 +85,7 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
   company: `label` is the input's `label` from Step 3, `display_value` the text the user saw. Add
   nothing the review did not show. With several start entities the review showed one line per start entity
   (`label` the row's company, `display_value` its value) and a `Total` line: pass each.
+  Keep this run's source cells in `display_value` only.
 - `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
   them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
   `share_classes` the rows fetched above, or `null` for a `niagara_results` run;

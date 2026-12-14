@@ -73,7 +73,7 @@ BASE_URL_RE = re.compile(r"^https://app(\.[a-z0-9-]+)*\.carta\.(com|team|rocks)$
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 MAX_NAME = 200
 MAX_INPUTS = 20
-MAX_INPUT_TEXT = 200
+MAX_DISPLAY_VALUE = 1024  # Formatted amount plus the quoted workbook, sheet and cell.
 MAX_ENTITIES = 50
 ENTITY_KEYS = {"display_name", "is_root", "allocations", "share_classes", "breakpoints", "proceeds", "grand_totals"}
 
@@ -154,7 +154,8 @@ def validate(cfg):
     clean = []
     for item in inputs:
         _need(isinstance(item, dict) and set(item) == {"label", "display_value"}
-              and all(isinstance(item[k], str) and 0 < len(item[k]) <= MAX_INPUT_TEXT for k in item),
+              and isinstance(item["label"], str) and 0 < len(item["label"]) <= MAX_NAME
+              and isinstance(item["display_value"], str) and 0 < len(item["display_value"]) <= MAX_DISPLAY_VALUE,
               "--inputs entries must be {{label, display_value}} with non-empty text; got {!r}".format(item))
         clean.append({"label": item["label"], "display_value": item["display_value"]})
     out["inputs"] = clean

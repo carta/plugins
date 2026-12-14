@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.9</carta-plugin>
+<carta-plugin>carta-investors:7.110.10</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -545,6 +545,9 @@ write it here**, hold it and write it with the results in the single write (the 
 - Currency (Excel cells): see [`references/excel-output.md`](references/excel-output.md) (accounting format in the run's currency). The Carta formulas tabs use the same accounting pattern in the spec's currency.
 - Currency (BLUF only): compact, two decimals — `{symbol}1.00B` (≥1B),
   `{symbol}500.00M` (≥1M), `{symbol}12.50K` (≥1K), `{symbol}999.99` (<1K).
+- In the pre-run review and every run's BLUF, append the source cell to each equity value read
+  from a workbook, e.g. `{symbol}1.00B (Inputs!C23)`. In chat or for another workbook, include the filename
+  when known, e.g. `('[Model.xlsx]Exit cases'!C23)`. Omit the source when unknown or for a calculated total.
 - Percentages: `X.XX%`.
 - MOIC: `X.XXx` (two decimals, lowercase `x`).
 - IRR: `X.X%` (one decimal).

@@ -166,6 +166,11 @@ a discrete option and cite its source (e.g. _"Use one from earlier — {symbol}8
 {symbol}1.6B (high) — or type your own?"_). If none exists for this company this session, no
 suggestions — period.
 
+When you read an equity value from a workbook, keep the workbook name, sheet and cell with
+that value, per scenario and company. Keep the source when the user picks that value from earlier.
+On a change, use the new cell or drop the source for a typed value, even if the amounts match.
+Never infer a cell from the amount or send the source in `options`.
+
 However the value arrives — typed, picked from earlier, or read from a spreadsheet — send it
 as a `DECIMAL` (§Formatting by `input_type`): **round to at most 6 decimal places** and send a
 plain decimal string, never a number.

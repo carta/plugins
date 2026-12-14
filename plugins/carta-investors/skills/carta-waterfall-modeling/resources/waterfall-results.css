@@ -68,7 +68,7 @@ body {
 .wf-chain { margin: 0 0 16px; color: var(--ink-color-global-text-subtle); }
 .wf-chain strong { color: var(--ink-color-global-text-default); font-weight: 600; }
 .wf-inputs { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 16px 0 0; padding: 0; }
-.wf-input { margin: 0; }
+.wf-input { margin: 0; overflow-wrap: anywhere; }
 .wf-input dt { font-size: 12px; line-height: 16px; color: var(--ink-color-global-text-subtle); }
 .wf-input dd { margin: 4px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 

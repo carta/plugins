@@ -239,6 +239,8 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
   `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity:
   `"Exit values: {each EQUITY_VALUE, compact currency, comma-separated} | Date: {WATERFALL_DATE, ISO}"`.
+  On both tabs, append the source cell to each workbook equity value as in the pre-run review
+  (e.g. `Exit value: {symbol}1.00B (Inputs!C23) | Date: {WATERFALL_DATE, ISO}`).
   **Several start entities** (`ENTITY_VALUES`): Waterfall `"Start entity values: {label}: {value}, … |
   Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity `"Total exit values: {each scenario's total,
   comma-separated} | Date: …"` — every value compact currency.
@@ -378,6 +380,7 @@ The **Carta-standard** layout (empty / Carta's own tab):
 - Single-entity / single-node omits the section label.
 - Don't write BY_TYPE or firm-filtered cuts — those stay inline
   (`references/follow-up.md`).
+- In Adapt mode, include each workbook equity value and its source cell in the line below.
 - After writing, state **one line** citing the tab (e.g. _"Wrote the waterfall
   to the **Waterfall** tab — `<citation:Waterfall!A1>`."_) — no inline tables, no
   BLUF lead, and **no analytical wrap-up** (no "top of the stack", no MOIC/IRR
@@ -445,5 +448,6 @@ stop and report it, never guess a cell.
    tabs are incomplete.
 5. **Check.** One `execute_office_js`: `return report(await verify(context, binding, pages), pages[0].currency)`.
    Output the markdown it returns as is, cite the sheets in one line (e.g. _"Wrote Carta's formulas to
-   the **Waterfall** and **Cap Table** tabs — `<citation:Waterfall!A1>`."_), and go to the follow-up
+   the **Waterfall** and **Cap Table** tabs — `<citation:Waterfall!A1>`."_). When the equity value came
+   from a workbook cell, include the value and its source cell in that line. Then go to the follow-up
    prompt as on the Waterfall tab.
