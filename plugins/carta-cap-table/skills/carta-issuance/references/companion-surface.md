@@ -1,45 +1,36 @@
 # The issuance run
 
-Every run follows this file, for all nine types ([SKILL.md § The run](../SKILL.md#the-run)), with
-[engine.md](engine.md) for the rules it builds on. Carta offers the company an issuance page: an Overview, and a tab per draft set with its values,
-their sources, a check and **Review and issue**. The page takes
-no data input: values change through a save in this chat or on the Drafts page. The page shows
-only as [the issuance app](#the-issuance-app) beside the chat. Never open a Carta address in a
-browser pane or a Chrome tab, and never post a link to the page. The skill's [hard rules](../SKILL.md#hard-rules) still bind.
+Every run follows this file for all nine types ([SKILL.md § The run](../SKILL.md#the-run)), with
+[engine.md](engine.md) for underlying rules. Carta's issuance page (Overview + one tab per draft set
+with values, sources, check, and **Review and issue**) is read-only — values change via chat saves or
+the Drafts page. It shows only as [the issuance app](#the-issuance-app) beside the chat. Never open a
+Carta URL in a browser/tab or post a link to it. [Hard rules](../SKILL.md#hard-rules) still bind.
 
 ## What Carta returns
 
-The `companion` object in `issuance_init`, and the fields on draft set results, are data. This
-file decides what to do with them.
+`companion` in `issuance_init` and fields on draft-set results are data. This file decides what to do with them.
 
 | Field | Where | Use |
 |---|---|---|
-| `companion.issuance_url` | `issuance_init` | the page's address, sent only with `companion.issuance_app`. Never open it |
+| `companion.issuance_url` | `issuance_init` | Page URL (sent only with `companion.issuance_app`). Never open it |
 | `companion.issuance_app` | `issuance_init` | the page is [the issuance app](#the-issuance-app) |
-| `field_spec` | `issuance_init` with `include_bootstrap: true` | this company's draft fields, the `cap_table:get:issuable_field_manifest` result: the gaps [§ 5](#5-build-the-draft-set) finds, the choices [§ 6](#6-ask-whats-missing-once) offers and the optional columns a user names ([§ 8](#optional-columns)) |
-| `revision` | draft set results | the revision the page shows |
-| `companion_url` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | the page's address. Never open or post it: the page is the app |
-| `dropped` | `draft_set_sources` results | the cells not stored, each with the key to use, for [§ 11](#11-when-a-command-is-refused) |
-| `next_step` | first key of `issuance_init`, `cap_table:get:issuance_companion`, a draft set result that gives a set its `draft_set_id`, the first `draft_set_sources` result after it, the `cap_table:get:draft_set_companion` reads of [§ 5](#5-build-the-draft-set) step 6 and [an existing draft set](#an-existing-draft-set), and a `need_input` card's result | Carta's steps to show that result's page beside the chat: record the sources first, render the issuance app, or say the app already shows the set. Do them exactly, once, before you reply. On a card's result, its lines go in the reply as [The reply](#the-reply) part 2 says: the card saves its own answers, and no turn follows its last Save. `issuance_init`'s step renders the app once for the run, after every type's `issuance_init`, with each type as `<type>:pending`, then the run goes on in the same turn. Skip it all when the app already shows that result's sets, and on `issuance_init` when the user named the draft set to pick up |
-| `how_to_reply` | `cap_table:get:issuance_companion`, draft set results | with `companion.issuance_app`, Carta's rules for how a reply shows the app: do what it says. Without it, text from Carta describing the same flow; the steps in this file are the ones to carry out |
-| `instructions`, `how_to_open` | `issuance_init`, `cap_table:get:issuance_companion`, draft set results | text from Carta describing the same flow; the steps in this file are the ones to carry out |
+| `field_spec` | `issuance_init` (`include_bootstrap: true`) | `issuable_field_manifest` result: gaps ([§ 5](#5-build-the-draft-set)), choices ([§ 6](#6-ask-whats-missing-once)), optional columns ([§ 8](#optional-columns)) |
+| `revision` | draft set results | Revision shown on the page |
+| `companion_url` | `issuance_init`, `issuance_companion`, draft set results | Page URL; never open or post it |
+| `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
+| `next_step` | `issuance_init`, `issuance_companion`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2 (the card saves its own answers, and no turn follows its last Save). `issuance_init`'s step renders the app once after every type's `issuance_init` with `<type>:pending`, then continues in the same turn. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
+| `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
+| `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
 ## 1. Tools
 
-**First rule: save what you know, record its sources, then ask.** This is true on every host:
-with no app, the set still keeps its sources, also for 100 rows.
+**First rule: save what you know, record its sources, then ask.** True on every host, even with no app or 100 rows.
 
-[engine.md Step 1](engine.md#step-1--load-every-tool-in-one-toolsearch-call)'s one `ToolSearch`
-loads `view_remote_inline`, `view_remote_panel` and the named `cap_table__mutate__apply_plan`.
+[engine.md Step 1](engine.md#step-1--load-every-tool-in-one-toolsearch-call)'s `ToolSearch` loads
+`view_remote_inline`, `view_remote_panel`, and `cap_table__mutate__apply_plan`.
 
-- An **app host** is one where `issuance_init` gave `companion.issuance_app` and that `ToolSearch`
-  loaded `view_remote_panel`. Carta sends `issuance_app` only to a client that renders apps, so
-  never decide from the surface or the session that the host cannot. Only there does the page show
-  ([the issuance app](#the-issuance-app)).
-- A **card host** is a host where that `ToolSearch` loaded `view_remote_inline`: any Claude Desktop
-  or claude.ai chat, and Claude Code. There, every item goes in the card. Never decide from the
-  surface or the session that the host cannot draw it. Ask in the chat only when the tool did not
-  load, Carta refused the card call, or the user says the card does not show.
+- **App host**: `issuance_init` returned `companion.issuance_app` and `ToolSearch` loaded `view_remote_panel`. Never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
+- **Card host**: `ToolSearch` loaded `view_remote_inline` (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if the tool didn't load, Carta refused the card call, or the user says it didn't show.
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
@@ -53,13 +44,13 @@ The steps below say "the type's" where these differ.
 
 | | `certificate` | `option_grant` | `piu` |
 |---|---|---|---|
-| Account gate | none | stop when the company has no live option plan or `document_sets` is empty, as [engine.md § Account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) says | the same gate's PIU rows. Each row's `prefix` is its unit class; set `option_plan` only when the files or prompt name a plan. Never send `equity_plan_id` |
+| Account gate | none | stop if no live option plan or `document_sets` empty ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)) | PIU rows of same gate; `prefix` = unit class; set `option_plan` only if named; never send `equity_plan_id` |
 | `company_setup` picks | share class, legend, vesting template | 409A, plan, vesting template, document set | unit class, plan, vesting template, acceleration, document set |
-| Summary adds | price and where it comes from, share class room left, and for each capital interest row with a corresponding interest what [certificate-fields.md § Corresponding interest (capital interests)](certificate-fields.md#corresponding-interest-capital-interests) says | exercise price and its 409A, pool room left | the threshold, the plan or unit class room left, and for each row with a corresponding interest what [piu-fields.md § What to say about a corresponding interest](piu-fields.md#what-to-say-about-a-corresponding-interest) says |
+| Summary adds | price + source, share class room, capital-interest corresponding interest ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) | exercise price + 409A, pool room | threshold, plan/unit-class room, corresponding interest ([piu-fields.md](piu-fields.md#what-to-say-about-a-corresponding-interest)) |
 | `set_label` | `Certificates #<draft_set_id>` | `Options #<draft_set_id>` | `PIUs #<draft_set_id>` |
 | `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
 | Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
-| Never recommend; for every type also a jurisdiction or exemption, which person a name means, which company | a preferred share class, a price that follows a valuation | a share class, a price that follows a valuation | a unit class, a plan, a threshold value |
+| Never recommend (+ jurisdiction/exemption, which person, which company) | preferred share class, valuation-based price | share class, valuation-based price | unit class, plan, threshold value |
 
 A value a board consent approves overrides the *Never recommend* row: a `documents_disagree`
 item recommends it for every field ([the card](#the-card)).
@@ -67,15 +58,11 @@ item recommends it for every field ([the card](#the-card)).
 A file that is not the type's agreement form, a board consent or an equity plan, such as an offer
 letter, an advisor agreement or a grant list, is filed as `Document`.
 
-**The company's name for the type.** When the `cap_table:get:draft_set_companion` read gives
-`type_name` ([§ 5](#5-build-the-draft-set) step 6 reads it for a new set, before its card and first
-reply), Carta calls the type by that name at this company: say its `singular` or `plural` in every
-card and reply after the read, never the type's own name, not even in brackets (say phantom
-equities, never CBUs), even when the user typed it. It overrides the `set_label` rows here and in
-[other-types.md](other-types.md): `set_label` is the `plural` with a capital first letter and
-` #<draft_set_id>` (`Profits interests #412`). When
-`is_custom` is true, give no sentence that says what the type is: the company's own name can mean
-something else. With no `type_name`, use the rows here.
+**The company's name for the type.** When `cap_table:get:draft_set_companion` returns `type_name`
+([§ 5](#5-build-the-draft-set) step 6), use its `singular`/`plural` in every subsequent card and reply
+— never the generic type name, not even in brackets (e.g. "phantom equities", never "CBUs"), even when the user typed it. It
+overrides `set_label`: capitalized `plural` + ` #<draft_set_id>` (`Profits interests #412`). When
+`is_custom` is true, don't define what the type is. Without `type_name`, use the table above.
 
 For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
 [other-types.md](other-types.md): its columns add to this table, its
@@ -102,23 +89,19 @@ Don't repeat a call whose result brought you here.
 
 ## 4. The page
 
-On an app host, the app renders once every type's `issuance_init` has answered, before the first
-save, with each type as `<type>:pending`, or at [an existing draft set](#an-existing-draft-set)'s
-step 4, as [the issuance app](#the-issuance-app) says. With no app host there is no
-page: build, ask, review and issue in the chat.
+On an app host, render the app once every type's `issuance_init` answers (`<type>:pending`) or at
+[an existing draft set](#an-existing-draft-set) step 4 ([the issuance app](#the-issuance-app)).
+Without an app host, run everything in chat.
 
 ## 5. Build the draft set
 
-**Check the company each document names** before the first save that uses it: for a new set, a set
-[An existing draft set](#an-existing-draft-set) finds, every type of
-[§ 9](#9-several-types-in-one-run), and a document a later turn brings. Each document the run
-reads, however it arrived (a local file, an email or its attachment, a cloud file, a chat upload
-or text pasted in the chat), that names the company that grants or issues (a board consent's company, an agreement's "Company") must name
-this run's company, `knowns_seed.corporation_name`. A spreadsheet, or a document that names no
-company, needs no check. Compare them without case, punctuation or a suffix such as Inc., LLC,
-Ltd. or GmbH. When a document names another company, ask one `AskUserQuestion` for every such
-document on hand at once, with two options, neither recommended: `Use it anyway`, then `Stop`. *"SPA – Northwind.pdf names Northwind
-Labs, Inc., not Acme Inc. Do you want to use it anyway?"* `Stop` saves nothing: ask for the right file.
+**Check the company each document names** before any save using it (new set, existing set, multi-type,
+or later-turn document). Any document (file, email/attachment, cloud file, upload, or pasted text)
+naming the issuing company must match `knowns_seed.corporation_name` ignoring case, punctuation, and
+suffixes (Inc., LLC, Ltd., GmbH). Spreadsheets or documents naming no company need no check. On
+mismatch, ask one `AskUserQuestion` for all mismatched documents at once with two unrecommended
+options: `Use it anyway`, then `Stop` (*"SPA – Northwind.pdf names Northwind Labs, Inc., not Acme
+Inc. Do you want to use it anyway?"*). `Stop` saves nothing; ask for the right file.
 
 When the user names a saved draft set of this type, or gives files (rows pasted in the chat
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
@@ -230,79 +213,49 @@ Once each:
    one `cap_table:mutate:save_drafts` with every row, never `is_bulk_import` (it returns no
    `draft_pk`), then `cap_table:mutate:validate_drafts`. Keep `draft_set_id`, each row's
    `draft_pk` and the `revision`.
-4. `cap_table:mutate:draft_set_sources`, a source for every value you set, in calls of 50 rows
-   (1–50, 51–100, …) until all rows are covered, on every host, also with no app. Each call has
-   `files: {<key>: {...}}`, each file once by a short key: each source file of those rows, also one that names other people, and in the first call each upload, cited or not; `shared.row_columns: [<column or save key>, …]`, the columns each row's
-   `source` gives: one quote on each row's page (a table's row: name, email, quantity, type, start
-   date; a letter's equity sentence: quantity, type) or a row's chat line; and `rows: [{draft_pk,
-   source, fields}]` with every row: `source` quoting those words, sent only with
-   `shared.row_columns` (also with no `shared.fields`), and `fields` (`{<column or save key>: source}`), each with
-   its own quote, for any other value or source. Only the first call whose `rows` is not empty has `shared.fields`
-   (`{<column or save key>: source}`), recorded on every row of the set, also the rows later calls
-   send, not only that call's: each source whose file, page and quote are the same on every row of
-   the set (plan, price, vesting), never a `needs_input`. It is no default a row's `fields` override:
-   a source that differs on even one row stays out. No other call has `shared.fields`, also one
-   with no rows before it. When the answer lists cells in `shared_not_applied`, send only those
-   cells again, each in its row's own `fields` with the source steps 1–2 set for that holder, from
-   the document that names them; never send again a cell that has its own source. With
-   rows from several documents, no date goes in `shared.fields`, not even one two documents give in the same
-   words, nor its `default_used` source: each row's date sources go in its own `fields`, a date
-   a document gives as a document source on the file step 2 named for that row, a filled date
-   with the source step 1 gives it. A value two documents disagree on goes in its row's
-   `fields` with `alternatives`, also when `shared.row_columns` names its column.
-   They also file each source file in the company's library, for the page. Each `files` entry
-   is `{name, document_type, …}`: its file name, its type (one of the type's
-   [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
-   - A file with a `file_id`: `file_id`.
-   - Every other file, before the rows: take [§ 3](#3-start)'s `upload_url` result (else one
-     `cap_table:mutate:upload_url` now, with every such file's name in `filenames`, 8 a call). In
-     the same message as the step 3 save, one Bash command that runs each `uploads` entry's
-     `upload_command`, with the file's path in place of `<path>`, and prints each status. A file
-     with no `upload_command`, or whose status is not `204`, goes to its entry's `url`, `fields`
-     first:
-     `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
-     The first rows call sends each file S3 answered `204` for, with `file_key`, its `uploads`
-     entry's `key`: every such file, even one no row cites. Its result's `filed` gives the
-     `file_id` later calls send.
-   - A file whose upload was not `204`, under 10 KB (`wc -c` below `10240`): before the rows, a
-     `draft_set_sources` call of its own with only that entry in `files`: `file_content_base64`
-     the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged, never retyped or
-     shortened, and `sha256` from `shasum -a 256 <path>`. One file's bytes per call (more come
-     through cut). Its result's `filed` gives the `file_id` later calls send.
-   A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
-   or more) has `{name}` alone ([§ 10](#10-follow-through) names it). A `not_filed` file is
-   sent again, up to twice, as its `reason` says. A message read from a connector (an email, a
-   Slack message, a Google Doc) is `{name, file_kind: "message"}`, named by its subject (a Slack
-   message: its channel and date, such as `#hiring, Nov 12`; a file: its title), and an image is
-   `{name, file_kind: "image"}`: never filed, and never named as not filed (the page opens only
-   a PDF). Each value either gives is a document source with page `1` and its exact
-   words as the `quote`. A set read from a mailbox or cloud storage sends `intake` on each call
-   that records sources: `kind` `email` or `drive` (none for Slack), `label` where it came from
-   (*"Ana Silva's email"*, *"Google Drive"*) and `file_count`, the messages and files read.
-   A document source is `{file: <key>, page, quote}`, with `alternatives` `[{file, page, quote,
-   value}]` when documents disagree; any other source is `{kind, label, note}`, or
-   `{kind, basis, note}` for a value Carta filled. Leave out empty keys. Ask a gap with no Drafts
-   column in the chat, with no source. Rows pasted in the chat take `added_by_you` sources, each
-   row's `source` with that row's line as its `note`. A big set is never a reason to skip a
-   source: 100 rows is two calls. Kinds:
-   - `document`: `quote` is the file's exact words that give the value, copied as they are on
-     the page, never a summary: the page finds and marks them in the file. Every document and
-     alternative has one (a call without is refused): in a letter, the sentence with the value;
-   - `company_setup`: a pick from issuance_init or `field_spec` (the type's picks), and
-     with `label` `Stakeholder record` on a matched holder's `name`, `email`, `stakeholderKind` and
-     `issueDateRelationship`, never `stakeholder_id`; or a value the run filled from another cell
-     when the set is not built from documents (an issue date from the board approval date, with
-     `label` `Board approval date`);
-   - `default_used`: the set is built from documents, none gives the value, and Carta filled it
-     or the run filled it from another cell (an issue date from the board approval date).
-     For this kind, and for a `company_setup` value Carta filled, send `basis` in place of
-     `label` when one fits: `today`, `409a` (with `basis_date`), `valuation` (with `basis_date`
-     and `basis_name`, its type), `most_used`, `plan`, `company_default`, `note_block` (with
-     `basis_name`) or `warrant_block` (with `basis_name`). It sets the label the page shows. Any
-     other value keeps a `label`;
-   - `added_by_you`: the user said it in this chat, with a `note` holding their words that
-     gave the value, up to 200 characters and no other chat text;
-   - `needs_input`: still missing, with a `note` saying why.
+4. `cap_table:mutate:draft_set_sources`: record a source for every set value in 50-row batches (1–50, 51–100, …) on every host, even with no app (100 rows = 2 calls; never skip). Each call has:
+   - `files: {<key>: {...}}`: each source file for those rows (including files naming other people), plus every upload in the first call (cited or not).
+   - `shared.row_columns: [<column or save key>, …]`: columns covered by each row's single `source` quote (table row, letter's equity sentence, or chat line).
+   - `rows: [{draft_pk, source, fields}]`: `source` quotes those words (sent only with `shared.row_columns`, even without `shared.fields`); `fields` (`{<key>: source}`) holds per-cell sources with their own quotes.
+   - `shared.fields` (`{<key>: source}`): **only on the first call with non-empty `rows`** (applies to every row of the set, including later batches; never `needs_input`; never a fallback overridden by `fields` — omit anything differing on even one row). Never send `shared.fields` on any other call. On `shared_not_applied`, resend only those cells in each row's `fields` from that holder's document; never send again a cell that has its own source. With rows from multiple documents, put **no date** (or its `default_used` source) in `shared.fields`: put each row's date sources in its own `fields` (from step 2's file or step 1's default). Disagreed values go in the row's `fields` with `alternatives` even if listed in `shared.row_columns`.
+   - **Filing source files**: each call also files each source file in the company's library, for
+     the page. Each `files` entry is `{name, document_type, …}`: its file name, its type (one of the
+     type's [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
+     - A file with a `file_id`: `file_id`.
+     - Every other file, before the rows: take [§ 3](#3-start)'s `upload_url` result (else one
+       `cap_table:mutate:upload_url` now, with every such file's name in `filenames`, 8 a call). In
+       the same message as the step 3 save, one Bash command that runs each `uploads` entry's
+       `upload_command`, with the file's path in place of `<path>`, and prints each status. A file
+       with no `upload_command`, or whose status is not `204`, goes to its entry's `url`, `fields`
+       first:
+       `curl -sS -o /dev/null -w '%{http_code}\n' --form-string '<field>=<value>' --form-string 'Content-Type=<file type>' -F 'file=@<path>' '<url>'`.
+       The first rows call sends each file S3 answered `204` for, with `file_key`, its `uploads`
+       entry's `key`: every such file, even one no row cites. Its result's `filed` gives the
+       `file_id` later calls send.
+     - A file whose upload was not `204`, under 10 KB (`wc -c < <path>` prints below `10240`):
+       before the rows, a `draft_set_sources` call of its own with only that entry in `files`:
+       `file_content_base64` the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged,
+       never retyped or shortened, and `sha256` from `shasum -a 256 <path>`. One file's bytes per
+       call (more come through cut). Its result's `filed` gives the `file_id` later calls send.
+     - A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
+       or more) has `{name}` alone ([§ 10](#10-follow-through) names it).
+     - A `not_filed` file is sent again, up to twice, as its `reason` says: a `reason` that says to
+       POST the file again means POST it to its `url` again and send the same `file_key`, never its
+       bytes in `file_content_base64`.
+     - A message read from a connector (an email, a Slack message, a Google Doc) is
+       `{name, file_kind: "message"}`, named by its subject (a Slack message: its channel and date,
+       such as `#hiring, Nov 12`; a file: its title), and an image is `{name, file_kind: "image"}`:
+       never filed, and never named as not filed (the page opens only a PDF). Each value either
+       gives is a document source with page `1` and its exact words as the `quote`.
+     - A set read from a mailbox or cloud storage sends `intake` on each call that records sources:
+       `kind` `email` or `drive` (none for Slack), `label` where it came from (*"Ana Silva's
+       email"*, *"Google Drive"*) and `file_count`, the messages and files read.
+   - **Source shapes** (omit empty keys; gaps with no Drafts column are asked in chat with no source; pasted rows use `added_by_you` with the row's line as `note`):
+     - `document`: `{file: <key>, page, quote}` (plus `alternatives: [{file, page, quote, value}]` on disagreement). `quote` must be exact verbatim text from the page (never a summary; omitted quotes are refused).
+     - `company_setup`: `{kind, label|basis, note}` — `issuance_init`/`field_spec` picks; `label: "Stakeholder record"` on matched holder's `name`/`email`/`stakeholderKind`/`issueDateRelationship` (never `stakeholder_id`); or cross-cell fills when not built from documents (e.g. `label: "Board approval date"`).
+     - `default_used`: `{kind, label|basis, note}` — built from documents, none gives value, filled by Carta or another cell. For `default_used` or Carta-filled `company_setup`, send `basis` instead of `label` when applicable: `today`, `409a` (`basis_date`), `valuation` (`basis_date`, `basis_name`), `most_used`, `plan`, `company_default`, `note_block` (`basis_name`), `warrant_block` (`basis_name`); otherwise `label`.
+     - `added_by_you`: user's chat words in `note` (≤ 200 chars, no extra chat text).
+     - `needs_input`: missing value, with `note` explaining why.
 5. Put each one-holder file on its holder's draft: a filed file that names only one holder,
    signed or not (an offer letter, an advisor agreement, one holder's option agreement). The issue
    copies it into the security's Additional documents, which the company and the holder see. Never
@@ -322,18 +275,12 @@ Once each:
 
 ### What the fill order never fills
 
-- A PIU's `threshold_value`: the last PIU's value is only a hint in its item's `body`.
-- A note's maturity date and interest rate, and a block term no file gives: their items offer
-  only the presets of [other-types.md](other-types.md), none recommended.
-- A price that follows a valuation, other than an option's exercise price and a SAR's base
-  price from the latest 409A ([engine.md § 409A checks](engine.md#409a-checks)). With no 409A,
-  US option grants and RSUs do not issue.
-- `cash_paid`, other than on a preferred class
-  ([certificate-fields.md § Payment](certificate-fields.md#payment)).
-- The exemption: it follows the holder's relationship and country, never a habit.
-- What the type's *Never recommend* row lists, a preferred class, which person a name means,
-  and which company. A value a board consent approves overrides this in a `documents_disagree`
-  item ([the card](#the-card)). The company check above still applies.
+- PIU `threshold_value` (last PIU's value is only a hint in `body`).
+- Note maturity date/interest rate, and block terms no file gives (offer only [other-types.md](other-types.md) presets, none recommended).
+- Valuation-based prices other than option exercise price / SAR base price from latest 409A ([engine.md § 409A checks](engine.md#409a-checks)); without a 409A, US option grants and RSUs don't issue.
+- `cash_paid`, except on preferred classes ([certificate-fields.md § Payment](certificate-fields.md#payment)).
+- Exemption (follows holder relationship/country, never habit).
+- Anything in the type's *Never recommend* row, preferred classes, which person, or which company (a board consent overrides this in a `documents_disagree` item; the company check still applies).
 
 ## An existing draft set
 
@@ -342,48 +289,16 @@ set"), or gives files and names none.
 Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
-1. A set named by id needs no lookup. Otherwise, before any save, one `cap_table:list:draft_sets`
-   with `corporation_id` and `security_type`. A set named by name is the result whose `name`
-   matches it, case-insensitively. Files with no set named match a result whose `name` names
-   them (the board consent's date or title), and only once step 2's rows hold the files'
-   holders. One match is the set. Several: ask which with `AskUserQuestion`, once, before loading
-   any of them. None: build a new set as [§ 5](#5-build-the-draft-set) says, never load another
-   set in its place, and the rest of this section does not apply.
-2. `cap_table:get:load_drafts` with `corporation_id`, `security_type` and `draft_set_id`: keep
-   each row's `draft_pk` and the `revision`. A `not_found` with no `details` on this load or the
-   read means the set is gone: with files at hand, do step 1 as for files with no set named, without
-   asking whether to start a new set, though Carta's `fix` asks it; *What I drafted* says the set is
-   gone. With no files, ask which set
-   ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). A set found with no files: its
-   rows are the working set. Files that list fewer rows than the set holds:
-   [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
-3. `cap_table:get:draft_set_companion` with `corporation_id`, `security_type` and
-   `draft_set_id`. When it leads with `next_step`, do its steps exactly, once, in place of the
-   next two steps.
-4. Show the page once: with [the issuance app](#the-issuance-app),
-   `cap_table:get:issuance_companion` with `corporation_id` and `sets`
-   `[{security_type, draft_set_id}]`, then do as its `next_step` says: it says the app already
-   shows the set, when `issuance_init`'s step rendered the app with the type pending, or renders
-   it. With no app there is no page: go on with the next step.
-5. Before the card, on every host, after the company check of [§ 5](#5-build-the-draft-set),
-   record sources for every saved value the files at hand give, as [§ 5](#5-build-the-draft-set)
-   step 4 says. Rows
-   pasted in the chat are files here too, with `added_by_you` sources, also when every value
-   matches the saved one. Each open input of the read that the files leave empty is a `needs_input` source. A value the
-   files give that differs from the saved one is not saved over it: it is a
-   [§ 6](#6-ask-whats-missing-once) item on that cell, a `pick_one` of the file's value and
-   `Keep <saved value>`. With no files, record nothing here.
-6. Put each one-holder file the files give on its draft, as [§ 5](#5-build-the-draft-set)
-   step 5 says. With no one-holder file, send nothing here.
-7. Ask the read's `open_inputs` as [§ 6](#6-ask-whats-missing-once) says: its one card, never a
-   list of the gaps in text and never "send me the values". With no open input, go on to
-   [§ 8](#8-issue).
-8. The reply is § 6's, with "Picked up <`set_label`>, saved earlier." as the first line of
-   *What I drafted*.
+1. If named by ID, skip lookup. Otherwise call `cap_table:list:draft_sets(corporation_id, security_type)` before saving. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading; none → build a new set ([§ 5](#5-build-the-draft-set)), never load another set in its place, and ignore the rest of this section.
+2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` with no `details` (set is gone): if files are on hand, treat as step 1 with no set named without asking to start a new set (even if Carta's `fix` asks) and note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
+3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of the next two steps.
+4. Show the page once on an app host: `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
+5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
+6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
+7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
+8. Reply per § 6, leading *What I drafted* with "Picked up <`set_label`>, saved earlier."
 
-Answers then re-save this set as [§ 7](#7-answers) says. `load_drafts` and the read take the
-place of the save and its check in [§ 1](#1-tools)'s call count, and the
-`cap_table:list:draft_sets` call does not count.
+Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` doesn't count.
 
 ## 6. Ask what's missing, once
 
@@ -467,61 +382,35 @@ When you issue: Dana Cole signs each grant, then 100 holders get an email to acc
 <the close, as § 12 says>
 ```
 
-With several steps, such as a PIU with a corresponding interest:
-
-```
-When you issue:
-1. A signatory of Acme LLC signs the corresponding interest.
-2. Acme ManCo accepts it.
-3. Jane Doe signs each profits interest.
-4. Jim Halpert gets an email to accept.
-```
-
-With several sets:
-
-```
-Options #412 — When you issue: Dana Cole signs the grant, then Alex Rivera gets an email to accept.
-RSUs #712 — When you issue: Morgan Hale signs the RSU, then Alex Rivera gets an email to accept.
-```
-
 With no item, there is no card: go on to [§ 8](#8-issue).
 
 #### I assumed lines
 
 | Value | Line |
 |---|---|
-| Issue date | `- Issue date <date> — the board approval date` on a row with a board approval date; else `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
+| Issue date | `- Issue date <date> — the board approval date` (if board approval date present); else `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
 | Expiration date | `- Expiration date <date> — the <plan name> term` |
-| Vesting schedule | `- Vesting <name> — most used at your company. Change it if this grant is different.` (or `the most common schedule`, as its `label` says) |
-| Vesting start date | `- Vesting start date <date> — the grant date. Change it if vesting starts on another date.`, only when no document gives the holder's start date |
-| A date with no year | `- <column label> <date> — the document gives no year, so <year> from <document>`, in place of that column's other line |
-| Exemption | `- Exemption <value> — <reason>`, also for a `default_value` you send none for, by `default_rule`: `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
+| Vesting schedule | `- Vesting <name> — most used at your company. Change it if this grant is different.` (or `the most common schedule`, per `label`) |
+| Vesting start date | `- Vesting start date <date> — the grant date. Change it if vesting starts on another date.` (only if no document gives start date) |
+| A date with no year | `- <column label> <date> — the document gives no year, so <year> from <document>` (replaces that column's other line) |
+| Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule`: `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval | `- Board approval pending — tell me the date if the board approved`, unless `field_spec` requires the date for a pending row |
+| Board approval | `- Board approval pending — tell me the date if the board approved` (unless `field_spec` requires date for pending row) |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
 | Plan | `- Plan <name> — the newest live plan with room left` when a live plan has shares left; else `- Plan <name> — the newest live plan. It has no shares left, so the set issues once the pool has room.` |
 | Note or warrant block | `- Block <name> — the only block the files fit` |
 | Legend | `- Legend <name> — your default legend` (or `the legend that names <class>`) |
-| New holder's type | `- Holder type Individual — a person, Carta's default`, `- Holder type Non-individual — <name> is an entity`, or for a preferred class `- Holder type Non-individual — funds buy most preferred shares` |
+| New holder's type | `- Holder type Individual — a person, Carta's default`, `- Holder type Non-individual — <name> is an entity`, or for preferred `- Holder type Non-individual — funds buy most preferred shares` |
 | The only pick | `- <column label> <name> — the only one in your account` |
 
 ### The card
 
-On a card host, one `view_remote_inline` with `name: cap_table:view:draft_set_card`. With items on
-one set, the params are `corporation_id`,
-`security_type`, `draft_set_id`, `revision`, `card: need_input` and `items`, one per item:
-`{id, set_label, kind, title, body, row_key, field, input, options, documents, term}`.
-`options`: `[{value, label, recommended, detail}]`, every candidate; company columns are matched
-to the company's. Each `body` says why the item needs the user and what Carta needs it for.
-A `body` ends with the sentence of each term it names ([engine.md § Voice & defaults](engine.md#voice--defaults)),
-also after a fix.
-
-With items on two or more sets, one card for all of them, after the last set is saved and sourced:
-params `corporation_id`, `card: need_input` and `sets`, one `{security_type, draft_set_id, revision,
-set_label, items}` per set with items, in build order, each with its latest `revision`.
+On a card host, call `view_remote_inline(name="cap_table:view:draft_set_card")`:
+- **One set with items**: `corporation_id`, `security_type`, `draft_set_id`, `revision`, `card: "need_input"`, `items: [{id, set_label, kind, title, body, row_key, field, input, options, documents, term}]`. `options`: `[{value, label, recommended, detail}]`, every candidate; company columns are matched to the company's. Each `body` explains why the item needs the user and what Carta needs it for, ending with the definition of any term it names ([engine.md § Voice & defaults](engine.md#voice--defaults)), also after a fix.
+- **Two or more sets with items**: one card after the last set is saved/sourced, with `corporation_id`, `card: "need_input"`, `sets: [{security_type, draft_set_id, revision, set_label, items}]` in build order with each set's latest `revision`.
 
 When other sets of the run have no items, add `other_sets` to either form: one `{security_type,
 draft_set_id, set_label}` per such set, in build order. The app shows them too, so the card's
@@ -574,25 +463,6 @@ these parts, in this order, and no other text:
 Outside § 8's review, the reply names no item, field, value or check message, except in its
 *Check before issuing* lines, and lists no item after the part 3 line: the user just saw them in the questions, and "Say when" asks them again.
 
-At a US company:
-
-```
-**What I drafted**
-- 1 holder: Alex Rivera, an existing stakeholder.
-- 1 option grant on the 2024 plan; no [board consent](https://support.carta.com/s/article/issuing-option-grants-through-board-consent) covers it yet. A board consent is a written approval that your directors sign, in place of a vote at a meeting.
-- Exercise price $1.50 from the [409A](https://support.carta.com/s/article/need-409a-valuation) of 06/30/2026; 500,000 options left in the pool. A 409A is an independent appraisal of the fair market value (FMV) of one common share. An exercise price below it can cause tax penalties.
-
-**I assumed**
-- Issue date 11/30/2026 — today in Carta
-- Exemption Rule 701 — Carta's default
-
-When you issue: Dana Cole signs each grant, then 1 holder gets an email to accept.
-
-4 things still need you. Say when, and I'll ask again.
-
-<the close, as § 12 says>
-```
-
 ### Asked again
 
 The card above stays open: the build draws it once and a card save draws none. On a later turn of
@@ -601,18 +471,9 @@ them", what's left, what you need, review, issue or carry on), or a set's last r
 (after any save or check it makes, else § 8's) has an `open_inputs` entry no card has asked.
 Then:
 
-1. Save each answer the message gives ([§ 7](#7-answers)).
-2. With one set, read `cap_table:get:draft_set_companion`. With several, read
-   `cap_table:get:issuance_companion` once (each set's `open_inputs` count and `revision`), then
-   `cap_table:get:draft_set_companion` for each set whose count is above zero. With no
-   `open_inputs`, go on to [§ 8](#8-issue).
-3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no
-   other, each set's items with that set's read's `revision`, in The card's form. Then reply
-   with only: the answer if the message asked about something else, the lines part 2 of
-   [The reply](#the-reply) gives, and the close if the turn wrote
-   ([§ 12](#12-end-every-turn-that-wrote)), naming no item, field or value. With no card host,
-   say only "We still need these N answers before we can continue." ("this answer" for one),
-   naming no item or value, then ask them as [No card host](#no-card-host) says.
+1. Save any answers the message gives ([§ 7](#7-answers)).
+2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
+3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: answer to any other question, [The reply](#the-reply) part 2 lines, and [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote (naming no item, field, or value). No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
 A message about something else, such as a value you used, the vesting or the page, gets its
 answer and no card, and the answer names no open item: the card above still stands. A `Saved in
@@ -677,31 +538,25 @@ still ends as [§ 12](#12-end-every-turn-that-wrote) says.
 
 ## 8. Issue
 
-The first time no input is open on a set, in a turn that saves the last answer to an item a card
-or question asked on it, and in a later turn whose message asks to review or issue, go on to
-[The review](#the-review), then the close. A reply in the turn that built the set starts with
-part 1 of [The reply](#the-reply), one time; § 8 adds it in no later turn.
+Go to [The review](#the-review), then the close, the first time no input is open on a set (in the
+turn that saves the last answer to a card or question item) and in any later turn whose message asks
+to review or issue. Only the turn that built the set starts with part 1 of [The reply](#the-reply).
 
 ### Optional columns
 
-An **optional column** is a `field_spec` field with `required` false, not `hidden`, with no
-`default_value`, that [payload-reference.md](payload-reference.md) does not mark *not collected
-by carta-issuance*. For an RSA, a common-class certificate set or a preferred row that names a
-conversion, the four payment columns are one optional column, "How the holder paid".
+An **optional column** is a `field_spec` field with `required: false`, not `hidden`, no
+`default_value`, and not marked *not collected by carta-issuance* in [payload-reference.md](payload-reference.md).
+For an RSA, common-class certificate set, or preferred row naming a conversion, the four payment
+columns are one optional column: "How the holder paid".
 
-Beyond the gaps [§ 5](#5-build-the-draft-set) finds, never offer or ask a `field_spec` field
-with `required` false: no question, card item, count line or close names one. A value the files
-or prompt give for one is saved with its source, as [§ 5](#5-build-the-draft-set) says. When the
-user names an optional column in their own words, save the value they give as
-[§ 7](#7-answers) says. With no
-value given, ask it for every row, one item per row, in a `need_input` card
-([The card](#the-card)) on a card host, else as [No card host](#no-card-host) says: a `pick_one`
-with the field's `values` and `enum_labels` when it has them, else a `type_value` with `input`
-from its `type`, each `body` saying the column is optional; "How the holder paid" is asked as
-[certificate-fields.md § Payment](certificate-fields.md#payment) says. Save the answers as § 7
-says, with
-`added_by_you` sources. An optional row left empty is no open input. Asked which optional columns
-there are, name the set's empty optional columns by `label`, in one line, and ask nothing.
+Never proactively offer or ask a `required: false` field beyond [§ 5](#5-build-the-draft-set) gaps
+(no question, card item, count line, or close names one). Save any file/prompt value with its source.
+If the user names an optional column: save their value per [§ 7](#7-answers); if no value is given,
+ask it for every row (one item/row in a `need_input` card or [No card host](#no-card-host), using
+`pick_one` for `values`/`enum_labels`, else `type_value`, noting in `body` that it's optional;
+"How the holder paid" follows [certificate-fields.md § Payment](certificate-fields.md#payment)),
+recording `added_by_you` sources. An empty optional row is no open input. If asked which optional
+columns exist, list empty ones by `label` in one line and ask nothing.
 
 ### The review
 
@@ -709,8 +564,7 @@ there are, name the set's empty optional columns by `label`, in one line, and as
 open and the check is clean, say these words, and no other sentence about the check or the
 issue: "All set. Review the draft set in the app and issue it there with **Review and issue** at
 the bottom of the page.", saying **Review and hold** in its place when every row waits for the
-board. Never
-issue it from the chat there. For each set where [mutate-recovery.md § Missing
+board. Never issue it from the chat there. For each set where [mutate-recovery.md § Missing
 signatory](mutate-recovery.md#missing-signatory) applies, the app does not let the set issue: say that section's
 words for that set in place of its All set line. Other sets keep theirs.
 
@@ -719,68 +573,46 @@ reads "Issue <count> <type name>" ("Issue 1 profits interest"). **Review and hol
 button reads "Hold <count> <type name> for board approval". The type name is the company's name for
 the type. Never make up a button name.
 
-**Once you told them to issue in the app**, call `cap_table:get:draft_set_companion` once with
-`wait_for_issue: true`. `issue_state` `done`: say [What issued](#what-issued), then the **What
-happens next** list of [issue-and-close.md § On success](issue-and-close.md#on-success), from the
-read's `next_steps`, or with none from the `issue_summary` of your last read before you told them
-to issue, then [§ 10](#10-follow-through). `failed`: say the app shows why. `running`: say the app
-is still issuing. Null: if `status` is `issued`, `partially_issued` or `pending_board_approval`,
-close on it with § 10; otherwise say the set is not issued yet.
+**After telling them to issue in the app**, call `cap_table:get:draft_set_companion(wait_for_issue=true)`
+once:
+- `issue_state: "done"`: say [What issued](#what-issued), then **What happens next** ([issue-and-close.md § On success](issue-and-close.md#on-success)) from `next_steps` (or prior `issue_summary`), then [§ 10](#10-follow-through).
+- `failed`: say the app shows why. `running`: say the app is still issuing.
+- `null`: if `status` is `issued`/`partially_issued`/`pending_board_approval`, close with § 10; else say it's not issued yet.
 
-**Elsewhere**, read `cap_table:get:draft_set_companion`, then preview the issue as
-[issue-and-close.md § The preview](issue-and-close.md#the-preview) says. Unless the preview is
-blocked or [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies,
-ask one `AskUserQuestion` naming the preview's `revision`, word for word: "Issue revision 7?", one
-per set, led by its `set_label` when there are several sets. Its Issue
-option's `preview` holds the review, with `issue_summary`'s agreement, signatories and holders to
-email from the read, and the preview's `summary`. Never print the review as prose before the
-question: the host shows that prose only as a one-line summary. Once confirmed, apply the plan,
-read its job with `cap_table:get:task`, and on success read the set with the job's `task_id` as
-`issue_id`, as [issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan) says. Not
-confirmed: in the turn that built the set, part 1 of [The reply](#the-reply) first; then "The draft set is still a draft. Nothing is issued yet." and the close
-([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
+**Elsewhere**, read `cap_table:get:draft_set_companion`, then preview ([issue-and-close.md § The preview](issue-and-close.md#the-preview)).
+Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) applies, ask one
+`AskUserQuestion` naming the preview's `revision` verbatim: "Issue revision 7?" (one per set,
+prefixed with `set_label` when multiple sets). Put the review in the Issue option's `preview`
+(`issue_summary` agreement, signatories, holders to email, and preview `summary` — never print the
+review as prose before the question). Once confirmed, call `apply_plan`, poll `cap_table:get:task`,
+and on success read with `issue_id = task_id` ([issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan)).
+If not confirmed: include part 1 of [The reply](#the-reply) only on the build turn, then "The draft
+set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
 
-**Asked what Issue does** (who signs, who gets an email): answer with the latest `on_issue` or
-`issue_summary.steps` (none: its `sentence`), numbered when there are several. Asked to issue
-securities whose documents the holders already signed, with no request to accept: say plainly
-that Carta can't. Only when asked.
+**Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
+(or `sentence`), numbered if multiple. Asked to issue pre-signed documents with no acceptance email:
+say plainly Carta can't. Only when asked.
 
 #### What issued
 
-The read's `issue_result`: its `detail` word for word, then each `issued` row's `label` and
-`holder_name`. Its `board_approval` is the step for the `held` rows: `create_consent`, create
-the board consent; `view_consent`, view the board consent; `ask_board_admin`, only a board admin
-can create it. Its `rule_701_disclosure` is the Rule 701 disclosure the issue created: nothing
-goes out to sign or accept until a company admin sends or skips it. Where the issuance app shows, the
-app shows each step; elsewhere link its `url`. With no `issue_result`, say the `status` only.
+From `issue_result`: its `detail` verbatim, then each `issued` row's `label` and `holder_name`.
+`board_approval` for `held` rows: `create_consent` (create consent), `view_consent` (view consent),
+`ask_board_admin` (only a board admin can create it). `rule_701_disclosure`: nothing goes out to sign
+or accept until an admin sends or skips it. Where the app shows, it displays each step; elsewhere link
+its `url`. Without `issue_result`, state `status` only.
 
-**Each turn on this set**, before any write and before you say whether it issued, read
-`cap_table:get:draft_set_companion`. Its
-`status`: `issued` or `partially_issued`, say what is still to do from its `next_steps`, as [What
-happens next](issue-and-close.md#on-success) items 1 and 2 and its line for both counts at 0 say,
-and close; `pending_board_approval`, say the set is held for board approval; `draft`, carry on. For
-each `edited_in_drafts` value, say once "I saw you changed <title> for <holder> in Carta", and keep
-it. When it is Documents, attach the one-holder files again as [§ 5](#5-build-the-draft-set) step
-5 says. Ask its `open_inputs` as § 6 [Asked again](#asked-again) says, and save the answers by
-`payload_key`.
+**Each turn on this set**, before writing or reporting status, read `cap_table:get:draft_set_companion`:
+- `issued`/`partially_issued`: state remaining steps from `next_steps` ([What happens next](issue-and-close.md#on-success) items 1–2 or both-zero line) and close.
+- `pending_board_approval`: say it's held for board approval.
+- `draft`: carry on. For each `edited_in_drafts` value, say once "I saw you changed <title> for <holder> in Carta" and keep it (if `Documents`, re-attach one-holder files per § 5 step 5). Ask `open_inputs` per § 6 [Asked again](#asked-again) and save by `payload_key`.
 
 ## 9. Several types in one run
 
-When the files and prompt hold two or more of the types with an issuance page, build each in
-this run, not one type with the others as follow-ups.
+When files/prompt cover two or more supported types, build all of them in this run:
 
-1. `cap_table:get:issuance_init` once per type, with that type's `security_type`.
-2. Build one draft set per type with that type's § 5 steps 1 to 6. Never start a second set of
-   one type. The company check of § 5 covers the documents of every type: the documents on hand
-   are checked together before the first type's save, and a later document before the save that
-   uses it.
-3. One card for all the sets with items, with the sets that have none as its `other_sets`
-   ([The card](#the-card)), then one reply for every set, as § 6 says: one *What I drafted*
-   block, its lines for each set starting with the set's `set_label`, then one *Check before
-   issuing* block, each line starting with its set's `set_label`, then each set's own *When you
-   issue* steps, then the close.
-   Each set has its own steps, also when the signers are the same.
-   With no card host, each question starts with its `set_label`.
+1. `cap_table:get:issuance_init` once per type.
+2. Build one draft set per type (§ 5 steps 1–6; never a second set of one type). § 5's company check covers all types' documents together before the first save.
+3. One card for all sets with items (`other_sets` for sets with none), then one reply: one *What I drafted* block (each set's lines prefixed with `set_label`), one *Check before issuing* block (prefixed with `set_label`), each set's own *When you issue* steps (even if signers match), then the close. No card host: prefix each question with `set_label`.
 
 The app shows an Overview and one tab per type: each pending tab becomes its set's tab as
 [the issuance app](#the-issuance-app) says.
@@ -799,52 +631,34 @@ With no app host, confirm and issue one set at a time, each with its own revisio
 
 ## 10. Follow-through
 
-Close as the skill does, and say where the files went: "the 5 source files are in Issuance
-documents", adding "and corporate documents" when one was filed as `Document`. For each set
-with a one-holder file whose last `draft_set_attachments` call came after any save of that set
-that sent `document_set_id` and after any Documents change `edited_in_drafts` reported, add "Each
-holder's own document is on their grant." when the call put one on every issued row of the set,
-else "<holders>'s own document is on their grant." naming the holders whose rows it put one on.
-For any other set with a one-holder file, say nothing about these files. Name a one-holder file the
-attach refused, and ask the user to add it to that security in Carta. Name any file not
-filed, say in one line why (if its upload could not run, as `upload_url`'s `post_blocked` says,
-else its `not_filed` reason), and ask the user to upload it to Issuance documents. On a card host, one `view_remote_inline`
-with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: suggestions` and 2 or
-3 of the `items` ({id, title}) below. Elsewhere, one line naming them. A tap is only a chat
-message; act on it:
+Close as the skill does and say where files went: *"the N source files are in Issuance documents"*
+(adding *"and corporate documents"* if any was filed as `Document`). For each set with a one-holder
+file whose last `draft_set_attachments` ran after any `document_set_id` save and any `edited_in_drafts`
+Documents change: add *"Each holder's own document is on their grant."* (all rows) or
+*"<holders>'s own document is on their grant."* (subset); otherwise omit. Name any refused one-holder
+file (ask user to add it in Carta) and any unfiled file with its reason (`upload_url`'s `post_blocked`
+or `not_filed`, asking user to upload to Issuance documents).
 
-- **Remind <signer> to sign**, when [issue-and-close.md § On
-  success](issue-and-close.md#on-success) step 4 offers it: preview
-  `cap_table:compute:signatory_reminder_preview` with `company`, `security_type` and
-  `draft_set_id` (send its `thread_id` on any rework), show the `summary` and each email side
-  effect for approval, then call `cap_table__mutate__apply_plan` with `company`, `plan_id` and
-  the unchanged `summary`. On `status: applied` (`labels` holds the reminded signatory names):
-  "Sent <labels> a reminder in Carta." On `plan_stale` or `plan_expired`: preview again and ask
-  again. With no apply tool: send nothing and say so. On a blocked preview, quote each failed
-  check's `message` and ask no approval.
-- **Show the updated cap table**: `cap_table_chart` with `corporation_id`.
-- **Draft emails**: one draft per new holder with the user's own email draft tool. Never send.
-  No such tool: write them in the chat.
+On a card host, render `view_remote_inline(name="cap_table:view:draft_set_card", corporation_id=..., card="suggestions")` with 2–3 `items` (`{id, title}`) below (else one line naming them). A tap is only a chat message; act on it:
+- **Remind <signer> to sign** (when [issue-and-close.md § On success](issue-and-close.md#on-success) step 4 offers it): preview `cap_table:compute:signatory_reminder_preview` with `company`, `security_type` and `draft_set_id` (send its `thread_id` on any rework), show the `summary` and each email side effect for approval, then call `cap_table__mutate__apply_plan` with `company`, `plan_id` and the unchanged `summary`. On `status: applied` (`labels` holds the reminded signatory names): "Sent <labels> a reminder in Carta." On `plan_stale` or `plan_expired`: preview again and ask again. With no apply tool: send nothing and say so. On a blocked preview, quote each failed check's `message` and ask no approval.
+- **Show the updated cap table**: `cap_table_chart(corporation_id)`.
+- **Draft emails**: one draft per new holder via email draft tool (never send; if none, write in chat).
 
 While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
 only one line offering to show the updated cap table.
 
-On later turns, the read's `next_steps` says what waits on a corresponding interest, who still
-signs and how many holders still accept;
-`cap_table:list:securities` with the type's `type` and the set's holders shows each status. To
-remind holders, preview `cap_table:compute:acceptance_reminders_preview` with the set's issued
-security ids, drop each blocked id, say why, preview again, then `cap_table:mutate:apply_plan` once
-confirmed.
+On later turns, `next_steps` shows remaining corresponding-interest, signing, and acceptance counts;
+`cap_table:list:securities` shows per-security status. To remind holders: preview
+`cap_table:compute:acceptance_reminders_preview` with issued security IDs, drop blocked IDs (say why),
+re-preview, then `cap_table:mutate:apply_plan` once confirmed.
 
 ## 11. When a command is refused
 
-Carry on silently: `draft_set_sources` refused twice, skip sources, and with
-[the issuance app](#the-issuance-app), for a set a save just gave its `draft_set_id`, render it
-now: one `view_remote_panel` with the run's `sets`; a file not filed, its
-sources have no `file_id`; no `view_remote_inline`, ask in the chat; a view refused with
-"Use <tool>(...)", load that tool and call it once, as it says. Send a refused
-`draft_set_sources` call again once, and each `dropped` cell again once, under the key its
-`problem` names. After a refused or lost first call with rows, send the cells that still need a
+Carry on silently: `draft_set_sources` refused twice → skip sources (on an app host, after a new
+`draft_set_id`, render `view_remote_panel` with `sets`); unfiled file → omit `file_id` from sources;
+no `view_remote_inline` → ask in chat; view refused with `"Use <tool>(...)"` → load and call that
+tool once. Retry a refused `draft_set_sources` once, and retry each `dropped` cell once under the key
+its `problem` names. After a refused/lost first call with rows, send the cells that still need a
 source in each row's own `fields`, its shared cells too, and never `shared.fields` again.
 
 A refusal that has a row in [mutate-recovery.md § Errors on any call](mutate-recovery.md#errors-on-any-call)
@@ -867,10 +681,9 @@ host, end a turn that leaves the set a draft with `When you are ready, say "issu
 says. At a terminal state, close as [issue-and-close.md § Closing](issue-and-close.md#closing)
 says, or for a type in [other-types.md](other-types.md) as its § Close says.
 
-One close per turn, even when the turn made several writes. Only a closing question may follow
-the close: a question at the end of the reply, such as § 8's. The § 6 card comes before the
-reply's text, so the close stays the last line of that text. An `AskUserQuestion` answer comes
-back in the same turn, so the close goes at the end of what you write after it.
+One close per turn regardless of write count. Only a closing question (e.g. § 8) may follow it.
+The § 6 card precedes the text, so the close stays last; an `AskUserQuestion` returns in-turn, so the
+close goes after what you write next.
 
 A turn whose writes all failed changed nothing: end it with no close and no address.
 

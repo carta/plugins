@@ -28,7 +28,7 @@ The host adds a free-text *Other*: details typed there are the prompt. When
 
 **It never fires on a request that states anything.** A name, *"100 option grants"*,
 *"3 NSO grants for new hires"*, an attached file and *"resume draft set 472"* all start the
-run at once: the run asks for what is missing ([incidents.md](incidents.md)). It asks **where** the details are, never
+run at once: the run asks for what is missing. It asks **where** the details are, never
 **who** the recipients are.
 
 | Answer | Then |

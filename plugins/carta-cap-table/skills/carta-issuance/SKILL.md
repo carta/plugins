@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.19</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.20</carta-plugin>
 
 # Issue Securities
 
@@ -190,8 +190,7 @@ each saved set's `draft_set_id` ([hard rule 3](#hard-rules)).
 
 **Never render a form with `show_widget` or `preview_start`**, whatever else is missing. A
 widget is for one small question or short status; an issuance form in one can't be
-submitted on some hosts
-([incidents.md](references/incidents.md#surfaces-that-cannot-carry-a-form)).
+submitted on some hosts.
 
 ## Resolve `security_type`
 
@@ -314,8 +313,6 @@ Every run.
    at this company or stop, neither recommended, never a question in text, and save nothing
    before the answer** ([companion-surface.md § 5](references/companion-surface.md#5-build-the-draft-set)).
 
-Every rule here comes from a real run that went wrong ([incidents.md](references/incidents.md)).
-
 ## Where everything else lives
 
 Every path below starts `${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/` — that variable
@@ -326,7 +323,6 @@ In their `uv run` commands, swap the root variable for the path above; keep one 
 - `references/issue-and-close.md` — the issue's result branches and the closing lines.
 - `references/mutate-recovery.md` — on a server rejection a re-call can't clear.
 - `references/resume-flow.md` — *"resume draft set 472"*, for any of the nine types.
-- `references/incidents.md` — before weakening or arguing with any rule.
 - `references/new-vesting-schedule.md` — vesting terms from a file, an image or the prompt: match them, or create the schedule that no template matches.
 - `issuance-import/SKILL.md` — the prompt points at a spreadsheet, CSV, award document or image. On
   every host, before any draft is saved. It owns parsing; **never hand-read a workbook**.

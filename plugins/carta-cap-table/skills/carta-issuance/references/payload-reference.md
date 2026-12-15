@@ -180,44 +180,22 @@ relationship give ([certificate-fields.md § Exemption](certificate-fields.md#ex
 
 Frontend enum key for *Startup Concessions* is `ESS`; canonical persisted string is `Startup Concessions`. Always emit `Startup Concessions` regardless of user phrasing. *ESOP* is ambiguous — ask which of `Startup Concessions` / `Non-Concessional` / `ZEPO`.
 
-**`threshold_value_type`** (PIU): `Unit` · `Overall`.
-
-> The **field manifest** declares this field as `FAIR_MARKET_VALUE` / `OTHER`
-> (`eshares/issuables/field_manifest/field_metadata/certificate.py`). That is a different,
-> CLI-facing surface. The drafts path this skill uses accepts **only** `Unit` and
-> `Overall` — `DraftThresholdValueTypeFieldValidator` rejects anything else with *"X is
-> not a valid threshold value type"*, and the Drafts UI renders exactly these two
-> (`draft_certificate_view.py::_get_threshold_value_types`). Never reconcile the skill to
-> the manifest.
+**`threshold_value_type`** (PIU): `Unit` · `Overall`
+Ignore `FAIR_MARKET_VALUE` and `OTHER` from the CLI field manifest — `DraftThresholdValueTypeFieldValidator` rejects them.
 
 **`rule_144_difference_reason`** (only when `rule_144_date` ≠ `issue_date`):
 
 `has_determined_144_date` · `non_restricted_144` · `relevance_provision` · `affiliates` · `non_affiliates`
 
-**`grant_reason`** (carta-web's own field schema — `GRANT_REASON_CHOICES` in `lib/issuance_fields.py` is authoritative):
+**`grant_reason`** (schema-enforced, authoritative in `lib/issuance_fields.py`):
 
 New Hire · Merit · Promotion · Refresh · Corporate transaction · Relationship change · Retention · Advisor · Consultant · Board · Performance bonus · Boxcar grant
 
-**Leave it unset unless the user or the file named a reason.** It is optional, so an unset
-value costs nothing and is trivially editable later; a wrong one is a plausible-looking record
-nobody re-reads. Do **not** infer it from surrounding language — a prompt that says *"grants for
-our new hires"* is describing the batch, not asserting `New Hire` for each person in it, and a
-run that read it that way stamped `New Hire` on employees who had been at the company for
-years. The same applies to `Promotion` from a raise mentioned in passing, or `Retention` from
-context about attrition.
+**Leave `grant_reason` unset unless the user or file explicitly named one.** Never infer it from surrounding phrasing (e.g., *"grants for our new hires"*).
 
 ## Grant expiration follows the plan
 
-`grant_expiration_date` is a **silent default**, so getting it wrong is invisible until someone
-tries to exercise. Compute it from the plan the grant sits on, not from a flat ten years.
-
-The plan's own entry in `option_plans` carries all three inputs:
-
-| Field | Meaning |
-|---|---|
-| `expiration_years` | the plan's term — usually 10, but read it, don't assume |
-| `minus_one_day` | whether the term ends a day short |
-| `expiration_date` | when the **plan** itself expires — the ceiling on an option grant under it |
+Compute `grant_expiration_date` from the plan's `option_plans` entry (`expiration_years`, `minus_one_day`, `expiration_date`), not a flat 10 years:
 
 ```
 term_end = issue_date + expiration_years, minus 1 day if minus_one_day
@@ -225,29 +203,12 @@ option grant:        grant_expiration_date = min(term_end, plan.expiration_date)
 RSU, SAR, CBU row:   grant_expiration_date = term_end
 ```
 
-A grant issued 08/31/2026 on a 10-year plan expires **08/30/2036** when `minus_one_day` is
-true, and 08/31/2036 when it is false. `minus_one_day` defaults **true** server-side, so a flat
-+10 years is wrong on more plans than it is right, and lands the date a day late.
-
-**Cap at the plan (option grants).** Carta checks only that the grant date is on or before the
-plan's `expiration_date`; it does not check the grant's expiration against it. The cap is this
-skill's own rule for option grants, so that no option grant outlives the plan it sits on. A plan
-issued against late in its life is the normal way to hit it: a 2035-expiring plan with a 10-year
-term caps every grant written after its tenth-to-last year. When the cap applies, tag the review `(capped — plan expires
-<date>)` instead of `(default — plan term)`, so the shortened term is visible rather than
-looking like an arithmetic slip. If `expiration_date` is absent, use `term_end` unchanged.
-
-`minus_one_day` is tri-state: `true` / `false` / **absent or `null`**, the last meaning the plan
-states no preference. Treat that case as the server does — apply the minus-one-day convention —
-and tag the review `(default — plan term)` either way, so the computed date is visible and
-correctable. If an option grant's plan has no `expiration_years`, fall back to 10 years and say
-so. An RSU, SAR or CBU row gets no cap and no 10-year fallback.
+- `minus_one_day` defaults **true** when absent or `null`. Tag the review `(default — plan term)` either way, so the computed date is visible and correctable.
+- **Option grants only:** cap at `plan.expiration_date` when present, tagging `(capped — plan expires <date>)` instead; if `expiration_years` is absent, fall back to 10 years and say so. RSU, SAR, and CBU rows get no cap and no 10-year fallback.
 
 ## so_type auto-fill rules
 
-Apply before review. Tag each as `(autofill — <so_type> rule)`. Override only on explicit user input.
-A US grant with no `so_type` in the files or the prompt is `ISO` for an Employee and `NSO`
-otherwise, as [option-grant-fields.md § Grant type](option-grant-fields.md#grant-type) says.
+Apply before review; tag `(autofill — <so_type> rule)`. Explicit user input overrides. US default when unset: `ISO` for `Employee`, `NSO` otherwise ([option-grant-fields.md § Grant type](option-grant-fields.md#grant-type)).
 
 | `so_type` | `currency` | `exemption` |
 |---|---|---|
@@ -256,130 +217,54 @@ otherwise, as [option-grant-fields.md § Grant type](option-grant-fields.md#gran
 | `Unapproved` | `GBP` | (pass through corp default) |
 | `Startup Concessions`, `Non-Concessional`, `ZEPO` | `AUD` | `Small Scale` |
 
-**Omit `exemption` on US grants — don't stamp `Section 4(a)(2)`.** Options granted under a
-written compensatory plan are exempt under **Rule 701**, and the server already defaults to it:
-carta-web's option-grant draft model sets `exemption`'s default to `Rule 701`, and the Drafts
-UI's own picker lists it first for US issuers. Sending `Section 4(a)(2)` — the private-placement
-exemption, correct for **certificates** — overrides that correct default with a wrong one on a
-securities-law field. Omitting the key lets the server decide. A user who names an exemption
-explicitly still wins; this rule is only about what the skill stamps unasked.
+**US grants** — omit `exemption` unless explicitly given (never stamp `Section 4(a)(2)` — server defaults to `Rule 701`).
 
-**ZEPO** — `exercise_price = "0"` (hard-set); `early_exercise = false` (server rejects ZEPO + early exercise).
+**ZEPO** — `exercise_price = "0"` (hard-set); `early_exercise = false`.
 
 **HMRC fields** — show `is_hmrc_notified` / `hmrc_notified` only when `so_type = EMI`. Cleared otherwise.
 
 **ATO field** — show `ato_notified` only when `so_type ∈ {Startup Concessions, Non-Concessional, ZEPO}`.
 
-**`employment_related`** — **collect up front when `so_type = Unapproved`**, never leave it to validation. `validate_drafts` hard-fails a blank one: *"Unapproved grants must be designated as employment related so they can be reported correctly in the HMRC Other ERS annual return. Select Yes or No."* Because the draft set already exists by then, the admin is stranded mid-flow — ask at collection instead.
-
-Yes/No, and **`No` is a real answer** — only "unanswered" fails. Ask plainly: *was this grant acquired by reason of employment?* (HMRC's ITEPA 2003 Part 7 concept; the Other ERS annual return only covers grants flagged as employment related, so a blank silently drops the grant out of the return).
-
-`EMI` and `CSOP` are **not** affected — they are reported on their own HMRC returns and the field stays optional there. Omit it for every `so_type` other than `Unapproved`.
-
-Server-side the field is gated per-issuer (UK incorporation), so a non-UK issuer never sees the rule. Sending it is harmless for a non-UK issuer, so key the question off `so_type = Unapproved` rather than trying to detect the issuer's country.
+**`employment_related`** — **collect up front when `so_type = Unapproved`**, never leave it to validation (Yes/No — *"was this grant acquired by reason of employment?"*; `No` is valid, blank fails `validate_drafts`). Omit for all other `so_type`s (including `EMI` and `CSOP`).
 
 ## Recovering a fund-structure block
 
-`fund_structure` is the one conditionally-required field the skill **must not ask about
-up front**. It applies to a single customer, the gate is server-owned (paper corp + the
-`BBO_DRAFT_ISSUANCE_HOLDING_ENTITY` flag), and a run that never touches it must behave
-exactly as before. So: no form field, no chat question, no prompt. Accept it when the
-caller supplies it — as a `save_drafts` parameter or the sheet's "Part of fund structure"
-column — and otherwise wait for the server to ask.
-
-`validate_drafts` asks by failing. When a holder resolves to the firm's fund structure and
-the designation is not `true`, it returns a critical error keyed `fundStructure`:
-
-> `"<name>" matches an entity in <firm>'s fund structure. Enable Fund Structure for this security to continue.`
-
-or, when the stakeholder is already linked:
-
-> `"<name>" is already linked to <firm>'s fund structure. Enable Fund Structure for this security to continue.`
-
-Recover in place — the draft set already exists, so never restart the flow:
-
-1. Surface the server's message **verbatim**, naming the row it came from. Do not
-   paraphrase it or infer the designation on the admin's behalf; the message names a real
-   entity match and the answer is theirs to confirm.
-2. Ask only now, and only for the blocked rows, via `AskUserQuestion`.
-3. Re-save those rows with `save_drafts`, carrying `draft_set_id` **and** each row's
-   `draft_pk` so they update in place instead of duplicating.
+Never prompt for `fund_structure` up front; accept it if supplied, otherwise wait for `validate_drafts` to return a `fundStructure` error (matching or linked to the firm's fund structure). Recover in place without restarting:
+1. Surface the server's message **verbatim**, naming the row.
+2. Ask only for the blocked rows via `AskUserQuestion`.
+3. Re-save with `save_drafts` carrying `draft_set_id` and each row's `draft_pk`.
 4. Re-run `validate_drafts` and confirm it comes back clean before issuing.
 
-A `false` answer does not clear this error — only `true` does. If the admin says the holder
-is genuinely unrelated to the fund structure, the match itself is wrong: persist the
-`false`, stop, and route them to Carta support rather than looping on validation.
+Only `true` clears the error. If the admin says the holder is unrelated, persist `false`, stop, and route to Carta support.
 
 ## Date format quirks
 
-Most date fields are `DateField`s and accept both `YYYY-MM-DD` and `MM/DD/YYYY`. Three fields are stored as `CharField(max_length=10)` on the draft model and accept **`MM/DD/YYYY` only** — an ISO `YYYY-MM-DD` string is rejected with `Date is invalid`:
-
+Most date fields (`DateField`, plus `hmrc_notified` `DateTimeField`) accept `YYYY-MM-DD` or `MM/DD/YYYY`. Three `CharField(10)` fields accept **`MM/DD/YYYY` only** (ISO fails with `Date is invalid`):
 - `rule_144_date` (certificate)
-- `vesting_start_date` (all three flows)
+- `vesting_start_date` (all flows)
 - `grant_expiration_date` (option grant)
-
-`hmrc_notified` (option grant) is a `DateTimeField` — it accepts both `YYYY-MM-DD` and `MM/DD/YYYY` and the server normalises the input.
-
-Mixing formats across a payload is fine — each field is parsed independently. Date inputs in a rendered form return ISO; reformat the three CharFields to `MM/DD/YYYY` before the mutate.
 
 ## camelCase and snake_case
 
-The MCP gateway auto-converts a known allow-list (`lawFirmPrice` → `law_firm_price`, `legendId` → `legend_id`, `soType` → `so_type`, `exercisePrice` → `exercise_price`, `vestingTemplate` → `vesting_template`, `vestingStartDate` → `vesting_start_date`, `accelerationTemplate` → `acceleration_template`, `grantExpirationDate` → `grant_expiration_date`, `customLabel` → `custom_label`, `earlyExercise` → `early_exercise`, `autoExerciseAtVest` → `auto_exercise_at_vest`, `isFlexibleIssueDate` → `is_flexible_issue_date`, `isHmrcNotified` → `is_hmrc_notified`, `hmrcNotified` → `hmrc_notified`, `atoNotified` → `ato_notified`, `needsBoardApproval` → `needs_board_approval`, `documentSetId` → `document_set_id`, `employeeId` → `employee_id`, `costCenter` → `cost_center`, `jobTitle` → `job_title`, `grantReason` → `grant_reason`, `issueDateRelationship` → `issue_date_relationship`, `stakeholderKind` → `stakeholder_kind`, `stakeholderId` → `stakeholder_id`, `boardApprovalDate` → `board_approval_date`, `issueDate` → `issue_date`, `prefixNumber` → `prefix_number`, `ruleOf144Date` → `rule_144_date`, `rule144Date` → `rule_144_date`, `rule144DifferenceReason` → `rule_144_difference_reason`, `stateOfResidency` → `state_of_residency`, `stateExemption` → `state_exemption`, `cashPaid` → `cash_paid`, `debtCanceled` → `debt_canceled`, `convertibleNote` → `convertible_note`, `dividendAccrualStartDate` → `dividend_accrual_start_date`, `employmentRelated` → `employment_related`, `fundStructure` → `fund_structure`, `optionPlan` → `option_plan`,
-`vestingAccelerationName` → `vesting_acceleration_name`, `correspondingInterest` →
-`corresponding_interest`).
-
-**`documentSet` is an error key, not a payload key.** `validate_drafts` reports a
-document-set problem under that name, but the payload field is `document_set_id` — sending
-`documentSet` is silently dropped rather than rejected.
-
-Unknown camelCase or snake_case typos fail with `UsageError: Unknown draft field <key>`. **Always emit snake_case.**
+**Always emit snake_case.** The gateway auto-converts standard camelCase draft keys, and unknown typos fail with `UsageError: Unknown draft field <key>`. Note: `documentSet` is a `validate_drafts` error key only — always send `document_set_id` (`documentSet` is silently dropped).
 
 ## Timeouts & retries
 
-Each mutate has a different server-side ceiling (`validate_drafts` 90s, `save_drafts` up to
-600s for large batches) — a timeout on any of them is a real
-possibility for a big batch, not an edge case. **The wrong retry re-sends the call with the
-wrong params and creates a duplicate draft set or double-issues** — the retry contract
-below exists to prevent that. Never blindly repeat the exact call that just timed out; the
-draft set may already have been created or updated server-side even though the response
-never came back.
+Mutates can time out on large batches (`validate_drafts` 90s, `save_drafts` 600s) after succeeding server-side. Never blindly repeat a timed-out call:
 
-- **`validate_drafts` timeout** — retry with `draft_set_id` only, no `drafts` (the
-  `draft_set_id`-only path — see [Validate without
-  issuing](engine.md#validate-without-issuing)). The rows are already saved server-side
-  from the preceding `save_drafts` call in this same phase, so re-sending them isn't
-  necessary and the smaller payload is also less likely to time out again. Never fall back
-  to re-sending the full `drafts` array on a `validate_drafts` retry — that's strictly more
-  data for no benefit.
-- **`save_drafts` timeout** — the response never arrived, but some or all rows may have
-  saved anyway. On retry, thread `draft_pk` for every row this run has already assigned
-  one to (from a prior successful save this session) — rows with a known
-  `draft_pk` update in place instead of creating a duplicate row. Rows that never got a
-  `draft_pk` (this is their first save) go in the retry with their full payload, unchanged.
-  Never retry a timed-out `save_drafts` by omitting `draft_set_id` — that mints a **second**
-  draft set with the same rows (SKILL.md hard rule 3), doubling the draft clutter on the corp.
-- **`apply_plan` timeout** — the highest-stakes case: the issue may have started before the
-  response was lost. **Never apply the same plan again.** Preview the issue again: an issue that
-  started blocks the preview, and its check says so (issued, in progress, or waiting for its
-  board consent) — report that. A clean preview means nothing started: ask the approval again
-  with the new `summary`. Issuing the same batch twice creates duplicate live securities with
-  no automatic undo.
+- **`validate_drafts` timeout:** retry with `draft_set_id` only, no `drafts` ([Validate without issuing](engine.md#validate-without-issuing)).
+- **`save_drafts` timeout:** retry with the same `draft_set_id` (never omit it — hard rule 3) and each known `draft_pk` so existing rows update in place; rows without a `draft_pk` send their full payload.
+- **`apply_plan` timeout:** **never apply the same plan again.** Preview the issue again: if it started, the preview blocks and reports its status; if clean, re-confirm with the new `summary`.
 
 ## Gotchas
 
 | Gotcha | Detail |
 |---|---|
-| Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`). Match → issues to existing; no match → creates new. Include `stakeholder_id` to bypass dup detection. |
-| Vesting required for grants | Unlike certs, grants persist `vesting_template` server-side. "No vesting" accepted but atypical — warn. |
-| Exercise periods come from plan | Display only. Custom → Drafts UI. |
-| Document set is server-resolved | Send `document_set_id` only; server populates the 3 doc pks + attachments uuid. |
-| FMV gate (grants) | If `corporation.require_fmv() AND draft.from_plan` and no current FMV: server returns *"Fair market value is required"* with a link. Skill cannot update FMV — surface verbatim, route to UI. |
-| Custom-label clash | User-supplied `custom_label` colliding with `ES-{n}` or another grant's label is rejected. Ask for new label or clear, re-save with `draft_pk`. |
-| Set name length | carta-web rejects `draft_set_name` > 30 chars with a 400. Trim if user volunteers a long label. |
-| Dividend accrual start date is share-class-gated | The resolved share class's `dividend` field (`"Non-cash"` / `"Cash"` / `"No dividend"` / `null`, returned by `cap_table:get:certificate_share_classes`, wire `cap_table__get__certificate_share_classes`) controls whether a date the user gives may be sent — allowed for `"Non-cash"`, forbidden otherwise. Never prompt for it. Sending it on any other class raises a server validation error; surface verbatim and recover via `AskUserQuestion`. |
-| Fund-structure block is server-detected, never predicted | Only carta-web knows whether a holder matches the firm's fund structure, so don't guess and don't pre-prompt. Let `validate_drafts` raise the critical `fundStructure` error, then recover in place — see [fund-structure recovery](#recovering-a-fund-structure-block). Only `true` clears it; a `false` persists but stays blocked. |
-| PIU plan is per row and optional | `option_plan` decides which ceiling the server checks: set → the plan's pool (`DraftPIUEquityPlanAvailableQuantityValidator`); empty → the unit class's authorized total (`DraftPIUShareClassAvailableQuantityValidator`). A plan whose share class differs from the row's `prefix` is rejected with *"Equity plan share class must match the selected share class"*. `equity_plan_id` is **never** sent for a PIU — the plan is a row field. |
-| A PIU plan the issuer doesn't own is silently blanked | `save_drafts` clears an `option_plan` belonging to another corporation instead of erroring (`SaveDraftTaskRunnerV2._validate_option_plan_ownership`). An empty plan on a reloaded draft after a save that set one means the plan wasn't theirs — say so; don't re-send it. |
-| PIU document requirements are corp-property-gated | The grant agreement is required only when the issuer's properties demand it, and the equity incentive plan document only on a plan-issued row. Neither property is readable from any MCP command, so the server is authoritative — the [account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) is deliberately soft here. |
-| A PIU's `threshold_value` is a `CharField` on the draft, a `DecimalField(default=0)` on the issued security | An empty draft threshold becomes `0` at issue rather than erroring, so a missing threshold issues a unit that shares in **all** value. That is why it is an `always` field for the pre-save assertion (engine rule 4), not merely a validated one. |
-| `law_firm_price = 0` is LLC-only | A `0` price per share validates only for LLC corporations; non-LLC corps are rejected at the validate/issue step with *"Value must be greater than 0"*. Don't pre-block `0` for LLC issuers (alongside ZEPO option grants). Treat the server as the source of truth — surface its message verbatim if a non-LLC `0` is rejected. |
+| Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`) or creates new; pass `stakeholder_id` to bypass duplicate detection. |
+| Custom-label clash | Colliding `custom_label` is rejected; ask for a new label or clear it and re-save with `draft_pk`. |
+| Set name length | `draft_set_name` > 30 chars fails with 400; trim if volunteered longer. |
+| Unowned PIU `option_plan` | `save_drafts` silently blanks an `option_plan` owned by another corp; if blank on reload, say so instead of re-sending. |
+| Empty PIU `threshold_value` | Stored as `CharField` on draft but `DecimalField(default=0)` on issue, so an empty draft silently becomes `0`; keep it `always` in the pre-save assertion. |
+| Dividend accrual start date | Send it only when the user gives one and the share (or unit) class's `dividend` is `"Non-cash"`; never prompt for it. Any other class rejects it — surface verbatim, recover via `AskUserQuestion`. |
+| `law_firm_price = 0` | LLC corporations only; non-LLC corps reject `0` with *"Value must be greater than 0"*. |
+

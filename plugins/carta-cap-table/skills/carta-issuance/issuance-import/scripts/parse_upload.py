@@ -6,63 +6,11 @@
 #   "python-docx>=1.1.0",
 # ]
 # ///
-"""Turn an uploaded spreadsheet or document into carta-issuance's `knowns.rows`.
-
-The file feeds the FRONT of the run: this script's whole output contract is
-the row shape the run reads, so the run starts prefilled and each of its gates
-(resolve → save → check → issue) runs untouched.
-Nothing here writes to Carta.
-
-Two modes, picked by extension:
-
-  .xlsx .xlsm .csv .tsv   spreadsheet — fully deterministic. Detects the header
-                          row (Carta's importer template puts instruction prose
-                          in row 1), maps headers via COLUMN_SYNONYMS, coerces
-                          values, and resolves names to ids against the
-                          reference payload. Certificates, option grants and
-                          PIUs become rows; a sheet of any other type goes out
-                          as its cells per row (_import_records.json), and the
-                          model builds the rows from the type's field_spec.
-  .pdf .docx              document — extracts text to _import_text.txt and
-                          STOPS. Prose has no fixed layout, so building rows
-                          from it is the model's job; doing it here would mean
-                          guessing silently. The model writes rows in this same
-                          schema with only what the document states, keeping
-                          each value's page and exact words as its source.
-
-Two rules the rest of the file exists to uphold:
-
-1. **Unresolved is blank, never guessed.** A vesting-schedule or share-class
-   cell that doesn't match exactly (case-insensitively) leaves the field unset
-   and records an import_note. There is deliberately no fuzzy matching: an
-   almost-match issues genuinely wrong terms, and unlike a bad quantity the
-   server cannot catch it.
-2. **Nothing is dropped silently.** Unmapped columns, skipped rows, and
-   uncoercible cells all land in _import_report.json and, per row, in
-   `import_notes` so the surface that collects the terms can flag them. A
-   dropped Exercise Price column is a wrong-priced grant the user has no way
-   to notice.
-
-Usage:
-  uv run parse_upload.py --file <path> [--sheet <name>] [--security-type <type>] \
-      [--reference <ref.json>] --out-dir <OUT_DIR>
-
-`--security-type` reads only the rows of one type from a sheet whose Type
-column holds several; _import_report.json's `other_types` names the rest.
-
-`--reference` is the `issuance_init` payload written to a file (raw MCP
-section envelopes plus `stakeholders`). Omit it to parse without resolving.
-
-Writes to --out-dir:
-  _import_knowns.json  {security_type, rows, equity_plan_id?, batch_errors}
-  _import_records.json {security_type, source_file, sheet, records} — instead of
-                       _import_knowns.json for RSUs, RSAs, SARs, CBUs, warrants
-                       and convertible notes
-  _import_report.json  what was read, what wasn't mapped, what was skipped
-  _import_text.txt     document mode only — extracted text for the model
-
-Exit 0 — parsed. Exit 2 — nothing usable (missing file, no header row, no data
-rows, ambiguous sheet); the message on stderr says which.
+"""Parse an uploaded spreadsheet (.xlsx/.xlsm/.csv/.tsv) or document (.pdf/.docx)
+into carta-issuance `knowns.rows`, `_import_records.json`, or `_import_text.txt`.
+Unresolved names stay blank with an `import_notes` entry (no fuzzy matching);
+unmapped columns and skipped rows go in `_import_report.json`.
+Exit 0 on success, 2 on unusable/ambiguous input.
 """
 from __future__ import annotations
 
@@ -398,12 +346,7 @@ def _read_xlsx_sheets(path: Path, only: Optional[str] = None) -> List[Sheet]:
 
 
 def find_header_row(sheet: Sheet) -> Optional[int]:
-    """Index of the header row, or None.
-
-    Carta's importer template puts a paragraph of instructions in row 1 and the
-    real headers in row 2, so this scans the first few rows and takes whichever
-    maps the most known columns rather than assuming row 0.
-    """
+    """Scan first HEADER_SCAN_ROWS for the row mapping the most known headers (row 1 may be prose)."""
     best_idx, best_hits = None, 0
     for idx, row in enumerate(sheet.rows[:HEADER_SCAN_ROWS]):
         hits = len({COLUMN_SYNONYMS[k] for k in (_norm(c) for c in row) if k in COLUMN_SYNONYMS})
@@ -413,11 +356,7 @@ def find_header_row(sheet: Sheet) -> Optional[int]:
 
 
 def map_headers(header_row: Sequence[Any]) -> Tuple[Dict[int, str], List[str]]:
-    """(column index → field, unmapped header labels).
-
-    A duplicate header keeps the first column: later ones are reported as
-    unmapped rather than overwriting a value already read.
-    """
+    """Return (column index -> field, unmapped labels); duplicate headers keep the first column."""
     mapping: Dict[int, str] = {}
     unmapped: List[str] = []
     for i, cell in enumerate(header_row):
@@ -433,9 +372,6 @@ def map_headers(header_row: Sequence[Any]) -> Tuple[Dict[int, str], List[str]]:
 
 
 def _quantity_header_is_amount(header_row: Sequence[Any], mapping: Dict[int, str]) -> bool:
-    """True when the column mapped to `quantity` was literally headed "Amount"
-    — the header a user reaches for when a column holds invested capital
-    rather than a unit count (column-map.md)."""
     for i, field in mapping.items():
         if field == "quantity":
             label = header_row[i] if i < len(header_row) else None
@@ -460,11 +396,7 @@ _DATE_FORMATS = ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%m-%d-%Y", "%d-%m-%Y",
 
 
 def coerce_date(value: Any) -> Optional[str]:
-    """→ YYYY-MM-DD, the format every date input wants.
-
-    Ambiguous DD/MM vs MM/DD is resolved as MM/DD first (the template's own US
-    example) and only re-read as DD/MM when the first field cannot be a month.
-    """
+    """Return YYYY-MM-DD (MM/DD wins over DD/MM when ambiguous)."""
     if isinstance(value, (datetime, date)):
         return value.isoformat()[:10]
     raw = _text(value)
@@ -480,18 +412,7 @@ def coerce_date(value: Any) -> Optional[str]:
 
 
 def coerce_number(value: Any) -> Optional[str]:
-    """→ a bare numeric string, or None if it isn't unambiguously a number.
-
-    Tolerates the thousands separators, currency symbols and parenthesised
-    negatives that survive a copy-paste out of Excel.
-
-    ``(-100)`` is refused rather than resolved: parentheses already mean negative
-    by accounting convention, so the inner minus is either redundant or a second
-    negation, and there is no way to tell which. Picking one would put a number
-    nobody typed onto a cap table. Returning None hands it to the caller's
-    note-and-leave-blank path, which is the same refuse-to-guess rule the name
-    resolution follows.
-    """
+    """Return bare numeric string or None; refuses ambiguous double-negatives like (-100)."""
     raw = _text(value)
     if not raw:
         return None
@@ -556,15 +477,7 @@ def _note(row: Dict[str, Any], field: str, raw_value: Any, reason: str) -> None:
 
 
 def _resolved(row: Dict[str, Any], field: str, value: Any) -> None:
-    """Set a field AND drop any earlier note against it.
-
-    A note means "the file said something I couldn't turn into a value". Once
-    something else supplies that value — the roster, typically — the note is
-    stale and must go, because a surface keys its force-blank behaviour
-    off `import_notes` alone. Leaving it would blank a correctly-resolved field
-    and tell the admin to pick one, inviting a wrong Individual/Non-individual
-    or relationship choice over the cap-table-correct value.
-    """
+    """Set a field and drop any stale import_note against it."""
     row[field] = value
     notes = row.get("import_notes")
     if notes:
@@ -575,86 +488,94 @@ def _resolved(row: Dict[str, Any], field: str, value: Any) -> None:
             row.pop("import_notes", None)
 
 
-def _cell(record: Dict[str, Any], field: str) -> Any:
-    return record.get(field)
+def _set_choice(
+    record: Dict[str, Any], row: Dict[str, Any], field: str,
+    choices: Iterable[str], reason: str,
+) -> None:
+    raw = record.get(field)
+    if _text(raw):
+        matched = _match_choice(raw, choices)
+        if matched:
+            row[field] = matched
+        else:
+            _note(row, field, raw, reason)
+
+
+def _set_coerced(
+    record: Dict[str, Any], row: Dict[str, Any], field: str,
+    coerce: Any, reason: str,
+) -> Optional[Any]:
+    raw = record.get(field)
+    if not _text(raw):
+        return None
+    value = coerce(raw)
+    if value is None:
+        _note(row, field, raw, reason)
+        return None
+    row[field] = value
+    return value
+
+
+def _set_bool(
+    record: Dict[str, Any], row: Dict[str, Any], field: str, *, keep_false: bool = True
+) -> None:
+    raw = record.get(field)
+    if not _text(raw):
+        return
+    flag = coerce_bool(raw)
+    if flag is None:
+        _note(row, field, raw, "couldn't read this as yes/no")
+    elif keep_false or flag:
+        row[field] = flag
+
+
+_CERT_ID_RE = re.compile(r"^([A-Za-z]+)[-\s]?(\d+)$")
+
+
+def _set_prefix_number(record: Dict[str, Any], row: Dict[str, Any], noun: str) -> None:
+    raw = _text(record.get("prefix_number"))
+    if not raw:
+        return
+    match = _CERT_ID_RE.match(raw)
+    if match:
+        row["prefix_number"] = match.group(2)
+        _note(row, "prefix_number", raw, "read the {} from {!r}".format(noun, raw))
+        return
+    number = coerce_number(raw)
+    if number is None:
+        _note(row, "prefix_number", raw, "couldn't read a {} from this".format(noun))
+    else:
+        row["prefix_number"] = number
 
 
 def build_row(record: Dict[str, Any], security_type: str) -> Dict[str, Any]:
-    """One mapped spreadsheet record → one `knowns.rows` entry.
-
-    Free-text names (vesting schedule, share class, legend, document set) are
-    carried through verbatim here; resolve() turns them into ids once the
-    reference payload is available, or notes them and leaves them blank.
-    """
+    """One mapped spreadsheet record → one `knowns.rows` entry; names staged under `_<field>`."""
     row: Dict[str, Any] = {}
-
     for field in ("name", "email", "notes", "custom_label"):
-        text = _text(_cell(record, field))
+        text = _text(record.get(field))
         if text:
             row[field] = text
 
-    relationship_raw = _cell(record, "relationship")
-    if _text(relationship_raw):
-        matched = _match_choice(relationship_raw, RELATIONSHIP_CHOICES)
-        if matched:
-            row["relationship"] = matched
-        else:
-            _note(row, "relationship", relationship_raw,
-                  "not one of Carta's relationship options — pick one")
+    _set_choice(record, row, "relationship", RELATIONSHIP_CHOICES,
+                "not one of Carta's relationship options — pick one")
+    _set_coerced(record, row, "stakeholder_kind", coerce_stakeholder_kind,
+                 "not Individual or Non-individual — pick one")
+    _set_coerced(record, row, "quantity", coerce_number,
+                 "couldn't read this quantity — enter it here")
+    _set_coerced(record, row, "issue_date", coerce_date,
+                 "couldn't read this issue date — enter it here")
+    _set_coerced(record, row, "board_approval_date", coerce_date,
+                 "couldn't read this board approval date — enter it here")
+    _set_coerced(record, row, "vesting_start_date", coerce_date,
+                 "couldn't read this date — enter it here")
 
-    kind_raw = _cell(record, "stakeholder_kind")
-    if _text(kind_raw):
-        kind = coerce_stakeholder_kind(kind_raw)
-        if kind:
-            row["stakeholder_kind"] = kind
-        else:
-            _note(row, "stakeholder_kind", kind_raw,
-                  "not Individual or Non-individual — pick one")
-
-    for field, label in (("quantity", "quantity"), ("issue_date", "issue date")):
-        raw = _cell(record, field)
-        if not _text(raw):
-            continue
-        value = coerce_number(raw) if field == "quantity" else coerce_date(raw)
-        if value is None:
-            _note(row, field, raw, "couldn't read this {} — enter it here".format(label))
-        else:
-            row[field] = value
-
-    board = coerce_date(_cell(record, "board_approval_date"))
-    if board:
-        row["board_approval_date"] = board
-    elif _text(_cell(record, "board_approval_date")):
-        _note(row, "board_approval_date", _cell(record, "board_approval_date"),
-              "couldn't read this board approval date — enter it here")
-
-    for field in ("vesting_start_date",):
-        raw = _cell(record, field)
-        if _text(raw):
-            value = coerce_date(raw)
-            if value:
-                row[field] = value
-            else:
-                _note(row, field, raw, "couldn't read this date — enter it here")
-
-    # Names resolve() will turn into ids; staged under private keys so a row can
-    # never reach the surface that collects the terms carrying a label where an
-    # id belongs.
     for field in ("vesting_template_id", "acceleration_template",
                   "document_set_id", "legend_id", "share_class_prefix"):
-        text = _text(_cell(record, field))
+        text = _text(record.get(field))
         if text:
             row["_" + field] = text
 
-    # Both security types carry this. Keep an explicit "No": the designation is
-    # tri-state, so a false must not read back as unanswered.
-    fund_raw = _cell(record, "fund_structure")
-    if _text(fund_raw):
-        fund_flag = coerce_bool(fund_raw)
-        if fund_flag is None:
-            _note(row, "fund_structure", fund_raw, "couldn't read this as yes/no")
-        else:
-            row["fund_structure"] = fund_flag
+    _set_bool(record, row, "fund_structure", keep_false=True)
 
     builder = _FIELD_BUILDERS.get(security_type)
     if builder is None:
@@ -664,194 +585,58 @@ def build_row(record: Dict[str, Any], security_type: str) -> Dict[str, Any]:
             )
         )
     builder(record, row)
-
     return row
 
 
 def _build_grant_fields(record: Dict[str, Any], row: Dict[str, Any]) -> None:
-    type_raw = _cell(record, "option_type")
-    if _text(type_raw):
-        matched = _match_choice(type_raw, OPTION_TYPES)
-        if matched:
-            row["option_type"] = matched
-        else:
-            _note(row, "option_type", type_raw,
-                  "not an option type this skill issues — pick one")
+    _set_choice(record, row, "option_type", OPTION_TYPES,
+                "not an option type this skill issues — pick one")
+    _set_coerced(record, row, "exercise_price", coerce_number,
+                 "couldn't read this exercise price — enter it here")
+    _set_choice(record, row, "grant_reason", GRANT_REASON_CHOICES,
+                "not one of Carta's grant reasons — pick one")
+    for field in ("early_exercise", "auto_exercise_at_vest", "is_hmrc_notified", "ato_notified"):
+        _set_bool(record, row, field, keep_false=False)
+    _set_bool(record, row, "employment_related", keep_false=True)
 
-    price = _cell(record, "exercise_price")
-    if _text(price):
-        value = coerce_number(price)
-        if value is None:
-            _note(row, "exercise_price", price,
-                  "couldn't read this exercise price — enter it here")
-        else:
-            row["exercise_price"] = value
-
-    reason_raw = _cell(record, "grant_reason")
-    if _text(reason_raw):
-        matched = _match_choice(reason_raw, GRANT_REASON_CHOICES)
-        if matched:
-            row["grant_reason"] = matched
-        else:
-            _note(row, "grant_reason", reason_raw,
-                  "not one of Carta's grant reasons — pick one")
-
-    for field in ("early_exercise", "auto_exercise_at_vest", "is_hmrc_notified",
-                  "ato_notified"):
-        raw = _cell(record, field)
-        if not _text(raw):
-            continue
-        flag = coerce_bool(raw)
-        if flag is None:
-            _note(row, field, raw, "couldn't read this as yes/no")
-        elif flag:
-            row[field] = True
-
-    # Kept out of the loop above, which drops a falsey answer: "No" is the
-    # answer that satisfies the Unapproved validation, so carry it through.
-    emp_raw = _cell(record, "employment_related")
-    if _text(emp_raw):
-        emp_flag = coerce_bool(emp_raw)
-        if emp_flag is None:
-            _note(row, "employment_related", emp_raw, "couldn't read this as yes/no")
-        else:
-            row["employment_related"] = emp_flag
-
-    hmrc = coerce_date(_cell(record, "hmrc_notified"))
+    hmrc = coerce_date(record.get("hmrc_notified"))
     if hmrc:
         row["hmrc_notified"] = hmrc
         row["is_hmrc_notified"] = True
 
-    # The file's expiration wins over the plan's computed default: a shortened or
-    # non-10-year term is exactly the case where the default silently disagrees
-    # and still looks plausible. Left unset when the file is silent, so the
-    # default applies as before.
-    expiry_raw = _cell(record, "grant_expiration_date")
-    if _text(expiry_raw):
-        expiry = coerce_date(expiry_raw)
-        if expiry is None:
-            _note(row, "grant_expiration_date", expiry_raw,
-                  "couldn't read this grant expiration — enter it here")
-        else:
-            row["grant_expiration_date"] = expiry
-
-
-_CERT_ID_RE = re.compile(r"^([A-Za-z]+)[-\s]?(\d+)$")
+    _set_coerced(record, row, "grant_expiration_date", coerce_date,
+                 "couldn't read this grant expiration — enter it here")
 
 
 def _build_cert_fields(record: Dict[str, Any], row: Dict[str, Any]) -> None:
-    price = _cell(record, "price_per_share")
-    if _text(price):
-        value = coerce_number(price)
-        if value is None:
-            _note(row, "price_per_share", price,
-                  "couldn't read this price per share — enter it here")
-        else:
-            row["price_per_share"] = value
-
-    for field, label in (("cash_paid", "cash paid"),
+    for field, label in (("price_per_share", "price per share"),
+                         ("cash_paid", "cash paid"),
                          ("debt_canceled", "debt canceled")):
-        raw = _cell(record, field)
-        if not _text(raw):
-            continue
-        value = coerce_number(raw)
-        if value is None:
-            _note(row, field, raw, "couldn't read this {} — enter it here".format(label))
-        else:
-            row[field] = value
+        _set_coerced(record, row, field, coerce_number,
+                     "couldn't read this {} — enter it here".format(label))
 
-    r144 = _cell(record, "rule_144_date")
-    if _text(r144):
-        value = coerce_date(r144)
-        if value is None:
-            _note(row, "rule_144_date", r144,
-                  "couldn't read this Rule 144 date — enter it here")
-        else:
-            row["rule_144_date"] = value
-            issue = row.get("issue_date")
-            # A Rule 144 date is the issue date or another date; a date that
-            # differs also needs a reason, which no template column carries.
-            if issue and value != issue:
-                row["rule_144_mode"] = "other"
-                _note(row, "rule_144_reason", value,
-                      "Rule 144 date differs from the issue date — pick a reason")
+    r144 = _set_coerced(record, row, "rule_144_date", coerce_date,
+                        "couldn't read this Rule 144 date — enter it here")
+    if r144 and row.get("issue_date") and r144 != row["issue_date"]:
+        row["rule_144_mode"] = "other"
+        _note(row, "rule_144_reason", r144,
+              "Rule 144 date differs from the issue date — pick a reason")
 
-    cert_id = _text(_cell(record, "prefix_number"))
-    if cert_id:
-        match = _CERT_ID_RE.match(cert_id)
-        if match:
-            row["prefix_number"] = match.group(2)
-            # "CS-1" is a share-class prefix plus a number; only the number is a
-            # payload field, so keep the original visible instead of silently
-            # reshaping it (and let the surface that collects the terms show what
-            # the sheet said).
-            _note(row, "prefix_number", cert_id,
-                  "read the certificate number from {!r}".format(cert_id))
-        else:
-            number = coerce_number(cert_id)
-            if number is None:
-                _note(row, "prefix_number", cert_id,
-                      "couldn't read a certificate number from this")
-            else:
-                row["prefix_number"] = number
+    _set_prefix_number(record, row, "certificate number")
 
 
 def _build_piu_fields(record: Dict[str, Any], row: Dict[str, Any]) -> None:
-    # The plan is per row here, so it is staged for resolve() like any other
-    # name — not collected batch-level the way an option grant's is.
-    plan = _text(_cell(record, "_equity_plan"))
+    plan = _text(record.get("_equity_plan"))
     if plan:
         row["_option_plan"] = plan
-
-    threshold = _cell(record, "threshold_value")
-    if _text(threshold):
-        value = coerce_number(threshold)
-        if value is None:
-            _note(row, "threshold_value", threshold,
-                  "couldn't read this threshold value — enter it here")
-        else:
-            row["threshold_value"] = value
-
-    type_raw = _cell(record, "threshold_value_type")
-    if _text(type_raw):
-        matched = _match_choice(type_raw, THRESHOLD_VALUE_TYPES)
-        if matched:
-            row["threshold_value_type"] = matched
-        else:
-            _note(row, "threshold_value_type", type_raw,
-                  "not Unit or Overall — pick one")
-
-    cash = _cell(record, "cash_paid")
-    if _text(cash):
-        value = coerce_number(cash)
-        if value is None:
-            _note(row, "cash_paid", cash,
-                  "couldn't read this consideration price — enter it here")
-        else:
-            row["cash_paid"] = value
-
-    flexible = _cell(record, "is_flexible_issue_date")
-    if _text(flexible):
-        flag = coerce_bool(flexible)
-        if flag is None:
-            _note(row, "is_flexible_issue_date", flexible, "couldn't read this as yes/no")
-        else:
-            row["is_flexible_issue_date"] = flag
-
-    security_number = _text(_cell(record, "prefix_number"))
-    if security_number:
-        match = _CERT_ID_RE.match(security_number)
-        if match:
-            row["prefix_number"] = match.group(2)
-            _note(row, "prefix_number", security_number,
-                  "read the security number from {!r}".format(security_number))
-        else:
-            number = coerce_number(security_number)
-            if number is None:
-                _note(row, "prefix_number", security_number,
-                      "couldn't read a security number from this")
-            else:
-                row["prefix_number"] = number
+    _set_coerced(record, row, "threshold_value", coerce_number,
+                 "couldn't read this threshold value — enter it here")
+    _set_choice(record, row, "threshold_value_type", THRESHOLD_VALUE_TYPES,
+                "not Unit or Overall — pick one")
+    _set_coerced(record, row, "cash_paid", coerce_number,
+                 "couldn't read this consideration price — enter it here")
+    _set_bool(record, row, "is_flexible_issue_date", keep_false=True)
+    _set_prefix_number(record, row, "security number")
 
 
 _FIELD_BUILDERS = {
@@ -882,7 +667,7 @@ def _row_security_type(
     the sheet's headers and name decide. None when the cell is blank, or when
     it names no type and `sheet_type` is None.
     """
-    raw = _cell(record, "option_type")
+    raw = record.get("option_type")
     if not _text(raw):
         return None
     if _match_choice(raw, OPTION_TYPES):
@@ -1002,7 +787,7 @@ def _skip_other_type(
     cell that names no type is of `by_sheet`, the type the sheet's headers and
     name decide. When they decide none, the row is skipped in every run.
     """
-    raw = _text(_cell(record, "option_type"))
+    raw = _text(record.get("option_type"))
     row_type = _row_security_type(record, by_sheet) if raw else sheet_type
     if row_type == security_type:
         return False
@@ -1012,7 +797,7 @@ def _skip_other_type(
     else:
         other_types[row_type] = other_types.get(row_type, 0) + 1
         reason = _other_type_reason(row_type)
-    skipped.append({"row": line, "name": _text(_cell(record, "name")), "reason": reason})
+    skipped.append({"row": line, "name": _text(record.get("name")), "reason": reason})
     return True
 
 
@@ -1106,7 +891,7 @@ def parse_file(
         # Staged like the other pre-resolution names: resolve() checks it against
         # the row's share class and turns it into a note, or drops it unused.
         if security_type in ("certificate", "piu") and quantity_is_amount:
-            raw_qty = _text(_cell(record, "quantity"))
+            raw_qty = _text(record.get("quantity"))
             if raw_qty:
                 row["_quantity_from_amount"] = raw_qty
         if not any(_text(v) for k, v in row.items() if k != "import_notes"):
@@ -1115,7 +900,7 @@ def parse_file(
             continue
         row["row_key"] = "r{}".format(len(rows))
         rows.append(row)
-        plan = _text(_cell(record, "_equity_plan"))
+        plan = _text(record.get("_equity_plan"))
         if plan and plan not in plan_names:
             plan_names.append(plan)
 
