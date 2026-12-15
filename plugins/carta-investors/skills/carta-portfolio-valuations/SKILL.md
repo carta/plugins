@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.15</carta-plugin>
+<carta-plugin>carta-investors:7.110.16</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -424,6 +424,20 @@ volatility number:**
 3. **Never default one dataset's value into another's without saying
    so.** When a reference file says to borrow a value captured
    elsewhere, name the dataset it came from before applying it.
+4. **Attribute comp-derived volatility.** Under the table, show the S&P
+   Global source line and disclaimer (§ Third-party market data
+   attribution).
+
+## Third-party market data attribution
+
+**Every table, list, memo, chart or file in this skill that shows S&P Global
+market data** (the list in § When to show them of
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md`; the
+plugin's own `references/`, not this skill's; read it by that exact path, do
+not search for it) carries the S&P Global source line and disclaimer directly
+under it, verbatim. Read that file before the first such output. Never write
+"CapIQ" or "Capital IQ" to the user, and never show a Capital IQ id
+(`IQ…`).
 
 ## Tool surface
 

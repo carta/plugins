@@ -240,6 +240,12 @@ multiple rows whose `id`s `mutate:ma` takes. Build
 the user names a deal that isn't in it and gives no identifier, say this
 skill can't search transactions and offer the valuation's page in Carta.
 
+M&A transactions and their multiples are S&P Global data. When you show
+them to the user, put the S&P Global source line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the plugin's own `references/`, not this skill's; do not search for it) directly under the table or list, verbatim. A transaction's
+`identifier` is a Capital IQ id: it goes in `transactionIdentifiers`,
+never in chat.
+
 `get:ma`, `mutate:ma` and `mutate:ma_transactions` appear nowhere else
 in this skill, so their shapes:
 

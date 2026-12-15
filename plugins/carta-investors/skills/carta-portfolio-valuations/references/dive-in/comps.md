@@ -16,7 +16,11 @@ only handles **GPC peers**. M&A transaction search will land in a
 separate flow when its inputs are wired up.
 
 Rendered tables show tickers, company names and enterprise values —
-that's expected output.
+that's expected output. That data comes from S&P Global: directly under
+every table this file renders, show the source line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the
+plugin's own `references/`, not this skill's; do not search for it),
+verbatim. Never show a Capital IQ id (`capiq_id`, `IQ…`) to the user.
 
 ## Prerequisites
 
@@ -140,6 +144,7 @@ Render returned suggestions as a markdown table:
 Format enterprise value with thousands separators and a B/M/K suffix
 where natural, in the currency the comp row names (bare number when it
 names none — SKILL.md § Currency default). Show "—" if not available.
+Under the table, show the S&P Global attribution lines (see the top of this file).
 
 If more than 30 rows, render the top 30 by enterprise value
 (descending) and add:
@@ -228,6 +233,8 @@ Render results as a markdown table:
 | # | Ticker | Company | Exchange |
 |---|---|---|---|
 
+Under the table, show the S&P Global attribution lines (see the top of this file).
+
 Then ask:
 
 > "Which of these would you like to add? You can pick numbers, names,
@@ -267,6 +274,7 @@ are out of scope for this reference):
 |---|---|---|---|---|---|
 
 Show "—" for any column that's unavailable.
+Under the table, show the S&P Global attribution lines (see the top of this file).
 
 If zero GPC comps exist on this candidate, surface:
 > "No GPC comps are saved on **{candidate name}** yet. Want to add

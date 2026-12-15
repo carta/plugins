@@ -15,7 +15,12 @@ The user usually wants one of these three things at a time. The
 reference routes to whichever they ask for.
 
 Tables of comp multiples, statistics and overrides show numbers and
-tickers; that's expected output.
+tickers; that's expected output. The multiples and statistics are built
+from S&P Global data: directly under every such table, show the source
+line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the
+plugin's own `references/`, not this skill's; do not search for it),
+verbatim.
 
 ## Prerequisites
 
@@ -300,6 +305,8 @@ one for EBITDA), in the order the entries are returned:
 | 9249 | CY 2026 | Revenue | 14,000,000 | — | — | — | — |
 | … | … | … | … | … | … | … | … |
 
+Under the table, show the S&P Global attribution lines (see the top of this file).
+
 Show **every** period, both metrics — do not collapse or omit unweighted
 rows. A period with financials but no weight is a candidate the user may want
 to blend in, so it has to be visible.
@@ -395,6 +402,8 @@ Show the proposed selections as a summary table:
 | NTM | Revenue | — | 9,000,000 | 0.00 | — |
 | … | … | … | … | … | … |
 
+Under the table, show the S&P Global attribution lines (see the top of this file).
+
 Then explain the rationale in plain language, covering three things:
 
 1. **Which percentile and why** — e.g. "I'm using the **median** — it's
@@ -431,6 +440,7 @@ Render as a markdown table:
 
 Show the manual entry if set, otherwise the percentile-derived value.
 Format multiples to 2 decimals (e.g. `8.45`).
+Under the table, show the S&P Global attribution lines (see the top of this file).
 
 ### Step 3B.3: Ask what to change
 
@@ -592,6 +602,7 @@ typical shape is:
 
 Format multiples to 2 decimals. Render only the metrics the API returns
 — all of them, at the values returned (SKILL.md § Table values).
+Under the table, show the S&P Global attribution lines (see the top of this file).
 
 If the response is empty, surface:
 > "No GPC statistics available yet on **{candidate name}**. Run the

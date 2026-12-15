@@ -110,6 +110,9 @@ Multiples reference quartile statistics:
 - Revenue multiple: median {x.xx}, mean {x.xx}, range [{Q1.xx}, {Q3.xx}]
 - EBITDA multiple: median {x.xx}, mean {x.xx}, range [{Q1.xx}, {Q3.xx}]
 
+Source: S&P Global
+S&P Global has not reviewed, sponsored or endorsed this valuation or analysis.
+
 {If GPC is not enabled, omit this section.}
 
 ### Multiple Selection Rationale
@@ -140,6 +143,13 @@ The selected approach mix yields:
 When the user picks "Just one section," render only that section using
 the matching block from the Full memo template above. Skip the document
 header.
+
+The last two lines of **Comparable Selection** are the S&P Global source
+line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the
+plugin's own `references/`, not this skill's; do not search for it). The
+memo is copied into auditor workpapers, so they stay inside the block,
+word for word, whenever that section is rendered.
 
 ## Step 4: After rendering
 

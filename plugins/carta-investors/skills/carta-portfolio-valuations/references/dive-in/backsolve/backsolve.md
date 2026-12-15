@@ -100,6 +100,9 @@ Render both as one comparison table:
 | Max | {equityVolatilityQuartiles.maximum, %} | {equityVolatilityQuartiles.maximum, %} |
 | R² | {equityVolatilityRegression.rSquared} | {equityVolatilityRegression.rSquared} |
 
+Under the table, show the S&P Global source line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the plugin's own `references/`, not this skill's; do not search for it), verbatim: the volatility is derived from comparables.
+
 Format volatility figures as percentages to two decimals (e.g.
 `40.92%`); R² to two decimals as a plain number (e.g. `1.00`). Use the
 **asset** volatility fields instead of equity wherever

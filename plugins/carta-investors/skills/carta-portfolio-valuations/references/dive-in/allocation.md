@@ -466,7 +466,14 @@ financials on the candidate; either missing → empty result):
   >
   > {full quartile table}
   >
-  > Regression result: {result}%{ — memo text, if the regression carries one}"
+  > Regression result: {result}%{ — memo text, if the regression carries one}
+  >
+  > {S&P Global source line}
+  > {S&P Global disclaimer}"
+
+  The comps behind this volatility are S&P Global data, so the last two
+  lines are the source line and disclaimer from
+  `${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the plugin's own `references/`, not this skill's; do not search for it), verbatim.
 - **Empty** → tell the user plainly and offer alternatives:
   > "Linear regression needs comparable companies and LTM financials on **{candidate name}**, and one or both aren't set up. What would you like to do?"
   > 1. **Add comparable companies** — read `references/dive-in/comps.md` inline, then return here.
@@ -539,7 +546,9 @@ silently and read the DLOM-specific fields:
 
 Default `dlomVolatilityManualEntry` to `dlomVolatilityRegression.result`
 if unset. Whenever one of these numbers is shown, label it **DLOM
-volatility** and render the full `dlomVolatilityQuartiles` table with it.
+volatility** and render the full `dlomVolatilityQuartiles` table with it,
+followed by the S&P Global source line and disclaimer from
+`${CLAUDE_PLUGIN_ROOT}/references/third-party-data-attribution.md` (the plugin's own `references/`, not this skill's; do not search for it).
 
 - Offer to override either; otherwise reuse.
 
