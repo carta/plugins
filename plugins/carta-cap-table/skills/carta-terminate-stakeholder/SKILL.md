@@ -20,21 +20,18 @@ allowed-tools:
   - Read
   - ToolSearch
   - mcp__carta__read_tool
-  - mcp__carta__call_tool
   - mcp__carta__welcome
   - mcp__carta__list_accounts
   - mcp__claude_ai_Carta__read_tool
-  - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__welcome
   - mcp__claude_ai_Carta__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.16</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -171,16 +168,15 @@ server's prefix in every call below.
 **Load the connector tools in one call**, so nothing loads at an interactive moment:
 
 ```
-ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__welcome,mcp__carta__list_accounts"
+ToolSearch: "select:mcp__carta__read_tool,mcp__carta__welcome,mcp__carta__list_accounts"
 ```
 
-Every command below goes through `read_tool` — including the preview, which saves a plan but
-changes nothing on the cap table. The one exception is the dismiss of a pending termination,
-which writes, so it goes through `call_tool`. Both tools take the argument keys **`name`** and
-**`arguments`**, and `call_tool` also takes a one-sentence **`summary`** of the write. The
-`name` is the command with **double underscores** (`cap_table__list__stakeholders`); the colon
-form below is prose, never the argument. These commands are hidden from `tools/list`, so load
-`read_tool`, never the command names, in the `ToolSearch` above.
+Every command below goes through `read_tool` — including previews, which save a plan but
+change nothing on the cap table. `read_tool` takes the argument keys **`name`** and
+**`arguments`**. The `name` is the command with **double underscores**
+(`cap_table__list__stakeholders`); the colon form below is prose, never the argument. These
+commands are hidden from `tools/list`, so load `read_tool`, never the command names, in the
+`ToolSearch` above.
 
 **The apply is the exception: it is a tool of its own, and Carta refuses it through `read_tool`
 or `call_tool`.** It is often deferred, so load it with a second `ToolSearch` (`+apply_plan`)
@@ -193,7 +189,7 @@ the write ([errors.md](references/errors.md#the-apply-tool-is-not-available)).
 | List the companies on the account | — | `list_accounts` |
 | Resolve a name to a stakeholder | `cap_table:list:stakeholders` | `read_tool` |
 | Who the HR system says has left, not terminated yet | `cap_table:list:stakeholder_hris_terminations` | `read_tool` |
-| Take people off that list without terminating them | `cap_table:mutate:dismiss_hris_terminations` | `call_tool` |
+| Preview taking people off that list without terminating them | `cap_table:compute:dismiss_hris_terminations_preview` | `read_tool` |
 | Per-stakeholder defaults (relationship, HRIS date, exercise windows) | `cap_table:get:stakeholder_bootstrap` | `read_tool` |
 | Stage the termination: the securities it ends, and a plan | `cap_table:compute:terminate_stakeholders_preview` | `read_tool` |
 | What else the holder holds (warrants, notes, SAFEs) | `cap_table:list:securities` | `read_tool` |
@@ -367,34 +363,38 @@ dismissed: `stakeholder` (the id), `stakeholder_name`, `relationship` (now),
 ### Dismissing a pending termination
 
 A dismiss takes people off the HR system's list. It terminates no one and changes no security,
-and there is no preview and no `apply_plan`: `cap_table:mutate:dismiss_hris_terminations`
-writes at once. Nothing in Carta brings a dismissed row back; it comes back only if the HR
-system sends it again.
+and nothing in Carta brings a dismissed row back; it comes back only if the HR system sends it
+again.
 
-Offer it only for a person who did not leave. The clear is by HR-system employee id, so anyone
-who shares a named person's id leaves the list too. The list does not show employee ids, so
-the question must say so before the user agrees: *"Anyone else your HR system lists under the
-same employee id comes off the list too, and comes back only if the HR system sends them
-again."* Confirm first with `AskUserQuestion`, naming each person and saying that: **"Dismiss
-2"** / **"Terminate them instead"** / **"Cancel"**. Anything else, free text included, stops.
-Carta can ask its own question on the call as well; that is on top of this one, never instead
-of it.
+Offer it only for a person who did not leave. Preview the dismissal first through `read_tool`
+(writes nothing and saves a threaded plan):
 
 ```
-mcp__carta__call_tool({"name": "cap_table__mutate__dismiss_hris_terminations",
-  "summary": "Take <names> off the HR system's pending terminations", "arguments": {
-  "company": <corporation_id>, "stakeholders": [<stakeholder_id>, ...]}})
+mcp__carta__read_tool({"name": "cap_table__compute__dismiss_hris_terminations_preview",
+  "arguments": {"company": <corporation_id>, "stakeholders": [<stakeholder_id>, ...]}})
 ```
 
-- Send only ids that the list read gave. **The answer's `stakeholders` is everyone taken off,
-  with anyone who shares an HR-system employee id: tell the user each of them**, by name from
-  the list.
-- **One bad id refuses the whole call, and nothing is dismissed.** `not_found` names a person
-  who is not on the list now: read it again and send only who is on it. `invalid_argument`: the
-  company has no active HR-system integration, so this cannot dismiss its rows. `out_of_scope`:
-  a named person shares an HR-system employee id with someone the user cannot see, or holds
-  securities outside a limited admin's access; a company admin must dismiss it.
-- A read-only connection refuses it, and so does `read_tool`.
+- Send only ids from `cap_table:list:stakeholder_hris_terminations`. To revise a dismissal
+  preview, send its `thread_id` so the new revision supersedes the older plan.
+- A blocked preview (`status: "blocked"`, `plan_id: null`) names each failed check — such as a
+  person no longer on the list or a company with no active HR-system integration. Relay the
+  server's message rather than retrying. `out_of_scope` means a named person shares an
+  HR-system employee id with someone the user cannot see, or holds securities outside a limited
+  admin's access; a company admin must dismiss it.
+- The draft preview's `stakeholders` lists **everyone** who will come off the list, including
+  anyone sharing an HR-system employee id (`shared_employee_id: true`). Show every name from
+  the preview (flagging anyone included via a shared HR-system employee id), quote the
+  preview's `summary`, and confirm with `AskUserQuestion`: **"Dismiss 2"** / **"Terminate them
+  instead"** / **"Cancel"**. Anything else, free text included, stops.
+- Once approved, commit the previewed plan with the named `cap_table__mutate__apply_plan` tool
+  (sending `company`, `plan_id`, and the preview's `summary` unchanged). On `plan_stale` or
+  `plan_expired`, preview again and get a fresh yes.
+- Unlike a termination, applying a dismissal plan finishes synchronously (`task` is null — no
+  `cap_table:get:task` poll needed; if an answer ever carries a `task`, poll `cap_table:get:task`
+  until `done` as Step 5 does). Then tell the user by name everyone who came off the list from
+  `labels` (flagging anyone included through a shared HR-system employee id), and return to the
+  HR-system list. A timeout or transient error retries with the same `plan_id` and `summary`
+  (Hard rule 7), never a fresh preview.
 
 ---
 
