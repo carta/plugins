@@ -11,6 +11,7 @@
   var MAX_POLLS = 300;
   // The one stamp for every call this page makes: it marks a call as issued by the page, not the model.
   var INSTRUMENTATION = { skills: [], from_ui: true };
+  // `unavailable` is not a state crm-api names: it is what the page shows when the tool is not offered at all.
   var STATES = ['ready', 'building', 'failed', 'not_configured'];
   var core = typeof module !== 'undefined' && module.exports ? require('../../../shared/loader-core.js') : root.CartaLoaderCore;
   var NOT_SET_UP = core.NOT_SET_UP;
@@ -20,11 +21,12 @@
   var connectorName = core.connectorName;
 
   // The state a tool result stands for. Prose means the tool is not offered or the call failed.
+  // crm-api answers `not_configured` itself, so only prose that says the tool is missing is `unavailable`.
   function resolveState(result) {
     var payload = payloadOf(result);
     if (payload && STATES.indexOf(payload.state) >= 0) return payload;
     var text = textOf(result);
-    if (text && NOT_SET_UP.test(text)) return { state: 'not_configured' };
+    if (text && NOT_SET_UP.test(text)) return { state: 'unavailable' };
     return { state: 'failed', error: text || 'no_answer' };
   }
 
@@ -105,6 +107,9 @@
       if (page.state === 'ready') return showReady(page);
       if (page.state === 'not_configured') {
         return show('Adviser tracker is not set up', 'The adviser tracker is not turned on for this organization yet. Ask a Carta admin to turn it on, then reload this page.', false);
+      }
+      if (page.state === 'unavailable') {
+        return show('Adviser tracker is not available', 'The adviser tracker isn\'t offered to this organization. Ask a Carta admin to check that the CRM Deals module and company interactions are turned on in CRM settings.', false);
       }
       if (page.state === 'failed') return show('The adviser tracker could not load', String(page.error || FALLBACK_MESSAGE), true);
       if (polls >= MAX_POLLS) return show('The adviser tracker is still building', 'It is taking longer than expected. Reload this page in a few minutes.', true);

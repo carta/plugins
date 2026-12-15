@@ -4578,6 +4578,7 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
   // A result that grades each year shows the grade of `year`, its own counts and the reason, so the year toggle changes the cell.
   function strengthCell(row, year) {
     var rel = row.relationship, g = yearGrade(rel, year);
+    if (unavailableNote()) return NOT_READ;
     if (rel.interactions === 0) {
       var withDeals = row.dealsByMonth.some(function (m) { return m.count > 0; });
       return '<span class="grey">No interactions found</span>' + (withDeals ? hint(silentReason(rel, row.adviser.domain)) : '');
@@ -4593,6 +4594,10 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
       ? hint('Graded on the closest single pair of one person on our team and one contact, not the total: the ' + countOf(rel.interactions, 'interaction') + ' are spread over ' + countOf(rel.contacts, 'contact') + '.') : '';
     return dot(rel.strength) + esc(STRENGTH[rel.strength]) + why + basis;
   }
+  // crm-api leaves the relationships out when the organization has company interactions off, and says so with a reason.
+  var UNAVAILABLE_NOTES = { company_interactions_off: 'Relationship data needs company interactions turned on in CRM settings.' };
+  var NOT_READ = '<span class="grey">Not available</span>';
+  function unavailableNote() { return UNAVAILABLE_NOTES[data.relationshipsUnavailable] || null; }
   function dot(strength) { return '<span class="dot ' + esc(strength) + '"></span>'; }
   function niceMax(v) {
     var steps = [4, 8, 12, 20, 40, 60, 80, 100, 200, 400, 800, 1000];
@@ -4777,7 +4782,7 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
       q.map(function (n, c) { return numCell(d, c, n, ''); }).join('') +
       numCell(d, 4, total, 'total') +
       '<td>' + strengthCell(r, year) + '</td>' +
-      '<td>' + (tc ? '<div>' + esc(tc.name) + '</div><div class="grey">' + esc(countOf(tc.interactions, 'interaction')) + '</div>' : '<span class="grey">No contact</span>') + '</td></tr>';
+      '<td>' + (unavailableNote() ? NOT_READ : tc ? '<div>' + esc(tc.name) + '</div><div class="grey">' + esc(countOf(tc.interactions, 'interaction')) + '</div>' : '<span class="grey">No contact</span>') + '</td></tr>';
   }
   // Quarter and total cells count from the value shown before to the new one.
   function animateCells(card, from) {
@@ -4840,7 +4845,9 @@ svg:has(.grp:hover,.bar:focus-visible) .grp:not(:hover):not(:has(.bar:focus-visi
       if (partialQ >= 0 && year === cy) body += '<p class="grey note">* Quarter to date, to ' + asOfText() + '</p>';
     }
     var card = el('card-table'), from = shown;
-    card.innerHTML = head(data.title, sub, how, toggle) + body;
+    // One line over the table says why the relationship columns hold nothing.
+    var unavailable = unavailableNote() && data.rows.length ? '<p class="grey note" id="relationships-unavailable">' + esc(unavailableNote()) + '</p>' : '';
+    card.innerHTML = head(data.title, sub, how, toggle) + unavailable + body;
     shown = {};
     card.querySelectorAll('td[data-k]').forEach(function (c) { shown[c.dataset.k] = +c.dataset.v; });
     card.querySelectorAll('[data-year]').forEach(function (b) {

@@ -39,7 +39,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.21.5</carta-plugin>
+<carta-plugin>carta-crm:1.21.6</carta-plugin>
 
 ## Overview
 

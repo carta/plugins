@@ -254,6 +254,15 @@
     return out;
   }
 
+  // crm-api names why every relationship is empty when the organization has company interactions off.
+  // The page and each of its views carry it, because the page reads the shown view.
+  function withRelationshipsUnavailable(data, reason) {
+    if (!isString(reason) || !reason) return data;
+    var out = Object.assign({}, data, { relationshipsUnavailable: reason });
+    if (data.views) out.views = data.views.map(function (view) { return Object.assign({}, view, { relationshipsUnavailable: reason }); });
+    return out;
+  }
+
   // `answer` is the `answer` of a ready page; `asOf` is a YYYY-MM-DD date.
   function buildPageData(answer, asOf) {
     if (!isObject(answer)) throw fail('result_invalid', 'the page answer is not an object');
@@ -267,7 +276,7 @@
     } else {
       data = dropPeopleView(data, 'the build answer has no people view');
     }
-    return answer.logos != null ? applyLogos(data, answer.logos) : data;
+    return withRelationshipsUnavailable(answer.logos != null ? applyLogos(data, answer.logos) : data, answer.relationshipsUnavailable);
   }
 
   var HEX = /^#[0-9a-fA-F]{6}$/;

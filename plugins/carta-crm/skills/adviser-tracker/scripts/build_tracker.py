@@ -432,6 +432,16 @@ def expand_build_view(view: object, tenant: object, title: object) -> dict:
     return {"tenant": tenant, "title": title, "window": view["window"], "rows": rows, "checksum": view.get("checksum")}
 
 
+def with_relationships_unavailable(data: dict, reason: object) -> dict:
+    """`data` and each of its views carrying why every relationship is empty, as crm-api names it when company interactions are off."""
+    if not isinstance(reason, str) or not reason:
+        return data
+    out = {**data, "relationshipsUnavailable": reason}
+    if "views" in data:
+        out["views"] = [{**view, "relationshipsUnavailable": reason} for view in data["views"]]
+    return out
+
+
 def build_from_answer(raw: str, as_of: dt.date) -> dict:
     """The page data of a finished build answer: the Mandate view, the people view unless it failed, and the logos."""
     answer = parse_result(raw)
@@ -452,7 +462,7 @@ def build_from_answer(raw: str, as_of: dt.date) -> dict:
         data = drop_people_view(data, "the build answer has no people view")
     if answer.get("logos") is not None:
         data = apply_logo_answer(data, answer["logos"])
-    return data
+    return with_relationships_unavailable(data, answer.get("relationshipsUnavailable"))
 
 
 def render(data: dict) -> str:
