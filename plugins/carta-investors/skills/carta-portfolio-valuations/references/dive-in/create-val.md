@@ -159,17 +159,20 @@ silence reads as a hang:
 > happen when the company has a large cap table. I'll check whether it
 > went through in a moment."
 
-Then **wait ~30 seconds** and call `list:projects` for the same
+The request's wait ends at 30 seconds, but the server keeps working: a
+create on a large cap table has been seen to take well over a minute and
+then succeed. So check, don't assume — call `list:projects` for the same
 `ownerId` / `ownerKind` / `targetId` / `targetKind`, looking for a
-project whose `valuationDate` is the one you just submitted.
-
-Wait first, then read once: `list:projects` lags a create.
+project whose `valuationDate` is the one you just submitted. Wait ~30
+seconds before the first read, and if the project is absent read again
+after another ~30 seconds, up to three reads (about 90 seconds in all).
+`list:projects` lags a create, so an early read can mislead.
 
 - **Project present** → the create succeeded. Take `project_id` and
   `candidate_id` from the list entry rather than the create response,
   which never arrived, and continue to Step 5 as normal. Don't mention
   the timeout again; from the user's point of view it worked.
-- **Project absent** → re-issue the create exactly once, unchanged. If
+- **Project absent after the third read** → re-issue the create exactly once, unchanged. If
   that returns `400` with "A valuation project already exists on
   {date}", the original did land after all (the list was simply still
   behind) — re-read `list:projects` and continue to Step 5.

@@ -79,7 +79,9 @@ Rules to hold:
 
 ## Step 2: Create the candidate
 
-On a project that already exists:
+On an existing project, keep the candidate ids from the `list:projects`
+read that resolved the project in Step 2.5a. You need them if the
+create times out. Then call:
 
 ```json
 call_tool({"name": "portfolio_valuations__create__pwerm_candidate", "arguments": {
@@ -114,6 +116,29 @@ The response confirms `candidateId`, `weightSum` and each scenario's
 `id`. Hold those ids: every method call below needs one. Refresh the
 dashboard MCP App (`references/dashboard-view.md` **Refresh it after a
 change**).
+
+**If the create times out, it may still be running.** The call stops
+waiting at 30 seconds, but the server may still be taking the cap table
+snapshot. Recovery depends on which command timed out.
+
+- **`create__pwerm_project`** — follow the **Timeout** section of
+  `create-val.md` in full. Only after three reads miss the project on
+  the submitted date, retry `create__pwerm_project` exactly once with
+  the same inputs. If the retry reports that the project already exists,
+  read the list again to recover its ids.
+- **`create__pwerm_candidate`** — never re-issue this command after a
+  timeout. A retry can create two candidates with the same name. Tell
+  the user it is taking longer than usual, then wait about 30 seconds
+  before each of up to three `list__projects` reads. Recover only if
+  exactly one candidate on that project has the submitted name and an
+  id that was absent from the pre-create list. Ignore earlier ids even
+  when the name matches. If the earlier list is missing or incomplete,
+  multiple new candidates match, or three reads find no new match, stop
+  before `get:scenarios` or any writes and suggest checking the valuations
+  dashboard.
+
+Once you recover the project and candidate ids, call `get:scenarios`
+for the scenario ids and continue below.
 
 **When the view already has this valuation's page open, open the new
 candidate — don't ask.** SKILL.md **Page navigation → Which page to open
