@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the fund-modeling skill's webapp/ vendor bundles. The app source (app/src) is
-// served directly and transpiled in-browser, so it is NOT copied here — this only
+// served directly and compiled per request (by the Worker, or locally by sw.js), so it is NOT copied here — this only
 // emits ../webapp/vendor/*.esm.js, plus the Claude MCP App panel bundle webapp/panel/panel.js
 // (gitignored, deployed with the webapp/ assets and served at /panel/). Run from app/: npm run build,
 // or npm run build:panel for the panel alone (what a deploy runs).

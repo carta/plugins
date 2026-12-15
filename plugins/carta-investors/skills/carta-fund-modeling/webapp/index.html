@@ -88,27 +88,19 @@
       window.addEventListener("unhandledrejection", (e) =>
         showError((e.reason && e.reason.message) || String(e.reason)));
 
-      // Gate the app-module import behind SW control so the module graph is never
-      // fetched before the SW is active (cold-start race fix).
-      if (!("serviceWorker" in navigator)) {
-        showError("Service workers are not supported in this browser. Please use Chrome or Safari (16.4+).");
-      } else {
-        try {
-          // Absolute /sw.js + root scope: a hard refresh on a nested client route
-          // (e.g. /firm/<slug>/) must still fetch the SW from / and control the page.
-          await navigator.serviceWorker.register("/sw.js", {
-            type: "module",
-            scope: "/",
-          });
-          await navigator.serviceWorker.ready;
-          // First visit: registered but not yet controlling until clients.claim().
-          const { waitForControl } = await import("/sw-control.js");
-          await waitForControl(navigator.serviceWorker, () => location.reload());
-
-          await import("/src/outer/main-outer.jsx");
-        } catch (err) {
-          showError((err && err.message) || String(err));
-        }
+      // Where a service worker compiles the .jsx, the app module waits until it controls the
+      // page, so the module graph is never fetched before it is active (cold-start race fix).
+      try {
+        const { startApp } = await import("/sw-control.js");
+        await startApp({
+          entry: "/src/outer/main-outer.jsx",
+          fetch: (url) => fetch(url),
+          serviceWorker: "serviceWorker" in navigator ? navigator.serviceWorker : null,
+          reload: () => location.reload(),
+          importModule: (url) => import(url),
+        });
+      } catch (err) {
+        showError((err && err.message) || String(err));
       }
     </script>
   </body>
