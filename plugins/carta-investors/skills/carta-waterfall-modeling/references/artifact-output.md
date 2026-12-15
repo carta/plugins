@@ -56,7 +56,7 @@ object in a file** — never as `--flag` arguments. First `Write` the object to
   "target_name": "<company name from Step 2>",
   "root_name": "<the root display name, SKILL.md §Step 3>",
   "is_multi_entity": <true or false, from Step 3>,
-  "inputs": [ {"label": "<label>", "display_value": "<what the review showed>"} ],
+  "inputs": [ {"label": "<Input>", "display_value": "<Value used>", "source": "<Source>"} ],
   "equity_value": "<EQUITY_VALUE as the raw decimal you sent in Step 5; the total of entity_values with several start entities>",
   "entity_values": [ {"name": "<ENTITY_VALUES row label>", "value": "<VALUE as the raw decimal you sent>"} ],
   "waterfall_date": "<WATERFALL_DATE, ISO>",
@@ -81,11 +81,7 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
   and `equity_value` is their sum, which the build checks. Leave the key out for any other run.
 - `base_url` — the `base_url` field of `get_current_user`; reuse it if the session already called
   it, else call it once. Never type a host. If `get_current_user` fails, leave the key out.
-- `inputs` — one `{"label", "display_value"}` per line of the Step 5 pre-run review other than the
-  company: `label` is the input's `label` from Step 3, `display_value` the text the user saw. Add
-  nothing the review did not show. With several start entities the review showed one line per start entity
-  (`label` the row's company, `display_value` its value) and a `Total` line: pass each.
-  Keep this run's source cells in `display_value` only.
+- `inputs` — one entry per row of this run's **Run inputs** (`inputs.md` §Run inputs), in order.
 - `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
   them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;
   `share_classes` the rows fetched above, or `null` for a `niagara_results` run;
@@ -124,7 +120,7 @@ follow-up menu. (The multi-entity lead with several start entities names each st
 the links together, each labelled by its equity value (its total, with several start entities); one BLUF line per run.
 
 **If the build or the publish fails**, say one line — _"Couldn't open the results page, so here
-are the tables."_ — and render this run's allocations tables inline per the results doc from the
+are the tables."_ — and render **Run inputs** and this run's allocations inline per Step 6 from the
 pages already fetched.
 
 ## Sensitivity page

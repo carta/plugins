@@ -12,8 +12,8 @@ const DEMO_BASE = {
   target_name: 'Northwind Holdings LLC', root_name: 'Northwind Holdings LLC', is_multi_entity: false,
   equity_value: '10000000.00', waterfall_date: '2026-06-30', currency: 'USD',
   inputs: [
-    { label: 'Equity value', display_value: '$10,000,000.00' },
-    { label: 'Waterfall date', display_value: '2026-06-30' },
+    { label: 'Equity value', display_value: '$10,000,000.00', source: 'You' },
+    { label: 'Waterfall date', display_value: '2026-06-30', source: 'You' },
   ],
 };
 

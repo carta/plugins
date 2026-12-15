@@ -3,8 +3,8 @@
 # ///
 """Assemble the waterfall results page for ONE run from its source parts.
 
-Everything the page shows is baked in here: the run's identity, the inputs the pre-run
-review showed, and each entity's results as the skill's fetch loop returned them.
+Everything the page shows is baked in here: the run's identity, the inputs and their sources,
+and each entity's results as the skill's fetch loop returned them.
 
 Source parts (all in the skill's resources/ dir):
   waterfall-results.template.html — page skeleton + injection markers
@@ -32,7 +32,7 @@ Or, field by field (tests and local use):
       --target-kind <kind> --target-id <id> --execution-id <id> \
       --get-command <get_command> \
       --target-name "<name>" --root-name "<root name>" [--multi-entity] \
-      --inputs '[{"label": "...", "display_value": "..."}]' \
+      --inputs '[{"label": "...", "display_value": "...", "source": "..."}]' \
       --equity-value <decimal> --waterfall-date <YYYY-MM-DD> [--currency GBP] \
       --entities '[{"display_name": ..., "is_root": true, "allocations": [...], ...}]' \
       --out <path>.html [--demo]
@@ -72,8 +72,7 @@ GET_COMMAND_RE = re.compile(r"^[a-z_]+:get:(niagara_results|core_results)$")
 BASE_URL_RE = re.compile(r"^https://app(\.[a-z0-9-]+)*\.carta\.(com|team|rocks)$")
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 MAX_NAME = 200
-MAX_INPUTS = 20
-MAX_DISPLAY_VALUE = 1024  # Formatted amount plus the quoted workbook, sheet and cell.
+MAX_DISPLAY_VALUE = 1024  # Room for a quoted workbook, sheet and cell.
 MAX_ENTITIES = 50
 ENTITY_KEYS = {"display_name", "is_root", "allocations", "share_classes", "breakpoints", "proceeds", "grand_totals"}
 
@@ -83,7 +82,7 @@ DEMO_VALUES = {
     "execution_id": "demo-exec-1",
     "get_command": "waterfall_modeling:get:niagara_results",
     "target_name": "Northwind Holdings LLC", "root_name": "Northwind Holdings LLC",
-    "inputs": [{"label": "Equity value", "display_value": "10,000,000.00"}],
+    "inputs": [{"label": "Equity value", "display_value": "10,000,000.00", "source": "You"}],
     "equity_value": "10000000.00", "waterfall_date": "2026-06-30",
     "entities": [{"display_name": "Northwind Holdings LLC", "is_root": True, "allocations": [],
                   "share_classes": None, "breakpoints": None, "proceeds": None, "grand_totals": None}],
@@ -146,19 +145,12 @@ def validate(cfg):
     out["is_multi_entity"] = bool(cfg.get("is_multi_entity"))
 
     inputs = cfg.get("inputs")
-    # A run with several start entities shows one input line per start entity and a total, on top of the usual ones.
-    start_lines = len(cfg["entity_values"]) + 1 if isinstance(cfg.get("entity_values"), list) else 0
-    limit = MAX_INPUTS + start_lines
-    _need(isinstance(inputs, list) and 0 < len(inputs) <= limit,
-          "--inputs must be a JSON list of 1 to {} {{label, display_value}} objects".format(limit))
-    clean = []
+    _need(isinstance(inputs, list) and inputs, "--inputs must be a non-empty JSON list")
     for item in inputs:
-        _need(isinstance(item, dict) and set(item) == {"label", "display_value"}
-              and isinstance(item["label"], str) and 0 < len(item["label"]) <= MAX_NAME
-              and isinstance(item["display_value"], str) and 0 < len(item["display_value"]) <= MAX_DISPLAY_VALUE,
-              "--inputs entries must be {{label, display_value}} with non-empty text; got {!r}".format(item))
-        clean.append({"label": item["label"], "display_value": item["display_value"]})
-    out["inputs"] = clean
+        _need(isinstance(item, dict) and set(item) == {"label", "display_value", "source"}
+              and all(isinstance(v, str) and 0 < len(v) <= MAX_DISPLAY_VALUE for v in item.values()),
+              "--inputs entries must have non-empty label, display_value and source")
+    out["inputs"] = inputs
 
     equity = cfg.get("equity_value")
     _need(isinstance(equity, str) and DECIMAL_RE.match(equity),
@@ -342,7 +334,7 @@ def _parser():
     ap.add_argument("--target-name")
     ap.add_argument("--root-name")
     ap.add_argument("--multi-entity", action="store_true")
-    ap.add_argument("--inputs", help="JSON list of {label, display_value}")
+    ap.add_argument("--inputs", help="JSON list of {label, display_value, source}")
     ap.add_argument("--equity-value", help="the exit value; with several start entities, their total")
     ap.add_argument("--entity-values", help="JSON list of {name, value}, one per start entity")
     ap.add_argument("--waterfall-date")

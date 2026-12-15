@@ -115,6 +115,25 @@ Success → _"Reset — **{company}** runs on the defaults again."_ Set the cach
 empty `options`. Any error → _"Couldn't reset the saved inputs right now."_ Either way, collect
 this run's optionals from the defaults, as above.
 
+## Run inputs
+
+Keep the source with each value as you collect it, per company and scenario. On a change, replace
+both. A typed replacement drops the cell even if the amounts match. Never ask for a source or
+send one in `options`.
+
+After the run, build **Run inputs** — `Input`, `Value used`, `Source` — in pre-run review order:
+
+- One row per input the run used, including known defaults. Use the review's labels and formats.
+  Skip unavailable options and locked rows. Never guess a default.
+- For a `NESTED_LIST`, name each field used by its row and field labels. For `ASSUMPTIONS`, use
+  the row label alone and show each value in its format (§`ASSUMPTIONS`), including model defaults.
+- With several start entities, show each company's value, then the total (`Calculated`). Show
+  each cap table choice by label, including the default when known.
+- **Source** — the workbook reference per `SKILL.md` §Formatting rules (in Source only),
+  `You` for a value the user gave, `Default` for an applied default, `Model default` for an
+  assumption left at its default, `—` when unknown. Never infer the source from a matching value.
+  Show `Saved inputs` for each saved value the user kept.
+
 ## Formatting by `input_type`
 
 | `input_type` | What to collect & how to send                                                                                                                                                                                                                                   |
@@ -166,10 +185,7 @@ a discrete option and cite its source (e.g. _"Use one from earlier — {symbol}8
 {symbol}1.6B (high) — or type your own?"_). If none exists for this company this session, no
 suggestions — period.
 
-When you read an equity value from a workbook, keep the workbook name, sheet and cell with
-that value, per scenario and company. Keep the source when the user picks that value from earlier.
-On a change, use the new cell or drop the source for a typed value, even if the amounts match.
-Never infer a cell from the amount or send the source in `options`.
+A workbook value picked from earlier keeps its source (§Run inputs).
 
 However the value arrives — typed, picked from earlier, or read from a spreadsheet — send it
 as a `DECIMAL` (§Formatting by `input_type`): **round to at most 6 decimal places** and send a

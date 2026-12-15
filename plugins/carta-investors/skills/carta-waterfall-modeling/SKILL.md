@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.16</carta-plugin>
+<carta-plugin>carta-investors:7.110.18</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -496,6 +496,12 @@ compared by total), run the batch as above, then — after the last run's result
 before the follow-up menu — run the command's results doc §Sensitivity analysis.
 
 ## Step 6 — Fetch and render results
+
+Show **Run inputs** (`references/inputs.md` §Run inputs) once per run, never again for cuts or
+the sensitivity analysis:
+
+- `chat` → on the results page, else inline after the BLUF lead, before allocations.
+- `excel` → on the Carta-standard **Waterfall** tab.
 
 **`chat` with the `Artifact` tool in your tool list** → run the fetch loop as below, but publish
 the allocations as a results page instead of rendering the tables: **read

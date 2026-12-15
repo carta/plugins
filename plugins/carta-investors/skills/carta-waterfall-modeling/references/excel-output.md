@@ -370,6 +370,10 @@ The **Carta-standard** layout (empty / Carta's own tab):
 
 ## "Waterfall" tab
 
+- **Run inputs** (`inputs.md` §Run inputs) first, once per run. In the Carta-standard layout, write
+  the title at **B6**, then one `write(block)` at **B7** (`Input`, `Value used`, `Source`, all
+  `text`, `headerRows: 1`, `merges: []`) in the same write. Format the cells as text before assigning
+  values, wrap long text and leave one blank row before the first entity.
 - One self-contained section per entity in `ordered` (root-first) — a single-node
   command (e.g. `core_results`) has one section — in order:
   1. the **breakpoints** table (`references/rendering.<get_command noun>.md`

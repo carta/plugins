@@ -120,6 +120,9 @@ body {
   position: sticky; top: 0; z-index: 2; background: var(--ink-color-global-surface-background-default);
   font-weight: 500; border-bottom-color: var(--ink-color-global-border-default);
 }
+.wf-head .wf-results-title { margin: 24px 0 12px; }
+.wf-run-inputs { table-layout: fixed; }
+.wf-run-inputs td, .wf-run-inputs th { white-space: normal; overflow-wrap: anywhere; }
 .wf-table .num { text-align: end; }
 .wf-table tbody:last-of-type tr:last-child td { border-bottom: 0; }
 .wf-group-row { cursor: pointer; }
