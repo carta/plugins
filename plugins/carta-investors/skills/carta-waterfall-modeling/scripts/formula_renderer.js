@@ -287,21 +287,21 @@ function checks(binding, pages) {
     const check = checkOf(cell);
     if (check === null) return;
     const place = locate(binding, block.key, row.key, colKey);
-    out.push({ name: keyOf(block.key, row.key, colKey), label: row.label, heading: block.columns.find((c) => c.key === colKey).heading,
+    out.push({ name: keyOf(block.key, row.key, colKey), rowFormat: row.format, label: row.label, heading: block.columns.find((c) => c.key === colKey).heading,
       sheet: place.sheet, address: a1(place.row, place.col), check });
   }));
   return out;
 }
 
-function toleranceOf(name) {
+function toleranceOf(name, rowFormat) {
   const [, blockKey, rowKey, colKey] = NAME.exec(name);
-  return formatOf(blockKey, rowKey, colKey) === '0.00%' ? PERCENT_TOLERANCE : TOLERANCE;
+  return formatOf(blockKey, rowKey, colKey, undefined, rowFormat) === PERCENT_FORMAT ? PERCENT_TOLERANCE : TOLERANCE;
 }
 
 // `values[i]` is the workbook's value at `list[i]`.
 function compare(list, values) {
   const rows = list.map((c, i) => ({ ...c, actual: values[i],
-    status: typeof values[i] === 'number' && Math.abs(values[i] - c.check) <= toleranceOf(c.name) ? 'Match' : 'Mismatch' }));
+    status: typeof values[i] === 'number' && Math.abs(values[i] - c.check) <= toleranceOf(c.name, c.rowFormat) ? 'Match' : 'Mismatch' }));
   const mismatches = rows.filter((r) => r.status === 'Mismatch');
   return { checked: rows.length, matched: rows.length - mismatches.length, mismatches, rows };
 }
@@ -345,12 +345,14 @@ function explain(binding, pages, sheet, address) {
 }
 
 // Each cell's number format, by its block, row and column key: the first rule that names it wins,
-// and anything left is currency.
+// then the row's own format when the spec gives one, and anything left is currency.
+const PERCENT_FORMAT = '0.00%';
+const NUMBER_FORMAT = '#,##0.00';
 const NUMBER_FORMATS = [
-  { format: 'General', columns: ['label', 'breakpoint', 'holder_name', 'interest_type', 'class', 'interest', 'holder_id', 'interest_id', 'holder'] },
+  { format: 'General', columns: ['label', 'assumption', 'about', 'breakpoint', 'holder_name', 'interest_type', 'class', 'interest', 'holder_id', 'interest_id', 'holder'] },
   { format: 'yyyy-mm-dd', rows: { scenario: ['valuation_date'] } },
-  { format: '#,##0.00', columns: ['quantity', 'participating_quantity'], rows: { class_summary: ['participating_quantity'] } },
-  { format: '0.00%', columns: ['of_proceeds'] },
+  { format: NUMBER_FORMAT, columns: ['quantity', 'participating_quantity'], rows: { class_summary: ['participating_quantity'] } },
+  { format: PERCENT_FORMAT, columns: ['of_proceeds'] },
 ];
 
 function currencySymbol(currency) {
@@ -369,10 +371,13 @@ function currencyFormat(currency) {
   return '_(' + s + '* #,##0.00_);_(' + s + '* (#,##0.00);_(' + s + '* "-"??_);_(@_)';
 }
 
-function formatOf(blockKey, rowKey, colKey, currency) {
+const ROW_FORMATS = { PERCENT: () => PERCENT_FORMAT, NUMBER: () => NUMBER_FORMAT, CURRENCY: currencyFormat };
+
+function formatOf(blockKey, rowKey, colKey, currency, rowFormat) {
   const inBlock = (rows) => Object.keys(rows || {}).some((k) => (blockKey === k || blockKey.endsWith('_' + k)) && rows[k].includes(rowKey));
   const rule = NUMBER_FORMATS.find((r) => (r.columns || []).includes(colKey) || inBlock(r.rows));
-  return rule ? rule.format : currencyFormat(currency);
+  if (rule) return rule.format;
+  return (ROW_FORMATS[rowFormat] || currencyFormat)(currency);
 }
 
 // The styling for one page's cells: [{sheet, address, role?, format?, rows?, cols?}] for applyStyles.
@@ -397,7 +402,7 @@ function styles(binding, pages, pageNumber) {
   eachCell(pages, page, (block, row, colKey) => {
     const b = binding.blocks[block.key];
     if (b.skipped || binding.cells[keyOf(block.key, row.key, colKey)]) return;
-    const format = formatOf(block.key, row.key, colKey, currency);
+    const format = formatOf(block.key, row.key, colKey, currency, row.format);
     const at = b.rows[row.key];
     const col = b.cols[colKey];
     if (row.set === undefined) {
@@ -598,14 +603,14 @@ async function verify(context, binding, pages) {
   return compare(list, ranges.map((r) => r.values[0][0]));
 }
 
-function shown(value, name, currency) {
+function shown(value, name, currency, rowFormat) {
   if (typeof value !== 'number') return value === undefined || value === null || value === '' ? '—' : String(value);
   const [, blockKey, rowKey, colKey] = NAME.exec(name);
-  const format = formatOf(blockKey, rowKey, colKey, currency);
+  const format = formatOf(blockKey, rowKey, colKey, currency, rowFormat);
   const fixed = (style, extra) => new Intl.NumberFormat('en', { style, minimumFractionDigits: 2, maximumFractionDigits: 2, ...extra });
-  if (format === '0.00%') return fixed('percent').format(value);
+  if (format === PERCENT_FORMAT) return fixed('percent').format(value);
   if (format === 'General' || format === 'yyyy-mm-dd') return String(value);
-  if (format === '#,##0.00') return fixed('decimal').format(value);
+  if (format === NUMBER_FORMAT) return fixed('decimal').format(value);
   if (!currencyOf(currency)) return fixed('decimal').format(value);
   return fixed('currency', { currency: currencyOf(currency) }).format(value);
 }
@@ -621,7 +626,7 @@ function report(result, currency) {
   const tieOuts = mismatched === 0 ? 'every figure ties out.'
     : result.mismatches.map(named).join('; ') + (mismatched === 1 ? " doesn't tie out." : " don't tie out.");
   return ['| Row | Heading | Carta | Workbook | Status |', '|---|---|---|---|---|']
-    .concat(rows.map((r) => '| ' + [r.label, r.heading, shown(r.check, r.name, currency), shown(r.actual, r.name, currency), r.status]
+    .concat(rows.map((r) => '| ' + [r.label, r.heading, shown(r.check, r.name, currency, r.rowFormat), shown(r.actual, r.name, currency, r.rowFormat), r.status]
       .map(cell).join(' | ') + ' |'))
     .concat(['', '**' + result.checked + '** items checked. **' + result.matched + '** matched, **' + mismatched + '** mismatched.',
       '', '**Key tie-outs:** ' + tieOuts])
