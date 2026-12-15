@@ -36,6 +36,12 @@ target** for `ownerKind`, `targetId` and `targetKind`, its **Step 1**
 for `valuationDate`, and its **Step 3** for the candidate name. Follow
 those sections rather than guessing a payload.
 
+**Every date you offer must be today or earlier.** Carta can't value a
+company as of a date that hasn't happened, and `create:pwerm_project`
+refuses a future `valuationDate`. A quarter or year the user names is no
+exception: when its end date is still ahead, offer today instead and say
+why.
+
 A `403` or `404` from **any** PWERM command — `create:pwerm_project`,
 `create:pwerm_candidate`, `get:scenarios`, `mutate:scenarios` — means
 probability-weighted valuations are not enabled for this account. **Do
