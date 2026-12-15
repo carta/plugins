@@ -114,10 +114,9 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
 3. **Board approval:** when `held_for_board_rows` is above 0, those rows are drafts held for a
    board consent, not issued: say so, and say Carta sent the consent to the board only when you
    sent `publish_board_consent: true`.
-4. **Reminder and ledger:** offer `cap_table:mutate:signatory_reminder` to email the signatories
-   who have not signed; with `next_steps`, only when its `signatory_names` is not empty. It answers
-   `not_issued_from_page` when the set was not issued from its page: then point to the remind
-   action on the type's ledger. Link the ledger, as below.
+4. **Reminder and ledger:** offer to remind the signatories who have not signed, following
+   [companion-surface.md § 10](companion-surface.md#10-follow-through); with `next_steps`, only
+   when its `signatory_names` is not empty. Link the ledger, as below.
 
 With `next_steps` and its `waiting_for_corresponding_interests`, `awaiting_signature` and
 `holders_to_accept` all at 0, say nothing is left to sign or accept, unless

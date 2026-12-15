@@ -814,9 +814,14 @@ with `name: cap_table:view:draft_set_card`, params `corporation_id`, `card: sugg
 message; act on it:
 
 - **Remind <signer> to sign**, when [issue-and-close.md § On
-  success](issue-and-close.md#on-success) step 4 offers it: `cap_table:mutate:signatory_reminder`
-  for this set. `sent`: "Sent <signatory_names> a reminder in Carta." Otherwise follow
-  [issue-and-close.md § On success](issue-and-close.md#on-success) step 4.
+  success](issue-and-close.md#on-success) step 4 offers it: preview
+  `cap_table:compute:signatory_reminder_preview` with `company`, `security_type` and
+  `draft_set_id` (send its `thread_id` on any rework), show the `summary` and each email side
+  effect for approval, then call `cap_table__mutate__apply_plan` with `company`, `plan_id` and
+  the unchanged `summary`. On `status: applied` (`labels` holds the reminded signatory names):
+  "Sent <labels> a reminder in Carta." On `plan_stale` or `plan_expired`: preview again and ask
+  again. With no apply tool: send nothing and say so. On a blocked preview, quote each failed
+  check's `message` and ask no approval.
 - **Show the updated cap table**: `cap_table_chart` with `corporation_id`.
 - **Draft emails**: one draft per new holder with the user's own email draft tool. Never send.
   No such tool: write them in the chat.
