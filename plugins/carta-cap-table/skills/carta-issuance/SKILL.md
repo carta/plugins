@@ -4,15 +4,15 @@ description: >-
   Issues securities on one company's cap table: certificates, option grants (ISO, NSO,
   EMI, CSOP, Unapproved, Startup Concessions, ZEPO), profits interest units (PIUs),
   convertible notes and SAFEs, RSAs, RSUs, SARs, CBUs and warrants, and resumes a draft
-  set. USE WHEN the user asks to issue securities ("allot 100 shares to Jane", "grant ISOs",
-  "draft a SAFE") or gives terms for a type above;
+  set. USE WHEN asked to issue securities ("allot 100 shares to Jane", "grant ISOs",
+  "draft a SAFE") or given terms for a type above;
   points at a spreadsheet, CSV, template or grant document whose rows are all one
   company's (check its rows first); or asks for help issuing with nothing attached.
   Not for one file across several companies, entities or deal groups:
   if installed, use carta-investors:firm-bulk-entity-update for forecasts,
   carta-pe-bulk-issuance for actuals only; otherwise stop. To edit or
-  cancel one, use carta-manage-securities. For equity already issued ("how many grants
-  does Jane have?"), use carta-cap-table; for vesting, carta-grant-vesting; for the UK
+  cancel, use carta-manage-securities. For equity already issued ("how many grants
+  does Jane have?", "how's our equity issuance looking?"), use carta-cap-table; for vesting, carta-grant-vesting; for the UK
   allotment register or SH01 data, carta-register-of-allotments.
 when_to_use: >-
   To create, amend or terminate an equity plan, or add shares to its pool, with no
@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.15</carta-plugin>
 
 # Issue Securities
 
