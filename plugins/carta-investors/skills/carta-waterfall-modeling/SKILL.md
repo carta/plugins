@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.27</carta-plugin>
+<carta-plugin>carta-investors:7.110.33</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -513,9 +513,9 @@ computing — results are coming."_): that call waits on the engine, so the user
 returns.
 
 Dispatch by the `get_command` noun: read that command's results doc and execute its
-fetch loop, BLUF, allocations render, and follow-up cuts. **Read ONLY that doc and the
-`rendering.<same noun>.md` it points to — never another command's results or rendering
-files.**
+fetch loop, BLUF, equity value by entity, allocations render, and follow-up cuts. **Read ONLY
+that doc and the `rendering.<same noun>.md` it points to — never another command's results or
+rendering files.**
 
 | `get_command` noun | Results doc |
 | --- | --- |

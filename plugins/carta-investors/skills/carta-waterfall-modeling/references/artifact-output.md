@@ -59,6 +59,7 @@ object in a file** — never as `--flag` arguments. First `Write` the object to
   "inputs": [ {"label": "<Input>", "display_value": "<Value used>", "source": "<Source>"} ],
   "equity_value": "<EQUITY_VALUE as the raw decimal you sent in Step 5; the total of entity_values with several start entities>",
   "entity_values": [ {"name": "<ENTITY_VALUES row label>", "value": "<VALUE as the raw decimal you sent>"} ],
+  "equity_by_entity": [ {"name": "<Entity>", "equity_value": "<decimal>", "cash_adjustment": "<decimal>", "debt_adjustment": "<decimal>", "adjusted_equity_value": "<decimal>"} ],
   "waterfall_date": "<WATERFALL_DATE, ISO>",
   "currency": "<currency from Step 3>",
   "base_url": "<base_url from get_current_user>",
@@ -79,6 +80,9 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
 - `currency` — leave the key out when Step 3 returned none.
 - `entity_values` — only with several start entities: one entry per `ENTITY_VALUES` row, in row order,
   and `equity_value` is their sum, which the build checks. Leave the key out for any other run.
+- `equity_by_entity` — only when the results doc's §Equity value by entity applies: one entry per row of
+  that table, in its order, each amount the raw decimal the table shows (debt negated, a `null`
+  adjustment as `"0"`) or `null` where it shows `—`. Leave the key out for any other run.
 - `base_url` — the `base_url` field of `get_current_user`; reuse it if the session already called
   it, else call it once. Never type a host. If `get_current_user` fails, leave the key out.
 - `inputs` — one entry per row of this run's **Run inputs** (`inputs.md` §Run inputs), in order.
@@ -120,8 +124,8 @@ follow-up menu. (The multi-entity lead with several start entities names each st
 the links together, each labelled by its equity value (its total, with several start entities); one BLUF line per run.
 
 **If the build or the publish fails**, say one line — _"Couldn't open the results page, so here
-are the tables."_ — and render **Run inputs** and this run's allocations inline per Step 6 from the
-pages already fetched.
+are the tables."_ — and render **Run inputs**, the results doc's §Equity value by entity when it applies,
+and this run's allocations inline per Step 6 from the pages already fetched.
 
 ## Sensitivity page
 

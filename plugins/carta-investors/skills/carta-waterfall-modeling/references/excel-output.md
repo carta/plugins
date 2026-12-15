@@ -59,12 +59,14 @@ step, not a problem to route around.
   only capped slices, so a stub or a snip-first both force a re-fetch). Emitting ~35 KB
   once costs tokens but is expected — **do it, don't split it, don't stub it.** Never
   re-fetch them to write.
+- **Equity value by entity** stashes the kept `nodes_summary` in the same call as the root's
+  breakpoints; the final write builds `equityByEntity` from it.
 - **The cap table is not streamed** — it's one fetch: hold it in context and write it as
   the Cap Table block; never stash it to a blob.
 - **Allocation pages** append to the entity's blob as a JSON literal — a copy, not a
   retyped grid, sub-rows intact. Too big to trim? Stash it raw and shrink `page_size` on
   the *next* fetch — never drop rows to fit.
-- **Key blobs by `execution_id`** (`wf:<execution_id>:bp:<node_id>`, `:alloc:<node_id>`)
+- **Key blobs by `execution_id`** (`wf:<execution_id>:bp:<node_id>`, `:alloc:<node_id>`, `:equity`)
   and clear stale `wf:*` keys on the first stash.
 - The final write reads `wf:<execution_id>:*` instead of the held pages; everything else
   (verbatim rows, one atomic write) is identical to the fast path.
@@ -72,15 +74,16 @@ step, not a problem to route around.
 Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them as:
 ```
 { captable: { values, colTypes, headerRows, merges } | null,
+  equityByEntity: { values, colTypes, headerRows, merges } | null,
   entities: [ { display_name, is_root,
     bp:    { values, colTypes, headerRows, merges },
     alloc: { values, colTypes, headerRows, merges } }, … ] }
 ```
-- `values` — 2-D array: header row(s), data rows, Total. **Every row the same length**
-  (the column count) — pad section-label rows with trailing `''` (a ragged array
-  throws); span a label via `merges`, not a narrow write.
+- `values` — 2-D array: header row(s), data rows, Total (where the render doc has one). **Every
+  row the same length** (the column count) — pad section-label rows with trailing `''` (a ragged
+  array throws); span a label via `merges`, not a narrow write.
 - `colTypes[i]` — `currency|qty|qty2|pct|irr|moic|text` per column; drives number format + width.
-- `headerRows` — `1` (allocations, breakpoints) or `2` (cap-table merged header).
+- `headerRows` — `1` (equity by entity, allocations, breakpoints) or `2` (cap-table merged header).
 - `merges` — `[r0,c0,r1,c1]` rects (cap-table header spans; the B2 title bar); `[]` otherwise.
 
 - Do every workbook op through `execute_office_js` — **never** the Python/code
@@ -375,6 +378,10 @@ The **Carta-standard** layout (empty / Carta's own tab):
   `text`, `headerRows: 1`, `merges: []`) in the same write. Format the cells as text before assigning
   values, wrap long text and leave one blank row before the first entity. `CartaTab__Waterfall`
   covers it with the sections below.
+- **Equity value by entity** (`references/rendering.<get_command noun>.md` §Equity value by entity),
+  when it applies: in the Carta-standard layout, one `write(equityByEntity)` between Run inputs and
+  the first entity, one blank row on each side, in the same write. Only the entities being written,
+  in their order.
 - One self-contained section per entity in `ordered` (root-first) — a single-node
   command (e.g. `core_results`) has one section — in order:
   1. the **breakpoints** table (`references/rendering.<get_command noun>.md`
@@ -431,7 +438,9 @@ stop and report it, never guess a cell.
    across {pages} pages. Write every holder row, or the class and breakpoint figures only?"_ — options
    "Write every holder row" / "Figures only". Figures only → pass `figuresOnly: true` to `layout`.
 3. **Pick the layout.** Classify the workbook per §Write mechanics:
-   - **Carta tabs** (empty, or the spec's sheets are Carta's own) → `layout(pages)`: one sheet per spec
+   - **Carta tabs** (empty, or the spec's sheets are Carta's own) → `layout(pages)`, or
+     `layout(pages, {source: "<its source cell, as in the pre-run review>"})` when the equity value came
+     from a workbook: one sheet per spec
      `sheet`, named as the spec names it.
    - **The user's own sheets** (Adapt mode) → read their used ranges, then build one cell map, spec
      name → the user's cell, for each input and figure the sheets hold: `block[row].column` →

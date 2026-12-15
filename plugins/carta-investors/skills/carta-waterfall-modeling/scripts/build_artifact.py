@@ -75,6 +75,7 @@ MAX_NAME = 200
 MAX_DISPLAY_VALUE = 1024  # Room for a quoted workbook, sheet and cell.
 MAX_ENTITIES = 50
 ENTITY_KEYS = {"display_name", "is_root", "allocations", "share_classes", "breakpoints", "proceeds", "grand_totals"}
+EQUITY_AMOUNTS = ("equity_value", "cash_adjustment", "debt_adjustment", "adjusted_equity_value")
 
 DEMO_VALUES = {
     "owner_kind": "FIRM", "owner_id": "1001",
@@ -159,6 +160,9 @@ def validate(cfg):
     values = cfg.get("entity_values")
     if values is not None:
         out["entity_values"] = entity_values(values, equity)
+    equity_rows = cfg.get("equity_by_entity")
+    if equity_rows is not None:
+        out["equity_by_entity"] = equity_by_entity(equity_rows)
     date = cfg.get("waterfall_date")
     _need(isinstance(date, str) and DATE_RE.match(date),
           "--waterfall-date must be YYYY-MM-DD; got {!r}".format(date))
@@ -184,6 +188,23 @@ def entity_values(value, total):
         clean.append({"name": item["name"], "value": item["value"]})
     _need(sum(Decimal(i["value"]) for i in clean) == Decimal(total),
           "--equity-value must be the total of --entity-values")
+    return clean
+
+
+def equity_by_entity(value):
+    """Each entity's equity value and adjustments, as the results doc's §Equity value by entity shows them."""
+    _need(isinstance(value, list) and 2 <= len(value) <= MAX_ENTITIES,
+          "--equity-by-entity must be a JSON list of 2 to {} rows".format(MAX_ENTITIES))
+    clean = []
+    for item in value:
+        _need(isinstance(item, dict) and set(item) == {"name", *EQUITY_AMOUNTS},
+              "--equity-by-entity entries must be {{name, {}}}; got {!r}".format(", ".join(EQUITY_AMOUNTS), item))
+        _need(_is_name(item["name"]) and item["name"] != "",
+              "--equity-by-entity name must be non-empty text; got {!r}".format(item["name"]))
+        for key in EQUITY_AMOUNTS:
+            _need(item[key] is None or (isinstance(item[key], str) and DECIMAL_RE.match(item[key])),
+                  "--equity-by-entity {} must be a raw decimal string or null; got {!r}".format(key, item[key]))
+        clean.append({key: item[key] for key in ("name",) + EQUITY_AMOUNTS})
     return clean
 
 
@@ -337,6 +358,7 @@ def _parser():
     ap.add_argument("--inputs", help="JSON list of {label, display_value, source}")
     ap.add_argument("--equity-value", help="the exit value; with several start entities, their total")
     ap.add_argument("--entity-values", help="JSON list of {name, value}, one per start entity")
+    ap.add_argument("--equity-by-entity", help="JSON list of {name, equity_value, cash_adjustment, debt_adjustment, adjusted_equity_value}")
     ap.add_argument("--waterfall-date")
     ap.add_argument("--currency")
     ap.add_argument("--base-url", help="Carta app address from get_current_user; deal groups get an Open in Carta link")
@@ -375,7 +397,7 @@ def main(argv=None):
             for key, value in loaded.items():
                 if cfg.get(key) is None:
                     cfg[key] = value
-        for flag in ("inputs", "entities", "entity_values"):
+        for flag in ("inputs", "entities", "entity_values", "equity_by_entity"):
             raw = getattr(args, flag)
             if raw is not None:
                 try:

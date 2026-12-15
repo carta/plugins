@@ -29,9 +29,10 @@ formulas, which replaces steps 2–3 (fetch the root cap table; don't write it).
    picks the path and page size — decide by tier count, not row count** (few rows at 25
    still oversize when each holder has many interest sub-rows): ≤ 50 tiers and bootstrap
    fit → *small* (hold in context, `page_size: 25`); else *large* (`page_size: 10`, and
-   stash the **full** breakpoints array to a blob **this same turn, before snipping** any
-   tool result — **never a placeholder or partial stub to fill later**; archived results
-   return only capped slices, so a stub or a snip-first both force a re-fetch). Fetch
+   stash the **full** breakpoints array, plus its `nodes_summary` when §Equity value by entity
+   applies, to blobs **this same turn, before snipping** any tool result — **never a placeholder
+   or partial stub to fill later**; archived results return only capped slices, so a stub or a
+   snip-first both force a re-fetch). Fetch
    nothing else this wave — parallel calls just hit "still computing".
 2. **Then fetch everything else in parallel** — compute is done. The **root** cap table
    (if present and not already written for this `(target, date)` — reuse rule in the cap-table detail doc)
@@ -152,7 +153,9 @@ node+execution — static per node, so they ride on this mandatory compute-waiti
 call with no separate fetch. Plan the Step 6b loop off `total_count`, not
 `total_pages`.
 
-`nodes_summary[i]` shape: `{ node_id, name, is_root, total_holders }`.
+`nodes_summary[i]` shape: `{ node_id, name, is_root, total_holders, equity_value?,
+cash_adjustment?, debt_adjustment?, adjusted_equity_value? }`. Only a page 1 read with no
+`node_id` carries the four amounts: keep the first one's for §Equity value by entity.
 Backend does NOT sort. Find the roots by `is_root`; fall back to
 `nodes_summary[0]` if no entry is flagged.
 
@@ -219,9 +222,9 @@ exactly once — same shape.
   stop at `page_size: 1`. **Never drop data to fit** — no group-level
   only, no omitting sub-rows/holders/tiers; shrinking `page_size` is the only answer.
 - `response too large` on the **breakpoints-only bootstrap** (too many tiers) → skip breakpoints:
-  run the lean loop from page 1 as usual (`include_breakpoints: false`) — its first page still
-  carries `total_count`, `proceeds`, `grand_totals`, and `nodes_summary` — and tell the user breakpoints are
-  unavailable this run.
+  run the lean loop from page 1 as usual (`include_breakpoints: false`, and no `node_id` on the root's
+  page 1) — its first page still carries `total_count`, `proceeds`, `grand_totals`, and
+  `nodes_summary` — and tell the user breakpoints are unavailable this run.
 - Shared: `403`, `404 target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
 
 ## BLUF lead — multi-entity (`chat`)
@@ -239,6 +242,14 @@ With several start entities, name each one with its value, then the total:
 > **Jun 15, 2025**, grouped by holder. Per-entity breakdown below.
 
 Values and total from Step 4's `ENTITY_VALUES`, compact currency in Step 3's `currency` (never an assumed `$`). Never name a top recipient, cite %, or call out MOIC/IRR.
+
+## Equity value by entity
+
+When `rendering.niagara_results.md` §Equity value by entity applies, show that table once per run,
+for each run of a batch:
+
+- `chat` → on the results page, else inline after the BLUF lead and **Run inputs**, before allocations.
+- `excel` → on the **Waterfall** tab only, per `excel-output.md` §"Waterfall" tab.
 
 ## Allocations table
 

@@ -5,6 +5,23 @@ the `…:get:niagara_results` response shape. Number formatting (currency / % / 
 IRR) is in `SKILL.md` **§Formatting rules**; Excel cell formatting + metadata band in
 `references/excel-output.md`.
 
+## Equity value by entity (multi-entity, when the amounts are returned)
+
+Only when the kept `nodes_summary` (`results.niagara_results.md` §Step 6a) lists more than one entity
+and at least one entry has `adjusted_equity_value`. One row per entity in `ordered`, matched by
+`node_id`, named as in its §Step 6b. No Total row: proceeds flow between entities.
+Columns and their `colType`: `Entity` (text), `Equity value`, `Cash adjustment`, `Debt adjustment`
+and `Adjusted equity value` (all currency).
+
+| Column                | Source                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| Equity value          | `equity_value`                                                                               |
+| Cash adjustment       | `cash_adjustment` (`null` → `0`)                                                             |
+| Debt adjustment       | `debt_adjustment`, negated (`null` → `0`); in chat a deduction shows as `({symbol}3,000.00)` |
+| Adjusted equity value | `adjusted_equity_value`                                                                      |
+
+Any other absent or `null` amount is `—`; never calculate one.
+
 ## Allocations table (always — grouping `BY_HOLDER`)
 
 Render one table per entity in `ordered` (`results.niagara_results.md` §Step 6b). Multi-entity adds

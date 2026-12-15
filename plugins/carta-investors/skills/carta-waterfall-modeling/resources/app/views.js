@@ -390,6 +390,20 @@ function renderInputs(inputs) {
     tableWrap('<table class="wf-table wf-flat wf-run-inputs" aria-labelledby="wf-input-title">' + head + '<tbody>' + rows + '</tbody></table>');
 }
 
+function renderEquityByEntity(rows) {
+  if (!rows.length) return '';
+  const head = '<thead><tr><th>Entity</th><th class="num">Equity value</th><th class="num">Cash adjustment</th>' +
+    '<th class="num">Debt adjustment</th><th class="num">Adjusted equity value</th></tr></thead>';
+  const body = rows.map(function (r) {
+    return '<tr>' + td('name', esc(r.name)) + td('equity_value', orDash(r.equity_value, fmtCurrency), 'num') +
+      td('cash_adjustment', orDash(r.cash_adjustment, fmtCurrency), 'num') +
+      td('debt_adjustment', orDash(r.debt_adjustment, fmtCurrency), 'num') +
+      td('adjusted_equity_value', orDash(r.adjusted_equity_value, fmtCurrency), 'num') + '</tr>';
+  }).join('');
+  return '<h2 class="wf-results-title" id="wf-equity-title">Equity value by entity</h2>' +
+    tableWrap('<table class="wf-table wf-flat" aria-labelledby="wf-equity-title">' + head + '<tbody>' + body + '</tbody></table>');
+}
+
 function renderHeader() {
   const starts = Array.isArray(CFG.entity_values) ? CFG.entity_values : [];
   const chain = starts.length > 1
@@ -401,7 +415,7 @@ function renderHeader() {
     ? '<a class="wf-open" href="' + esc(CFG.carta_url) + '" target="_blank" rel="noopener noreferrer">Open in Carta</a>'
     : '';
   return '<header class="wf-head">' + CARTA_LOGO + '<div class="wf-title-row"><h1>' + esc(CFG.target_name) + (IS_SENSITIVITY ? ' sensitivity analysis' : ' waterfall') + '</h1>' + open + '</div>' + chain +
-    renderInputs(CFG.inputs || []) + '</header>';
+    renderInputs(CFG.inputs || []) + renderEquityByEntity(CFG.equity_by_entity || []) + '</header>';
 }
 
 function renderFilterList(d) {
