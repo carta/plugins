@@ -68,7 +68,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.9</carta-plugin>
+<carta-plugin>carta-investors:7.111.10</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -107,7 +107,7 @@ Names are verbatim. `<SERVER>` is whichever Carta MCP server this session has.
 | Upload a file the user attached | `call_tool({"name": "fa__create__document-content", "arguments": {"filename": "<file_name>", "content_base64": "<file_base64>"}})` |
 | Read a request + Carta's replies | `read_tool({"name": "fa__list__workflow-message", "arguments": {"workflow_id": <workflow_id>}})` |
 | Reply on an existing request | `call_tool({"name": "fa__create__workflow-message", "arguments": {"workflow_id": <workflow_id>, "message": "<message>"}})` |
-| List the firm's requests | `read_tool({"name": "fa__list__firm-workflow", "arguments": {"workflow_templates": ["request-generic", "request-gp-interactive-agentic"], "statuses": ["active"]}})` |
+| List the firm's requests | `read_tool({"name": "fa__list__firm-workflow", "arguments": {"workflow_templates": ["request-generic"], "statuses": ["active"]}})` |
 | List tasks waiting on the user | `read_tool({"name": "fa__list__gp-workhub-active-task", "arguments": {"pending_actor": "customer"}})` |
 
 None of these take a `firm_uuid` — they always act on the session's active firm.
@@ -232,13 +232,11 @@ One call opens one case. Two unrelated asks are two calls, not one merged messag
 
 1. List open requests with `fa__list__firm-workflow`. It returns one page at a
    time: pass `after` = the previous `next` until `has_next` is false. Its rows
-   cover requests filed in Carta and through this assistant. Requests sent from
-   this assistant can carry the type `request-gp-interactive-agentic` instead of
-   `request-generic`, so always filter on both.
+   cover requests filed in Carta and through this assistant, all of them
+   `request-generic`.
 2. List tasks waiting on the user with `fa__list__gp-workhub-active-task`, paged
-   the same way. Keep rows whose `workflow_template` is `request-generic` or
-   `request-gp-interactive-agentic`; their `workflow_id`s are the requests that
-   need the user.
+   the same way. Keep rows whose `workflow_template` is `request-generic`; their
+   `workflow_id`s are the requests that need the user.
 3. For the **Completed** count, list `fa__list__firm-workflow` with
    `"statuses": ["complete", "canceled"]`, paged the same way, and count the rows
    across all pages. Skip it when the user only asked what is open.
@@ -272,9 +270,9 @@ Render each group as its own table, `#` first so the user can open one by number
 | 1 | [Split the Q3 capital call](<web_url>) | Ready for you | 2d |
 | 2 | Restate the August accrual · [Track request](<web_url>) | Working | 1d |
 
-`request-generic` and `request-gp-interactive-agentic` are DM workflows, so they
-have **no subject**. Take the request label from `display_name` when it names a
-real job; when it is empty or one of fund-admin's fallback names (`Request`,
+`request-generic` is a DM workflow, so a request has **no subject**. Take the
+request label from `display_name` when it names a real job; when it is empty or
+one of fund-admin's fallback names (`Request`,
 `New request`, `Processing new request`, `Review request`, `Request completed`),
 read the opening message with
 `fa__list__workflow-message` — only for the rows you show.
