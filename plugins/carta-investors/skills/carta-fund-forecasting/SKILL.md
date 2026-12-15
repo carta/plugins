@@ -10,8 +10,8 @@ description: >-
   Forecasting", "did the forecasts land in Tactyc"), or gives the app URL
   (fund-forecasting.app.carta.com). If the user hasn't said which system the fund is in, ask first.
   Reports existing data only. NOT FOR: Carta Web / Fund Admin funds (carta-explore-data); scenarios,
-  repricing or reserves planning in the fund modeling app (carta-fund-modeling); peer comparison
-  (carta-fund-performance).
+  repricing or reserves planning in Fund Modeling, or the Fund Modeling app or micro app
+  (carta-fund-modeling); peer comparison (carta-fund-performance).
 model: sonnet
 allowed-tools:
   # Carta MCP — production server entry names (registers as `carta`; `carta-prod` is the explicit prod variant)
@@ -41,7 +41,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.33</carta-plugin>
+<carta-plugin>carta-investors:7.111.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 

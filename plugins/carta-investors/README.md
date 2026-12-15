@@ -86,7 +86,7 @@ For Claude for Excel, enable the Carta connector in **Settings → Connectors** 
 
 | Skill | Description |
 |-------|-------------|
-| `carta-fund-modeling` | Launch an interactive local console to reprice portfolio companies, model exits, and plan reserves for an entire firm — fund modeling React app with Overview, Companies, LP Returns, GP Economics, Reserves, Reports, and Plan New Fund (beta) tabs. Invoke with a firm name, e.g. "fund modeling for Demo Capital". |
+| `carta-fund-modeling` | Model what-if scenarios across a firm's portfolio in conversation — reprice companies, assume future dilution and exit timing — and see what Fund Admin says each scenario does to every fund's TVPI, IRR and carry, on cards in the chat and on the firm's Fund Modeling page in Carta. Share a scenario with the firm when it's ready. Invoke with a firm name, e.g. "fund modeling for Great Basin Capital Partners". |
 | `carta-portfolio-analytics-app` | Launch an interactive local console for a firm's portfolio-company analytics — every operating KPI the portcos report into Data Collection, plus valuation, cap tables, risk and benchmarking from Fund Admin. Eleven tabs: Overview, Dashboard, Review, Portfolio, Compare, Forecast, Risk, a Company page (with PDF tearsheet), Val. Multiples, Formulas & covenants, Explore. Invoke with a firm name, e.g. "portfolio analytics for Acme Ventures". |
 
 ## MCP Tools

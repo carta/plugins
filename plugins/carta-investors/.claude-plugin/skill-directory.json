@@ -134,7 +134,7 @@
     "order": 20,
     "tag": "App",
     "prompts": [
-      "Spin up the **fund modeling app** for {{FIRM}}"
+      "Start a **fund modeling** scenario for {{FIRM}}"
     ]
   },
   "carta-fund-performance": null,
