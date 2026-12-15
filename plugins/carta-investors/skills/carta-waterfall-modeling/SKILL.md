@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.22</carta-plugin>
+<carta-plugin>carta-investors:7.110.25</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -501,7 +501,7 @@ Show **Run inputs** (`references/inputs.md` §Run inputs) once per run, never ag
 the sensitivity analysis:
 
 - `chat` → on the results page, else inline after the BLUF lead, before allocations.
-- `excel` → on the Carta-standard **Waterfall** tab.
+- `excel` → on the Carta-standard **Waterfall** tab. Adapt mode and Carta formulas tabs show none.
 
 **`chat` with the `Artifact` tool in your tool list** → run the fetch loop as below, but publish
 the allocations as a results page instead of rendering the tables: **read
@@ -551,6 +551,7 @@ write it here**, hold it and write it with the results in the single write (the 
 
 ### Formatting rules (shared by every rendered table + the BLUF totals)
 
+- `ASSUMPTIONS` values follow [`references/inputs.md`](references/inputs.md) §`ASSUMPTIONS`.
 - `NESTED_LIST` row facts (Step 4): `*_quantity` and `*_value` follow [`references/inputs.md`](references/inputs.md) §`NESTED_LIST` (keeps fractions, sub-cent digits and Step 3's currency); every other table uses the rules below.
 - Currency symbol: from Step 3's `currency`. Chat tables and the BLUF: `$` USD, `£` GBP, `€` EUR,
   any other code prefixed (`CHF 1,000.00`). The results page and Excel cells use Intl's `en` symbol

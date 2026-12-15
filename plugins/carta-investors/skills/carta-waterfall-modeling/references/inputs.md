@@ -263,8 +263,9 @@ An optional `NESTED_LIST`: one row per assumption a company's waterfall model de
 assumption: `id` (send), `label` (its company and assumption; show) and `defaults.ASSUMPTION_VALUE`
 (its default). Its row field is `ASSUMPTION_VALUE`.
 
-- **Show a value in its row's `facts.format`**: `PERCENT` is a fraction, shown ×100 as `X.XX%` (`"0.08"`
-  → `8.00%`); `MULTIPLE` is the number with an `x` (`"2.5"` → `2.5x`); `CURRENCY` as a `_value` fact;
+- **Show a value in its row's `facts.format`**: `PERCENT` is a fraction, shown ×100 with two decimals, or
+  more when the value needs them (`"0.08"` → `8.00%`, `"0.123456"` → `12.3456%`); `MULTIPLE`
+  is the number with an `x` (`"2.5"` → `2.5x`); `CURRENCY` as a `_value` fact;
   `NUMBER`, or any other format, as a `_quantity` fact (§`NESTED_LIST`).
 - **"Use defaults"** names them as one count: `{N} assumptions at their model defaults` (`1 assumption
   at its model default`), N the rows without a `locked_reason`; none → leave them out.
