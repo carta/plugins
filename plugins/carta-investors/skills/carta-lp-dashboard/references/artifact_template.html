@@ -733,6 +733,16 @@ let activeCurrency = null;
 // Codes, not symbols, once two currencies share the page: "$" alone is ambiguous beside CAD.
 let currencyDisplay = 'symbol';
 
+// Unfunded is committed less called, never below zero: a fund the LP has paid past its
+// commitment owes nothing, and must not shrink what the other funds still owe.
+// Carta's own per-fund amount; the difference is only for an older backend that leaves it out.
+function fundUnfunded(f) {
+  const u = f.unfunded_cents != null ? f.unfunded_cents
+    : (f.committed_cents != null && f.called_cents != null ? f.committed_cents - f.called_cents : null);
+  return u == null ? null : Math.max(0, u);
+}
+const sumUnfunded = funds => funds.reduce((sum, f) => sum + (fundUnfunded(f) || 0), 0);
+
 // The only reader of the summary's currency fields. A summary without them (an older
 // backend, or a portfolio with no funds) becomes one group with no currency.
 function initCurrencies(summary) {
@@ -742,12 +752,14 @@ function initCurrencies(summary) {
   if (codes.length) {
     groups = codes.map(ccy => {
       const t = byCurrency[ccy];
+      const ccyFunds = funds.filter(f => f.currency === ccy);
       return {
         currency: ccy, nav_cents: t.nav_cents || 0, commitments_cents: t.commitments_cents || 0,
         called_cents: t.called_cents || 0, contributed_cents: t.contributed_cents || 0,
-        unfunded_cents: t.unfunded_cents || 0, distributed_cents: t.distributed_cents || 0,
+        unfunded_cents: ccyFunds.length ? sumUnfunded(ccyFunds) : Math.max(0, t.unfunded_cents || 0),
+        distributed_cents: t.distributed_cents || 0,
         tvpi: t.tvpi, dpi: t.dpi, rvpi: t.rvpi, fund_count: t.fund_count || 0,
-        funds: funds.filter(f => f.currency === ccy),
+        funds: ccyFunds,
       };
     });
   } else {
@@ -755,7 +767,7 @@ function initCurrencies(summary) {
     groups = [{
       currency: null, nav_cents: summary.total_nav_cents || 0,
       commitments_cents: ca.total_commitments_cents || 0, called_cents: ca.called_cents || 0,
-      contributed_cents: ca.contributed_cents || 0, unfunded_cents: ca.unfunded_commitment_cents || 0,
+      contributed_cents: ca.contributed_cents || 0, unfunded_cents: funds.length ? sumUnfunded(funds) : Math.max(0, ca.unfunded_commitment_cents || 0),
       distributed_cents: ca.total_distributions_cents || 0,
       tvpi: summary.aggregated_tvpi, dpi: null, rvpi: null, fund_count: summary.fund_count || 0,
       funds,
@@ -1045,8 +1057,10 @@ function renderCap() {
   const bar = document.getElementById('cap-bar');
   bar.innerHTML = '';
   if (committed > 0) {
-    const pContrib = (contributed / committed * 100).toFixed(2);
-    const pCalledOnly = (Math.max(0, called - contributed) / committed * 100).toFixed(2);
+    // An overpaid portfolio contributes more than it committed: the bar stops at full.
+    const contribShare = Math.min(100, contributed / committed * 100);
+    const pContrib = contribShare.toFixed(2);
+    const pCalledOnly = Math.min(100 - contribShare, Math.max(0, called - contributed) / committed * 100).toFixed(2);
     bar.innerHTML =
       '<div class="cap-bar-contributed" style="width:'+pContrib+'%"></div>' +
       '<div class="cap-bar-called" style="width:'+pCalledOnly+'%"></div>';
@@ -1266,9 +1280,8 @@ function renderFunds(summary) {
       const ccy=g.currency;
       const tr=document.createElement('tr');
       const n=f.nav_cents,k=f.called_cents,c=f.committed_cents;
-      // Carta's own per-fund unfunded amount and TVPI; the sums are only for an older backend
-      // that leaves them out. TVPI divides by paid-in capital, not by capital called.
-      const u=f.unfunded_cents!=null?f.unfunded_cents:(c!=null&&k!=null?c-k:null);
+      // TVPI divides by paid-in capital, not by capital called.
+      const u=fundUnfunded(f);
       const paidIn=f.contributed_cents;
       const tv=f.tvpi!==undefined?f.tvpi:(paidIn>0?((n+f.distributed_cents)/paidIn):null);
       const z=v=>v===0;
