@@ -36,7 +36,8 @@ after every required input has a value and every optional is resolved.
 
 Everything else keeps its own `AskUserQuestion` call: each required `ENUM` and each optional (below).
 Never fold an `ENUM` or an optional into the combined message. An ENUM or optional the user already
-named in their message is taken as given and not asked again.
+named in their message is taken as given and not asked again, unless the run refused it
+(`SKILL.md` §Step 5): then ask for it again and offer nothing from the refused value.
 
 ## Order & method
 
