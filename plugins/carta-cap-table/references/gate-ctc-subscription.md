@@ -10,17 +10,27 @@ read_tool({"name": "compensation__get__subscription_status",
 
 ## Resolve the company on this call
 
-A skill whose Step 1 points here resolves the company with this call, not with `list_accounts`.
-Other skills send the `<corporation_pk>` their Step 1 resolved.
+Use the numeric ID already resolved for this request. Otherwise pass the company name
+exactly as given, or omit `corporation_id` if the user gave no company. Reuse a company
+from this conversation only if the user hasn't specified another.
 
-Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `corporation_id` (Carta uses the user's only company). For errors, resolve the company as
-`${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` *Company errors* says, on this call (read it by
-that path, do not search for it). If the user dismisses the company
-question, stop and send the skill's dismissal message. One case differs: on `Missing required
-params` on `corporation_id` (no company), or `not_found` with an empty `did_you_mean`, do not
-call `list_accounts`. Call `context_tools__get__profile`. Empty `corporations[]`: send the
-"your firm" variant of *The subscription message* below and stop. Non-empty: ask for the exact
-company name or numeric id.
+Handle lookup errors before classifying subscription outcomes:
+
+- **Company needed**: if you omitted `corporation_id` and receive `Missing required params`
+  for it or `not_found` with empty `did_you_mean`, ask which company the user means
+  (name or numeric ID). Only call the gate again with their answer. Stop if they dismiss.
+- **Company not found**: if the user supplied a name or ID and the gate returns
+  `not_found` for `corporation_id` with empty `did_you_mean`, stop. Ask the user to check
+  their Carta login and company name or have their Total Compensation admin confirm access.
+  Do not retry, call `list_accounts`, check the cap table profile, or send a subscription
+  message. A missing company leaves the subscription unknown.
+- **Company list unavailable** (`internal_error` on `corporation_id` while loading
+  companies): stop for now. Tell the user the lookup failed and try again once the service
+  recovers. This error does not establish subscription status.
+- **Multiple matches or suggested companies**: follow *Company errors* in
+  `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (read it by that path, do not
+  search for it). If labels repeat, show the returned IDs alongside them. On dismissal,
+  stop and send the skill's dismissal message.
 
 Take `corporation_id` from the response: it is the `<corporation_pk>` of every later call. Name
 the company by the `label` of the pick, else by the name the user gave.

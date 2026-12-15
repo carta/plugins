@@ -32,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.17</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.19</carta-plugin>
 
 # CTC Scorecard
 
@@ -140,7 +140,7 @@ If the question is just *"show me our scorecard"* with no further qualifier, **d
 This skill's parts:
 - Question when several companies match: *"Which company's scorecard should I show?"* Do **not** show the user a raw JSON dump.
 - For `[Company Name]` in the output, use the `label` of the pick, else the name the user gave, else "your company".
-- No company at all: send the "your firm" message in *Subscription gating* below (the one for an empty `corporations[]`).
+- For lookup errors, follow the shared gate’s lookup guidance.
 
 > **HARD STOP — user dismissed the question:**
 >

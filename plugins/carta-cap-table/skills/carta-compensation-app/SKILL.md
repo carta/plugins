@@ -62,7 +62,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.17</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.19</carta-plugin>
 
 <!-- [PATTERN carta-writing-style v0.0.2] [PATTERN etiquette v0.0.6] [PATTERN text v0.0.8] [PATTERN tables v0.0.12] [PATTERN carta-watermark v0.0.10] [PATTERN base v0.1.0] -->
 
@@ -302,30 +302,27 @@ connector we haven't named than a staff test session. Carry this into Step 2e's 
 **Resolve the corporation.** Priority order — stop at the first that succeeds:
 
 1. **A numeric id in the prompt** ("corp 7") → use that integer verbatim. No lookup.
-2. **A name** → `list_accounts(search="<name>")`, filtered to entries whose `id` starts with
-   `corporation_pk:`. One match → use it. Several → `AskUserQuestion` with the names **copied
-   verbatim** from the response.
-3. **No hint** → `list_accounts()` bare. Exactly one corporation → use it silently (don't ask
-   someone to confirm something they have no choice about).
-4. **Zero `corporation_pk:` entries** → the caller may have no cap table at all. Check with
-   `read_tool({"name": "context_tools__get__profile", "arguments": {}})`. If its `corporations[]` is empty, say CTC needs a
-   cap table and stop. Do **not** ask them to name a corporation they don't have.
+2. **A name** → `list_accounts(search="<name>")`. Keep only company accounts with a
+   `corporation_pk:` ID. Exclude funds. Use a single match or ask the user to pick among
+   multiple matches using the exact names and IDs returned.
+3. **No hint** → use `list_accounts()` with the same company filter. Use the only company
+   or ask the user to choose among several.
+4. **No company match** → run the Step 2a subscription gate now with the exact name the
+   user gave, or omit `corporation_id` if none was given. Follow the gate for ambiguous
+   matches and stop on an unresolved company or failed gate. On success, use the
+   returned `corporation_id` and reuse this result in Step 2a. Never guess an ID or name.
 
-> **HARD RULE — only ever act on a name and `corporation_pk` returned verbatim by
-> `list_accounts` for *this* query.** Never invent or auto-correct a company name, never blend two
-> returned names, never reuse one remembered from earlier in the conversation. If the search
-> returns nothing, say so and ask for the exact name or numeric id — a benchmark for the wrong
-> corp is worse than asking again.
+For company accounts selected in steps 2–3, send the integer after `corporation_pk:` as `corporation_id` in all later calls.
 
-**Key the cache on the canonical corporation name** (the one the API returned, not the one typed):
+**Key the cache on the canonical corporation name** returned by Carta. If the gate
+returned only an ID and no canonical name is available, use `Corporation <corporation_id>`
+as the stable cache label throughout this build.
 
 ```bash
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-compensation-app/scripts/ctc_paths.py" resolve "<canonical name>"
 ```
 
-Use its printed `raw_dir` / `dashboard_dir` as the build target. Because every build keys on the
-canonical name, any typed variant or a re-fetch lands on the **same** directory — a rebuild
-refreshes that cache in place and a corp can never spawn a duplicate.
+Use its printed `raw_dir` / `dashboard_dir` as the build target. Reuse the same label for the build and its metadata.
 
 Then tell the user: "✅ Resolved <canonical name>. Starting data fetch…" — the only checkpoint
 between here and the launch.

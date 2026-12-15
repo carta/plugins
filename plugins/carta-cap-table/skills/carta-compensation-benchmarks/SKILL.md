@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.17</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.19</carta-plugin>
 
 # Benchmark Query
 
@@ -430,19 +430,13 @@ If the user mentioned a numeric corporation ID anywhere (e.g. *"corp 7"*, *"corp
 
 **Path 2 — Company name in prompt**
 
-If the user named a company (e.g. *"benchmarks for Acme"*), call `list_accounts(search="Acme")`. Filter results to entries where `id` starts with `corporation_pk:`. If exactly one match, use it. If multiple, proceed to Path 4.
+If the user named a company (e.g. *"benchmarks for Acme"*), call `list_accounts(search="Acme")`. Keep only company accounts with a `corporation_pk:` ID. Exclude funds. If exactly one match, use it. If multiple, proceed to Path 4.
 
-> **HARD RULE — only ever use a name and `corporation_pk` that appear verbatim in the `list_accounts` response.** The corp you act on MUST be one returned by the API for this query, copied exactly. Never:
-> - invent, complete, or correct a company name the API didn't return,
-> - blend or merge two different returned names into one (e.g. seeing "Acme Labs" and "Acme Health" and proceeding with "Acme"),
-> - assume a corp exists because the user named it — if `list_accounts(search=...)` returns it, it exists; if it doesn't, it doesn't,
-> - reuse a name/ID remembered from earlier in the conversation instead of the current response.
->
-> If the search returns **no** `corporation_pk:` matches, do NOT guess or substitute the closest-looking corp. Tell the user you couldn't find a company by that name and ask them to confirm the exact name or give the numeric corp ID — then re-run `list_accounts`. A benchmark for the wrong (or a non-existent) corp is worse than asking again.
+Use only the returned company names and IDs for account picks. Never invent, correct or combine names. If no company matches, continue to Path 5.
 
 **Path 3 — Single account (auto-select, no question needed)**
 
-If the user gave no corp hint at all, call `list_accounts()` with no search. Filter to `corporation_pk:` entries. If exactly **one** corporation is returned, use it automatically — do **not** ask the user to confirm something they have no choice about.
+If the user gave no corp hint at all, call `list_accounts()` with no search. Keep only company accounts with a `corporation_pk:` ID. Exclude funds. If exactly **one** corporation is returned, use it automatically — do **not** ask the user to confirm something they have no choice about.
 
 **Path 4 — Multiple accounts (ask once, cleanly)**
 
@@ -462,19 +456,11 @@ Do **not** show the user a raw JSON dump of accounts. Do **not** attempt any com
 >
 > Picking a corp the user didn't authorize would return data for the wrong company. There is no recovery from that mistake.
 
-**Path 5 — No corporations at all (Fund-Admin-only user — STOP, do not ask)**
+**Path 5 — No company match**
 
-If Paths 2/3/4 returned **zero** `corporation_pk:` entries, the user may have no cap table access at all — a Fund Admin user whose access is fund accounting only. Confirm before doing anything else:
+Run the Step 2 subscription check with the exact name the user gave, or omit `corporation_id` if they gave no name. Total Compensation may list a company missing from `list_accounts`. Follow the shared gate’s lookup guidance. On success use the returned `corporation_id` for all later calls.
 
-1. `read_tool({"name": "context_tools__get__profile", "arguments": {}})` — returns `corporations[]`, the corporations the user holds a cap-table role on (it excludes `NO_ACCESS` roles, and returns `[]` for a user with no corporation roles).
-2. If `corporations[]` is **empty** → the user has no cap table. Send the **"your firm"** subscription message from `${CLAUDE_PLUGIN_ROOT}/references/gate-ctc-subscription.md` (*The subscription message*; read it by that path, do not search for it) and **STOP**. Do **not** ask them to name a corporation — they don't have one. Do **not** call any compensation endpoint.
-3. If `corporations[]` is **non-empty** → the user does have cap tables; the name search just missed. Do **not** send an upsell. Ask them to confirm the exact company name or numeric corp ID (same handling as a Path 2 miss) and re-resolve.
-
-> Why `profile` and not `list_accounts` for this check: `list_accounts` groups corporations *and funds* under the same `corporation_pk:` prefix, so a Fund Admin user's funds can read as cap table access. `context_tools:get:profile` returns corporations only.
-
-**Note:** `list_contexts` / `set_context` are for Fund Admin firms — they do not return corporations. Always use `list_accounts` for corporation lookup.
-
-Extract the numeric `corporation_pk` (the integer after `corporation_pk:`) for all subsequent calls.
+For Paths 2–4, send the integer after `corporation_pk:` as `corporation_id` in all later calls.
 
 ### Step 2 — Verify CTC subscription (REQUIRED — HARD GATE)
 
@@ -807,7 +793,7 @@ If the user asks about the current benchmark version or wants to query against a
 
 Compensation-service's `plans/` and `benchmark/` endpoints return 200 even for corporations that don't have an active CTC subscription — the response just has empty/null ratings. **You cannot infer subscription status from those calls.** That's why `subscription_status` exists.
 
-Once you have resolved the corporation (Step 1), call `compensation:get:subscription_status` as **Step 2 — before any `plans/` or `benchmark/` call, and before asking the user for a role** (see Step 2 above). Classify its result with the gate file Step 2 names. "First" here means first among the *compensation* calls, not before corp resolution — you still need a `corporation_pk` from Step 1 to make this call.
+Run the Step 2 subscription check before any plan or benchmark call and before asking the user for a role. Follow the shared gate even when Step 1 found no company.
 
 **Single-corp query:**
 1. Run the gate (Step 2).
