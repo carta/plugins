@@ -49,7 +49,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
 | `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
 | `acceleration_template` | optional | int | |
-| `dividend_accrual_start_date` | when share class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | Required for non-cash dividend share classes; server rejects it on any other class (`"Cash"`, `"No dividend"`, or no value). Omit entirely outside that case |
+| `dividend_accrual_start_date` | optional — share class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | Send it only when the user gives a date; left out, the certificate accrues from its issue date. Server rejects it on any other class (`"Cash"`, `"No dividend"`, or no value) |
 | `employment_related` | optional — UK issuers | bool (Yes/No) | UK HMRC "Other ERS" designation. Accepted, but **not collected by carta-issuance** — unlike Unapproved option grants, no certificate validation rule requires it, so this skill doesn't ask. Remains valid server-side for other callers |
 
 ### PBO quantity
@@ -122,12 +122,11 @@ issuance. Do not add percentages to unit counts.
 | `cash_paid` | optional | decimal ≥ 0 | "Consideration price" — UK growth shares only |
 | `is_flexible_issue_date` | optional | bool | Only ever stamped `true` server-side, never `false` |
 | `employment_related` | optional | bool | Accepted, but **not collected by carta-issuance** — no PIU validation rule requires it, unlike an Unapproved grant |
+| `dividend_accrual_start_date` | optional — unit class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | As on a certificate: send it only when the user gives a date; left out, the PIU accrues from its issue date. Server rejects it on any other unit class ([certificate-fields.md § Dividend accrual start date resolution](certificate-fields.md#dividend-accrual-start-date-resolution)) |
 
 **Not on a PIU at all.** No `exercise_price`, `so_type`, `grant_expiration_date`,
 `law_firm_price`/price-per-share, `legend_id`/`legend`, `rule_144_date`,
-`rule_144_difference_reason`. And a sharper distinction worth keeping straight:
-`dividend_accrual_start_date` is declared on `DraftCertificate` only — it is **absent
-from the model**, not merely uncollected, so it is not reachable even by another caller.
+`rule_144_difference_reason`.
 
 ## Never emit
 
@@ -377,7 +376,7 @@ never came back.
 | FMV gate (grants) | If `corporation.require_fmv() AND draft.from_plan` and no current FMV: server returns *"Fair market value is required"* with a link. Skill cannot update FMV — surface verbatim, route to UI. |
 | Custom-label clash | User-supplied `custom_label` colliding with `ES-{n}` or another grant's label is rejected. Ask for new label or clear, re-save with `draft_pk`. |
 | Set name length | carta-web rejects `draft_set_name` > 30 chars with a 400. Trim if user volunteers a long label. |
-| Dividend accrual start date is share-class-gated | The resolved share class's `dividend` field (`"Non-cash"` / `"Cash"` / `"No dividend"` / `null`, returned by `cap_table:get:certificate_share_classes`, wire `cap_table__get__certificate_share_classes`) controls whether to prompt — required for `"Non-cash"`, forbidden otherwise. Sending the wrong shape raises a server validation error; surface verbatim and recover via `AskUserQuestion`. `save_drafts` skips this check (the validator honors `ignore_empty`), so a row missing the field saves cleanly but will fail at issue. |
+| Dividend accrual start date is share-class-gated | The resolved share class's `dividend` field (`"Non-cash"` / `"Cash"` / `"No dividend"` / `null`, returned by `cap_table:get:certificate_share_classes`, wire `cap_table__get__certificate_share_classes`) controls whether a date the user gives may be sent — allowed for `"Non-cash"`, forbidden otherwise. Never prompt for it. Sending it on any other class raises a server validation error; surface verbatim and recover via `AskUserQuestion`. |
 | Fund-structure block is server-detected, never predicted | Only carta-web knows whether a holder matches the firm's fund structure, so don't guess and don't pre-prompt. Let `validate_drafts` raise the critical `fundStructure` error, then recover in place — see [fund-structure recovery](#recovering-a-fund-structure-block). Only `true` clears it; a `false` persists but stays blocked. |
 | PIU plan is per row and optional | `option_plan` decides which ceiling the server checks: set → the plan's pool (`DraftPIUEquityPlanAvailableQuantityValidator`); empty → the unit class's authorized total (`DraftPIUShareClassAvailableQuantityValidator`). A plan whose share class differs from the row's `prefix` is rejected with *"Equity plan share class must match the selected share class"*. `equity_plan_id` is **never** sent for a PIU — the plan is a row field. |
 | A PIU plan the issuer doesn't own is silently blanked | `save_drafts` clears an `option_plan` belonging to another corporation instead of erroring (`SaveDraftTaskRunnerV2._validate_option_plan_ownership`). An empty plan on a reloaded draft after a save that set one means the plan wasn't theirs — say so; don't re-send it. |

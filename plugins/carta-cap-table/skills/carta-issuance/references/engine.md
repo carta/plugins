@@ -770,7 +770,7 @@ unset.
 
 - **Legend** (certificate) — [certificate-fields.md § Legend
   resolution](certificate-fields.md#legend-resolution-certificate).
-- **Dividend accrual start date** (certificate) —
+- **Dividend accrual start date** (certificate, PIU) —
   [certificate-fields.md](certificate-fields.md#dividend-accrual-start-date-resolution).
 - **Rule 144 difference reason** (certificate, only when `rule_144_date` ≠ `issue_date`) —
   [certificate-fields.md](certificate-fields.md#rule-144-difference-reason).

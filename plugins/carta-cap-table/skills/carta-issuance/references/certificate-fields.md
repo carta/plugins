@@ -118,11 +118,10 @@ and the user is attesting to it, so a row that skips this stamp opens an empty m
 
 ## Dividend accrual start date resolution
 
-Certificate only. Read the resolved share class's `dividend` field:
+Certificates and PIUs. Read the resolved share class's (a PIU's unit class's) `dividend` field:
 
-- `"Non-cash"` → the date the files or the prompt give, else the row's issue date, with the
-  *I assumed* line `- Dividend accrual start date <date> — the issue date`. Stamp
-  `dividend_accrual_start_date` on every row carrying that class. Ask nothing.
+- `"Non-cash"` → the date the files or the prompt give. With none, leave the field out: the
+  security accrues from its issue date. Ask nothing.
 - `"Cash"` / `"No dividend"` / `null` → do not prompt, do not include the field (the server rejects it).
   `"No dividend"` is a class that pays no dividend at all; nothing accrues on it.
 
@@ -221,7 +220,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "rule_144_date":           <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
     "legend_id":               <legend.id>,                       # US — NEVER body
     "exemption":               <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
-    "dividend_accrual_start_date": <user, else the issue date>,  # only when share class has non-cash dividends
+    "dividend_accrual_start_date": <user, else omit>,           # optional; only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
     "notes":                   <user or omit>,                    # optional
     "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in — unlike grants, omit entirely on "No vesting"

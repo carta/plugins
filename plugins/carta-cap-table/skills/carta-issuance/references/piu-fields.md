@@ -39,6 +39,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "corresponding_interest":  <bool or omit>,                    # only when the unit class has the link
     "prefix_number":           <digits or omit>,                  # optional — server auto-numbers
     "cash_paid":               <user or omit>,                    # optional — UK growth shares only
+    "dividend_accrual_start_date": <user, else omit>,           # optional; only when the unit class has non-cash dividends
     "is_flexible_issue_date":  <bool or omit>,                    # optional
     "notes":                   <user or omit>,                    # optional
     "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
@@ -79,8 +80,9 @@ reconciliation](certificate-fields.md#share-class-reconciliation-certificate) �
 differences:
 
 - **Label it "Unit class" everywhere the user sees it**, never "Share class".
-- **Ignore `dividend`.** `DraftPIU` has no dividend-accrual field, so the
-  non-cash-dividend prompt that governs certificates does not apply.
+- **Read `dividend` as for a certificate.** A date the user gives goes on the row only on a
+  `"Non-cash"` unit class; never ask for one ([certificate-fields.md § Dividend accrual start
+  date resolution](certificate-fields.md#dividend-accrual-start-date-resolution)).
 
 The default rule is the same one, and deliberately so: use the class only when there is one;
 with two or more, ask for `a unit class` and never pre-select. An explicitly named class is still honoured, row-level or via

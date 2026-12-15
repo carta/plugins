@@ -500,7 +500,6 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
 | Board approval | `- Board approval pending — tell me the date if the board approved`, unless `field_spec` requires the date for a pending row |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
-| Dividend accrual start date | `- Dividend accrual start date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
 | Plan | `- Plan <name> — the newest live plan with room left` when a live plan has shares left; else `- Plan <name> — the newest live plan. It has no shares left, so the set issues once the pool has room.` |
