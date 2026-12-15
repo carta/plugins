@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.110.12</carta-plugin>
+<carta-plugin>carta-investors:7.110.15</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -185,8 +185,8 @@ never the generic BM25 search.
 
 ## Error handling
 
-Never auto-retry: `404` / `403` / `501` stop; `502` / `504` prompt first, then retry the **same
-call**. These recur across steps — don't restate them per step:
+Never auto-retry: `404` / `403` / `409 ambiguous_ownership_root` / `501` stop; `502` / `504` prompt first, then
+retry the **same call**. These recur across steps — don't restate them per step:
 
 | Symptom | Cause | Tell the user |
 | --- | --- | --- |
@@ -195,7 +195,8 @@ call**. These recur across steps — don't restate them per step:
 | Bare `403` (no `details.error`) | Permission denied for this action | Word for word, in place of the error's `message` and `fix`: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ and stop. |
 | `404 target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
 | `501 waterfall_route_not_supported` | This kind of waterfall isn't supported yet | _"Waterfalls for this company aren't supported yet."_ Offer a different company; point to the Carta waterfall page for this one. |
-| `502 target_lookup_failed` | The upstream data feed didn't respond | _"Couldn't look up the issuer right now — the upstream data feed didn't respond. Want me to retry?"_ |
+| `409 ambiguous_ownership_root` | The deal group starts from several companies, and waterfalls that start from several companies are off for this firm | _"**{target name}** starts from several companies, and a waterfall for it isn't available for your firm yet."_ Offer a different target (Step 2) and stop. Never retry, whatever the error's `fix` says. |
+| `502 target_lookup_failed` | The upstream data feed didn't respond. From a deal group run it can instead mean the group starts from several companies: Step 5 tells the two apart before this line applies | _"Couldn't look up the issuer right now — the upstream data feed didn't respond. Want me to retry?"_ |
 
 A refusal's `fix` is written for you, not the user. Never pass on its advice, such as who to ask; the
 user's next step is this table's line.
@@ -371,7 +372,8 @@ Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `save_command` (if present), `export_command` and `export_status_command` (if present),
 `formula_spec_command` (if present), `breakpoint_allocations_command` (if present), `currency` (if present),
 `is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow**,
-except once each time the user chooses where the run starts (`references/inputs.md` §`START_ENTITIES`).
+except once each time the user chooses where the run starts (`references/inputs.md` §`START_ENTITIES`), and once when a deal group
+run answers `502 target_lookup_failed` (Step 5).
 
 **Announce the multi-entity structure before collecting inputs.** When
 `is_multi_entity` is `true`, print one sentence before Step 4 — e.g. _"This is a
@@ -387,7 +389,7 @@ entities — **{label 1}**, **{label 2}**, … — and each one starts the run o
 
 - `404 target_not_configured_for_waterfall` → tell the user this company has no waterfall model
   configured, and stop.
-- Shared: `403`, `404 target_not_found`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.
+- Shared: `403`, `404 target_not_found`, `409 ambiguous_ownership_root`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.
 
 ## Step 4 — Collect inputs from the user
 
@@ -463,7 +465,14 @@ first `get_command` call in Step 6 is what waits on completion.
   `400 invalid_cap_tables` / `400 invalid_assumptions` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
 - `502 waterfall_dispatch_failed` → "Couldn't kick off the waterfall — the request was rejected.
   Want me to try again?" Retry uses the same body.
-- Shared: `403`, `404 target_not_found`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.
+- `502 target_lookup_failed` when `target_kind` is `CORPORATION_DEAL_GROUP` → offer no retry yet. The
+  options and the run can disagree for the same deal group: with several start entities off for the
+  firm, a group that starts from several companies answers the options `409 ambiguous_ownership_root`
+  but the run `502 target_lookup_failed`, with the same `message` an upstream outage carries. So read
+  the options again (Step 3's call, same arguments): `409 ambiguous_ownership_root` → that line of
+  §Error handling, and stop; the catalog → the upstream lookup failed, so §Error handling's
+  `502 target_lookup_failed` line. For any other target, that line at once.
+- Shared: `403`, `404 target_not_found`, `501 waterfall_route_not_supported` — see §Error handling.
 
 ### Running several scenarios at once (same company + date)
 
