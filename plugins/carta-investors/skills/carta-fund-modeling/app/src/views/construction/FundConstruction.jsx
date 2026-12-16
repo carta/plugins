@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FS, sans, MICRO } from "../../ui/theme.js";
-import { H1, Eyebrow, Btn, Badge, EmptyState, CheckCircleIcon, ActionMenu } from "../../ui/components.jsx";
+import { H1, Eyebrow, Btn, Badge, EmptyState, LoadFailedScreen, CheckCircleIcon, ActionMenu } from "../../ui/components.jsx";
 import ConfirmDialog from "../../ui/ConfirmDialog.jsx";
 import useConstruction from "../../state/useConstruction.js";
 import { stepsFor, suggestedPlan, stepFlow, stepLabel, modeLabel, copyPlan } from "../../model/construction/plan.js";
@@ -178,12 +178,7 @@ export default function FundConstruction({ snapshot, firm, companies }) {
 
   if (!doc && loadFailed) {
     return (
-      <EmptyState type="page" text="Couldn't load your plans">
-        <div style={{ ...sans, fontSize: FS.body, color: "var(--ink-color-global-text-subtle)", maxWidth: 460, margin: "0 auto 16px" }}>
-          Your saved plans are safe. Try again in a moment.
-        </div>
-        <Btn kind="primary" size="comfortable" onClick={reload} data-testid="retry-load">Try again</Btn>
-      </EmptyState>
+      <LoadFailedScreen title="Couldn't load your plans" detail="Your saved plans are safe. Try again in a moment." onRetry={reload} />
     );
   }
   if (!doc) return <div style={{ ...sans, color: "var(--ink-color-global-text-subtle)" }}>Loading plans…</div>;

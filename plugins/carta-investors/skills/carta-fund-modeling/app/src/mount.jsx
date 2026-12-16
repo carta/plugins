@@ -4,11 +4,13 @@ import { resolveDashToken, installApiAuth } from "./dash-token.js";
 import { initFundModelingTracker } from "./analytics.js";
 import AuthError from "./AuthError.jsx";
 import { loadFeatures } from "./app-config.js";
+import AppErrorBoundary from "./AppErrorBoundary.jsx";
 
 // Shared launch gate for both entrypoints: AuthError when there is no valid token, else render
-// with what this server supports.
+// with what this server supports. Whatever renders goes inside AppErrorBoundary.
 export async function mountWithAuth(render) {
-  const root = createRoot(document.getElementById("root"));
+  const reactRoot = createRoot(document.getElementById("root"));
+  const root = { render: (element) => reactRoot.render(<AppErrorBoundary>{element}</AppErrorBoundary>) };
   const token = await resolveDashToken();
   if (!token) {
     root.render(<AuthError />);

@@ -1,13 +1,23 @@
 // The /api token arrives once in the launch URL (?t=). Move it to localStorage
 // and strip it from the URL so it never reaches the referrer header or analytics;
 // localStorage (not sessionStorage) lets other tabs reuse it.
-const KEY = "fm_dash_token";
+export const DASH_TOKEN_KEY = "fm_dash_token";
 
 function scrubToken(params) {
   params.delete("t");
   const qs = params.toString();
   const clean = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
   window.history.replaceState(null, "", clean);
+}
+
+/** True when this page runs with a dashboard token (a local run driven from Claude): one in the
+ *  launch URL, or one stored by an earlier launch. */
+export function hasDashToken(win = window) {
+  try {
+    return new URLSearchParams(win.location.search).has("t") || !!win.localStorage.getItem(DASH_TOKEN_KEY);
+  } catch {
+    return false; // no localStorage (private mode)
+  }
 }
 
 // A network error means offline, not a wrong token — treat it as usable.
@@ -26,7 +36,7 @@ export async function resolveDashToken() {
   const fromUrl = params.get("t");
   let stored = "";
   try {
-    stored = localStorage.getItem(KEY) || "";
+    stored = localStorage.getItem(DASH_TOKEN_KEY) || "";
   } catch {
     // no localStorage (private mode)
   }
@@ -35,7 +45,7 @@ export async function resolveDashToken() {
   for (const token of [fromUrl, stored]) {
     if (!token || !(await accepted(token))) continue;
     try {
-      localStorage.setItem(KEY, token);
+      localStorage.setItem(DASH_TOKEN_KEY, token);
       if (fromUrl) scrubToken(params); // strip ?t= once a token is trusted
     } catch {
       if (token === fromUrl) return fromUrl; // no localStorage — keep it in the URL
@@ -51,7 +61,7 @@ export async function resolveDashToken() {
   } catch {}
 
   try {
-    localStorage.removeItem(KEY); // no valid token — drop any stale stored one
+    localStorage.removeItem(DASH_TOKEN_KEY); // no valid token — drop any stale stored one
   } catch {
     // ignore
   }

@@ -1631,6 +1631,18 @@ const VIGNETTE_PATHS = {
  *  optional Btn/Dropdown call-to-action, per Ink's guidance ("highly
  *  recommended" when the user actually has an action available — omit it when
  *  they don't, e.g. waiting on a Carta data pipeline they can't kick off themselves). */
+/** A page whose data didn't load: says what is missing and offers to load it again. */
+export function LoadFailedScreen({ title, detail, onRetry }) {
+  return (
+    <EmptyState type="page" text={title}>
+      <div style={{ ...sans, fontSize: FS.body, color: "var(--ink-color-global-text-subtle)", maxWidth: 460, margin: "0 auto 16px" }}>
+        {detail}
+      </div>
+      <Btn kind="primary" size="comfortable" onClick={() => onRetry()} data-testid="retry-load">Try again</Btn>
+    </EmptyState>
+  );
+}
+
 export function EmptyState({ type = "block", icon = "pending", text, children }) {
   const px = type === "page" ? 150 : type === "mini" ? 48 : 80;
   const pad = type === "page" ? 110 : type === "mini" ? 14 : 55;

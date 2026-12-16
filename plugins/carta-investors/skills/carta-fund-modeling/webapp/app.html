@@ -32,6 +32,18 @@
         box-sizing: border-box;
       }
       #fm-error.visible { display: block; }
+      #fm-error h2 { margin: 0 0 8px; }
+      #fm-error p { margin: 0 0 16px; }
+      #fm-error button {
+        font: inherit;
+        font-weight: 600;
+        padding: 8px 16px;
+        border: 0;
+        border-radius: 6px;
+        background: #fff;
+        color: #000;
+        cursor: pointer;
+      }
       #fm-error pre {
         white-space: pre-wrap;
         word-break: break-word;
@@ -68,25 +80,7 @@
     <div id="fm-error"></div>
 
     <script type="module">
-      // Overlay for all three failure timings: transpile (SW error module),
-      // module-eval, and post-mount React errors.
-      const hasDashToken = new URLSearchParams(location.search).has("t") || !!localStorage.getItem("fm_dash_token");
-      function showError(message) {
-        const el = document.getElementById("fm-error");
-        el.innerHTML =
-          "<h2 style='margin:0 0 8px'>Error</h2>" +
-          "<pre>" + escapeHtml(message) + "</pre>" +
-          (hasDashToken ? "<div class='fm-cta'>Copy this message and paste it back to Claude to fix it.</div>" : "");
-        el.classList.add("visible");
-      }
-      function escapeHtml(s) {
-        return String(s)
-          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      }
-      window.addEventListener("error", (e) => showError(e.message || String(e)));
-      window.addEventListener("unhandledrejection", (e) =>
-        showError((e.reason && e.reason.message) || String(e.reason)));
+      import { showFailureScreen } from "/src/failure-screen.js";
 
       // Where a service worker compiles the .jsx, the app module waits until it controls the
       // page, so the module graph is never fetched before it is active (cold-start race fix).
@@ -100,7 +94,7 @@
           importModule: (url) => import(url),
         });
       } catch (err) {
-        showError((err && err.message) || String(err));
+        showFailureScreen((err && err.message) || String(err));
       }
     </script>
   </body>

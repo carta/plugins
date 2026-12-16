@@ -5,7 +5,7 @@ import { scenarioFirmFigures } from "./model/report.js";
 import { effectiveExitHorizons } from "./model/reprice.js";
 import { FS, tightSans, sans, GLOBAL_CSS, GRAD_DARK, PINNED_Z } from "./ui/theme.js";
 import { SCREEN_HEIGHT } from "./ui/DeprecationBanner.jsx";
-import { Btn, ScenarioMarker, CartaLogo, SunIcon, MoonIcon, ChatIcon, ALL_FUNDS, H3, landBelowPinnedBars, SideNavButton, SignOutIcon, icon } from "./ui/components.jsx";
+import { Btn, LoadFailedScreen, ScenarioMarker, CartaLogo, SunIcon, MoonIcon, ChatIcon, ALL_FUNDS, H3, landBelowPinnedBars, SideNavButton, SignOutIcon, icon } from "./ui/components.jsx";
 import { fmtAsOf, setDisplayCurrency } from "./ui/format.js";
 import UpdateDataButton from "./ui/UpdateDataButton.jsx";
 import useShare from "./state/useShare.js";
@@ -141,7 +141,7 @@ function DataStatus({ asOf }) {
 }
 
 export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
-  const { snapshot, doc, slice, selectSlice, sliceIds, createSlice, renameSlice, forkSlice, deleteSlice, hideShared, showHidden, unshareSlice, update, updateCompany, setAssumption, reload, flush, pauseAutosave, resumeAutosave } =
+  const { snapshot, doc, loadFailed, slice, selectSlice, sliceIds, createSlice, renameSlice, forkSlice, deleteSlice, hideShared, showHidden, unshareSlice, update, updateCompany, setAssumption, reload, flush, pauseAutosave, resumeAutosave } =
     usePortfolio(firm, { onLockedEdit: () => warn(BASELINE_LOCKED_MSG) });
   const share = useShare(firm);
   // Current user's Carta id, for the owner-only Delete on a shared scenario (self-vs-other).
@@ -293,6 +293,11 @@ export default function App({ firm, features, canSwitchFirm, onChooseFirm }) {
   };
   const signOutLabel = signOutState === "failed" ? "Sign out failed, retry" : signOutState === "busy" ? "Signing out…" : "Sign out";
 
+  if (!fundStates && loadFailed) {
+    return (
+      <LoadFailedScreen title="Couldn't load your fund data" detail="Your saved scenarios are safe. Try again in a moment." onRetry={reload} />
+    );
+  }
   if (!fundStates) {
     return (
       <LoadingScreen label="Loading fund data…">

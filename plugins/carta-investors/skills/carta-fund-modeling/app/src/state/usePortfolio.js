@@ -13,6 +13,9 @@ export default function usePortfolio(firm, { onLockedEdit } = {}) {
   const q = firmQuery(firm);
   const [snapshot, setSnapshot] = useState(null);
   const [doc, setDoc] = useState(null);
+  // The last load got no usable snapshot and portfolio. App shows it only while nothing is on
+  // screen: a failed reload keeps the data already shown.
+  const [loadFailed, setLoadFailed] = useState(false);
   const paused = useRef(false); // chat-turn soft lock: holds every autosave PUT
   const rerunning = useRef(false); // a firm load is rerunning inside load()
   // Latest doc + locked-edit callback, held in refs so `update` can read them
@@ -39,21 +42,30 @@ export default function usePortfolio(firm, { onLockedEdit } = {}) {
     const notReady = (s, pr) => s?.error === "not_ready" || pr?.error === "not_ready";
     // A 409 while the firm load reruns calls load() again; the rerun's own read already reloads.
     if (rerunning.current) return;
-    let [s, pr] = await read();
-    // The session's Carta data expires; the portfolio's baseline is built from it, so load it again.
-    if (notReady(s, pr)) {
-      rerunning.current = true;
-      try {
-        await runFirmLoad(firm);
-        await flush(); // an edit made during the rerun, before the read that replaces the doc
-        [s, pr] = await read();
-      } catch {
-        return;
-      } finally {
-        rerunning.current = false;
+    let s, pr;
+    try {
+      [s, pr] = await read();
+      // The session's Carta data expires; the portfolio's baseline is built from it, so load it again.
+      if (notReady(s, pr)) {
+        rerunning.current = true;
+        try {
+          await runFirmLoad(firm);
+          await flush(); // an edit made during the rerun, before the read that replaces the doc
+          [s, pr] = await read();
+        } finally {
+          rerunning.current = false;
+        }
       }
+    } catch {
+      setLoadFailed(true);
+      return;
     }
-    if (notReady(s, pr) || !s?.funds || !Array.isArray(pr?.slices)) return;
+    // An error body (a 500's JSON, or still not ready after the rerun) has no funds or slices.
+    if (notReady(s, pr) || !s?.funds || !Array.isArray(pr?.slices)) {
+      setLoadFailed(true);
+      return;
+    }
+    setLoadFailed(false);
     setSnapshot(s);
     setTrackingFirm(s?.source?.firmId, firm);
     const fresh = hydrateDoc(pr);
@@ -254,6 +266,7 @@ export default function usePortfolio(firm, { onLockedEdit } = {}) {
     update,
     updateCompany,
     setAssumption,
+    loadFailed,
     reload: load,
     flush,
     pauseAutosave,
