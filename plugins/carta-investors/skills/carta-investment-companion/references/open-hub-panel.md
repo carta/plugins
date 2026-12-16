@@ -7,8 +7,8 @@ When `get:investments_page` and `list:holdings` both carry an offer in one tool 
 open the panel once, from `get:investments_page`'s offer. Another page or holding
 replaces what the panel shows.
 
-If the panel opens, print the read's `companion_url` as a plain link (*Open Meetly's page*),
-say in one line that the page is beside the chat and answer from the reads. Never take a
-figure, count or company from the panel.
+If the panel opens, say in one line that the page is beside the chat and answer from the reads.
+Print no link to the page: the panel already shows it, and a link would take the user out to a
+browser. Never take a figure, count or company from the panel.
 
 If the panel does not open, follow `open-companion-page.md` with the same read's `companion_url`.

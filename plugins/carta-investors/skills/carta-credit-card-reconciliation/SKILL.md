@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.21</carta-plugin>
+<carta-plugin>carta-investors:7.111.22</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -215,9 +215,13 @@ related-fund chart check runs on this path.
    `fund_name` and `fund_uuid` — use them directly for the check and to show the GP the
    fund. Only when an entry's `fund_name` or `fund_uuid` is null (an older fund-admin), map
    that entry's `fund_id` to the `fa:list:entities` row with that same `id` instead, and use
-   that row's `name`/`uuid`. A fund that lacks the account → tell the GP which fund, then
-   re-run step 3 with the GP's change (explicit `fund_ids` excluding that fund, or a
-   different account on the piece); never edit or drop a line the command returned yourself.
+   that row's `name`/`uuid`. A fund that lacks an account stays an option: ask the GP for
+   a replacement as step 6.1's check says, once per fund and missing account (a fund can
+   sit on several returned lines, one per piece, each with its own account). The GP's pick
+   for "fund F lacks account X" goes only on F's returned lines that carry X (5 below); F's
+   other lines and the other funds keep theirs. Re-run step 3 only when the GP chose to
+   leave a fund out (explicit `fund_ids` excluding it); never drop a line the command
+   returned yourself.
    **Show the GP `basis_detail`** — each fund's name, weight, its source, and its resulting
    amount, in its own currency, never assumed USD — then stage without asking again, as
    step 6.3 does, using the response's `lines` as the split to stage.
@@ -225,13 +229,17 @@ related-fund chart check runs on this path.
    `fa:mutate:stage-credit-txn-recommendation` — step 6.4's call, with these `lines` in
    place of hand-built ones, keeping every value (`account_type`, `sub_account_code`,
    `amount`, `vendor_id`, `partner_id`, `related_entity_id`, `description`) exactly as the
-   command returned it. The one exception is `reporting_tag_ids`: when the GP named a
-   reporting tag, step 6.1 resolved its id, and it goes on **every** returned line (the
-   command carries no tag); otherwise keep it as returned. **Drop each line's
+   command returned it. Two exceptions: an account the GP picked in 4 above for "fund F
+   lacks account X" replaces `account_type` (and `sub_account_code`, set to the picked
+   sub-account's or null) on every returned line whose `related_entity_id` is F and whose
+   account is X, and on no other line; and
+   `reporting_tag_ids`: when the GP named a reporting tag, step 6.1 resolved its id, and it
+   goes on **every** returned line (the command carries no tag); otherwise keep it as
+   returned. **Drop each line's
    `interest_id` first**: the command echoes it (null, on an unbooked line) on every line,
    but the stage call's line schema has no such field and refuses the whole batch with
-   "Extra inputs are not permitted" if it's there. Never edit an amount, account, or fund
-   the command returned.
+   "Extra inputs are not permitted" if it's there. Never edit an amount or fund the command
+   returned, or an account beyond the per-fund replacement above.
 
 ## 0. Pick one Carta server, and use only it
 
@@ -343,6 +351,14 @@ call_tool
   match (case-insensitive): one exact match → use it silently, even if partial matches also
   came back. One result with no exact match → use it. Several exact matches, or no exact
   match among multiple results → ask with `AskUserQuestion`.
+
+  An entity is a candidate by its name alone. **Never drop or hide an entity because its
+  chart of accounts lacks the account the split uses** — that is step 6.1's related-fund
+  chart check, which runs after the entity is chosen and never removes it. When asking,
+  put the best name match first: a name whose fund number, ignoring an entity suffix such as
+  ", L.P." or ", LLC", matches the GP's as a whole word once both are in the same form (the
+  digit ↔ roman numeral conversion below) ("Fund 1" → "Acme Ventures Fund I, L.P.", ahead of
+  "Fund II" and "Fund III").
 
   **Any `search` here that finds nothing, and the name ends in a number** ("Fund 3") or **a
   roman numeral** ("Fund III"): `search` matches on a *contains*, so "Fund 3" never matches a
@@ -614,8 +630,17 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
      `fa:list:credit-txn-account-option` again with that related fund's `fund_uuid` (the
      `uuid` on its row, found by the step 1 entity-lookup rule) and the
      same wording or account number, to confirm the account exists there too. It doesn't →
-     tell the GP which fund lacks it and ask whether to use a different account for that
-     fund's line or leave it out of the split; never silently substitute one. Skipping this
+     the fund stays in the split; a missing account never rules a fund out. Tell the GP the
+     fund is there and can take its share, but needs an account from its own chart. Search
+     that fund's chart with the same wording, then a few category words from the vendor or
+     memo (as for a null `accounting_category` above). The line books only on that fund
+     (the card's entity books just the Due From), so suggest from that fund's chart alone —
+     never filtered by the card entity's chart or any other fund's. Each fund's line can
+     take a different account. Ask once per fund and missing account (a fund on two lines
+     with different accounts can lack only one of them), with
+     `AskUserQuestion`: the two or three best matches, each with its name and account
+     number, plus leaving the fund out. The pick goes only on that fund's lines that carry
+     the missing account. Never silently substitute an account. Skipping this
      check still fails, just later: the stage call in 4 enforces it per fund and refuses the
      whole batch with "Account type ... not enabled for this fund".
    - **The GP names a reporting tag** ("tag it Marketing", "Department: Sales"): call

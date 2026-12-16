@@ -123,7 +123,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.21</carta-plugin>
+<carta-plugin>carta-investors:7.111.22</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -153,7 +153,7 @@ Then pick the Carta server and the firm as `pick-firm.md` says. Its `organizatio
 `${CLAUDE_PLUGIN_ROOT}/skills/carta-investment-companion/references/open-hub-panel.md`
 and the plugin's `${CLAUDE_PLUGIN_ROOT}/references/open-remote-panel.md` together.
 Do not search for them. Follow those steps in place of `open-companion-page.md` for that
-read's page. A result with no `show_panel` opens its page
+read's page, and print no link to a page the panel opened. A result with no `show_panel` opens its page
 as `open-companion-page.md` says, everywhere below. Once the panel has opened in this chat,
 the browser pane's page is not a link (`pick-firm.md`) and step 4's pane check does not apply:
 a request for one company that names none and no link asks which company, and a read with
@@ -179,7 +179,8 @@ no holding. Skip the rest of this step and steps 3 to 6. First, in one tool bloc
 `portfolio_holding:get:investments_page` with `{"owner_id": <owner_id>}`. Pass nothing else.
 That call is never skipped, wherever the firm was picked.
 Follow `open-companion-page.md` with the result's `companion_url`. The page names the firm and
-lists its investments, each company linking to its own page. Always print the link. A null
+lists its investments, each company linking to its own page. Print its link unless the hub panel
+opened the page. A null
 `companion_url` → say in one line there is no Investments page here, and offer to open a
 company's page. Never build or guess a URL.
 
@@ -232,7 +233,8 @@ instead, say in one line that the new figures are still being added and the firm
 page is open, and stop. A null `companion_url` → say nothing and stop.
 
 Otherwise follow `open-companion-page.md` with the read's `companion_url`. The page holds the
-company's name and a Holdings section. Always print the link, even when the pane opens.
+company's name and a Holdings section. Always print the link, even when the browser pane opens;
+when the hub panel opened the page instead, print none.
 
 ## 5. Say what you found
 
