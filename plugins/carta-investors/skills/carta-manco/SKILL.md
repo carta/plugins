@@ -43,7 +43,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.13</carta-plugin>
+<carta-plugin>carta-investors:7.111.17</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -498,7 +498,6 @@ The skill queries the Carta DWH journal-entries table. Look up column names via 
 - `references/budget-by-subaccount.md` — build a budget with sub-account rows nested under their parent account, for accounts that have sub-account activity
 - `references/reorganize-categories.md` — restructure COA groupings before budgeting
 - `references/inflation-buffer.md` — apply a percentage uplift across line items
-- `references/fill-budget-columns.md` — write budget figures into month columns
 
 ### Fetch-actuals sub-references
 - `references/add-actuals-columns.md` — interleave Budget / Actual / Variance columns in-place
