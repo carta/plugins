@@ -52,7 +52,7 @@ class` (text), `Outstanding` (qty), `Value per share` (currency), `Cost` (curren
 | --- | --- |
 | Share class | `allocations[i].share_class_name` |
 | Outstanding | `allocations[i].original_quantity` |
-| Value per share | `allocations[i].value_per_share` |
+| Value per share | `allocations[i].value_per_share` (render `—` if `null` — a class with nothing outstanding; chat and Excel) |
 | Cost | `allocations[i].cost_of_share_class` |
 | Projected proceeds | `allocations[i].value_of_share_class` |
 | Return multiple | `allocations[i].return_multiple` (render `—` if `null`) |
