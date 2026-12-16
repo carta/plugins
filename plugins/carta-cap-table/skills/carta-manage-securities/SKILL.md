@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.25</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.26</carta-plugin>
 
 # Manage securities
 
@@ -355,7 +355,9 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
 3. **Collect the inputs** for the action. Use the user's words; ask only for what is missing,
    once, in one `AskUserQuestion` with up to 4 questions, merged with step 1's field question when
    it is open too. Ask no second round of inputs: any input that is still missing goes to the
-   preview, which names it as a blocker. The type question comes before the bootstrap
+   preview, which names it as a blocker. The one exception is the cancel reason: its first card
+   is in this round, and its next cards, or the card asked again after a typed answer, come after
+   it, as the **Cancel** input below says. The type question comes before the bootstrap
    ([§ Actions](#actions)), never in this round. When the request has several changes, start the first question with the split
    sentence in [§ Several changes](#several-changes). Edits of several securities with one reason
    are one change, also when the types are different. Do not say the split sentence for them. Send dates as `YYYY-MM-DD`. Turn a relative date ("last Friday") into a date from
@@ -387,6 +389,17 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
      should not exist), the reason is `Clerical error`, and a refused reason is never swapped for
      another: follow [change-flow.md § Recorded in error](references/change-flow.md#recorded-in-error).
+     The reasons are the bootstrap's `fields.cancel_reason` options, the list that the Carta cancel
+     form shows for the security. Offer and send no other reason. Before you ask for it, read
+     `${CLAUDE_PLUGIN_ROOT}/references/pick-from-carta-list.md` (the plugin's own `references/`,
+     not this skill's; do not search for it) and ask as it says: each reason is its own option,
+     labelled as Carta spells it; never merge reasons into one option or ask the user to type
+     one; never leave a reason out: with more than 4 reasons, a card shows 3 of them and a
+     **More reasons** option that opens the next card (3 and **More reasons** again while more
+     than 4 are left, else all that are left); send a typed answer only when it names one listed
+     reason, else ask again. When the bootstrap has no
+     `fields.cancel_reason`, send the reason that the user gives: the preview names the reasons
+     that the security takes.
    - **Cancel 2 or more certificates, RSAs or PIUs:** the cancel inputs above, with `securities`
      (a list of up to 20 ids, all of one `security_type`) in place of `security`. They share one
      `cancel_date`, `cancel_reason`, `cancel_amount`, `notes` and `return_shares`. For more than 20, or for
