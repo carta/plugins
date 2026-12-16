@@ -146,21 +146,38 @@ snapshot. Recovery depends on which command timed out.
 Once you recover the project and candidate ids, call `get:scenarios`
 for the scenario ids and continue below.
 
-**When the view already has this valuation's page open, open the new
-candidate — don't ask.** SKILL.md **Page navigation → Which page to open
-→ Keep the view on the valuation it is showing** holds the rule, the
-`get_open_page` check that decides it, and why: the page shows the
-version the view was opened on, so leaving it there has the user reading
-the sibling candidate while Step 4 writes to this one.
+**Open the new candidate's page — always, and don't ask.** Step 4 fills
+the candidate in scenario by scenario, so the user needs it on screen to
+watch those writes land; wherever the view was before, that is no longer
+where the work is. SKILL.md **Page navigation → Which page to open →
+Open a new PWERM candidate** holds the rule.
 
-Run it after the refresh above — which is what makes the new candidate
-the one they land on — with `open_company` then `open_valuation`
-(`references/dashboard-view.md` **Open a page in it**). Say nothing
-about the move and carry straight on with Step 3; the page the user is
-watching is simply the candidate being built.
+As soon as the refresh above returns, read the new candidate's
+`valuation_id` — neither create returns one:
 
-After `create:pwerm_project` there is nothing to keep them on: the user
-had no page open for a project this call creates.
+```json
+read_tool({"name": "portfolio_valuations__get__valuation", "arguments": {
+  "ownerId": "<org_pk>",
+  "project_id": <project_id>,
+  "candidate_id": <candidate_id>
+}})
+```
+
+Its top-level `id` is the `valuation_id`. **Never pass `candidateId` in
+its place, and never the `valuation_id` already in context**: on an
+existing project that one belongs to the sibling candidate the user came
+in on, so it opens the page this move exists to get them off.
+
+Then call `open_company` with the company's `companyId` — the `targetId`
+the project was created against — and `open_valuation` with that
+`valuation_id` (`references/dashboard-view.md` **Open a page in it**).
+This holds for `create:pwerm_project` as much as for
+`create:pwerm_candidate`, and no `get_open_page` read decides it. Say
+nothing about the move and carry straight on with Step 3; the page the
+user is watching is simply the candidate being built.
+
+Without the dashboard's widget id, move nothing (SKILL.md **Page
+navigation → App tools need the widget id**).
 
 ## Step 3: Let the blockers drive the rest
 
@@ -198,6 +215,12 @@ The method flows in `references/dive-in/` were written for the standard
 scenario. **For a weighted scenario these rules override what those
 files say.** Read the rule before following the flow.
 
+- **Method setup from the dashboard** — match the named scenario to
+  exactly one `get:scenarios` result and use its `id` as `scenario_id` for the
+  approach and method calls below. If the match is missing or ambiguous,
+  ask which scenario before writing. If the prompt supplies method weights, apply them
+  using `set-approaches.md` Step 1C, even if the saved split differs.
+  Leave scenario probabilities unchanged.
 - **Methods table** (`methodology-edit-view.md`) — **never open it for a
   weighted scenario.** It takes `valuation_id` and nothing else, and it
   saves on its own, so whatever the user types lands on the candidate's

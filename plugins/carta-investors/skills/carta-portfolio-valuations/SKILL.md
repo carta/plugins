@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.11</carta-plugin>
+<carta-plugin>carta-investors:7.111.12</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -679,7 +679,8 @@ it: that loads a copy the user is not looking at and loses their place.
 **Move the view only when the user directly asks to see a page.** Nothing
 else moves it: not an action on a valuation (adding financials, setting an
 approach, running allocation, finalizing), not resolving or diving into a
-valuation, not a create, a bulk run or a delete — with one exception, below:
+valuation, not a create, a bulk run or a delete — with two exceptions, below:
+a probability-weighted (PWERM) candidate the flow has just created, and
 keeping the view on the valuation it is already showing. While the MCP App is open,
 open the page the user asks for through its app tools, per
 `references/dashboard-view.md` **Open a page in it**: the firm dashboard with
@@ -695,6 +696,19 @@ with `open_company` then `open_valuation`.
 Open the most specific page the request names: "show me Meetly's Q2
 valuation" opens that valuation's page, not the company page first.
 
+**Open a new PWERM candidate.** A probability-weighted candidate arrives
+empty and is then filled in scenario by scenario, each with its own value
+and its own allocation (`references/dive-in/pwerm.md` Step 4), so the user
+has a long run of writes to follow and nothing to follow them on until its
+page is open. As soon as the create's `refresh_page` returns, call
+`open_company`, then `open_valuation`, for the new candidate — on both
+`create:pwerm_candidate` and `create:pwerm_project`, whatever page the view
+was on, without asking and without a `get_open_page` read first. Neither
+create returns a `valuation_id`, so read the new candidate's own with
+`get:valuation` first and never reuse the one in context, which belongs to
+the candidate the user came in on. `references/dive-in/pwerm.md` Step 2
+holds the calls.
+
 **Keep the view on the valuation it is showing.** A valuation page is
 addressed by the version the view opened on, so creating a new version of
 that valuation leaves the page on a version the flow has stopped writing to
@@ -703,15 +717,14 @@ Opening that valuation again is what keeps them on what they were already
 watching, so as soon as the create's `refresh_page` returns, call
 `get_open_page` once; if it names this valuation, call `open_company`, then
 `open_valuation`, without asking. The user moves about inside the view, so
-that read is the only thing that says which page they are on. The flows that
-create a version this way say so where they create it
-(`references/dive-in/pwerm.md` Step 2,
-`references/dive-in/add-candidate.md` Step 5). It needs the widget id like
+that read is the only thing that says which page they are on. The flow that
+creates a version this way says so where it creates it
+(`references/dive-in/add-candidate.md` Step 5). It needs the widget id like
 any app tool; without one, move nothing (**App tools need the widget id**).
 
 No other page the user has not asked for is opened: it is offered, as below.
-On the company or portfolio page a new version needs nothing — those pages
-list it once refreshed.
+On the company or portfolio page a new sibling version needs nothing — those
+pages list it once refreshed (a new PWERM candidate is opened, as above).
 
 **After an action, offer instead of moving.** When the user asked for an
 action on a specific valuation and it succeeded, the turn ends by asking

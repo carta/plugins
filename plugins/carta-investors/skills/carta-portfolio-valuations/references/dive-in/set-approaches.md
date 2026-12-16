@@ -1,7 +1,7 @@
 # Portfolio Valuation Approaches
 
 Help the analyst configure the valuation approach for a portfolio company candidate
-by asking one question, then saving the result.
+by collecting any missing weights and saving the result.
 
 Five approaches are supported: **GPC**, **M&A**, **Post-Money**,
 **Backsolve**, and **Custom Value**. GPC, Custom Value and Backsolve have
@@ -78,11 +78,16 @@ both, or the call fails with a 500:
 
 ### Requirement 3 — Weighting rule (non-negotiable)
 
-- **Exactly one approach being set** → always `weight: 1` (100%) with
+- **Dashboard prompts with “set the method weights to”** supply a
+  proposed split. Validate it in Step 1C even if only one weight is
+  listed. If it falls short, ask for the remainder instead of raising
+  the method to 100%.
+- **Exactly one approach being set otherwise** → always `weight: 1` (100%) with
   `isUsed: true`. Never ask for a percentage, and ignore a stray one on a
   lone approach ("set GPC at 60%").
-- **Two or more approaches together** → weights must sum to 1.0. Ask the
-  split first (Step 1C); never guess an even split.
+- **Two or more approaches together** → weights must sum to 1.0. Use the supplied
+  method weights without asking again when the split is complete and
+  valid (Step 1C). Never guess an even split.
 
 ---
 
@@ -93,7 +98,8 @@ If the user wants to enter the method inputs or the weighting themselves, read
 Not for a weighted PWERM scenario (see the methods-table note above); use
 `references/dive-in/pwerm.md` Step 4.
 
-If the request already names **exactly one** approach ("set up GPC",
+For dashboard prompts with method weights, go straight to Step 1C.
+Otherwise, if the request already names **exactly one** approach ("set up GPC",
 "use the post-money from our last round"), skip the picker and use it at
 100%. If it names **two or more**, skip the picker and go to **Step 1C**.
 
@@ -116,17 +122,27 @@ values off the same round.
 
 Then proceed to Step 2.
 
-### Step 1C: Collect the weighting split (multiple approaches only)
+### Step 1C: Collect the weighting split
 
-Ask in prose:
+A dashboard setup prompt can say “Weight the M&A multiples … and set
+the method weights to GPC 60% and M&A 40%”. Treat that split as the
+analyst's answer, even when unsaved edits differ from Step 2's read.
+These percentages weight approaches within the scenario. They do not
+choose M&A multiples or change scenario probabilities.
+
+Parse each percentage into a fraction. Require one weight per named
+approach, each between 0 and 1. The weights must sum to 1.0.
+For a valid split,
+continue to Step 2 for ids and DLOM settings and use the requested
+weights in one `mutate:approaches` call (Step 3). In this example use
+`gpc.weight = 0.6` and `ma.weight = 0.4`. Never fill in a missing
+valuation with zero.
+
+Ask only if the split is missing or invalid. Name any mismatch and
+wait for a valid answer before writing.
 
 > "What weighting would you like across **{approach list}**? For example,
 > '60% GPC / 40% M&A'."
-
-Parse each into a fraction (60% → 0.6). If they don't sum to 1.0, or the
-reply adds or drops an approach, ask again naming the mismatch ("Those
-add up to 90%, not 100% — what should the last 10% go to?"). Don't go on
-until the split is confirmed.
 
 ---
 

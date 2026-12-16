@@ -34,10 +34,10 @@ lists. A firm's whole portfolio stays inside the view.
 
 ## Open a page in it
 
-Open a page in it only when the user directly asks to see it, or to keep it on the
-valuation it is already showing: SKILL.md
-**Page navigation → Which page to open** says which, and names that one exception.
-Never move it unasked otherwise. Without the
+Open a page in it only when the user directly asks to see it, or in one of the two
+cases SKILL.md **Page navigation → Which page to open** names: a new
+probability-weighted (PWERM) candidate, and keeping the view on the valuation it is
+already showing. Never move it unasked otherwise. Without the
 dashboard's widget id, open nothing (SKILL.md **Page navigation → App tools need the widget id**). Call these app tools through `call_widget_tool` with the dashboard's widget
 id:
 
@@ -45,10 +45,12 @@ id:
   `company` set to its `companyId` (`references/deep-link.md` **The ids the MCP App takes**). Use the company's
   name only when `companyId` isn't known yet.
 - **A valuation** — the user asks to see a specific valuation, says yes to the offer to open
-  the updated valuation (SKILL.md **Writes**), or a new version of the valuation the view
-  already shows has just been created (SKILL.md **Page navigation → Which page to open →
-  Keep the view on the valuation it is showing**, the exception above, where a
-  `get_open_page` read decides it and the user is not asked): call `open_company`
+  the updated valuation (SKILL.md **Writes**), a PWERM candidate has just been created
+  (SKILL.md **Page navigation → Which page to open → Open a new PWERM candidate**), or a new
+  version of the valuation the view already shows has just been created (SKILL.md **Page
+  navigation → Which page to open → Keep the view on the valuation it is showing**, where a
+  `get_open_page` read decides it) — the last two are the exceptions above, where the user is
+  not asked: call `open_company`
   for its company first, then `open_valuation` with `valuation` set to its `valuation_id`.
   `open_valuation` only finds valuations of the company that is open, so make both calls, in
   that order, even when the company might already be open.

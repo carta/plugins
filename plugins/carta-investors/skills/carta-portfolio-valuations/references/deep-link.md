@@ -58,6 +58,12 @@ deprecated target kind upstream.
 top-level `id`) — NOT the `candidate_id` or `project_id`. It is always a
 whole number. Capture it on candidate selection so you don't re-fetch it.
 
+The probability-weighted creates — `create:pwerm_candidate` and
+`create:pwerm_project` — return no valuation, so the candidate they make has
+no `valuation_id` until `get:valuation` is read on it. The id captured on
+candidate selection belongs to the candidate before it
+(`references/dive-in/pwerm.md` Step 2).
+
 ## Step 3: Render the link
 
 Render every Carta link as a markdown hyperlink with a short, descriptive
