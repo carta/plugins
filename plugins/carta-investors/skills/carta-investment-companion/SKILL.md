@@ -123,7 +123,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.20</carta-plugin>
+<carta-plugin>carta-investors:7.111.21</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -151,12 +151,13 @@ Then pick the Carta server and the firm as `pick-firm.md` says. Its `organizatio
 
 **The hub panel.** When a read's result has `show_panel`, read
 `${CLAUDE_PLUGIN_ROOT}/skills/carta-investment-companion/references/open-hub-panel.md`
-(this skill's own `references/`, not the plugin's; do not search for it) and follow it in place
-of `open-companion-page.md` for that read's page. A result with no `show_panel` opens its page
+and the plugin's `${CLAUDE_PLUGIN_ROOT}/references/open-remote-panel.md` together.
+Do not search for them. Follow those steps in place of `open-companion-page.md` for that
+read's page. A result with no `show_panel` opens its page
 as `open-companion-page.md` says, everywhere below. Once the panel has opened in this chat,
 the browser pane's page is not a link (`pick-firm.md`) and step 4's pane check does not apply:
 a request for one company that names none and no link asks which company, and a read with
-`show_panel` always calls the panel.
+`show_panel` follows the panel steps above.
 
 **A `portfolio_holding` command answers `Unknown tool`, or that it is not enabled for this
 user:** the companion pages are not on for

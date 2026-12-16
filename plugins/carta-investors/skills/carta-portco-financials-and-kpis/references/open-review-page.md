@@ -50,6 +50,5 @@ server: it opens a browser the reviewer isn't looking at. Never sign in for the 
 
 **Never reload the page**, and never open it again on a later turn: the reviewer may have
 unpublished edits in it. The one exception is `references/review.md`'s wrong-company move,
-which opens the page once more after the session moved. Never open another session's page
-over this one until a session read shows this session `review_saved` or `dismissed`
-(`references/review.md`, the publish wait and Gate 2).
+which opens the page once more after the session moved.
+Gate 1 in `references/review.md` says when another session may open.

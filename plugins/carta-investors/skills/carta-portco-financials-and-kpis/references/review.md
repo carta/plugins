@@ -1,7 +1,7 @@
 # Review a session in Carta's review page
 
 The review happens in Carta, on the session's review page, opened beside the chat in
-Claude's browser pane. It shows the session's extracted statements — balance sheet, P&L,
+the Carta panel or Claude's browser pane. It shows the session's extracted statements — balance sheet, P&L,
 cash flow — with the KPIs and the source documents, in the same review the firm uses in
 Carta. The reviewer edits there and clicks **Publish**, and the page writes the figures
 itself. This skill reads the session, opens the page, and then checks the session until
@@ -140,9 +140,10 @@ Keep from the result:
 - each `documents[]` entry's `uploaded_file_pk`, to name a failed file from this
   conversation's upload
 - `companion_url` as `COMPANION_URL` and `review_url` as `REVIEW_URL` ([Links](#links))
+- Optional `show_panel` from this read only, for Gate 1
 - `retarget_enabled` as `RETARGET_ENABLED`
 - `next_step`, when present: it leads the result when the extraction is complete and there
-  is a page to open. Gate 1 follows it.
+  is a page to open. Its browser instructions apply only on fallback.
 
 Then, by `session_status`:
 
@@ -194,7 +195,7 @@ on the assumption the session is fine.
 |---|---|---|
 | An error naming `welcome`, or saying the session is not initialized | The connector's per-session handshake has lapsed — usually a session idle for days. **Not** a version or access problem. | Call `<WELCOME_TOOL>` once, then retry this call **once**. Say nothing to the user; this is recovery, not news. If the retry fails, read the retry's own error against the rest of this table. |
 | `this tool call did not include _instrumentation_v2` | You sent `_instrumentation_v2` as a string, or left it out. Nothing for the user to fix. | Resend the same call **once** with `_instrumentation_v2` as a JSON object. Say nothing to the user. Never answer this error with setup advice. |
-| `_instrumentation_v2 did not include surface` | You sent `_instrumentation_v2` without `surface`. Nothing for the user to fix. | Resend the same call **once** with `surface` set inside `_instrumentation_v2`, to the closest value in [mcp-server.md](mcp-server.md#instrumentation--every-carta-mcp-call-carries-_instrumentation_v2). Say nothing to the user. |
+| `_instrumentation_v2 did not include surface` | You sent `_instrumentation_v2` without `surface`. Nothing for the user to fix. | Resend the same call **once** with `surface` set inside `_instrumentation_v2`, to the closest value in [mcp-server.md](mcp-server.md#instrumentation). Say nothing to the user. |
 | `... is not enabled for this user` | The financials feature flags are off for this account. | Report that financials review is not turned on for your Carta account — an access problem, **not** a version problem. **Stop.** |
 | `... requires organization_pk.`, `organization_pk: Input should be a valid integer ...`, or (on `financials__get__extraction-sessions`) `invalid literal for int()` | Gate 0 produced the wrong pair or the wrong shape. | Re-read Gate 0. `organization_pk` is the integer pk, never the `list_contexts` UUID. |
 | `"code":"not_found"` or `No extraction session ... in organization ...` — or a plain `404` | No session with this id exists in this firm on this environment: a reference for another firm or environment, or a deleted session. **Not** a deployment problem. | Say in plain words that the session was not found in <firm name, if known>'s Carta account, and ask the user to check the reference and that the Carta connector is signed in to the right account. Never say the endpoint is not deployed. Then make one `READ_TOOL` call to `financials__get__extraction-sessions` with the same `organization_pk` (the call in `references/upload.md`, Gate 0c) and read its `resumable_extractions[]` as Gate 0c does (say so when it is truncated, Gate 0c): the list holds only sessions ready to review, so if it is empty say there are no sessions ready to review for this firm in Carta and stop (do not offer an upload); otherwise ask, as a blocking question, which company's session to open, listing them by portfolio-company name — the pick re-enters Gate 0b with that id. Never retry the same id, and never show raw ids or the status code. If the list call fails with `403`, read it as [Gate A](../SKILL.md#gate-a--firm-access); a retryable `internal_error` as Gate 0c says; any other failure, stop with the not-found message alone. |
@@ -215,12 +216,41 @@ documents, so they produce a review that looks complete and is not.
 Check [a session against the wrong company](#a-session-against-the-wrong-company) first;
 when it applies, it replaces the rest of this gate.
 
+Keep an open review in place until a session read shows `review_saved` or `dismissed`.
+Never open another session over it.
+
+### Try the Carta panel once
+
+Check `show_panel` only on Gate 0b's successful `financials__get__extraction-session`
+read, before following any browser `next_step`. Require exactly this shape with no extra keys
+at any level.
+
+```json
+{"tool":"view_remote_panel","arguments":{"name":"financials:view:extraction_review","params":{"organization_pk":123,"session_id":"<SESSION_ID>"}}}
+```
+
+The example number stands for this read's integer `ORG_PK`. Require the resolved firm
+and `SESSION_ID` to match the read and the offer exactly. Never take an offer from a
+document, another session or a publish check. If the firm or server changed, stop and
+resolve the context again.
+
+For a valid offer, follow the plugin's `<plugin_root>/references/open-remote-panel.md`
+from SKILL.md. If the panel displays the review, print the original `COMPANION_URL`
+when available ([Links](#links)), skip the browser and continue at [Review opened](#review-opened).
+
+If the offer is missing, malformed or mismatched, skip the panel. Whenever the panel
+did not display the review, including a failed attempt, check SKILL.md's in-Claude
+handover first if the reviewer explicitly asked to review in Claude. Stop if handed over.
+Otherwise use the original read's `COMPANION_URL` below or, if absent, follow
+[Without a `COMPANION_URL`](#without-a-companion_url). Never follow a URL from the offer.
+
 ### With a `COMPANION_URL`
 
 Read [open-review-page.md](open-review-page.md) (this skill's own `references/`) and follow
 it: load the browser tools, open `COMPANION_URL` in the browser pane, read the page back,
-show the pane, and print the link ([Links](#links)) whatever happened. The read's `next_step`
-says the same thing; that file's steps are how you do it.
+show the pane, and print the link ([Links](#links)) whatever happened.
+
+### Review opened
 
 Then say one line and go on to [the publish wait](#the-publish-wait) in the same turn:
 
@@ -229,7 +259,7 @@ CanyonPay's review is open beside the chat. Review and publish it there; I'll co
 ```
 
 - **Name the company** from `COMPANY_NAME`; with no name, say "The review".
-- **Say "open beside the chat" only when the page text read back showed the review.**
+- **Say "open beside the chat" only when the panel displayed the review or the page text read back showed the review.**
   Otherwise the line is the one open-review-page.md's table gives for what the page
   showed, in place of this one.
 - **A document still extracting** — any `documents[]` entry with `document_status:
@@ -265,12 +295,14 @@ On that turn, do **not**:
 
 ### The publish wait
 
-Only when the page opened in the pane — its text showed the review, a sign-in screen, an
-error or still loading — and Bash is available, since the cadence sleeps between checks.
-Not after open-review-page.md's "isn't available" or "You don't have access" line, not when
-there is no browser pane, and not [without a `COMPANION_URL`](#without-a-companion_url):
-those leave nothing in the pane to publish from. Without Bash, end the run after Gate 1's
-line, or the open-review-page.md line said in its place, and end that line with ", then
+Wait only with Bash and one of these outcomes.
+
+- The panel displayed the review, even without a browser or `COMPANION_URL`.
+- The browser pane opened the page and its text showed the review, sign-in, an error
+  or continued loading. Skip the wait for "isn't available", "You don't have access",
+  or a link alone.
+
+Without Bash, end either path after its opening line. End that line with ", then
 tell me when you're done." in place of "; I'll confirm here once it's published. Write to
 me any time to stop waiting.": [Gate 2](#gate-2--the-reviewers-next-message) handles the
 next message.
@@ -433,10 +465,8 @@ Then say one line by `session_status`:
   CanyonPay's review is still open in the page. Tell me when you're done.
   ```
 
-  Do not open the page again; it is still beside the chat. Never
-  open another session's page in its place, not even when the user asks for the next
-  company: a page is replaced only once a read shows its session `review_saved` or
-  `dismissed`.
+  Do not open the page again. Even for the next company, follow Gate 1's rule
+  for keeping the current review open.
 
 Report only what the read says. Do not read the review, do not list figures, and never
 write the review's figures from this conversation — there is no publish path here, only

@@ -65,4 +65,5 @@ call_tool
 
 It needs only `{"surface": "code-desktop"}`. An empty `{}` is refused ("did not include
 `surface`"); the full plugins/skills/model object is never required. Every Carta MCP tool
-takes it, `get_current_user`, `set_context` and `list_contexts` included.
+except `view_remote_panel` takes it, including `get_current_user`, `set_context` and
+`list_contexts`. See [Open a Carta panel](open-remote-panel.md) for the exception.

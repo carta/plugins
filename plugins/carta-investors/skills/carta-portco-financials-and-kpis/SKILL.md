@@ -69,12 +69,19 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__carta__view_remote
+  - mcp__carta__view_remote_panel
   - mcp__carta-prod__view_remote
+  - mcp__carta-prod__view_remote_panel
   - mcp__carta-local__view_remote
+  - mcp__carta-local__view_remote_panel
   - mcp__carta-test__view_remote
+  - mcp__carta-test__view_remote_panel
   - mcp__carta-sandbox__view_remote
+  - mcp__carta-sandbox__view_remote_panel
   - mcp__claude_ai_Carta__view_remote
+  - mcp__claude_ai_Carta__view_remote_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   - mcp__claude_ai_Carta__break_the_glass
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__welcome
@@ -85,6 +92,7 @@ allowed-tools:
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__list_contexts
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__set_context
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote
+  - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote_panel
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__break_the_glass
   - mcp__claude_ai_Carta_Sandbox__welcome
   - mcp__claude_ai_Carta_Sandbox__get_current_user
@@ -94,6 +102,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Sandbox__list_contexts
   - mcp__claude_ai_Carta_Sandbox__set_context
   - mcp__claude_ai_Carta_Sandbox__view_remote
+  - mcp__claude_ai_Carta_Sandbox__view_remote_panel
   - mcp__claude_ai_Carta_Sandbox__break_the_glass
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__welcome
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__get_current_user
@@ -103,6 +112,7 @@ allowed-tools:
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__list_contexts
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__set_context
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote
+  - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote_panel
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__break_the_glass
   - mcp__claude_ai_Carta_Test__welcome
   - mcp__claude_ai_Carta_Test__get_current_user
@@ -112,6 +122,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Test__list_contexts
   - mcp__claude_ai_Carta_Test__set_context
   - mcp__claude_ai_Carta_Test__view_remote
+  - mcp__claude_ai_Carta_Test__view_remote_panel
   - mcp__claude_ai_Carta_Test__break_the_glass
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__welcome
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__get_current_user
@@ -121,6 +132,7 @@ allowed-tools:
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__list_contexts
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__set_context
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote
+  - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote_panel
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__break_the_glass
   - mcp__claude_ai_Carta_Preprod__welcome
   - mcp__claude_ai_Carta_Preprod__get_current_user
@@ -130,6 +142,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Preprod__list_contexts
   - mcp__claude_ai_Carta_Preprod__set_context
   - mcp__claude_ai_Carta_Preprod__view_remote
+  - mcp__claude_ai_Carta_Preprod__view_remote_panel
   - mcp__claude_ai_Carta_Preprod__break_the_glass
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__welcome
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__get_current_user
@@ -139,6 +152,7 @@ allowed-tools:
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__list_contexts
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__set_context
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote
+  - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote_panel
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__break_the_glass
   - mcp__claude_ai_Carta_Demo__welcome
   - mcp__claude_ai_Carta_Demo__get_current_user
@@ -148,6 +162,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Demo__list_contexts
   - mcp__claude_ai_Carta_Demo__set_context
   - mcp__claude_ai_Carta_Demo__view_remote
+  - mcp__claude_ai_Carta_Demo__view_remote_panel
   - mcp__claude_ai_Carta_Demo__break_the_glass
   - ToolSearch
   - mcp__Claude_Browser__preview_start
@@ -220,7 +235,7 @@ args:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.20</carta-plugin>
+<carta-plugin>carta-investors:7.111.21</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -230,28 +245,33 @@ Carries one portfolio company's financials from a document into Carta: upload an
 then review and publish. Both halves resolve the same server, firm and company, so they are
 one skill rather than two.
 
-**Review happens in Carta's review page, beside the chat, always.** A request to review,
-show, open, look at, publish or commit a session is one session read, then opening the
-`companion_url` it returns in Claude's browser pane. The reviewer edits and clicks Publish
-in that page, which writes the figures itself; this skill never writes them. It then
-waits on the session to say when it was published, then follows
+**Review happens in Carta's review page beside the chat.** Read the session once.
+When the read includes `show_panel`, follow Gate 1 in `references/review.md` to check
+the offer. For a valid offer read `${CLAUDE_PLUGIN_ROOT}/references/open-remote-panel.md`
+(the plugin's own reference, do not search for it). Use `references/open-review-page.md`
+only for the browser fallback. The reviewer edits and clicks Publish in Carta. This skill never
+writes the figures. It confirms publication from a session read, then follows
 [After a publish](references/review.md#after-a-publish--open-the-companys-page). This skill has no
 local artifact, no save server and no in-chat review of its own.
 
 **One exception: a reviewer who asks to review in Claude.** When the reviewer asks to review
-a session in Claude, in chat or with the artifact, `fi-integrations:financials-extraction-review`
-is listed, and the Bash tool is available (that skill runs the `carta` CLI), run Gate 0b of
-`references/review.md` as usual. Where it would go on to Gate 1, Gate 1's
-[wrong-company check](references/review.md#a-session-against-the-wrong-company) does not apply, and
-every `documents[]` entry has `document_status: "complete"`, that skill can take the whole session and close it after its commit,
-so hand the session over with `Skill(fi-integrations:financials-extraction-review)` and these
-arguments, the target type taken from Gate 0b's read:
+a session in Claude, in chat or with the artifact, run Gate 0b of `references/review.md` as usual.
+If the session is ready, follow Gate 1 through its panel step. Before opening a browser
+or giving a link, hand over only when **all** of these hold.
+
+- Gate 0b would go on to Gate 1 and Gate 1's panel step did not display the review.
+- Gate 1's [wrong-company check](references/review.md#a-session-against-the-wrong-company) does not apply.
+- Every `documents[]` entry has `document_status: "complete"`.
+- `fi-integrations:financials-extraction-review` is listed and the Bash tool is available.
+
+Use `Skill(fi-integrations:financials-extraction-review)` with these arguments, taking the
+target type from Gate 0b's read:
 
 `target-id=<entity_id> target-type=<entity_type> owner-id=<ORG_PK> owner-type=ORGANIZATION extraction-uuid=<comma-joined documents[].extraction_uuid>`
 
-That skill reviews and commits the figures, then closes the session. Otherwise Gate 0b and Gate 1
-run as written. When the plugin or Bash is missing, first say in one line that the in-Claude review
-needs the fi-integrations plugin and Bash, then open Carta's review page as usual.
+That skill reviews and commits the figures, then closes the session. Stop after the handover.
+Otherwise Gate 0b and Gate 1 run as written. If only the plugin or Bash is missing, first
+say the in-Claude review needs the fi-integrations plugin and Bash, then open Carta's review page as usual.
 
 ## Entry points
 
@@ -274,8 +294,8 @@ has on their computer are uploaded through Carta's upload picker shown in the ch
 `references/upload.md` has the steps. Pasted figures cannot be: turning them into a file needs
 Bash, so a paste gets one line: "I can't turn pasted figures into a document here — save them
 as a file and attach it, or use Claude Code or Claude Desktop with Bash." Review needs no
-Bash: `references/review.md` is one session read and opening the page, plus a publish wait when
-Bash is available.
+Bash: `references/review.md` is one session read and opening the page. Gate 1 waits for publication
+only with Bash and an eligible panel or browser page.
 
 On an upload request, say so in one line up front: "I'll show Carta's upload picker for your
 files." Saying so before doing anything else is the point; finding out at Step 3 after
@@ -455,8 +475,8 @@ under review.
 **Opening the review is the whole turn.** When the session is named — a pasted reference,
 explicit `org-id`/`session-id`, or a resume, including of the session this conversation's
 own upload created (`references/review.md` Gate 0, source 4) — the run is: resolve the two
-ids, one session read, open the page, one line, then **wait for the publish** with no
-more words until it ends. The figures are in the page; anything you write in chat on that
+ids, one session read, open the page, one line, then **wait for the publish** when Gate 1 allows
+it, with no more words until it ends. The figures are in the page; anything you write in chat on that
 turn is read after the reviewer already has them. `references/review.md` Gate 1 owns the
 wait and what the one line carries.
 

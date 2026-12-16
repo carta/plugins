@@ -73,6 +73,7 @@ Build these and use them throughout:
 - `WELCOME_TOOL` = `mcp__<SERVER>__welcome`
 - `LIST_ACCOUNTS` = `mcp__<SERVER>__list_accounts`
 - `VIEW_REMOTE` = `mcp__<SERVER>__view_remote`
+- `VIEW_REMOTE_PANEL` = `mcp__<SERVER>__view_remote_panel` — optional for Gate 1
 
 In Claude Code these tools may be **deferred**: their schemas are not loaded until you
 fetch them with `ToolSearch` (`select:mcp__<SERVER>__view_remote,mcp__<SERVER>__read_tool,mcp__<SERVER>__call_tool`).
@@ -88,9 +89,11 @@ When a Carta call answers `break_the_glass_required`, read `<plugin_root>/refere
 and follow it. `<plugin_root>` is the `${CLAUDE_PLUGIN_ROOT}` value the SKILL.md that sent you here
 shows; it is the plugin's own `references/`, not this skill's, so do not search for it.
 
-## Instrumentation — every Carta MCP call carries `_instrumentation_v2`
+## Instrumentation
 
-Pass it on **every** Carta MCP call — `welcome`, `read_tool`, `call_tool`, `list_accounts`,
+The direct `view_remote_panel` tool takes no `_instrumentation_v2`. Send only the validated view arguments.
+
+Pass `_instrumentation_v2` on every other Carta MCP call — `get_current_user`, `welcome`, `read_tool`, `call_tool`, `list_accounts`,
 `list_contexts`, `set_context`, `view_remote`, `view_static`,
 `track_ui_event` — shaped like this:
 
@@ -104,8 +107,8 @@ filled in for this skill, in the Claude app:
 _instrumentation_v2={"plugins": ["carta-investors"], "skills": ["carta-investors:carta-portco-financials-and-kpis"], "surface": "chat"}
 ```
 
-The tool schema marks the field optional; **the server enforces it anyway**
-and rejects the call. In Claude Code a hook injects it, so the omission only
+Even if those tools mark the field optional, **the server rejects calls that omit it**.
+In Claude Code a hook injects it, so the omission only
 shows up on surfaces without hooks — Claude for Excel, a claude.ai connector,
 Cowork. Always send it explicitly; sending it twice is harmless, since the
 hook merges rather than overwrites.
@@ -115,8 +118,6 @@ shown above — never a string holding JSON. A stringified value reaches the
 server as text, and the server reports the field as missing:
 `this tool call did not include _instrumentation_v2`. That error means *your
 value was a string, or absent*; it is not a hook, plugin or session problem.
-Resend the same call once with the field as an object, and say nothing about
-it to the user.
 
 `plugins` lists every Carta-prefixed plugin available in the session, used or
 not — read the prefixes off the skills and tools you can see. `skills` is
@@ -131,14 +132,14 @@ Add `"model": "<the running model id>"` only if you can actually introspect
 the running model. If you cannot, omit the key — never guess a model id, and
 never substitute a family name like `claude-opus`.
 
-A call rejected for missing instrumentation is re-sent with the field and
-nothing about it reaches the user — it is an internal contract, and the retry
-is silent.
+For missing or incomplete instrumentation, including a missing `surface`, silently
+resend the call once with the corrected `_instrumentation_v2` object. Never retry
+`view_remote_panel`. Follow Gate 1's fallback in `review.md` instead.
 
 ## Allowlist caveat
 
 `allowed-tools` enumerates literal tool names — `welcome`, `read_tool`, `call_tool`,
-`list_accounts`, `list_contexts`, `set_context`, `view_remote` — for the five standard
+`list_accounts`, `list_contexts`, `set_context`, `view_remote`, `view_remote_panel` — for the five standard
 servers (`carta`, `carta-prod`, `carta-local`, `carta-test`, `carta-sandbox`) and the Carta
 connectors listed above, production and lower-environment alike.
 
@@ -146,7 +147,8 @@ Every other server is refused. A custom or per-developer server — `carta-<envn
 a personal test environment — *is* matched by the scan above, but its tools are not in
 the allowlist, so calls to them are blocked.
 
-When a call is blocked, stop and tell the user in one line that this Carta connection
+If only the optional panel tool is blocked, use Gate 1's fallback.
+When a required call is blocked, stop and tell the user in one line that this Carta connection
 can't be used for financials, and to connect Carta as in
 [None found](#resolving-the-server). Name no tool, server or setting.
 
