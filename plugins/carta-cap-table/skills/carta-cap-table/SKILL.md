@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.26</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.30</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -146,7 +146,7 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   many you left out and offer to include them. A stakeholder the user names is always included.
   Then call
   `read_tool` with `cap_table__compute__resend_stakeholder_invites_preview` and the
-  `stakeholder` ids. Show the summary, every email in `side_effects` and each check with
+  `stakeholders` ids (the param is `stakeholders`, not `stakeholder`). Show the summary, every email in `side_effects` and each check with
   `state: warn`, ask with `AskUserQuestion`, then call the named `cap_table__mutate__apply_plan`
   tool as for a company update. For a reminder about one security, use
   `cap_table__compute__acceptance_reminders_preview`.
