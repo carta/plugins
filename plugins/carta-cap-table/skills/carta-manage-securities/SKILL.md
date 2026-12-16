@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.24</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.25</carta-plugin>
 
 # Manage securities
 
@@ -375,7 +375,13 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      note, Rule 144 and the Change page. The field formats are in
      [references/field-contract.md](references/field-contract.md). To add files, see
      [change-flow.md § Documents](references/change-flow.md#documents).
-   - **Cancel:** `security`, `cancel_date` (not in the future), `cancel_reason`, and `notes`.
+   - **Cancel:** `security`, `cancel_date` (not in the future) and `cancel_reason`, and the
+     optional `cancel_amount` (the realized value: the cash the company got from the cancel, a
+     decimal string with no currency sign) and `notes`. Carta Web's cancel form asks for all four,
+     so when the user did not give the realized value or the notes, ask for each in the input
+     round, with a `None` option. When the questions would be more than 4, ask for the realized
+     value and the notes in one question. Required inputs (`cancel_date`, `cancel_reason`,
+     `return_shares`) come first.
      Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or
      PIU from an equity plan, ask whether the shares go back to the plan pool (`return_shares`).
      When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
@@ -383,7 +389,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      another: follow [change-flow.md § Recorded in error](references/change-flow.md#recorded-in-error).
    - **Cancel 2 or more certificates, RSAs or PIUs:** the cancel inputs above, with `securities`
      (a list of up to 20 ids, all of one `security_type`) in place of `security`. They share one
-     `cancel_date`, `cancel_reason`, `notes` and `return_shares`. For more than 20, or for
+     `cancel_date`, `cancel_reason`, `cancel_amount`, `notes` and `return_shares`. For more than 20, or for
      different dates or reasons, make one preview per group, each its own approval, as
      [§ Several changes](#several-changes) says.
    - **Partial cancel:** `security`, `effective_date` and `quantity`. The last tranches go first.

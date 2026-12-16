@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.24</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.25</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -53,7 +53,9 @@ The flow is five steps, mirroring the app:
 4. **Confirm** — two separate stops: check the full consequence, then a final yes.
 5. **Write** — `apply_plan` on the previewed plan, then follow its job and report per person.
 
-Read **[references/security-treatment.md](references/security-treatment.md)** before
+Read `${CLAUDE_PLUGIN_ROOT}/references/pick-from-carta-list.md` (the plugin's own `references/`,
+not this skill's; read it by that path, do not search for it) before you ask the termination
+reason, **[references/security-treatment.md](references/security-treatment.md)** before
 presenting the review step, and
 **[references/errors.md](references/errors.md)** when any call fails.
 
@@ -434,6 +436,19 @@ not metadata.
 company's list, and it is the **offerable set**. Offer those values as `AskUserQuestion`
 options, labelled exactly as the bootstrap spells them, and send the label unchanged. The
 preview refuses anything else, naming the company's own list in the refusal.
+
+**Ask it as Carta Web's dropdown asks it: one option per reason, and no reason outside the company's list.**
+`${CLAUDE_PLUGIN_ROOT}/references/pick-from-carta-list.md`, which you read before this step, has the
+full rule. In short:
+
+- **Each reason is its own option.** Never merge reasons into one option, such as *"Other
+  reason: Disability, Retirement or Death"* or *"Disability / Retirement / Death"*, and never
+  tell the user to type a reason or to give it through the free-text option.
+- **More than 4 reasons:** the reason question shows the 3 most likely reasons and a fourth
+  option, **More reasons**, whose description names the rest. When the user picks it, ask a new
+  card with the reasons that are left (3 and **More reasons** again while more than 4 are left).
+- **A typed answer** is sent only when it names one reason of the set, or when the inference
+  rule below maps it to one and the user confirms it. Else ask the card again.
 
 **Every reason that reaches the user comes from that set** — one you inferred from their
 words, one a leaver term maps to, or one HRIS prefilled. Check each against the set before
