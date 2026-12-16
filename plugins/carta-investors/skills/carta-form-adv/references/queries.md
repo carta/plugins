@@ -8,8 +8,8 @@
 |---|---|
 | `FUND_ADMIN.FUNDS` | Fund metadata: entity type, legal structure, vintage/formation date, investment strategy, fund size, firm. Query 1 does not return where a fund is organized: Query 9 reads the optional incorporation country and Query 10 the optional domicile country, each when the warehouse has the column; where they are missing or blank, a filing or the user's own answer says where a fund is organized (SKILL.md Step 3). Funds formed after the reporting date, and entities with no onboarding status, are not placed; Query 5 lists them. |
 | `FUND_ADMIN.JOURNAL_ENTRIES` | Balance sheet: cash, cost of investment, unrealized G/L, other assets, borrowings (all account types) |
-| `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), unfunded commitments, cumulative and annual contributions/distributions |
-| `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown. |
+| `FUND_ADMIN.MONTHLY_NAV_CALCULATIONS` | Fund-level NAV (LP/GP split), cumulative and annual contributions/distributions, and the fund-level unfunded commitments that stand in for a fund with no investor rows |
+| `FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS` | **Partner-level point-in-time** NAV and active membership per fund at month-end. Use this for any reporting-date investor count or NAV breakdown, and for unfunded commitments (each investor's cumulative commitment less contributions, never below zero). |
 | `FUND_ADMIN.AGGREGATE_FUND_METRICS` | LP and GP investor counts (current snapshot — fallback only) |
 | `FUND_ADMIN.AGGREGATE_INVESTMENTS` | Active portfolio companies snapshot (current state). |
 | `FUND_ADMIN.AGGREGATE_INVESTMENTS_HISTORY` | Point-in-time portfolio holdings — use with `EFFECTIVE_DATE <= reporting_date` for historical Form ADV filings. |
@@ -25,7 +25,7 @@
 | Other Assets | JOURNAL_ENTRIES | account_type 1102–1899 (includes receivables and any netting or contra-asset accounts, which carry negative balances) | Sched D §7.B.(1): gross assets |
 | Total Borrowings | JOURNAL_ENTRIES | account_type 2000–2099 (negated) — debt only | Sched D §7.B.(1): borrowings outstanding |
 | Other Liabilities | JOURNAL_ENTRIES | account_type 2100–2999 (negated) | Surfaced for review; not part of borrowings |
-| Unfunded Commitments | MONTHLY_NAV_CALCULATIONS | GREATEST(commitment − contributions, 0) | Regulatory AUM addback |
+| Unfunded Commitments | PARTNER_MONTHLY_NAV_CALCULATIONS (fund-level MONTHLY_NAV_CALCULATIONS when a fund has no investor rows that month) | Sum over investors of GREATEST(commitment − contributions, 0), a missing amount being zero: an overpaid investor owes nothing and does not offset the others | Regulatory AUM addback |
 | Regulatory AUM | Computed | Gross Assets + Unfunded Commitments | Item 5.D, 5.F |
 | Gross asset value (Q11) | Computed by the generators, not in Query 1 | Gross Assets + Unfunded Commitments (`gross_plus_uncalled`, the default) or Gross Assets alone (`gross_only`); no figure for the first when Unfunded Commitments is NULL | Sched D §7.B.(1) Q11 |
 | Net Asset Value | MONTHLY_NAV_CALCULATIONS | ending_total_nav | Sched D §7.B.(1): NAV; Form PF |
@@ -138,6 +138,19 @@ je_balances AS (
     GROUP BY j.fund_uuid
 ),
 
+-- Uncalled commitment is owed investor by investor: one that paid past its commitment owes nothing, and its
+-- overpayment must not shrink what the others still owe. A missing commitment or contribution on an investor row
+-- is zero, as in LEFT_OUT_LP_RECORD. A fund with no investor rows that month keeps the fund-level figure in nav_data.
+partner_unfunded AS (
+    SELECT
+        pmn.fund_id AS fund_uuid,
+        SUM(GREATEST(COALESCE(pmn.cumulative_total_commitment, 0) - COALESCE(pmn.cumulative_total_contributions, 0), 0)) AS unfunded_commitments
+    FROM FUND_ADMIN.PARTNER_MONTHLY_NAV_CALCULATIONS pmn
+    INNER JOIN funds f ON pmn.fund_id = f.fund_uuid
+    WHERE pmn.month_end_date = f.reporting_date
+    GROUP BY pmn.fund_id
+),
+
 nav_data AS (
     SELECT
         n.fund_uuid,
@@ -151,9 +164,11 @@ nav_data AS (
         n.cumulative_total_distributions,
         n.cumulative_lp_distributions,
         n.cumulative_gp_distributions,
-        GREATEST(n.cumulative_commitment_amount - n.cumulative_total_contributions, 0) AS unfunded_commitments
+        COALESCE(pu.unfunded_commitments,
+                 GREATEST(n.cumulative_commitment_amount - n.cumulative_total_contributions, 0)) AS unfunded_commitments
     FROM FUND_ADMIN.MONTHLY_NAV_CALCULATIONS n
     INNER JOIN funds f ON n.fund_uuid = f.fund_uuid
+    LEFT JOIN partner_unfunded pu ON pu.fund_uuid = n.fund_uuid
     WHERE n.is_firm_rollup = FALSE
       AND n.month_end_date = f.reporting_date
     -- No ordering column: the client route's MONTHLY_NAV_CALCULATIONS has no LAST_REFRESHED_AT (see client_route_schemas.json).
