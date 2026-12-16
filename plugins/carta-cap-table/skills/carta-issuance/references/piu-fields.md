@@ -36,7 +36,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in
     "vesting_start_date":      <MM/DD/YYYY>,                      # only with a non-milestone template (CharField); see § Vesting
     "acceleration_template":   <template.id or omit>,             # optional — only once vesting is set
-    "corresponding_interest":  <bool or omit>,                    # only when the unit class has the link
+    "corresponding_interest":  <true, false or omit>,             # only the user's own answer
     "prefix_number":           <digits or omit>,                  # optional — server auto-numbers
     "cash_paid":               <user or omit>,                    # optional — UK growth shares only
     "dividend_accrual_start_date": <user, else omit>,           # optional; only when the unit class has non-cash dividends
@@ -222,18 +222,20 @@ server-side rule is that a vesting start date with no schedule fails. Warn on ne
 
 ### Corresponding interest
 
-Offered **only** when the resolved unit class carries a truthy
-`has_corresponding_interest`. The skill never reads a feature flag; it reads this field.
+**Never ask about a corresponding interest unless the user raises it.** Carta fills
+`corresponding_interest` from the class on save (below). Send it only for the user's own yes/no
+or explicit request; read `has_corresponding_interest` (never a feature flag) only to interpret
+the read.
 
 **An absent key means UNKNOWN, not "no".** A trimmed or partial share-class read drops
 the field, so *"this class has no link"* and *"this read could not see links at all"*
 arrive as the same missing key. The read cannot tell them apart, and neither can you.
 Absence must never raise, and must never be reported as fact.
 
-| What you see | What it means | What to say |
+| What you see | What it means | What to do |
 |---|---|---|
-| `true` | The class carries the link | Offer the row |
-| `false` | The class has no link | No row; say so only if asked |
+| `true` | The class carries the link | Don't ask; Carta turns it on on save (note in summary) |
+| `false` | The class has no link | Don't ask; say so only if asked |
 | **key absent** | **Unknown — a trimmed/partial read** | **Never assert "no link is configured"** |
 
 **Never state a configuration fact you inferred from an absent key.** Saying *"Carta shows
@@ -257,16 +259,21 @@ Step 4 is deliberate. The class sets the holder's liquidation preference, price 
 economics, so a default picked for them hides the decision the field exists to ask. When
 several classes exist the gate reads "unresolved" and the user chooses.
 
-**The link belongs to the unit class**, so a change of class changes the answer: ask again
-after the user picks a different class. With several rows on one class, ask once for the
-batch.
+**The link belongs to the unit class.** Any `save_drafts` or `prepare_drafts` sending a class
+fills `corresponding_interest` from it (linked → on, other → off) unless that save sends an
+explicit value; saves without a class run no rule, and prior values aren't protected on a class
+change. Later class picks (card or chat) need no question or second save. `derived` lists values
+turned on, not off. Send `corresponding_interest` only for the user's answer (`true` = yes/request,
+`false` = no).
+
+If a class change reverses their answer (yes → off, or no → on), read `load_drafts`, note the
+change in the reply, and re-send only if they repeat it.
 
 One line for the user: *"Yes also issues a matching interest in the parent LLC."* Say the
 LLC's name in place of "the parent LLC" when a read gives it, as
 [What to say about a corresponding interest](#what-to-say-about-a-corresponding-interest) says;
 never guess it. The server then
-checks permission on that company, its available units, and a same-named vesting schedule there; surface those messages verbatim. Only `true` is
-meaningful — omit the key when the resolved class has no link.
+checks permission on that company, its available units, and a same-named vesting schedule there; surface those messages verbatim.
 
 #### What to say about a corresponding interest
 
@@ -294,6 +301,8 @@ in the parent LLC, and nothing on screen says so.
 `DraftCorrespondingInterestValidator` accepts it or rejects it with a precise message
 (*"This unit class has no per-interest corresponding-interest link…"*), which is a fact,
 unlike anything inferrable from the read. Surface that message verbatim.
+If a class change turns off a request, note it (§ Corresponding interest) and re-send `true` only
+if repeated.
 
 The one case to resolve before issuing, not after: when the key is **absent** (unknown)
 and the user asked for the designation, **block the review** and say what you are blocked

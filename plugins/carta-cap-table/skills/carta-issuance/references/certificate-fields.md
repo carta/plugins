@@ -228,7 +228,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
     "prefix_number":           <user or omit>,                    # optional — server auto-numbers if omitted
     "cash_paid":                <user, price × quantity on a preferred class with no conversion named, or omit>,  # optional — § Payment
-    "corresponding_interest":  <true or omit>,                    # INVESTED_CAPITAL class only — § Corresponding interest (capital interests)
+    "corresponding_interest":  <true, false or omit>,             # user's answer only; INVESTED_CAPITAL — § Corresponding interest (capital interests)
     "debt_canceled":           <user, a converted SAFE or note, or omit>,  # optional — § Payment
     "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
 }
@@ -252,11 +252,12 @@ Only a **capital interest** takes one: a row whose class reports `quantity_seman
 [piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest): an absent key means
 unknown, never "no", and a request the user made is sent as `true` so the server rules on it.
 
-- Unasked, send `corresponding_interest: true` when the row's class reports
-  `has_corresponding_interest` true and the `field_spec` lists `corresponding_interest`, unless the
-  user says no. When the user did not ask and the `field_spec` omits the field, send nothing and say
-  nothing. A request the user made is never dropped: it follows [piu-fields.md § An explicit
-  request is never silently dropped](piu-fields.md#an-explicit-request-is-never-silently-dropped).
+- Carta fills `corresponding_interest` from the class on saves sending one ([piu-fields.md §
+  Corresponding interest](piu-fields.md#corresponding-interest)); send it only for the user's
+  answer (`true` = yes/request, `false` = no). Never drop explicit requests
+  ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)); if a class change
+  reverses an answer, follow
+  [piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest).
 - The cash paid copies to the parent LLC, which then holds the same invested capital. Say so in
   *What I drafted*: *"Also issues the matching capital interest in the parent LLC, with the same
   cash paid."* Say the LLC's name in its place only when a read gave it. Give the signing order and

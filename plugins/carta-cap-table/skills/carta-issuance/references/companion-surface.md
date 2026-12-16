@@ -529,6 +529,13 @@ After either path, a check warning on a value the user just gave, in the card or
 no item and no *Check before issuing* line: the user chose that value, and the page shows the
 warning. A check error on it is an item.
 
+**Carta fills dependents from a class, plan, or holder.** Saves with a class, plan, or
+`stakeholder_id` fill Drafts-page dependents (plan → class, holder → name/email, class →
+corresponding interest; [piu-fields.md](piu-fields.md#corresponding-interest)). `derived` lists
+sourced fills (`key`, `label`, `note`; off omitted). Don't ask or re-save; record your save's
+`derived` as `company_setup` by `key` (e.g. `corresponding_interest` / `correspondingInterest`) in
+[§ 5](#5-build-the-draft-set) step 4 (card records its own).
+
 `new_person` on a which_person item: save the row's `name` and `email`, no `stakeholder_id`. On
 an option grant, a choice the board consent doesn't approve: say the row will be held for board
 approval, and offer to draft an amended consent.
