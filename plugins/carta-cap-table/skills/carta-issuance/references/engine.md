@@ -132,7 +132,8 @@ Substitute Step 1's prefix for `mcp__carta__` everywhere except SKILL.md frontma
 | `cap_table:list:acceleration_templates` | `cap_table__list__acceleration_templates` |
 | `cap_table:list:valuations` (`type: "409a"`, not `valuations_409a`; omit `type` for all sources, not `international_valuations`) | `cap_table__list__valuations` |
 | `cap_table:get:load_drafts` | `cap_table__get__load_drafts` |
-| `cap_table:list:draft_sets` (resume by name) | `cap_table__list__draft_sets` |
+| `cap_table:list:draft_sets` (resume by name, type known) | `cap_table__list__draft_sets` |
+| `cap_table:list:drafts` (resume by name or id, type unknown) | `cap_table__list__drafts` |
 | `cap_table:list:ownership` (context math only; totals in `summary` as decimal strings) | `cap_table__list__ownership` |
 | `cap_table:mutate:save_drafts` | `cap_table__mutate__save_drafts` |
 | `cap_table:mutate:validate_drafts` | `cap_table__mutate__validate_drafts` |

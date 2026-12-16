@@ -289,7 +289,7 @@ set"), or gives files and names none.
 Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
-1. If named by ID, skip lookup. Otherwise call `cap_table:list:draft_sets(corporation_id, security_type)` before saving. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading; none → build a new set ([§ 5](#5-build-the-draft-set)), never load another set in its place, and ignore the rest of this section.
+1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading; none → build a new set ([§ 5](#5-build-the-draft-set)), never load another set in its place, and ignore the rest of this section.
 2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` with no `details` (set is gone): if files are on hand, treat as step 1 with no set named without asking to start a new set (even if Carta's `fix` asks) and note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
 3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of the next two steps.
 4. Show the page once on an app host: `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
@@ -298,7 +298,7 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
 7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
 8. Reply per § 6, leading *What I drafted* with "Picked up <`set_label`>, saved earlier."
 
-Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` doesn't count.
+Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` and `list:drafts` don't count.
 
 ## 6. Ask what's missing, once
 

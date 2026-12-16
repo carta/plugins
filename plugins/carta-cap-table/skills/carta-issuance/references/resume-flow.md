@@ -8,8 +8,10 @@ types, or when the files list fewer rows than a loaded draft set holds. The resu
 
 ## Resume an existing draft set
 
-Draft sets are scoped by `security_type` — always pass it. The set's `security_type` is locked
-once created: never ask to change it.
+Draft sets are scoped by `security_type`: pass it on every call. The set's `security_type` is
+locked once created: never ask to change it. When the user names a set (by name or id) and its
+type is unknown, read it from the set's row in `cap_table:list:drafts` (open sets of every
+type): never guess a type, and never call `cap_table:list:draft_sets` without one.
 
 1. **Start the run on it:** [companion-surface.md § 3](companion-surface.md#3-start)'s
    `issuance_init` with the set's `security_type`, and the type's account gate.

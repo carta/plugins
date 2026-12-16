@@ -11,7 +11,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.30</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.31</carta-plugin>
 
 # issuance-import
 
