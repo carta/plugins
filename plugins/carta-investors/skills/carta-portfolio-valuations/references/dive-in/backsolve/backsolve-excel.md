@@ -18,6 +18,11 @@ ToolSearch({ query: "excel worksheet workbook", max_results: 3 })
 
 Never generate a file in either case.
 
+Then find out whether the backsolve prices off the company's waterfall
+model: reuse the answer if `references/dive-in/backsolve/backsolve.md`'s
+**Waterfall-model check** already ran this session, or run that check
+now (it stops before its item 3: nothing here changes an input).
+
 ---
 
 ## In-sheet mode (Claude for Excel detected)
@@ -110,6 +115,10 @@ C(K) = S_CELL * NORM.S.DIST({d1_cell}, TRUE) - K_CELL * EXP(-R_CELL * T_CELL) * 
 
 **Last band (K=∞):** write `"—"` in d1/d2, `0` in C(K). ΔV = `={PrevC cell}`.
 
+On a waterfall-model backsolve, the rows are
+the model's tiers: write each `description` as the model names it. The
+formulas don't change.
+
 ### Step 4 — Write the allocation block
 
 After the breakpoints block (leave one blank row), write `"ALLOCATION"` header (bold).
@@ -123,6 +132,11 @@ For each entry in `allocation.totals`, write one data row:
 - **Band n column**: `={ΔV cell for band n} * {sc_percentage for this class in band n}` — the percentage is hardcoded from `allocation.breakpoints[n].scPercentages[classKey]`; if the class has no participation in that band (0%), write `0`
 - **Total Class Value**: `=SUM({band columns for this row})`
 - **Value per Share**: `={Total Class Value cell} / {Shares}` (or `0` if Shares is 0)
+
+Match a class to its band percentages by the totals entry's `key`. On a
+waterfall-model backsolve, Shares is the units the model pays (the totals
+entry's `originalQuantity`), not the cap table's count, and a class the
+model pays outside the cap table's share classes has OIP `0`.
 
 ### Step 5 — Write the equity adjustment block (if applicable)
 
@@ -140,6 +154,11 @@ Result formula:
 ```
 
 ### Step 6 — Confirm
+
+On a waterfall-model backsolve, first read back the anchor class's
+**Value per Share** cell. It should match `goalSeekFmv` within 0.0001.
+If it doesn't, say so plainly with both numbers rather than adjusting
+any cell: the sheet and Carta disagree, and the user should know.
 
 After writing all cells:
 

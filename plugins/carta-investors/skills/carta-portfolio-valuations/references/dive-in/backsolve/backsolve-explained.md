@@ -15,6 +15,12 @@ calculation hasn't been run yet), tell the user:
 
 Stop and return control.
 
+Then find out whether the backsolve prices off the company's waterfall
+model: reuse the answer if `references/dive-in/backsolve/backsolve.md`'s
+**Waterfall-model check** already ran this session, or run that check
+now (it stops before its item 3: nothing here changes an input). The
+sections below say what differs on a waterfall-model backsolve.
+
 ---
 
 ## How to explain the calculation
@@ -43,6 +49,12 @@ Explain conceptually what the backsolve is doing before showing any numbers:
 > (OPM) repeatedly until it finds the value where the model's output matches
 > the target price. This is called goal-seeking."
 
+On a waterfall-model backsolve, add:
+
+> "For **{company name}**, the waterfall comes from the company's
+> waterfall model, the same one its allocation uses, so the backsolve and
+> the allocation split value the same way."
+
 `goalSeekFmv` = `currentBacksolve.goalSeekFmv` from `get:backsolve`. If `null`
 or zero, use the target class's OIP (original issue price) from
 `allocation.totals` — find the entry whose `shareClass` matches
@@ -63,6 +75,9 @@ Show a compact table of the key OPM inputs drawn from `get:backsolve`:
 | Risk-free rate | `allocation.riskFreeRateWeightedTte` as % |
 | Debt treatment | `allocation.debtOption` (display name — see mapping below) |
 | Capped notes | "Treated as equity" / "Treated as debt" from `allocation.treatCappedNotesAsEquity` |
+
+On a waterfall-model backsolve, a row whose input is in `lockedInputs`
+adds its **Label** from that table in the **Waterfall-model check**.
 
 `debtOption` display mapping:
 - `EXCLUDE_ALL` → "Exclude all debt"
@@ -101,6 +116,26 @@ After the table, note what drives each boundary in plain language — for exampl
 
 Only describe boundaries that appear in the actual data — don't enumerate every
 possible type.
+
+**On a waterfall-model backsolve the breakpoints come from the model**,
+run on the cap table as of `backsolveDate`, not from the cap table's
+own terms:
+
+- Each row's `description` is the tier's name in the model. Show it as
+  written and skip the boundary notes above; describe a tier only from
+  what its name and split show.
+- A **Debt Payment** row comes first when debt is included: debt is paid
+  before any tier.
+- A split key the rule above can't read as a share class (the model's
+  convertible notes, holdings on share classes missing from the
+  backsolve's cap table, the other-holders rollup or debt) takes the
+  `shareClass` of the `allocation.totals` entry with that `key`.
+
+Open the section with this instead of the quote above:
+
+> "These breakpoints are the tiers of **{company name}**'s waterfall
+> model, as of {backsolveDate}. Each band is priced as a call option
+> using Black-Scholes."
 
 ---
 
@@ -193,6 +228,10 @@ the final per-share prices. Use `allocation.totals` from `get:backsolve`:
 | Share Class | Shares | OIP | Total class value | Value per share |
 |---|---|---|---|---|
 | {shareClass} | {originalQuantity, comma-separated} | {oip, currency} | {classValue, currency} | {marketableValue, currency to 4 decimal places} |
+
+On a waterfall-model backsolve, Shares is the units the model pays,
+which can differ from the cap table, and a class the model pays outside
+the cap table's share classes has no OIP: show `—`.
 
 After the table, call out the goal-seek confirmation:
 

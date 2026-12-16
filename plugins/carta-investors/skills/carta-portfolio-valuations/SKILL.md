@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.23</carta-plugin>
+<carta-plugin>carta-investors:7.111.25</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -487,7 +487,7 @@ Using a wrong name returns a validation error.
 
 `get:configuration` is a heavy read: it checks waterfall access for
 every corporation, Niagara eligibility and the SOI posting setup. Call
-it in exactly three flows:
+it in exactly four flows:
 
 - **Allocation Gate 0** (`references/dive-in/allocation.md`), when the
   user has asked to allocate, once per valuation. A bulk run makes the
@@ -510,6 +510,13 @@ it in exactly three flows:
   as its Step 0 read, not with a second call. When the request in hand
   is a post, the offer makes no call: the post's Step 0 makes the one
   read.
+- **The backsolve's waterfall-model check**
+  (`references/dive-in/backsolve/backsolve.md`), once per backsolve and
+  only when the scenario allocates with `NIAGARA_WATERFALL` or
+  `NIAGARA_OPM`. Its `config.canoeBacksolve` says whether the backsolve
+  prices off the company's waterfall model and which inputs the model
+  constrains. The explain and Excel backsolve references reuse that answer,
+  or run the same check when it hasn't run yet.
 
 Never call it anywhere else: not for the recap itself (the Step 2.5d
 notice that follows a recap is the third flow above), a question or the
@@ -1276,7 +1283,7 @@ offering to open the updated valuation (**Writes**).
 | "set approaches", "change methodology", "use GPC / M&A / post-money / backsolve", "Custom Value", "manual EV", "set the company value to {N}" | `references/dive-in/set-approaches.md` |
 | "find comps", "update comps", "add a peer", "drop {ticker}" | `references/dive-in/comps.md` |
 | "run GPC analysis", "recommend multiples", "set the 75th percentile", "quartile stats" | `references/dive-in/gpc-analysis.md` (requires `gpc` enabled; if not, read `set-approaches.md` first) |
-| "work on Backsolve", "run backsolve", "select a backsolve share class", "solve for equity value", "override the backsolve value", "make an equity adjustment", "adjust the equity value" | `references/dive-in/backsolve/backsolve.md` (requires `backsolve` enabled; if not, read `set-approaches.md` first — an override/adjustment request on an already-computed candidate enters at that file's **Entry point: equity adjustment**, after its `templateType` check, which goes on to Step 5) |
+| "work on Backsolve", "run backsolve", "select a backsolve share class", "solve for equity value", "override the backsolve value", "make an equity adjustment", "adjust the equity value" | `references/dive-in/backsolve/backsolve.md` (requires `backsolve` enabled; if not, read `set-approaches.md` first — an override/adjustment request on an already-computed candidate enters at that file's **Entry point: equity adjustment**, after its `templateType` check, which goes on to Step 5). A company valued with the rest of its deal group can't run a backsolve priced off its waterfall model yet: that file's **Waterfall-model check** says so and offers OPM allocation before any input changes |
 | "how is the backsolve calculated", "explain the backsolve math", "how do we arrive at this value", "walk me through the backsolve numbers", "how does backsolve work", "how is the equity value derived", "show me the formulas", "show me the math" | `references/dive-in/backsolve/backsolve-explained.md` (only enter on explicit "explain / how is it calculated / show me the formulas" phrasing — do NOT enter for requests to configure or run backsolve) |
 | "create an Excel spreadsheet for the backsolve", "export backsolve to Excel", "give me the backsolve in a spreadsheet" | `references/dive-in/backsolve/backsolve-excel.md` — the file writes directly into the current sheet when Claude for Excel is active and says so plainly otherwise |
 | "run waterfall / OPM / CSE", "allocate to share classes", "compute holdings value" | `references/dive-in/allocation.md`, for every target kind. Its Gate 0 decides which methodologies to offer; don't call `get:configuration` from this row — § When to call `get:configuration` names every place that does. Requires a positive EV; if zero or negative, say so and route to `set-approaches.md`. Pass `valuationId` along with the usual ids. |

@@ -39,6 +39,55 @@ This check comes before the entry points below, not inside Prerequisites,
 because an equity adjustment skips straight to Step 5 — every route into
 this file's writes passes here first.
 
+## Waterfall-model check (silent)
+
+A backsolve on a company with a waterfall model assigned can price off
+that model instead of the cap table: its tiers come from the model, so
+the backsolve and the waterfall allocation agree. Some inputs are then
+constrained by the model. Run this check once per backsolve, before
+Step 1 and before the equity-adjustment entry point's Step 4, and keep
+the answer for the rest of this file and the other backsolve
+references.
+
+1. Call `read_tool({"name": "portfolio_valuations__get__allocation",
+   "arguments": {"ownerId": <ownerId>, "project_id": <project_id>,
+   "candidate_id": <candidate_id>}})`, plus the `scenario_id` when this
+   file was reached from `references/dive-in/pwerm.md`, and read
+   `allocationMethodology`. Anything but `NIAGARA_WATERFALL` or
+   `NIAGARA_OPM` means the backsolve prices off the cap table: stop the
+   check, and every step below runs as written.
+2. Otherwise call `read_tool({"name":
+   "portfolio_valuations__get__configuration", "arguments":
+   {"valuation_id": <valuationId>}})` once and read
+   `config.canoeBacksolve`. Absent means the backsolve prices off the cap
+   table, as in item 1. Present means it prices off the waterfall model:
+   keep its `backsolveSupported`, `reasons` and `lockedInputs`.
+3. **`backsolveSupported: false`** — Run refuses this backsolve whatever
+   the inputs, so stop before Step 1 and change nothing. Show each
+   `reasons[].message` as written:
+
+   > "Backsolve can't run on **{company name}** yet: {each message}."
+
+   Then offer the way forward, without taking it unasked: allocating
+   this scenario with OPM (`references/dive-in/allocation.md`) prices the
+   backsolve off the cap table instead. For `MODEL_CHECK_UNAVAILABLE`,
+   offer to check again in a few minutes first; Carta couldn't read the
+   model, which is usually temporary.
+
+Each `lockedInputs` entry is an input the model constrains. Saving one
+still succeeds, but Run refuses some values, so Step 2 explains it
+instead of offering it. Show a locked input with its row's **Label**:
+
+| `lockedInputs` entry | Field | What Run refuses | Label |
+|---|---|---|---|
+| `REMOVE_TERMS` | `captableModifications` | any term set to `true` | Set by the company's waterfall model |
+| `INCLUDE_DEBT` | `debtOption` | `INCLUDE_ALL` | Can't include non-convertible debt on the company's waterfall model |
+| `CAPPED_NOTES` | `treatCappedNotesAsEquity` | nothing: it is ignored | Set by the company's waterfall model |
+| `VOLATILITY_METHOD` | `volatilitySelectionMethod` | `LINEAR_REGRESSION` | Custom volatility only on the company's waterfall model |
+
+Say "the company's waterfall model" to the user; never "Niagara" or
+`canoeBacksolve`.
+
 ## Entry point: equity adjustment / override requests
 
 If the user asks to **override the equity value** or **apply an
@@ -333,6 +382,11 @@ next step:
 > **Rights & Preferences**
 > - {captableModifications summary, or "No terms removed" if null}"
 
+On a waterfall-model backsolve, a section whose input is in
+`lockedInputs` shows its row's **Label** from the **Waterfall-model
+check** table after its value. If its current value is one Run refuses (the table above), add
+"Run won't accept this. Change it before running." on the next line.
+
 **`debtOption` display mapping** (`allocation.debtOption` from
 `get:backsolve`), in the order the option should be offered when
 changing it:
@@ -383,6 +437,16 @@ call_tool({
 ```
 
 ### Step 2B: Change Debt
+
+**On a waterfall-model backsolve with `INCLUDE_DEBT` in `lockedInputs`**,
+say why before asking:
+
+> "Backsolves priced off **{company name}**'s waterfall model can't
+> include non-convertible debt yet. Convertible notes are paid by the
+> model itself, so no debt setting adds them."
+
+Then offer only **Exclude non-convertible debt** and **Exclude all
+debt**, and save as below. Without the lock, carry on as written.
 
 Ask inline as plain text:
 
@@ -467,6 +531,12 @@ Then return to the Step 2 menu (re-render the summary and re-ask).
 
 ### Step 2C: Change Capped notes
 
+**On a waterfall-model backsolve with `CAPPED_NOTES` in `lockedInputs`**,
+save nothing. Say why and return to the Step 2 menu:
+
+> "**{company name}**'s waterfall model decides how its convertible
+> notes pay out, so this setting doesn't change the backsolve."
+
 Ask inline as plain text:
 
 > "How should capped notes be treated?"
@@ -490,8 +560,20 @@ call_tool({
 
 ### Step 2D: Rights & Preferences
 
-Go straight to the fixed list of removable terms — no yes/no gate
-first. Present it and let the user pick one or more (multi-select —
+**On a waterfall-model backsolve with `REMOVE_TERMS` in `lockedInputs`**,
+don't show the list. Say why:
+
+> "**{company name}**'s waterfall model writes these terms itself, so
+> removing them from the cap table wouldn't change the backsolve, and
+> Carta won't run it with terms removed."
+
+If any `captableModifications` field is `true`, offer to turn those
+off; on a yes, save each as `false` with the call below. With or
+without a term set to `true`, then return to the Step 2 menu; never
+offer the list below on a locked backsolve.
+
+Without `REMOVE_TERMS` in `lockedInputs`, go straight to the fixed list
+of removable terms — no yes/no gate first. Present it and let the user pick one or more (multi-select —
 they can name several in one reply, e.g. "1 and 3" or "seniority,
 dividends"), or back out without changing anything:
 
@@ -577,7 +659,13 @@ Then move on to **Step 3: Set up Volatility** below.
 
 ## Step 3: Set up Volatility
 
-Reached after Step 2E (Confirm as-is). Ask inline as plain text:
+Reached after Step 2E (Confirm as-is).
+
+**On a waterfall-model backsolve with `VOLATILITY_METHOD` in
+`lockedInputs`**, don't ask: say "Backsolves priced off the company's
+waterfall model use a custom volatility for now." and go to **Step 3B**.
+
+Otherwise, ask inline as plain text:
 
 > "How would you like to set volatility?"
 > 1. **Linear regression** — derive volatility from the comp set's
@@ -672,7 +760,15 @@ If "No", stop here and return control. If "Yes", proceed to **Step 4**.
 ## Step 4: Run the Backsolve calculation
 
 Reached only via a "Yes" answer from Step 3A or Step 3B — volatility
-selection is the last input before running the calculation. Call:
+selection is the last input before running the calculation.
+
+**On a waterfall-model backsolve, check the saved inputs first.** If any
+input in `lockedInputs` holds a value Run refuses (the table in the
+**Waterfall-model check**), don't run: name the input, say Run won't
+accept it on a backsolve priced off the company's waterfall model, and
+offer its Step 2 or Step 3 change.
+
+Call:
 
 ```json
 call_tool({
@@ -705,6 +801,28 @@ the financials, `references/dive-in/financials-review.md`.
 Do not render a table in this case. Stop and let the user decide next
 steps (e.g. fix the underlying input and retry).
 
+**A 400 is Carta refusing the backsolve**, mostly on a waterfall-model
+backsolve. Show its message as written, then offer the step it points
+at, without taking it unasked:
+
+| The message says to | Offer |
+|---|---|
+| change an input (cap-table terms, debt, volatility) | that input's Step 2 or Step 3 change |
+| allocate the scenario with OPM | `references/dive-in/allocation.md` |
+| update the waterfall model's terms or holdings | nothing here: the model is changed in Carta |
+| run again in a few minutes | running it again later |
+
+**`status: PENDING`** means Carta is preparing the company's waterfall
+model run; the next call continues it. Say once "Preparing
+**{company name}**'s waterfall model, this takes a minute." and call
+`compute:backsolve` again with the same arguments, about 10 seconds
+apart. **At most 10 calls in all.** Still `PENDING` after the tenth, stop:
+say it's still preparing and offer to run it again in a few minutes.
+Don't change an input or call another command to get past it.
+
+**`status: FAILURE`** is a run that failed or was refused: show its
+`message` as written and offer the step the table above points at.
+
 **If it succeeds**, call `refresh_page` (`references/dashboard-view.md`
 **Refresh it after a change**), then re-fetch `read_tool({"name":
 "portfolio_valuations__get__backsolve", "arguments": {"ownerId":
@@ -727,6 +845,12 @@ all amounts in the valuation's currency (`get:valuation` →
 default) with thousands separators;
 show per-unit prices to 2–4 decimal places (so `0.0999` doesn't round
 to `0.10`).
+
+On a waterfall-model backsolve, Quantity is the units the model pays,
+which can differ from the cap table. Rows named **Convertible notes**,
+**Share classes not on the cap table** or **Other holders** are holdings
+the model pays outside the cap table's share classes; they have no
+price, so show `—` there.
 
 Do not proactively offer Step 5 (equity adjustment) here — only enter
 it if the user separately asks to override or adjust the value (see
