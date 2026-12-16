@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.19</carta-plugin>
+<carta-plugin>carta-investors:7.111.20</carta-plugin>
 
 > **If this plugin's files can't be found:** `${CLAUDE_PLUGIN_ROOT}` is this plugin's root, and seeing it unreplaced in this text is not a missing file: the root is this skill's base directory (the path shown when the skill loads) with its last two parts, `/skills/<this skill's directory>`, taken off the end. Write that path wherever this skill writes `${CLAUDE_PLUGIN_ROOT}`, in Bash commands too, and go on. Working that path out is not searching the disk. Only a "not found" when you read or run one of these files at that path means a file is missing, because the skill loaded before this session's computer link was ready: invoke this skill once more with the Skill tool and use the paths that copy gives. If a file is still not found, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) record `skill_failed` as Error handling describes, and stop. Don't search the disk for them.
 
@@ -187,7 +187,7 @@ IFF(DECISION_OUTCOME = 'rejected', NULL,
     COALESCE(IFF(IS_DECIDED_BY_PERSON, DECIDED_ISSUER_ID, NULL), IFF(BAND = 'auto', ISSUER_ID, NULL)))
 ```
 
-An SPA resolved to an issuer the firm holds is linked by id only: to the holdings whose `GENERAL_LEDGER_ISSUER_ID` is that issuer, never to another company by name. An SPA resolved to an issuer the firm does not hold (the firm can hold the company through its acquirer), or with no resolved issuer (a `review` or `none` answer, or an extraction made before resolution started), is name-matched by Query A. A linked SPA ranks as an exact name match: it beats a name that is only similar, and among equal matches the executed SPA wins.
+An SPA resolved to a live issuer the firm holds is linked by id only: to the holdings whose `GENERAL_LEDGER_ISSUER_ID` is that issuer, never to another company by name. When no row of the resolved issuer in `AGGREGATE_INVESTMENTS` is `IS_ACTIVE_INVESTMENT = TRUE` and at least one is `FALSE` (NULL rows are ignored), the SPA still links by id to that exited holding and may also match an explicit alias row (`is_alias = 1`, such as `(acquired OldCo, Inc.)` or `(formerly OldCo, Inc.)`) on any holding (`match_basis` `name`). An SPA resolved to an issuer the firm does not hold (the firm can hold the company through its acquirer), or with no resolved issuer (a `review` or `none` answer, or an extraction made before resolution started), is name-matched by Query A. A linked SPA on its own issuer ranks as an exact name match: it beats a name that is only similar, and among equal matches the executed SPA wins.
 
 > **A SPA extracted before this pipeline became the source of record will not appear.** Those documents live only in the older per-type views (`DOCUMENT_AI_SPA_ISSUER` and friends), which this skill no longer reads, and the company will read as "Missing SPA" until it is re-extracted. Do not reintroduce a read of those views to patch an individual gap — the source of record is one surface, and a fix belongs upstream in the extraction backfill.
 
@@ -381,8 +381,8 @@ When the user picks "Drill into a company" in Step B3, when Step 2 routes a name
 ## Best effort
 
 - **Authoritative (from Carta):** bucket assignments, cost basis, first invested date, SPA document counts, execution status
-- **Linked by Document AI:** an SPA whose company name Document AI resolved to an issuer the firm holds is joined to the holding with that `GENERAL_LEDGER_ISSUER_ID` (`match_basis` `id`). These rows carry no `*`, even when the SPA prints a different name from the holding.
-- **Computed (by Claude):** fuzzy match groupings, for SPAs not linked to a held issuer only — if an investment name and SPA issuer name are joined via Jaro-Winkler similarity score < 100, that match is Claude's inference, not a system-recorded link. These rows (`match_basis` `name`) are labeled with `*` in results.
+- **Linked by Document AI:** an SPA whose company name Document AI resolved to an issuer the firm holds is joined directly to the holding with that `GENERAL_LEDGER_ISSUER_ID` (`match_basis` `id`). These rows carry no `*`, even when the SPA prints a different name from the holding.
+- **Computed (by Claude):** name and alias match groupings, for SPAs not linked to a held issuer and for SPAs linked to an exited-only issuer (no `IS_ACTIVE_INVESTMENT = TRUE` row and at least one `FALSE` row, NULL rows ignored) that matched through an explicit alias row (`is_alias = 1`) — those matches are computed from name/alias text rather than a direct `GENERAL_LEDGER_ISSUER_ID` link on that holding. These rows (`match_basis` `name`) are labeled with `*` in results when `spa_name` differs from the holding's exact name.
 - **Surfaced as FYI, not in a bucket:** orphaned SPAs (SPA documents not linked to a held issuer whose name has no fuzzy-match to any investment record) are counted via Query O and shown as an FYI pill in the page-header subtitle. They do not land in any bucket — the audit pivots on investments, so an SPA without a matching investment has nowhere to go. Typical causes: parent vs. subsidiary entity mismatch, post-investment renames that diverge beyond Jaro-Winkler ≥ 90, or SPAs uploaded for investments not yet booked in Carta.
 
 ---
