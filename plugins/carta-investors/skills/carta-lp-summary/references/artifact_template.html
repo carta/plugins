@@ -2206,6 +2206,9 @@
     // Quarters offered, newest first, and quarters checked for a published report.
     const MAX_QUARTERS = 12;
     const FINALIZED_LOOKBACK = 4;
+    const TRACKER_BATCH_SIZE = 10;
+    const TRACKER_WORKERS = 4;
+    const MAX_TRACKER_IDS = 3 * TRACKER_WORKERS * TRACKER_BATCH_SIZE; // Three rounds per period.
 
     // Quarter-ends on or before `today` ('YYYY-MM-DD'), newest first, none earlier than the
     // month of `firstNavDate` (a quarter before any NAV has nothing to show).
@@ -2255,7 +2258,7 @@
     const WELCOME_TOOL = 'welcome';
     const INSTRUMENTATION_V2 = { skills: ['carta-investors:carta-lp-summary'], from_ui: true };
     // Matches .claude-plugin/skill-versions.json; the update banner compares it to the published one.
-    const ARTIFACT_VERSION = '1.5.0';
+    const ARTIFACT_VERSION = '1.5.1';
 
     // Config values land in SQL, so only plain identifiers are accepted.
     const IDENT = /^[A-Za-z0-9_.]+$/;
@@ -2394,14 +2397,15 @@
       }
     }
 
-    async function callMcpWithWelcomeRetry(tool, args) {
+    async function callMcpWithWelcomeRetry(tool, args, isDone = () => false) {
       const first = await callCartaTool(tool, args);
-      if (!first || !first.isError) return first;
+      if (isDone() || !first || !first.isError) return first;
       const text = (first.content && first.content[0] && first.content[0].text) || '';
       if (!/welcome/i.test(text) || welcomeRetried) return first;
       welcomeRetried = true;
       status('Reconnecting to Carta…');
       const welcomed = await callCartaTool(WELCOME_TOOL, {});
+      if (isDone()) return null;
       if (welcomed && welcomed.isError) throw new Error('could not start a Carta session');
       return await callCartaTool(tool, args);
     }
@@ -4558,14 +4562,52 @@
 
     // The keys of the quarters whose Financial Reporting Tracker shows a published report; a
     // year-end quarter also counts its yearly package. A tracker the viewer cannot read, or
-    // a failed read, counts as nothing published.
+    // a failed batch, contributes no evidence of publication.
     async function publishedQuarters(quarters) {
       const periods = quarters.flatMap(q => [{ q, period: 'Q' + q.quarter }].concat(q.quarter === 4 ? [{ q, period: 'YEARLY' }] : []));
       const found = await Promise.all(periods.map(async ({ q, period }) => {
         try {
           const args = { firm_uuid: FIRM_CONTEXT_ID, period, year: q.year };
-          const text = unwrap(await withRetry(() => callMcpWithWelcomeRetry(CALL_TOOL, { name: 'fa__get__reporting-status', arguments: args }), 'Checking published reports'));
-          return hasPublishedReport(JSON.parse(text)) ? q.key : null;
+          let published = false;
+          const read = async (name, filters) => {
+            const result = await withRetry(() => published ? null : callMcpWithWelcomeRetry(CALL_TOOL, {
+              name, arguments: { ...args, ...filters },
+            }, () => published).catch(err => {
+              // Another batch can finish this period before this request times out.
+              // Keep late failures out of the page's retry status.
+              if (published) return null;
+              throw err;
+            }), 'Checking published reports');
+            return published ? null : JSON.parse(unwrap(result));
+          };
+          // The full tracker can exceed the response limit. A summary state of done
+          // is a hint, not proof of publication. Even a pending row can have a
+          // published package, so check those rows too before ruling out a period.
+          const summary = await read('fa__get__reporting-status-summary');
+          const groups = [...(summary.entities || []), ...(summary.families || [])]
+            .filter(row => row.financial_report !== 'not_applicable')
+            .sort((a, b) => Number(b.financial_report === 'done') - Number(a.financial_report === 'done'));
+          const ids = [...new Set(groups.flatMap(row => row.member_entity_ids || [row.entity_id]).filter(Boolean))]
+            .slice(0, MAX_TRACKER_IDS);
+          // Claim a batch before awaiting it. A match releases the page immediately,
+          // even if another read is slow. Only exhausted workers need to wait for peers.
+          let next = 0;
+          return new Promise(resolve => {
+            async function checkBatches() {
+              while (!published && next < ids.length) {
+                const entity_ids = ids.slice(next, next + TRACKER_BATCH_SIZE);
+                next += TRACKER_BATCH_SIZE;
+                try {
+                  const detail = await read('fa__get__reporting-status', { entity_ids });
+                  if (hasPublishedReport(detail)) {
+                    published = true;
+                    resolve(q.key);
+                  }
+                } catch (_) { /* Other batches can still establish publication. */ }
+              }
+            }
+            Promise.all(Array.from({ length: TRACKER_WORKERS }, checkBatches)).then(() => resolve(null));
+          });
         } catch (_) { return null; }
       }));
       return new Set(found.filter(Boolean));
