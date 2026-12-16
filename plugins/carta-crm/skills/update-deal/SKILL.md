@@ -3,75 +3,84 @@ name: update-deal
 description: >
   Updates an existing deal record in the Carta CRM.
   Use this skill when the user says things like "update a deal", "move deal to [stage]",
-  "change deal stage", "edit deal", "update deal fields", "add a tag to deal",
-  "assign deal lead", "update company info on deal", "link contacts to deal",
+  "change deal stage", "edit deal", "update deal fields", "add a CRM tag to the deal",
+  "assign deal lead", "change the company URL on a deal", "link contacts to deal",
   or "/update-deal".
   Accepts a deal ID or company name (will search if no ID provided).
   Only the fields explicitly provided are changed — all other fields are left untouched.
+  Do NOT use it to edit a deal's comment or note: use update-note instead.
+  Do NOT use it to change a company record (its name, URL or details): use
+  update-company instead. Do NOT use it to change a contact's own details: use
+  update-contact instead. Linking contacts to a deal stays here.
+  Do NOT use it for fund deal categories such as Partner, Geography or Board
+  seat. Those are managed in Carta Fund Admin.
 allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-version: 1.0.0
-model: haiku
+  - AskUserQuestion
+version: 1.0.2
+model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.0</carta-plugin>
+<carta-plugin>carta-crm:1.22.1</carta-plugin>
+
+Requires the Carta CRM MCP (`crm_call_tool`) to be connected.
 
 ## Overview
 
-Partially update an existing deal. Only fields provided are modified — this is
-a partial update, not a replacement. First resolve the deal ID, collect what to
-change, then call the update tool.
+Change only the deal fields the user names. Find the deal, show the change once for
+approval, then save it with `update_deal`.
 
-## Step 1 — Resolve the deal ID
+## Step 1 — Find the deal
 
-If the user provided a deal ID directly, use it and skip to Step 3.
-
-If only a company name was given, call `get_deal_fields` first, then search:
+If the user gave a deal ID, use it. Otherwise search by company name:
 
 ```
-crm_call_tool({ "name": "crm:get_deal_fields", "arguments": {} })
-crm_call_tool({ "name": "crm:search_deals", "arguments": { query: "<company name>", limit: 10 } })
+crm_call_tool({ "name": "crm:search_deals", "arguments": { query: "<company name>", limit: 25 } })
 ```
 
-If multiple deals match, present the list and ask the user to confirm which one
-to update (show company name, stage, and ID for each).
+- One match: use it.
+- Several matches: list them with company name and stage, and ask the user to pick one. If
+  `remainingCount > 0`, say the list shows the first 25 and offer to narrow the search.
+- No match: ask for the exact company name.
 
-## Step 2 — Collect what to update
+Then read the deal, so Step 3 can show the current values:
 
-Ask the user what they want to change:
-
-| Field | Description |
-|-------|-------------|
-| `stageId` | Move deal to a different stage |
-| `company.name` | Update the associated company name |
-| `company.url` | Update company URL — triggers auto-enrichment |
-| `comment` | Replace the deal comment/notes |
-| `tags` | Replace the full tags array |
-| `dealLead` | User ID to assign as deal lead |
-| `addedAt` | ISO 8601 date the deal was added |
-| `fields` | Custom field values keyed by field ID |
-| `people.advisers` | Contact IDs linked as advisers |
-| `people.introducer` | Contact IDs linked as introducers |
-| `people.management` | Contact IDs linked as management |
-
-If the user wants to move to a stage by name, fetch pipelines first:
 ```
-crm_call_tool({ "name": "crm:get_deal_pipelines_with_stages", "arguments": {} })
+crm_call_tool({ "name": "crm:fetch_deal_by_deal_id", "arguments": { id: "<deal id>" } })
 ```
 
-If updating custom fields by label rather than ID:
-```
-crm_call_tool({ "name": "crm:get_deal_custom_fields", "arguments": {} })
-```
+## Step 2 — Work out the change
 
-**Important:** Only include fields that are explicitly being changed. Omit everything else.
+Ask what to change only if the user has not said. Talk about fields by their labels, and map
+each label to its key yourself:
 
-## Step 3 — Update the deal
+| Label | Key | Notes |
+|-------|-----|-------|
+| Stage | `stageId` | Look up the stage id by name with `crm:get_deal_pipelines_with_stages` |
+| Company name on the deal | `company.name` | The deal's own copy, not the company record |
+| Company URL on the deal | `company.url` | Starts company enrichment |
+| Tags | `tags` | The saved list replaces the whole list, see below |
+| Deal lead | `dealLead` | A user id |
+| Date added | `addedAt` | ISO 8601 date |
+| Custom fields | `fields` | Find field ids by label with `crm:get_deal_custom_fields` |
+| Advisers, introducers, management | `people.advisers`, `people.introducer`, `people.management` | Contact ids |
 
-Call:
+`tags` replaces the deal's whole tag list. To add a tag, send the current tags from Step 1
+plus the new one. To remove a tag, send the current tags without it. When the user asks to
+replace all tags, send only the new list.
+
+## Step 3 — Show the change and confirm once
+
+Show a table of only the fields that change, with the current value and the new value.
+Ask once with `AskUserQuestion`, with the options "Update deal" and "Cancel". Do not save
+anything until the user picks "Update deal". On "Cancel", stop and say nothing was changed.
+
+## Step 4 — Save the deal
+
+Send only the keys that change:
 
 ```
 crm_call_tool({
@@ -80,7 +89,6 @@ crm_call_tool({
     id: "<deal id>",
     stageId: "<stage id>",
     company: { name: "<name>", url: "<url>" },
-    comment: "<updated comment>",
     tags: ["<tag1>", "<tag2>"],
     dealLead: "<user id>",
     addedAt: "<ISO 8601 date>",
@@ -94,20 +102,18 @@ crm_call_tool({
 })
 ```
 
-Omit any top-level key that is not being updated.
+## Step 5 — Report the result
 
-## Step 4 — Report result
+On success:
+> "Deal for **{company name}** updated. Changed: {changed field labels}. Open the deal in Carta CRM to check it."
 
-On success, respond with a summary of what changed:
-> "Deal for **{company name}** updated (ID: `{id}`). Changed: [list of changed fields]"
+On error, say in plain words what went wrong, for example that the deal was not found or
+that the stage is not in this pipeline. Offer the fix: find the deal again, or list the
+stages of the pipeline. Do not show raw error text or tool names first.
 
-On error, show the error message and suggest:
-- Verify the deal ID is correct — run `/search-deals` to find it
-- Check that stage IDs are valid — run `get_deal_pipelines_with_stages`
-- Check that custom field IDs and contact IDs are valid
+## Updating several deals
 
-## Updating multiple deals
-
-If the user wants to apply the same change to multiple deals, repeat Steps 1 and 3–4
-for each. Summarize at the end:
-> "Updated N deals: [list of company names]"
+When the user wants the same change on several deals, find each deal (Step 1), then show
+one table with every deal and its change, and confirm once (Step 3). Save each deal
+(Step 4), then report:
+> "Updated N deals: {company names}."

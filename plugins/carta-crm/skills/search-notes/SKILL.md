@@ -4,8 +4,10 @@ description: >
   Searches for and retrieves note records from the Carta CRM.
   Use this skill when the user says things like "find a note", "search notes",
   "look up a note", "show me notes about [topic]", "list notes",
-  "find notes mentioning [keyword]", or "/search-notes".
+  "find notes mentioning [keyword]", "how many notes did we write per month",
+  or "/search-notes".
   Returns note details including ID, title, and text content.
+  Read-only. Do NOT use it to edit or add a note: use update-note or add-note.
 allowed-tools:
   - mcp__carta__crm_read_tool
   - mcp__claude_ai_Carta__crm_read_tool
@@ -16,14 +18,14 @@ allowed-tools:
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-  # The steps in references/v1.md, which run while the plugin v2 feature is off
+  # Steps for the fallback path in references/v1.md
   - Read
-version: 1.0.1
+version: 1.0.2
 model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.0</carta-plugin>
+<carta-plugin>carta-crm:1.22.1</carta-plugin>
 
 ## Overview
 
@@ -38,8 +40,8 @@ Your first call, before any other:
 crm_read_tool({ "name": "crm:get_crm_plugin_features", "arguments": {} })
 ```
 
-- `pluginV2` is `true`: follow Step 1 and the rest of this file.
-- `pluginV2` is `false`, the tool does not exist, or the call fails: read
+- The response reports the plugin v2 feature as enabled (ignore the Home feature in the same response): follow Step 1 and the rest of this file.
+- Otherwise (the response reports the plugin v2 feature disabled, the tool does not exist, or the call fails): read
   `${CLAUDE_PLUGIN_ROOT}/skills/search-notes/references/v1.md` (this skill's own `references/`;
   do not search for it) and follow its steps instead of this file's. Do not tell the user about
   this check.
@@ -50,6 +52,9 @@ Every lookup in this file goes through `crm_read_tool`: it only reads, so the us
 asked to allow it. `crm_view_tool` is only for the final display the user asked for.
 
 ## Step 1 — Collect the search term
+
+If the user asks how many notes there are, or how they spread over time or by a field, go to
+Count notes and skip Steps 1 to 3.
 
 If the user provided a keyword or topic, use it directly.
 If no search term was given, ask for one.
@@ -98,3 +103,17 @@ If no notes are found:
 > "No notes found matching your search. Try a different keyword."
 
 Note the total count and offer to paginate if `remainingCount > 0`.
+
+## Count notes
+
+When the user asks how many notes there are, or how they spread over time or by a field, use
+`crm:aggregate_notes` instead of a search.
+
+1. Call `crm_read_tool({ "name": "crm:get_note_fields", "arguments": {} })` first. Use only the
+   field ids it returns in `filters`. Do not guess a field id.
+2. Call `crm_read_tool({ "name": "crm:aggregate_notes", "arguments": { ... } })` to get the count.
+   `group_by` takes the keys the tool lists (`month`, `deal`, `company`, `owner`, `tag` and the
+   others), never a field id. To count per day, week, quarter or year, pass `group_by: "month"`
+   with `group_by_granularity`. No other `group_by` key takes `group_by_granularity`.
+3. If the call fails, read the error, fix the arguments from the `get_note_fields` result and
+   retry once. Do not send the same arguments again.

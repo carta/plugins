@@ -1,75 +1,95 @@
 ---
 name: update-note
 description: >
-  Searches for notes in the Carta CRM and helps the user update deal comments.
+  Edits an existing note, which is a comment on a deal, in the Carta CRM.
   Use this skill when the user says things like "update a note", "edit note",
-  "update note content", "change a note", or "/update-note".
-  Note: standalone note editing is not available via MCP — notes/comments are
-  attached to deals and updated via the update-deal skill.
+  "update note content", "change a note", "update my note about [topic]",
+  "change the comment on the [company] deal",
+  or "/update-note".
+  Only for edit and update requests. Do NOT use it to find, search, list or
+  count notes: use search-notes for that.
+  Do NOT use it to change deal fields such as stage, company or contacts: use
+  update-deal instead. Do NOT use it to add a new note or comment: use add-note
+  instead. Only edit an existing note.
 allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
-version: 1.0.0
+version: 1.0.2
 model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.0</carta-plugin>
+<carta-plugin>carta-crm:1.22.1</carta-plugin>
+
+Requires the Carta CRM MCP (`crm_call_tool`) to be connected.
 
 ## Overview
 
-Notes in the Carta CRM MCP are accessible via `search_notes` but are edited as
-`comment` fields on deal records via `update_deal`. Help the user find the note
-they want to change, then update the associated deal's comment.
+A note is the `comment` field of a deal record. This skill finds the note, shows the change
+once for approval, then saves it on the deal with `update_deal`.
 
 ## Step 1 — Find the note
 
-Search for the note by keyword:
+If the user named the deal or its company, skip the note search and go to Step 2's
+`search_deals` with that name. Otherwise search the note text by keyword:
 
 ```
 crm_call_tool({ "name": "crm:search_notes", "arguments": { query: "<keyword>", limit: 10 } })
 ```
 
-Show the results to the user and ask which note they want to update.
+- One match: use it.
+- Several matches: list them and ask the user to pick one. If `remainingCount > 0`, say the
+  list is cut off, and fetch the next page with `offset` when the user asks.
+- No match: ask for another keyword.
 
-## Step 2 — Identify the associated deal
+## Step 2 — Read the deal
 
-Once the user has selected a note, find the deal it belongs to. Ask the user for
-the deal name/company, or search:
+Take the deal id from the selected note's result. Do not ask the user for the deal. If the
+note has no deal id, search by the company name the note gives:
 
 ```
-crm_call_tool({ "name": "crm:get_deal_fields", "arguments": {} })
 crm_call_tool({ "name": "crm:search_deals", "arguments": { query: "<company name>", limit: 10 } })
 ```
 
-Fetch the deal to show the current comment:
+If the search returns no deal, ask for the exact company name. If it returns several, list
+them and ask the user to pick one.
+
+Fetch the deal to read the current comment:
+
 ```
 crm_call_tool({ "name": "crm:fetch_deal_by_deal_id", "arguments": { id: "<deal id>" } })
 ```
 
-## Step 3 — Collect the updated content
+## Step 3 — Show the change and confirm once
 
-Show the user the existing comment and ask what they'd like to change.
+If the user has not said what to change, ask for the new text first. Then show the change below.
 
-## Step 4 — Update the deal comment
+The saved text replaces the deal's whole `comment` field. In one message, show:
 
-Call:
+- the current comment,
+- the full new comment that will be saved, with the user's change applied.
+
+Ask the user to approve it or to edit it. This is the only confirmation before the write. Do not
+run Step 4 until the user approves.
+
+## Step 4 — Save the comment
 
 ```
 crm_call_tool({
   "name": "crm:update_deal",
   "arguments": {
     id: "<deal id>",
-    comment: "<updated note content>"
+    comment: "<approved full comment>"
   }
 })
 ```
 
-## Step 5 — Report result
+## Step 5 — Report the result
 
-On success, respond with:
-> "Note updated on deal **{company name}** (ID: `{id}`)."
+On success:
+> "Note updated on deal **{company name}**. Open the deal in Carta CRM to check the change."
 
-On error, show the error message and suggest verifying the deal ID by running
-`/search-deals`.
+On error, say in plain words what went wrong, for example that the deal was not found or
+that you do not have permission to edit it. Do not show the raw error text first. Offer to
+find the deal again with search-deals.
