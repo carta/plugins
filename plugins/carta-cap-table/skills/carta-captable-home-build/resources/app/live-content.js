@@ -238,7 +238,7 @@ fetchLiveContent();
 // Returns [{text, plugin, goLiveDate, skill}] with goLiveDate as the raw field value. The
 // recency window, plugin access and de-dupe against the prompts on screen are applied by
 // selectWhatsNew() in app/whats-new.js, which has the user's profile. Always returns an
-// array: an empty one leaves What's new on the microapp or the config fallback, which is a
+// array: an empty one leaves What's new on the microapps or the config fallback, which is a
 // normal outcome (no bridge, command absent on this env, nothing new) and must never throw
 // into the render path.
 //

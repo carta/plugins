@@ -43,7 +43,7 @@ const CAP_PROMPTS = [
 ];
 
 // "What's new" fallback cards, shown in the carousel (as skill items) only when Carta
-// supplies neither the microapp nor a recently launched skill. Newest first. The tag is a
+// supplies neither a microapp nor a recently launched skill. Newest first. The tag is a
 // recency claim a customer reads at face value, so only carry "New" for something that
 // actually shipped recently — check the skill's own history first. `output` names what the
 // skill hands back, for its preview (see WHATS_NEW_SKILL_OUTPUTS below for the kinds).
@@ -114,7 +114,7 @@ const DIR_CATEGORIES = [
   },
 ];
 
-// ── What's new: the microapp Carta Home features ──
+// ── What's new: the microapps Carta Home features ──
 // The What's new carousel shows the open microapps, then the newest skills from Contentful,
 // then the locked microapps, up to WHATS_NEW_SLOTS items (app/whats-new.js), so a locked one
 // can be pushed out. `unlockedBy` is the product flag (from get_current_user) that makes a
@@ -124,20 +124,9 @@ const DIR_CATEGORIES = [
 // the visit to Carta Home and to the microapp. With no `unlockUrl` the label is plain text.
 // `slug` names the microapp in Home (tracking, the campaign tag); `skill` is the skill that
 // builds it: "Set up in Claude Code" copies `/<skill>`, and that skill never also takes a
-// What's new skill slot. `preview` keys WHATS_NEW_PREVIEWS (app/whats-new.js).
-const WHATS_NEW_MICROAPPS = [
-  {
-    slug: 'total-compensation',
-    title: 'Total Compensation',
-    headline: 'Explore your pay bands and market benchmarks live',
-    description: 'A console for your compensation data: filter by job area, compare peer groups, and see where each employee sits against market, all loaded with your Carta Total Compensation data.',
-    skill: 'carta-compensation-app',
-    unlockedBy: 'has_ctc',
-    lockedLabel: 'Available with Carta Total Compensation',
-    unlockUrl: 'https://carta.com/demo/total-comp/?utm_medium=product&utm_source=claude',
-    preview: 'totalCompensation',
-  },
-];
+// What's new skill slot, which its `App` tag in skill-directory.json keeps it out of.
+// `preview` keys WHATS_NEW_PREVIEWS (app/whats-new.js).
+const WHATS_NEW_MICROAPPS = [];
 
 // ── What's new: what each skill hands back, for its preview ──
 // A new skill's preview shows the kind of thing it produces: a one-page document, a

@@ -1,7 +1,7 @@
-// ── What's new: a carousel of the featured microapp and recently launched skills ──
+// ── What's new: a carousel of the featured microapps and recently launched skills ──
 // Depends on captable-home.app.js: _directorySkills, BAKED_SKILL_OPT_OUTS, escHtml(),
 // copyText(), trackHome(), trackPrompt(), prefersReducedMotion(), resolvePrompt(),
-// COPIED_TIP_MS, DAY_MS, APP_TAG_LABEL, APP_TAG_TIP, APP_COPIED_TIP; on app/capabilities.js:
+// COPIED_TIP_MS, DAY_MS, APP_TAG, APP_TAG_LABEL, APP_TAG_TIP, APP_COPIED_TIP; on app/capabilities.js:
 // readProductFlag(), promptTag(), PROMPT_TAGS, PROMPT_COPIED_TIP; on captable-home.config.js:
 // WHATS_NEW, WHATS_NEW_MICROAPPS, WHATS_NEW_SKILL_OUTPUTS.
 
@@ -12,7 +12,7 @@
 // often empty, lower it if launches are frequent.
 const WHATS_NEW_WINDOW_DAYS = 60;
 // The carousel holds WHATS_NEW_SLOTS items. WHATS_NEW_MAX skills (selectWhatsNew) take
-// slots; the featured microapps take the rest, so one slot is always left for the microapp.
+// slots; the featured microapps take the rest, so one slot is always left for a microapp.
 const WHATS_NEW_SLOTS = 4;
 const WHATS_NEW_MAX = WHATS_NEW_SLOTS - 1;
 // renderWhatsNew hands both to captable-home.css as --wn-rotate and --wn-fade-out.
@@ -23,9 +23,10 @@ const WHATS_NEW_FADE_OUT_MS = 180;
 // has_cap_table to be true. Strict by design: a flag that is false, null (unknown) or missing
 // denies, because a "new skill" card for a product the user cannot use is a dead end, while
 // a missing card costs nothing. An unrecognised plugin label is denied for the same reason.
+const WHATS_NEW_ACCESS_FLAG = "has_cap_table";
 function whatsNewPluginAccess(profile) {
   const p = profile || {};
-  return { "cap table plugin": readProductFlag(p, "has_cap_table") === true };
+  return { "cap table plugin": readProductFlag(p, WHATS_NEW_ACCESS_FLAG) === true };
 }
 
 // A Contentful entry names its skill ("carta-reporting", sometimes plugin-qualified); the
@@ -38,13 +39,12 @@ function directoryEntry(skillId) {
 // A skill is featured only when the current Skill Directory lists it: a public install
 // strips unpublished skills, and a card for a skill the user doesn't have is a dead end.
 // It stays out when the directory file opts it out with `null`, when its entry says
-// `"whatsNew": false`, or when it is a featured microapp's own skill: the product is
-// already in the carousel.
-const FEATURED_SKILLS = new Set(WHATS_NEW_MICROAPPS.map(m => m.skill));
+// `"whatsNew": false`, or when its entry is tagged APP_TAG: a microapp's own skill reaches
+// the carousel through WHATS_NEW_MICROAPPS, never as a skill card.
 function featuredInWhatsNew(entry) {
   const id = whatsNewSkillId(entry);
   const known = directoryEntry(id);
-  return !!known && known.whatsNew !== false && !FEATURED_SKILLS.has(id) && !BAKED_SKILL_OPT_OUTS.includes(id);
+  return !!known && known.whatsNew !== false && known.tag !== APP_TAG && !BAKED_SKILL_OPT_OUTS.includes(id);
 }
 
 // What a Contentful entry's skill hands back (see WHATS_NEW_SKILL_OUTPUTS).
@@ -199,7 +199,7 @@ function renderWhatsNew(profile, entries, shownAbove) {
   // With no product flag known, show nothing from Carta rather than upsell a paying
   // customer: the config cards stand in.
   const real = profile || {};
-  const known = WHATS_NEW_MICROAPPS.some(m => readProductFlag(real, m.unlockedBy) !== null);
+  const known = readProductFlag(real, WHATS_NEW_ACCESS_FLAG) !== null;
   let items = known ? selectShowcaseItems(real, entries, shownAbove) : [];
   if (!items.length) items = fallbackItems();
   if (!items.length) {
@@ -414,12 +414,12 @@ document.addEventListener("keydown", e => {
     wnToggleHelp(pop.closest(".wn-help").querySelector(".wn-help-btn"), e));
 });
 
-// ── Previews: static, decorative mockups of the microapp and of each skill's output
+// ── Previews: static, decorative mockups of each microapp and of each skill's output
 // (styles: .wn-prev-* in captable-home.css). Sample names and figures are fictional, and
 // carry no currency sign: they are pictures, not data. ──
 
 // The frame every preview shares: a title and subtitle beside the PREVIEW chip, then the
-// body. Microapp previews add the app's side rail.
+// body. A microapp preview adds the app's side rail.
 function frame(title, sub, body, { rail = false } = {}) {
   return `<div class="wn-prev${rail ? "" : " wn-prev--out"}" aria-hidden="true">${rail ? `
   <div class="wn-prev-rail">
@@ -441,35 +441,9 @@ function frame(title, sub, body, { rail = false } = {}) {
 </div>`;
 }
 
-const WHATS_NEW_PREVIEWS = {
-  totalCompensation: frame("Compensation", "Bands and benchmarks", `<div class="wn-prev-tabs">
-      <span class="wn-prev-tab wn-prev-tab--active">Benchmarks</span>
-      <span class="wn-prev-tab">Scorecard</span>
-      <span class="wn-prev-tab">Peer groups</span>
-    </div>
-    <div class="wn-prev-kpis">
-      <div class="wn-prev-kpi"><span class="wn-prev-stat-label">Compa-ratio</span><div class="wn-prev-bar wn-prev-bar--6 wn-prev-bar--ink" style="width:60%"></div></div>
-      <div class="wn-prev-kpi"><span class="wn-prev-stat-label">Below P50</span><div class="wn-prev-bar wn-prev-bar--6 wn-prev-bar--ink" style="width:40%"></div></div>
-      <div class="wn-prev-kpi"><span class="wn-prev-stat-label">Employees</span><div class="wn-prev-bar wn-prev-bar--6 wn-prev-bar--ink" style="width:70%"></div></div>
-    </div>
-    <div class="wn-prev-columns">
-      <div class="wn-prev-column" style="height:28%"></div>
-      <div class="wn-prev-column" style="height:44%"></div>
-      <div class="wn-prev-column" style="height:62%"></div>
-      <div class="wn-prev-column" style="height:80%"></div>
-      <div class="wn-prev-column wn-prev-column--accent" style="height:70%"></div>
-      <div class="wn-prev-column" style="height:50%"></div>
-      <div class="wn-prev-column" style="height:34%"></div>
-      <div class="wn-prev-column" style="height:20%"></div>
-    </div>
-    <div class="wn-prev-list">
-      <div class="wn-prev-list-row"><div class="wn-prev-bar wn-prev-bar--5" style="width:40%"></div><div class="wn-prev-bar wn-prev-bar--5" style="width:18%"></div></div>
-      <div class="wn-prev-list-row"><div class="wn-prev-bar wn-prev-bar--5" style="width:40%"></div><div class="wn-prev-bar wn-prev-bar--5" style="width:18%"></div></div>
-      <div class="wn-prev-list-row"><div class="wn-prev-bar wn-prev-bar--5" style="width:40%"></div><div class="wn-prev-bar wn-prev-bar--5" style="width:18%"></div></div>
-    </div>`, { rail: true }),
-};
+const WHATS_NEW_PREVIEWS = {};
 
-// A skill's preview is a small picture of what it hands back, in the same frame as the
+// A skill's preview is a small picture of what it hands back, in the same frame as a
 // microapp preview; the chat-answer kinds show the viewer's own prompt.
 function skillPreviewHtml(it) {
   const ask = `<div class="wn-prev-ask">${escHtml(it.prompt)}</div>`;

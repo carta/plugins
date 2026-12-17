@@ -36,7 +36,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.42</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.43</carta-plugin>
 
 # Carta Home (cap table) — Build / Redeploy / Open
 
@@ -127,16 +127,13 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
   repeats one.
 - **What's new** — a carousel of up to four items (`app/whats-new.js`), rotating every
   five seconds until the viewer picks one, and pausing while the pointer or focus is
-  inside it. Order: unlocked microapps, then the newest recent skills from Contentful,
-  then locked microapps. The one microapp, Total Compensation (`WHATS_NEW_MICROAPPS`),
-  carries a "Microapp" pill, a "What's a microapp?" popover, and a "Set up in Claude Code"
-  button that copies `/carta-compensation-app`. It is unlocked when `get_current_user`
-  reports `has_ctc: true`; otherwise it is locked and links to the Total Compensation demo
-  page (tagged `utm_campaign=carta-home-whatsnew-total-compensation`) with no set-up
-  button. The skills are `pluginPrompt` entries from the prompts space with a go-live date
+  inside it. Order: unlocked microapps (`WHATS_NEW_MICROAPPS`), then the
+  newest recent skills from Contentful, then locked microapps. The skills are
+  `pluginPrompt` entries from the prompts space with a go-live date
   in the last 60 days, shown only when `has_cap_table` is true, and skipped when the skill
   is not listed in the Skill Directory, when the Skill Directory file opts it out (`null`
-  or `"whatsNew": false`), when it is the microapp's own skill, or when its prompt is
+  or `"whatsNew": false`), when its directory entry is tagged `App` (a microapp reaches
+  the carousel only through `WHATS_NEW_MICROAPPS`), or when its prompt is
   already in Suggested for you. A skill whose directory entry has `whatsNewCopy` shows that
   outcome headline and body; otherwise its prompt is the headline over a stock line. The
   copy button always copies the prompt. The `WHATS_NEW` cards in the config paint at load and stay
@@ -191,12 +188,12 @@ rejects with `not_in_manifest`:
   `marketing:list:content` / `marketing:get:asset_data` for the Plugin news row and
   `marketing:list:content` for What's new's recent skills. The marketing commands only
   exist on some environments; a missing one leaves the static news cards in place and
-  What's new on its microapp or fallback cards.
+  What's new on its microapps or fallback cards.
 - `read_tool` — carries `plugin:get:version` for the update banner, `plugin:list:skills`
   for the Skill Directory, and `plugin:get:artifact_bundle` for the shell page's body, CSS and JS. It runs reads without asking the viewer, so neither check
   interrupts the page load
 - `get_current_user` — called once; its profile supplies `recommendations` for Suggested
-  for you and `has_ctc` / `has_cap_table` for What's new
+  for you and `has_cap_table` for What's new
 - `track_ui_event` — relays the page's UI events to Snowplow, called by the vendored tracker
 
 ## Source layout — the artifact is BUILT, not hand-edited
@@ -554,7 +551,7 @@ change, update the sketch and the text together and bump the date.
 | Cap table dashboard (tile, stacked bar and table) | `cap_table_chart` — one call, held in `_capTableChartData`, feeding all three plus the FD summary's share counts |
 | Round history dashboard | `cap_table:list:financings` with `size` 100, read page by page (`after` = `next`) while `has_next` is true, at most 5 pages; past the cap the tile and the page say "Showing the latest rounds only." — one row per share class or note block, latest `closing_date` first, carrying `closing_date`, `original_issue_price`, `shares_issued`, `post_money`, `cash_raised` (one amount per currency) and `summary.total_cash_raised`. |
 | Suggested for you | `get_current_user` — `recommendations`, filtered to entries that are not `is_skill_gap` and carry a `recommended_prompt` |
-| What's new | the same `get_current_user` profile (`has_ctc` unlocks the microapp, `has_cap_table` gates the skills), plus `marketing:list:content` with `content_type: pluginPrompt`, `space: prompts`, newest `goLiveDate` first |
+| What's new | the same `get_current_user` profile (`has_cap_table` gates the skills), plus `marketing:list:content` with `content_type: pluginPrompt`, `space: prompts`, newest `goLiveDate` first |
 | Update banner | `plugin:get:version` via `read_tool`, with `plugin` + `skill` arguments |
 | The shell page's body, CSS and JS | `plugin:get:artifact_bundle` via `read_tool`, with `plugin` + `skill`: the parts `resources/bundle.json` lists. The page keeps them in `localStorage` and sends their `build_id` as `if_build_id` on each open; it runs kept parts only when the answer is `unchanged` and their sha256 is the `build_id`. The shell bakes an empty Skill Directory, so the directory comes from `plugin:list:skills` |
 | Skill Directory | baked from `.claude-plugin/skill-directory.json` at build time, then `plugin:list:skills` via `read_tool` with `plugin` — entries at the plugin's stable tag, only for published skills. `skills: null` or an unusable list keeps the baked one |
