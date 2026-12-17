@@ -57,7 +57,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.2</carta-plugin>
+<carta-plugin>carta-investors:7.113.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -170,7 +170,7 @@ at the start of its `description`.
   call fails any other way, or the reply is unreadable, Portfolio Analytics stays out of the carousel rather than flash open or upsell a firm that may have it; it takes
   its slot when the answer lands, without moving the viewer off the item they're on. One skill that went live
   in the last 60 days (Contentful `pluginPrompt`) takes one slot: only a skill the current Skill
-  Directory lists, never one it marks `"whatsNew": false` and never a featured microapp's own skill (the product is already
+  Directory lists, never one it marks `"whatsNew": false` and never one its directory entry tags `App` (the product is already
   in the carousel), a deck, document or spreadsheet skill before a chat answer, newest
   first within each (`rankWhatsNew`). It sits after the open microapps and
   before the locked ones, so the last item in that order drops out of the four, with a copyable prompt and a preview of what it hands back

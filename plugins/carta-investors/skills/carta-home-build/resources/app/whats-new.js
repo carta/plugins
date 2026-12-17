@@ -1,7 +1,7 @@
 // ── What's new: a carousel of featured microapps and recently launched skills ──
 // Depends on core.js (carta-home.app.js): _mcp(), _mcpResultCandidates(), readProductFlag(),
 // escHtml(), writeClipboard(), trackHome(), trackPrompt(), PROMPT_SOURCE, prefersReducedMotion(),
-// onFirstView(), _directorySkills, APP_TAG_TIP, COPIED_TIP_MS, PROMPT_COPIED_TIP, APP_COPIED_TIP; on carta-home.config.js:
+// onFirstView(), _directorySkills, APP_TAG, APP_TAG_TIP, COPIED_TIP_MS, PROMPT_COPIED_TIP, APP_COPIED_TIP; on carta-home.config.js:
 // WHATS_NEW_MICROAPPS, WHATS_NEW_SKILL_OUTPUTS.
 
 // A skill prompt qualifies when its goLiveDate is within the last WHATS_NEW_WINDOW_DAYS
@@ -46,12 +46,12 @@ function directoryEntry(skillId) {
 // A skill is featured only when the current Skill Directory lists it: a public install
 // strips unpublished skills, and a card for a skill the user doesn't have is a dead end.
 // The directory's `"whatsNew": false` keeps a skill out however new its Contentful entry,
-// and so does being a featured microapp's own skill: the product is already in the carousel.
-const FEATURED_SKILLS = new Set(WHATS_NEW_MICROAPPS.map(m => m.skill));
+// and so does an entry tagged APP_TAG: a microapp's own skill reaches the carousel through
+// WHATS_NEW_MICROAPPS, never as a skill card.
 function featuredInWhatsNew(entry) {
   const id = whatsNewSkillId(entry);
   const known = directoryEntry(id);
-  return !!known && known.whatsNew !== false && !FEATURED_SKILLS.has(id);
+  return !!known && known.whatsNew !== false && known.tag !== APP_TAG;
 }
 
 // What a Contentful entry's skill hands back (see WHATS_NEW_SKILL_OUTPUTS).
