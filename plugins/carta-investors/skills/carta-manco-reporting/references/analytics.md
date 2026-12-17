@@ -205,6 +205,12 @@ that toolbar; `MancoReporting.MonthlyActuals.View` tells the two pages apart.
 | Id | Action | Fires when |
 |---|---|---|
 | `MancoReporting.ReportMenu.EditCustomReport` | click | Report menu (⋯) → Edit report, on a custom report. |
+| `MancoReporting.CustomReport.Create` | click | Save report pressed on an unsaved draft. |
+| `MancoReporting.CustomReport.CreateSucceeded` | click | The draft was persisted as a new report (a page that failed to refresh after a real save still counts). |
+| `MancoReporting.CustomReport.CreateFailed` | click | The draft's save threw — a validation error (e.g. no budgeted accounts left to save) or a real failure. |
+| `MancoReporting.CustomReport.Edit` | click | Save pressed from a saved report's own editor. |
+| `MancoReporting.CustomReport.EditSucceeded` | click | The edit was persisted. |
+| `MancoReporting.CustomReport.EditFailed` | click | The edit's save threw. |
 
 ### Drill-down drawer
 

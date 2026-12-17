@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { trackClick } from "../analytics.js";
 import { sans, INK, PAPER, LINE, FAINT, FS } from "../ui/theme.js";
 import { useOutsideClose } from "../ui/useOutsideClose.js";
 import { displayFirmName } from "../ui/firmName.js";
@@ -280,15 +281,24 @@ export default function CustomReportView({
   const [saveError, setSaveError] = useState(null);
   async function handleSave() {
     if (!reportName.trim() || !canSave || saving) return;
+    // Which pair fires is the only signal that a draft became a real, persisted report
+    // rather than an abandoned configure session — CustomReporting.View fires the same for
+    // both, and for every later open of an existing report besides.
+    const [clickedId, succeededId, failedId] = savedReport
+      ? ["MancoReporting.CustomReport.Edit", "MancoReporting.CustomReport.EditSucceeded", "MancoReporting.CustomReport.EditFailed"]
+      : ["MancoReporting.CustomReport.Create", "MancoReporting.CustomReport.CreateSucceeded", "MancoReporting.CustomReport.CreateFailed"];
+    trackClick(clickedId);
     setSaving(true);
     setSaveError(null);
     try {
       const { report: saved, notice } = await persist(reportName.trim());
+      trackClick(succeededId);
       if (notice) onShareDone?.(notice);
       if (savedReport) setMode("report");
       else if (saved?.id) onOpenReport(saved.id);
       else onCancel?.();
     } catch (e) {
+      trackClick(failedId);
       setSaveError(e.message);
     } finally {
       setSaving(false);
