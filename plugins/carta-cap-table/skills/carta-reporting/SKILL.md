@@ -62,7 +62,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.38</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.39</carta-plugin>
 
 # Custom Reports
 
@@ -105,6 +105,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "What can I export from the cap table?"
 - "Compare my option grant spreadsheet with Carta" (see Reconciliation below)
 - "Show me the direct and indirect holders of [company]" or "total ownership by holder, including through holding entities" (see Total and indirect ownership below)
+- "Show the cap table by investor group" or "holders by group" or "ownership by a stakeholder property" (see Holders by group below)
 - NOT: "What's [Alice]'s vesting schedule?" (use carta-grant-vesting instead)
 - NOT: "What was our Series B round?" (use carta-round-history instead)
 - NOT: "When does our 2016 plan expire?" or "Add 500,000 shares to the pool" (use carta-equity-plans instead)
@@ -128,6 +129,12 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 **Reconciliation:** when the user wants their own file (a spreadsheet, an HR export, a register) compared with Carta, do not build a report. Call `read_tool` with `cap_table__compute__reconciliation` once per security type, with `type` and the file's rows in `rows` (`holder`, plus `label` and the values to compare). When the file has more than 500 rows and a shell is available (Claude Code), upload it as a JSON list of the same objects with `cap_table__mutate__upload_url` (editors only) and send its key as `file_key`. Never split one file across calls: each call compares its rows with every Carta security of the type, so a split file reports false missing rows and partial totals. Show the counts, the totals and each issue; when `issues_complete` is false, say that only the first issues are shown.
 
 **Total and indirect ownership:** when the user asks for total, indirect, look-through, beneficial or ultimate ownership, or for the holders behind a holding entity, do not build a report: every report lists a holding entity as one line, so a report alone can never answer it. Find the company as step 1 says, then follow `${CLAUDE_PLUGIN_ROOT}/references/look-through-ownership.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it) and skip steps 2–6. Its answer is a calculated table, not report data, so show it as a markdown table in chat in both output modes.
+
+**Holders by group:** when the user asks for the cap table or the holders "by group", or by a stakeholder property (the custom properties set under Manage stakeholders), do not build a flat report and group it yourself. Offer these routes and let them pick:
+- **One property:** run `cap_table_summary_report` with `reports` including `summary_grouped_cap` and `group_selected` set to the property's name. It splits each share class into that group and "Other", and needs no feature turned on.
+- **Holders under their group** (only when `_templates_available_<corporation_id>` is `true` for the one company; otherwise offer only the route above and say nothing about custom reports): save a custom report with `reporting__create__report_template` (definition shape in `${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting/references/mcp-tool-reference.md`) holding a Securities Ledger summary: `rows` the group column, then `stakeholder_name`; `values` `quantity_outstanding` summed; `subtotals: true`; `totals: {rows: true}`. Add a `share_class` pivot to see each class by group. Then run it as step 2b's "If they pick a custom report" does, so the user gets the report, not only the save. When the company spreads its groups over several properties, use the `stakeholder_property:first:<id>,<id>` key as the group column. Write only ids you read: they are the `stakeholder_property:<id>` keys in the definition of a custom report of the company (`reporting__get__report_template`, `current_version.definition`). When no custom report holds those keys, offer the single-property routes instead.
+- A property column in a custom report needs the feature turned on for the company. When Carta refuses it, say so and offer the first route.
+- **Percentages are not fully diluted ownership.** A ledger's `percent_of` divides by what the ledger lists, and the unissued pool is in no ledger. Say this beside any percentage you show.
 
 **Staff overrides:** Before starting, silently `Read` `${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting/staff/overrides.md`. If it doesn't exist, carry on without saying anything.
 If the file exists, its instructions override the defaults in this skill for any section it covers. If absent, proceed with the defaults below.

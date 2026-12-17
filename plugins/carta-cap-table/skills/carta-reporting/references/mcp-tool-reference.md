@@ -209,14 +209,14 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   report_processor `summary_table`:
   #     summary: { rows: [1 or 2 keys], pivot?: key, values: [{ key, fn: "sum" | "count",
   #                percent_of?: "total" | "group", id?, header? }], totals?: { rows?, columns? },
-  #                subtotals?, order?: "key_asc" | "value_desc" }
-  #   `id` is needed when a key repeats (a sum and its share); `header` is 1-60 characters. A pivot takes one value
-  #   with no percent_of, id or header. Carta sums a money column whatever its currency, so totals of amounts in
+  #                subtotals?, order?: "key_asc" | "value_desc", headers?: { <row key>: <1-60 characters> } }
+  #   `id` is needed when a key repeats (a sum and its share); `header` is 1-60 characters; `headers`
+  #   names a row column's header. A pivot takes one value with no percent_of, id or header. Carta sums a money column whatever its currency, so totals of amounts in
   #   more than one currency are never saved, and it labels a money group in dollars, so a summary grouped by
   #   money in another currency is never saved either.
   #   Columns, filters and sort are named by `key`, never by header. A per-item column (one per share
   #   class, plan, currency…) has no key, and Carta refuses `dynamic` (unknown_dynamic_column). A security
-  #   custom field (`dynamic: "custom_property"`) is the exception: name it `{dynamic: "custom_property",
+  #   custom field (`dynamic: "custom_property"`) is an exception: name it `{dynamic: "custom_property",
   #   source: <its source in the report JSON>}` wherever a key goes; Carta stores it by the field's id, so a
   #   rename keeps it, and its values are today's at every as-of date. A share class column of the cap
   #   table's Detailed or Intermediate Cap Table sheet (`dynamic: "share_class"`, `field` quantity or
@@ -224,6 +224,14 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   turned on refuses it (share_class_columns_off). For cash
   #   raised per currency, a cap table with a report_currency has a keyed total instead, when some cash was
   #   raised in another currency.
+  #   A company's stakeholder custom property (Manage stakeholders) is `{dynamic: "custom_event", source:
+  #   <property name>}` wherever a key goes; Carta stores it by id as `stakeholder_property:<id>`, also a key.
+  #   `stakeholder_property:first:<id>,<id>[,...]` (2 to 6 ids, read from the `stakeholder_property:<id>` keys in a
+  #   custom report's `current_version.definition`, never written from memory) is
+  #   the first non-blank of those properties per row, in the order written; head it with the summary's
+  #   `headers`. Only sheets whose report writes stakeholder properties take these (the ledgers, Stakeholder
+  #   Details, All Stakeholder Ledger, the equity award reports), never the Detailed or Intermediate Cap Table.
+  #   A company without the feature on refuses them; tell the user and do not retry.
   #   Merged sheets are saved as one sheet whose `from` matches every merged sheet by a common start or
   #   end of name, with `merge: true`; a prefix or suffix value is 1-31 characters. Carta refuses a report
   #   type it does not take yet (unsupported_report_type, its reason names the types it takes). No as-of
