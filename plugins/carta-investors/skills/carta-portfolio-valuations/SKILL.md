@@ -1,16 +1,17 @@
 ---
 name: carta-portfolio-valuations
 description: >-
-  Portfolio valuations workflow — firm selection, dashboard, bulk-create valuations on one or many
-  companies (refresh, manual EV), and dive-in on a single valuation. TRIGGER in chat or Cowork when
-  the user works on, reviews or runs portfolio valuations, opens one company's valuation, reads or
+  Portfolio valuations workflow: firm selection, dashboard, bulk-create valuations on one or many
+  companies, and dive-in on a single valuation. TRIGGER in chat or Cowork when
+  the user works on, creates or runs portfolio valuations, opens one company's valuation, reads or
   edits a valuation's commentary, or updates the EV / company value ("work on my valuations today",
-  "review our portfolio valuations", "run all my Q2 valuations", "which companies need new
-  valuations", "open MangoCart's draft valuation", "set the company value for MangoCart", "batch
-  valuations", "auto-run valuations", "post to the SOI", "PWERM",
-  "probability-weighted valuation", "weight upside and downside"). DO NOT TRIGGER for 409A or cap table valuations; a read-only valuation, MOIC, FMV or
-  history lookup that changes nothing (carta-explore-data, carta-valuation-history); goal-seeking
-  the EV to a target; or turning the valuation tool on for a firm. Use carta-valuations-excel when a
+  "set the Q3 valuations for our portfolio companies", "run the bulk valuation update", "open
+  MangoCart's draft valuation", "set the company value for MangoCart", "batch
+  valuations", "auto-run valuations", "post a finalized valuation to the SOI", "PWERM", "probability-weighted
+  valuation", "weight upside and downside"). Do NOT use for read-only valuation or 409A/FMV
+  lookups, NAV or MOIC questions: use carta-explore-data instead (valuation history:
+  carta-valuation-history); nor for cap table valuations, goal-seeking the EV to a target, or
+  turning the valuation tool on for a firm. Use carta-valuations-excel when a
   workbook is open in Excel.
 user-invocable: true
 model: inherit
@@ -66,7 +67,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.4</carta-plugin>
+<carta-plugin>carta-investors:7.113.6</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -369,7 +370,8 @@ Format every amount in the currency the data names (`currencyCode`, a
 currency field on the row). Never assume or default to USD or `$`. When the
 data names none, show the bare number with no symbol. Do this silently: never
 add a note, legend line or caveat saying the currency is missing. Never total
-amounts that are in different currencies.
+amounts that are in different currencies. Show a negative amount in parentheses,
+`(2,100,000)`, never with a minus sign.
 
 ## Table values — render what the command returned
 
@@ -626,8 +628,8 @@ why it is a one-way door: only Carta staff can reopen a finalized
 valuation.
 
 This covers a saved input, not every write. A bulk create reaches many
-companies at once and asks first (`references/bulk/bulk-runner.md`
-Step 3.4).
+companies at once and asks first (`references/md-table-runner.md`
+Step 7).
 
 It is also why the saved-values summary in **Writes** ends with the way
 back for a write that a later save can reverse: an action that reports
@@ -803,7 +805,7 @@ output, not the fund-level split.
 | **One** company named, or single-company drill-down ("show me MangoCart's valuations", "let's work on Acme today", "I want to pick comps myself", "review Acme's cap table", "let's go step by step on Acme", "update the EV for Acme") | **Dive into one** — after Step 1, go to **Step 2.5**: show the recap, then route the request. If the candidate isn't identified, ask which one. |
 | **Multiple** companies named ("review MangoCart and Acme") | **Bulk-create** with that pre-selected set — see *Multi-company entry* below. |
 | Open-ended: generic / unscoped ("I want to work on my portfolio valuations", "let's work on valuations today", "work on portfolio valuations for {firm}"), review / status phrasing scoped to the portfolio ("review my Q2 valuations", "which companies need new valuations"), bare / help-ish (empty message, "help", "what can you do", "get started", "show me what you can do", bare `/carta-portfolio-valuations`), or ambiguous | After Step 1, present the *dashboard-on-screen* or *no-dashboard* fork (below, whichever matches what Step 1's open call did) and wait. Do **not** render the portfolio table or jump into `references/bulk/bulk-runner.md` until the user asks. |
-| Explicit bulk/multi-valuation **action** intent, no specific companies named ("run all my valuations", "batch valuations", "auto-run valuations", "let's do some bulk valuations", "I want to do a few bulk valuations", "do multiple valuations at once") | **Ask which way in** — after Step 1, present the *bulk-intent fork* (below) and wait. Do **not** jump straight to the dashboard or the runner. |
+| Explicit bulk/multi-valuation **action** intent, no specific companies named ("run all my valuations", "batch valuations", "auto-run valuations", "let's do some bulk valuations", "I want to do a few bulk valuations", "do multiple valuations at once") | **Bulk runner, straight away** — after Step 1, go to *Bulk action entry* below. Don't ask which way in or which companies first. |
 
 Resolve company-name matches against `list:portfolio_dashboard` (params
 in **Param naming**) only after Step 1 — it needs `org_pk`.
@@ -823,7 +825,7 @@ Route the reply:
 - **Dashboard** ("1", "dashboard", "show me everything") → **Step 2.2**.
 - **Existing valuation** ("2", a company name) → **Step 2.5 (dive into one)**
   for that company; if none was named, ask which one.
-- **Bulk request** → the *bulk-intent fork*.
+- **Bulk request** → *Bulk action entry*.
 
 **Dashboard on screen (the dashboard MCP App opened).** The dashboard Step 1
 showed is the portfolio view: don't render the table or call
@@ -834,25 +836,17 @@ or valuation to work on, and wait:
 > Would you like to run a bulk valuation across several companies, or work on one company or valuation? Tell me which company or valuation you want to start with, or say "show it here" for the portfolio table in chat.
 
 "Show it here" (or any request for the table) → **Step 2.2**. A company name
-→ **Step 2.5**. A bulk request → the *bulk-intent fork*.
+→ **Step 2.5**. A bulk request → *Bulk action entry*.
 
 The single-company, multi-company and bulk rows route as the table says in
 both cases.
 
-**Bulk-intent fork (bulk action, no companies named).** After Step 1,
-ask:
-
-> Would you like to:
-> 1. **See the bulk runner table** — review every company eligible for a valuation, then pick which to run.
-> 2. **Tell me which companies** — you already have specific ones in mind.
-
-Route the reply:
-- **Bulk runner table** ("1", "show me", "see the table") → go straight
-  to the runner, without rendering the dashboard first: read
-  `references/md-table-runner.md` and follow from Step 0.
-- **Already have companies in mind** ("2", "I know which ones", a company
-  name) → if none were named yet, ask "Which companies?" in prose; once
-  named, treat as **Multi-company entry** below (pre-selected set).
+**Bulk action entry (bulk action, no companies named).** After Step 1, show
+the bulk runner for the active firm at once: read
+`references/md-table-runner.md` and follow from Step 0, without rendering the
+dashboard first. The runner lists every company eligible for a valuation and the
+user edits the selection there, so no question comes before it. Companies the
+user names after it opens are picked in the runner, not routed again.
 
 **Multi-company entry.** Read `references/bulk/bulk-runner.md`
 **immediately** (no `org_pk` dependency — in parallel with Step 1's API
@@ -864,7 +858,7 @@ at **Step 4** once Step 1 completes (skip Step 3).
 - **One-line intro (bulk-create paths only).** Fire it **once per
   session** (gated on `intro_shown`), before the work, only on paths that
   can lead to creating drafts across companies: **multiple companies
-  named** and the **bulk-intent fork** (when it's presented):
+  named** and **Bulk action entry**:
   > ⚡ I can create these as **drafts** — each defaults to a roll-forward of last period (refreshed multiples + the latest financials), and you can override any company before I start or finalize later.
 
   Never for a single named company (dive-in), or on the *dashboard-on-screen*
@@ -1006,15 +1000,17 @@ or starts a bulk run. Firm selection needs only `list_contexts`,
      find the firm whose `carta_id` equals that number, use the number as
      `org_pk`, and **skip `list_accounts`**. A firm's `carta_id` is the same
      integer as its `organization_pk`. The user has already chosen the firm, so
-     skip step 3's confirmation and go to step 4. If no firm has that
+     go to step 4. If no firm has that
      `carta_id` (or `carta_id` is null), fall back to step 2.
 2. If `org_pk` is **not** cached and wasn't given, once `list_contexts` returns, call
    `list_accounts` with `search: "<firm name>"` to resolve `org_pk`
    (integer ID from `organization_pk:<n>`). **Never call `list_accounts`
    without the search filter** — the unfiltered response returns 200+
    accounts.
-3. If active firm exists, confirm by asking in plain text. If multiple
-   firms and no active one, list them and ask the user to pick. If one firm, auto-select silently.
+3. If an active firm exists, use it without asking and name it in your first
+   reply ("Working in **{firm_name}**."), so the user can switch if it's the
+   wrong one. If one firm, use it the same way. Ask only when there are several
+   firms and none is active: list them and ask the user to pick.
 4. Call `set_context` if the user picked a different firm.
 5. **Open the dashboard MCP App** — always, once the firm is settled. See
    **Open the dashboard MCP App first** below.
@@ -1033,8 +1029,8 @@ If the user has no firms, surface plainly and stop.
 **Open the dashboard MCP App first.** The dashboard is an MCP App: Carta's
 dashboard page shown in the side panel on the right of the chat, not a link,
 not inline in a message and not a browser page.
-On every invocation, as soon as the firm is settled (after the user confirms
-it, when Step 1 asks) and before any table, recap or link, open it with:
+On every invocation, as soon as the firm is settled (after the user picks
+one, when Step 1 asks) and before any table, recap or link, open it with:
 
 ```
 view_remote_next({"name": "portfolio_valuations:view:dashboard",
@@ -1164,9 +1160,10 @@ Route based on the user's free-text reply or named action from Step 2.3:
     that need it") follows from Step 0, the picker view.
   - A reply that names companies, a bucket or row numbers follows from
     Step 1, so the scope the user gave reaches the plan without being
-    asked for again (the view opens with nothing ticked). Route it via
-    Step 3.3's intent routing table in `references/bulk/bulk-runner.md`
-    (read it inline).
+    asked for again (the view opens with nothing ticked). Resolve the
+    scope with Step 3.3's intent routing table in
+    `references/bulk/bulk-runner.md` (read it inline); the run then goes
+    straight to md-table-runner Step 7's plan, its one confirmation.
 
 - **Act — dive into one** (e.g. "dig into", "take a closer look",
   "dive in", a single company name) → go to **Step 2.5 (dive into one)**
@@ -1193,7 +1190,8 @@ Route based on the user's free-text reply or named action from Step 2.3:
 Reached from:
 - **Routing / firm selection** matched a single named company.
 - **The *dashboard-on-screen* or *no-dashboard* fork** routed a company name.
-- **Step 3.4** confirm resolved to exactly 1 company.
+- **A one-company bulk plan** (`references/md-table-runner.md` Step 7): the user answered
+  "dive in" instead of confirming it.
 - **Bulk run results** — the user typed "dive into {company}" or "dive into
   the {company} valuation and {step}" after a bulk run. Take the candidate context from that company's
   `bulk_results` entry, skip Step 2.5a's `list:projects` lookup, and after
@@ -1249,7 +1247,7 @@ Then silently call `get:valuation`, `get:approaches` and `get:financials`
 
 > Here's where **{company}**'s {valuation date} valuation stands:
 > - **Approaches:** {approach list with weights} — {how they were set, e.g. "copied from the prior valuation"}
-> - **Company value:** {companyValue} — {one-line note if an approach is contributing $0 / dragging the value}
+> - **Company value:** {companyValue} — {one-line note if an approach is contributing nothing / dragging the value}
 > - **Financials:** {populated / all periods blank — note the DLOM impact if blank}
 > - **Cap table:** {accessible / not accessible on this candidate}
 > - **Status:** {Draft / In review / Final / Archived}
@@ -1323,8 +1321,8 @@ Pad the labels so the values line up in one column:
 ```
 MangoCart, Inc. summary
 
-• Company value    $0 — not set up yet
-• Holdings value   $0 — needs a company value first
+• Company value    Not set up
+• Holdings value   — needs a company value first
 
 Inputs:
 [ ] Financials (Required)
@@ -1380,12 +1378,14 @@ Next steps:
 ````
 
 - **Company value** is End Goal item 4 and **Holdings value** is item 5.
-  They are plain bullets (`•`), never checkboxes. **Show the actual value,
-  signed** — a negative company value is a real figure the analyst needs to
-  see, and hiding it behind a dash is the one thing that stops them acting
-  on it. Where it is zero or negative on a draft, follow the figure with a
+  They are plain bullets (`•`), never checkboxes. Before any approach has
+  produced a value, show `Not set up` for the company value and `—` for the
+  holdings value, never a placeholder `0`. Once a value is calculated, **show
+  the actual figure**: a negative company value is a real figure the analyst
+  needs to see, and hiding it behind a dash stops them acting on it. Show a
+  negative in parentheses, and where it is zero or negative follow it with a
   short reason on the same line rather than masking the number:
-  `• Company value    −$2,100,000 — not set up yet, or debt exceeds it`.
+  `• Company value    EUR (2,100,000) — debt exceeds it`.
   Format it in the valuation's currency
   (`get:valuation` → `currencyCode`); with none, show the bare number (see
   **Currency default**).
@@ -1651,9 +1651,9 @@ Format each line as:
 
 Example:
 > **Approach signals:**
-> - IMIM [C] — new financing round ($62.5M, 2018-03-02) → **Post-Money** (latest event: financing round, 2018-03-02)
+> - IMIM [C] — new financing round (62.5M, 2018-03-02) → **Post-Money** (latest event: financing round, 2018-03-02)
 > - Meetly [C] — tender offer (2020-01-10) + share transfer (2020-02-15) → **Backsolve** (latest event: share transfer, 2020-02-15)
-> - Acme Corp — new financing round ($50M, 2026-01-15) + tender offer (2026-04-01) → **Backsolve** (latest event: tender offer, 2026-04-01)
+> - Acme Corp — new financing round (50M, 2026-01-15) + tender offer (2026-04-01) → **Backsolve** (latest event: tender offer, 2026-04-01)
 
 **No cap table access** group — render as a single comma-separated line of company names
 (no table). After the list, add the note plus the request-access link

@@ -116,7 +116,11 @@ Omit a section entirely if it has no rows. Omit `noAccess` companies from both s
 
 ## Step 5: Invite confirmation
 
-After the table, output:
+**A run that entered at Step 1 with a scope** (named companies, a bucket, row numbers)
+skips this step and Step 6's wait: apply that scope and the Step 3 suggestions as the parsed
+reply, and go to Step 7. Its plan is the run's only confirmation.
+
+Otherwise, after the table, output:
 
 > To run, tell me which rows and any overrides — e.g. *"run 1–4, keep the suggestions"* or *"run 2 and 3 with GPC, skip the rest."*
 > You can also override the date for any row: *"run 1 as of 2026-03-31."*
@@ -166,6 +170,12 @@ missing approaches in a single numbered list if more than one company needs it.
 
 ## Step 7: Echo the plan and confirm
 
+**One company**: when the plan has exactly **1 company** with a latest valuation, put one
+line above the block saying where that valuation stands, from the dashboard row already in
+context: `{company}'s latest valuation: {date}, {status}, {approach}, company value {value}.`
+Then print the plan as usual. It is still the run's only confirmation; the user can answer
+"dive in" to work on the company directly (**Step 2.5** in `SKILL.md`).
+
 Print a numbered list of exactly what will be run, wrapped in a fenced
 code block so it stands out visually from the surrounding chat. Follow it
 with the confirmation prompt outside the block:
@@ -179,6 +189,10 @@ Here's what I'll create — all as Draft:
 ```
 
 Type **"yes"** / **"go"** / **"looks good"** to start, or tell me any last changes.
+
+When a company in the plan has no approach yet, list it in the block as `— approach?` and
+ask for the missing approaches in the same prompt, so this stays one confirmation. A reply
+with changes (rows, approaches, dates) goes through Step 6's parsing and back here.
 
 Do **not** proceed until the user gives a clear affirmation.
 

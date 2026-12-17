@@ -1,5 +1,5 @@
-// The notice that this hosted site is shutting down, across the top of every page. Shown only
-// when the Worker's /api/app-config sends `deprecation` ({ shutdownDate, cartaOrigin }).
+// The notice that Fund Modeling is moving to a new location in Carta, across the top of every page.
+// Shown only when the Worker's /api/app-config sends `deprecation` ({ shutdownDate, cartaOrigin }).
 import { useLayoutEffect, useRef, useState } from "react";
 import { FS, sans } from "./theme.js";
 import { CloseIcon } from "./components.jsx";
@@ -72,7 +72,7 @@ export default function DeprecationBanner({ deprecation, firm }) {
   };
 
   return (
-    <div ref={ref} role="region" aria-label="Fund Modeling has moved to Carta" data-testid="deprecation-banner"
+    <div ref={ref} role="region" aria-label="Fund Modeling is moving to a new location in Carta" data-testid="deprecation-banner"
       style={{ ...sans, fontSize: FS.bodyLg, lineHeight: "20px", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap",
         padding: "10px 16px 10px 20px", boxSizing: "border-box",
         background: "var(--ink-color-global-feedback-info-subtle)", color: "var(--ink-color-global-text-default)",
@@ -80,8 +80,8 @@ export default function DeprecationBanner({ deprecation, firm }) {
         borderLeft: "4px solid var(--ink-color-global-feedback-info-strong)" }}>
       <style>{CSS}</style>
       <p style={{ margin: 0, flex: "1 1 320px" }}>
-        <strong>Fund Modeling has moved to Carta.</strong>{" "}
-        This site shuts down on {date}. Publish any scenario you want to keep before then.
+        <strong>Fund Modeling is moving to a new location in Carta.</strong>{" "}
+        Your scenarios will be migrated for you, and this address will stop working on {date}.
       </p>
       <a className="fm-deprecation-link" href={href} data-testid="deprecation-banner-link"
         style={{ ...sans, fontSize: FS.body, fontWeight: 500, display: "inline-flex", alignItems: "center", height: 32, padding: "0 12px",

@@ -47,15 +47,15 @@ covers the two headline paths and common freeform paraphrases.
 
 | Reply intent | Action |
 |---|---|
-| Bulk-create (e.g. "bulk", "create drafts", "run them", "do the ones that need it") | All eligible companies → Step 3.4 confirm prose |
-| "just the drafts", "work on drafts" | Draft bucket → Step 3.4 confirm prose |
-| "just the in-review ones", "the ones in review" | In review bucket → Step 3.4 confirm prose |
-| "the no-val ones", "run new valuations" | No-val bucket → Step 3.4 confirm prose |
+| Bulk-create (e.g. "bulk", "create drafts", "run them", "do the ones that need it") | All eligible companies → the plan (`references/md-table-runner.md` Step 7) |
+| "just the drafts", "work on drafts" | Draft bucket → the plan (`references/md-table-runner.md` Step 7) |
+| "just the in-review ones", "the ones in review" | In review bucket → the plan (`references/md-table-runner.md` Step 7) |
+| "the no-val ones", "run new valuations" | No-val bucket → the plan (`references/md-table-runner.md` Step 7) |
 | Dive into one (e.g. "dive in", "take a closer look") | Go to **Step 2.5 (dive into one)** in `SKILL.md` — ask which company in prose if not named |
 | "pick specific companies", "let me choose", row numbers | Step 3.5 row-number picker |
-| "run new for {name[, name…]}", "create one for Acme and BetaCo" | Filter no-val bucket to named matches → Step 3.4 confirm prose. If a name doesn't match an eligible no-val company, surface the mismatch and ask. |
-| "everything", "all of them", "the whole portfolio" | All eligible companies → Step 3.4 confirm prose |
-| Mixed freeform (e.g. "add Zeta") | Pre-fill the bucket, append named matches, go to Step 3.4 confirm prose |
+| "run new for {name[, name…]}", "create one for Acme and BetaCo" | Filter no-val bucket to named matches → the plan (`references/md-table-runner.md` Step 7). If a name doesn't match an eligible no-val company, surface the mismatch and ask. |
+| "everything", "all of them", "the whole portfolio" | All eligible companies → the plan (`references/md-table-runner.md` Step 7) |
+| Mixed freeform (e.g. "add Zeta") | Pre-fill the bucket, append named matches, go to the plan (`references/md-table-runner.md` Step 7) |
 | Ambiguous or unclear | Ask one short clarifying prose question. |
 
 If a freeform reply names a single eligible company, treat it as
@@ -65,53 +65,6 @@ a valuation for just it, run the bulk runner on that one company instead.
 
 If zero eligible companies match the expressed intent, surface the
 mismatch and re-ask. Do not silently fall through to "all."
-
-### Step 3.4: Confirm the picked list (prose loop)
-
-Reached after Step 3.3 routes a bucket / mixed intent into a concrete
-company list. Display the picked companies as a numbered list and ask
-in prose:
-
-Tailor the lead-in to the routed intent:
-
-| Routed intent | Lead-in |
-|---|---|
-| Draft | "I'll reopen these **{N} draft valuations**:" |
-| In review | "I'll reopen these **{N} valuations in review**:" |
-| No-val (all) | "I'll start new valuations for these **{N} companies** (no prior valuation):" |
-| No-val (filtered to named matches) | "I'll start new valuations for **{N} companies** you named:" |
-| Mixed (e.g. draft + named additions) | "I'll work on these **{N} companies**:" |
-| Everything | "I'll work on all **{N}** eligible companies:" |
-| Pick specific (from Step 3.5) | "I'll work on these **{N} companies** you picked:" |
-
-Then render the numbered list (one row per company, with last
-valuation date or `— no prior valuation` as appropriate):
-
-> 1. Acme Corp — last valued Mar 31, 2025
-> 2. BetaCo — last valued Dec 31, 2024
-> 3. GammaCorp — no prior valuation
->
-> Reply **confirm** to proceed, or tell me which to add or remove
-> (e.g. `remove 2` or `add Zeta`).
-
-Wait for the user's free-text reply:
-- **"confirm"** (or any clear affirmation) — proceed with the list as-is.
-- **"add {name[, name…]}"** — match each name against the full
-  eligible list (case-insensitive substring match); merge matches into
-  the list. If a name is ambiguous (matches >1 eligible company) or
-  doesn't match anything, surface the ambiguity and ask the user to
-  disambiguate. Re-display the updated list and ask the same question
-  again.
-- **"remove N[, M…]"** — drop those row numbers from the current
-  list, re-display, ask again.
-
-Repeat until the user confirms.
-
-**Single-company check**: after the user confirms, if the final list
-has exactly **1 company**, route to **Step 2.5 (dive into one)** before
-proceeding to Step 4 — show the recap so the user can confirm bulk-create
-is what they want vs. working on it directly. If the list has 2+
-companies, skip Step 2.5 and go directly to Step 4.
 
 ### Step 3.5: Row-number resolution (when the user picks by hand)
 
@@ -133,12 +86,8 @@ valuation). The **No cap table access** and **No cap table** groups carry
 no row numbers and are not pickable here. Each numbered entry holds
 `corporationId`, `name`, and (later) the per-company config.
 
-Then hand off to Step 3.4's confirm prose loop with the **"Pick
-specific companies"** lead-in:
-
-> "I'll work on these **{N} companies** you picked:"
-
-The user can still `add`/`remove`/`confirm` from there.
+Then hand off the picked companies to the plan (`references/md-table-runner.md` Step 7),
+which is the run's one confirmation.
 
 If zero companies match the picked numbers, surface and stop.
 
