@@ -15,16 +15,19 @@ when_to_use: >-
 allowed-tools:
   - mcp__carta__call_tool
   - mcp__carta__read_tool
+  - mcp__carta__search_tools
   - mcp__carta__list_contexts
   - mcp__carta__set_context
   - mcp__carta__list_accounts
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
+  - mcp__claude_ai_Carta__search_tools
   - mcp__claude_ai_Carta__list_contexts
   - mcp__claude_ai_Carta__set_context
   - mcp__claude_ai_Carta__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
@@ -33,7 +36,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.37</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.38</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -185,18 +188,45 @@ page), give no figure and estimate nothing. In this order:
    say the report is still running and link `meta.web_url`. Marking a report final is not possible here: say
    it is done in Carta's Financial Reporting app.
 
-## What the read does not hold
+## Lines, department split and journal entry
 
-The expense read gives the total for each period. It has no lines per award, no split by
-department or cost center and no journal entry. For those, say they are in the report's Expense
-Details download (Step 4) and link it; without the link, give `meta.web_url`. Never build them
-yourself from grant data.
+The expense read gives the total for each period only. For lines per award, a split by
+department or cost center, or the journal entry, use the report's contents when your tools
+have them: call `search_tools({"query": "expense report lines journal entry"})` once and look
+for `financial_reporting__list__expense-lines`. When it is not in the results, say these are in
+the report's Expense Details download (Step 4) and link it; without the link, give
+`meta.web_url`. Never build them yourself from grant data.
+
+Both reads take the row's `scenario_id` (from Step 2) and its `period_end`; `corporation_id` is
+`meta.company.id` from the expense read:
+
+```
+read_tool({"name": "financial_reporting__list__expense-lines", "arguments": {"corporation_id": corporation_id, "scenario_id": scenario_id, "period_end": period_end}})
+read_tool({"name": "financial_reporting__get__journal-entry", "arguments": {"corporation_id": corporation_id, "scenario_id": scenario_id, "period_end": period_end}})
+```
+
+- **Lines** ("show all expenses from the Q3 report"): each line is one award, with its
+  `period_expense` for the report's period and its `cumulative_expense` to the period's end.
+  Quote `report_total` as the report's expense. Never add up lines for a total: each line is
+  rounded on its own. Filter with `award_type` (as the lines name it, such as `RSU`) or
+  `cost_center`. When `next_offset` is null, show every line. Otherwise show this page with
+  `report_total`, say the report has more lines, and give `meta.web_url` for the full list in
+  the report's Expense Details file. Read the next page (`offset` set to `next_offset`) only
+  when the user asks for more.
+- **By department or cost center**: quote `expense_by_cost_center`. Never quote
+  `filtered_period_expense` as a department's expense: with a `cost_center` filter it counts
+  each matching award's whole period expense, and an award can be charged to several.
+- **Journal entry**: give its `lines` (debit and credit) as a table with `total`. The accounts
+  are generic labels; say the user maps them to their own general ledger accounts.
+- **404 `contents_unavailable`**: the report's details aren't stored. Say so, and give the
+  download from `financial_reporting__get__report-review` (Step 4) or `meta.web_url`.
 
 ## Gates
 
 **Required inputs**: none before the first read. The company comes from Prerequisites.
 
-**AI computation**: No — this skill presents Carta's calculated expense, never its own.
+**AI computation**: No — this skill presents Carta's calculated expense, lines and journal
+entry, never its own.
 
 ## Presentation
 
