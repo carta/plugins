@@ -11,7 +11,7 @@ description: >-
   Carta data questions (carta-explore-data); capital call reminders to LPs (a Carta command);
   drafting capital calls or distributions (carta-workhub-build); reviewing or approving work the
   Workhub hosts, such as expense payments, financial packages, management fees or cash
-  reconciliation (carta-workhub-build); cap table access requests (not Fund Admin work); fund
+  reconciliation (carta-workhub-build); fund
   closings and LP invites (carta-crm:fund-closings).
 version: 1.0.0
 allowed-tools:
@@ -68,7 +68,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.35</carta-plugin>
+<carta-plugin>carta-investors:7.112.0</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
