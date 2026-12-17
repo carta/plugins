@@ -170,7 +170,7 @@ def learn_bank_accounts(rows, fund_of):
 
 
 def _build_fee_projections(fund_fee_entries, fee_schedule_terms, top_fund_uuids,
-                           display_name_by_uuid, ytd_year, as_of_str):
+                           display_name_by_uuid, ytd_year):
     """Project annual fees through each fund's own schedule end date.
 
     Infers committed capital from the latest actual quarterly fee ÷ (rate/4).

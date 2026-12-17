@@ -529,7 +529,7 @@ def build(args):
     # --- Fee projections (future years from schedule × inferred committed capital) -----
     proj_labels, proj_funds = _build_fee_projections(
         fund_fee_entries, fee_schedule_terms, top_fund_uuids,
-        display_name_by_uuid, ytd_year, args.as_of,
+        display_name_by_uuid, ytd_year,
     )
     if proj_labels:
         fee_schedule["projectedLabels"] = proj_labels

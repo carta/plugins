@@ -25,15 +25,11 @@ sys.path.insert(0, str(_LIB))
 from claude_chat_session import (  # noqa: E402
     ChatSession as _BaseChatSession,
     build_argv as _shared_build_argv,
-    user_message_json,
-    parse_event,
-    event_text,
     is_turn_end,
     anchor_preamble as _shared_anchor_preamble,
     CLAUDE_MODELS,
     DEFAULT_MODEL,
     ALLOWED_MODEL_VALUES,
-    DEFAULT_ALLOWED_TOOLS as ALLOWED_TOOLS,
 )
 
 import preflight_claude  # noqa: E402
