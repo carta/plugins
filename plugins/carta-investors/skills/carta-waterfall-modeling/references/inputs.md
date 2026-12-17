@@ -258,6 +258,16 @@ Collect the rest from that answer, with one value per chosen start:
 Send `START_ENTITIES` as the list of chosen choices' `value`s, in `choices` order, beside
 `ENTITY_VALUES` with one row per chosen start, keyed by its id.
 
+## `CASH_AND_DEBT_ADJUSTMENTS` — cash and debt per entity
+
+An optional `NESTED_LIST`, one row per entity: collect it by §`NESTED_LIST` — row inputs, with these:
+
+- Name the currency in the ask: _"Which entities should I adjust for cash or debt? Give the number
+  and the cash and/or debt amount in {currency} for each (e.g. 1 with 2,000,000 cash)."_ {currency}
+  as in §`EQUITY_VALUE`.
+- A chosen row needs a cash or a debt amount: ask for it before Step 5, and never send a row with
+  only its `id`.
+
 ## `ASSUMPTIONS` — the models' assumptions
 
 An optional `NESTED_LIST`: one row per assumption a company's waterfall model declares. Each row is one

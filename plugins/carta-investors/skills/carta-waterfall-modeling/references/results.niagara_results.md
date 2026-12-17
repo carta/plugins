@@ -22,18 +22,13 @@ three steps below fetch in order and write **once**; mechanics + tab layouts in
 chat vs Excel), step 1 runs as written; a multi-entity run then goes to §Excel — multi-entity output, and any other run to §Excel — Carta
 formulas, which replaces steps 2–3 (fetch the root cap table; don't write it). A cut that reads cached allocations fetches the Step 6b pages when first picked.
 
-1. **Bootstrap alone, first (Step 6a)** — one breakpoints-only fetch (root page 1,
-   `include_breakpoints: true`, `include_allocations: false`, no `node_id`) that waits
-   out the engine compute and returns the root's breakpoints. **Never pass `raw`** — it
-   returns the unformatted payload, far larger, and blows the size cap. **The tier count
-   picks the path and page size — decide by tier count, not row count** (few rows at 25
-   still oversize when each holder has many interest sub-rows): ≤ 50 tiers and bootstrap
-   fit → *small* (hold in context, `page_size: 25`); else *large* (`page_size: 10`, and
+1. **Bootstrap alone, first (Step 6a)** — run Step 6a as written (no `raw`, page size by tier
+   count, nothing else fetched this wave): one breakpoints-only fetch that waits out the engine
+   compute and returns the root's breakpoints. *Small* holds them in context; *large* must also
    stash the **full** breakpoints array, plus its `nodes_summary` when §Equity value by entity
    applies, to blobs **this same turn, before snipping** any tool result — **never a placeholder
    or partial stub to fill later**; archived results return only capped slices, so a stub or a
-   snip-first both force a re-fetch). Fetch
-   nothing else this wave — parallel calls just hit "still computing".
+   snip-first both force a re-fetch.
 2. **Then fetch everything else in parallel** — compute is done. The **root** cap table
    (if present and not already written for this `(target, date)` — reuse rule in the cap-table detail doc)
    **+** the root's lean pages `1…ceil(total_count/page_size)` (`include_breakpoints:
@@ -148,10 +143,15 @@ The results call always sends `owner_kind`, `owner_id`, `target_kind`,
 
 This is a **breakpoints-only bootstrap** (`include_allocations: false`) — it returns
 `breakpoints`, `total_count`, `proceeds`, `grand_totals`, and `nodes_summary` with no
-`allocations` (Step 6b's lean loop owns those). **Cache** its `breakpoints` for the
+`allocations` (Step 6b's lean loop owns those). **Never pass `raw`** — it returns the
+unformatted payload, far larger, and blows the size cap. **Cache** its `breakpoints` for the
 node+execution — static per node, so they ride on this mandatory compute-waiting
 call with no separate fetch. Plan the Step 6b loop off `total_count`, not
-`total_pages`.
+`total_pages`. Fetch nothing else this wave — parallel calls just hit "still computing".
+
+**The tier count picks the page size — decide by tier count, not row count** (few rows at 25
+still oversize when each holder has many interest sub-rows): ≤ 50 tiers and bootstrap fit →
+*small* (`page_size: 25`); else *large* (`page_size: 10`).
 
 `nodes_summary[i]` shape: `{ node_id, name, is_root, total_holders, equity_value?,
 cash_adjustment?, debt_adjustment?, adjusted_equity_value? }`. Only a page 1 read with no

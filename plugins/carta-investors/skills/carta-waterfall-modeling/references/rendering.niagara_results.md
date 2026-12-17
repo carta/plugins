@@ -125,7 +125,7 @@ Apply `SKILL.md` §Formatting rules.
 
 **Multi-entity**: render one table per node, under a `### {entity name}`
 subheader, in the same root-first order. If the user targeted one entity
-by name (see `references/follow-up.md`), render only that entity's breakpoints.
+by name (see `results.niagara_results.md` §Follow-up cuts), render only that entity's breakpoints.
 
 ## Breakpoint drill table (chat only — printed with Show breakpoints)
 
