@@ -10,8 +10,9 @@ description: >-
   USE WHEN terminating several stakeholders at once (a layoff or RIF batch), or the
   pending terminations a company's HR system (Rippling, Gusto, Workday) sent. Covers
   option grants, RSUs, SARs, CBUs, certificates, RSAs and PIUs. Share transfers (e.g. to
-  an estate) are handed off to carta-manage-securities, not performed. Not for
-  terminating an equity plan: use carta-equity-plans.
+  an estate) are handed off to carta-manage-securities, not performed. Not for vesting
+  acceleration at a departure (use carta-vesting) or terminating an equity plan (use
+  carta-equity-plans).
 owner: Hire & Retain
 model: inherit
 allowed-tools:
@@ -31,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.41</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

@@ -40,7 +40,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.41</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -126,12 +126,15 @@ read_tool({"name": "cap_table__list__valuation_requests", "arguments": {"corpora
 `results` has one row per open request (ordered or in progress) with its `status`. An empty list
 means no open request. Take the Carta address from the scheme and host of the read's
 `meta.web_url`; with none, call `get_current_user` and use its `base_url`. Never hardcode a host. The
-company id is `corporation_id` from the read (or `meta.company.id`), never typed from memory.
+company id is `corporation_id` from the read (or `meta.company.id`), never typed from memory. The
+**dashboard** is `<base>/corporations/<corporation_id>/409A/` and the **order form** is
+`<base>/corporations/<corporation_id>/409A/request/`.
 
 | The user | Do |
 |---|---|
-| Wants to order a 409A | If a request is open, say so with its status and link only the dashboard, where the open request is resolved first. Give no order form link while any request is open, even an old or stalled one, and not as a "for later" link. If none is open, link the order form `<base>/corporations/<corporation_id>/409A/request/` and say a company editor is needed to place the order. |
-| Asks where a 409A stands | Give each open request's `status` as the read returned it, or say none is open, and link the dashboard `<base>/corporations/<corporation_id>/409A/`. Never guess a status. |
+| Wants to order a 409A, and `results` is not empty (request open) | Say a 409A request is already open, give its `status`, and link only the dashboard. Do not include the `/409A/request/` URL anywhere in your reply — not for later, and not for an old or stalled request. |
+| Wants to order a 409A, and `results` is empty (no open request) | Say no 409A request is open, link the order form, and say a company editor is needed to place the order. |
+| Asks where a 409A stands | Give each open request's `status` as the read returned it, or say none is open, and link the dashboard. Never guess a status. |
 | Has a delivered draft to review or accept | Link the dashboard: "Review 409A report" and the accept step are there. Say the review and acceptance happen in Carta. |
 
 A company without a 409A subscription is sent to the subscribe page when it opens the dashboard:

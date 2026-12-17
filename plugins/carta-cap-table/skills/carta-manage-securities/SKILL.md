@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.41</carta-plugin>
 
 # Manage securities
 
@@ -340,7 +340,7 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      securities held now.
    - **An edit:** always send `look_first: true` on the first type's bootstrap, so the Change page opens before the first preview. With no field named,
      bootstrap each type first, then ask which field in one `AskUserQuestion`, with one question
-     for each type
+     for each type, also for a broad request such as "fix something on ES-12"
      ([change-flow.md § Open the page first](references/change-flow.md#open-the-page-first)), never
      in text.
 
@@ -381,9 +381,12 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      optional `cancel_amount` (the realized value: the cash the company got from the cancel, a
      decimal string with no currency sign) and `notes`. Carta Web's cancel form asks for all four,
      so when the user did not give the realized value or the notes, ask for each in the input
-     round, with a `None` option. When the questions would be more than 4, ask for the realized
+     round, with a `None` option, before the first cancel preview. This holds when the user gave
+     every required input: a cancel goes to the preview only once the user has given or declined
+     both. When the questions would be more than 4, ask for the realized
      value and the notes in one question. Required inputs (`cancel_date`, `cancel_reason`,
-     `return_shares`) come first.
+     `return_shares`) come first. When the user gave no date, ask for `cancel_date` with the
+     bootstrap's `today` as the first option; never call Bash for the date.
      Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or
      PIU from an equity plan, ask whether the shares go back to the plan pool (`return_shares`).
      When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
