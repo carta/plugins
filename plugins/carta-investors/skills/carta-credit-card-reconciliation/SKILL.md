@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.0</carta-plugin>
+<carta-plugin>carta-investors:7.113.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -228,18 +228,15 @@ related-fund chart check runs on this path.
 5. **Once the basis, account and funds are settled**, pass the response's `lines` to
    `fa:mutate:stage-credit-txn-recommendation` — step 6.4's call, with these `lines` in
    place of hand-built ones, keeping every value (`account_type`, `sub_account_code`,
-   `amount`, `vendor_id`, `partner_id`, `related_entity_id`, `description`) exactly as the
+   `amount`, `vendor_id`, `interest_id`, `related_entity_id`, `description`) exactly as the
    command returned it. Two exceptions: an account the GP picked in 4 above for "fund F
    lacks account X" replaces `account_type` (and `sub_account_code`, set to the picked
    sub-account's or null) on every returned line whose `related_entity_id` is F and whose
    account is X, and on no other line; and
    `reporting_tag_ids`: when the GP named a reporting tag, step 6.1 resolved its id, and it
    goes on **every** returned line (the command carries no tag); otherwise keep it as
-   returned. **Drop each line's
-   `interest_id` first**: the command echoes it (null, on an unbooked line) on every line,
-   but the stage call's line schema has no such field and refuses the whole batch with
-   "Extra inputs are not permitted" if it's there. Never edit an amount or fund the command
-   returned, or an account beyond the per-fund replacement above.
+   returned. Never edit an amount or fund the command returned, or an account beyond the
+   per-fund replacement above.
 
 ## 0. Pick one Carta server, and use only it
 
@@ -669,7 +666,7 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
    amount, not its signed value; Carta posts the opposite, card/payable side of the entry
    itself, so a negative amount meant as a credit is refused as "Credits exceed debits"),
    and, when the GP named them, `sub_account_code` (resolved above, or given directly),
-   `vendor_id`, `partner_id`, `related_entity_id` (another fund of the firm this line is
+   `vendor_id`, `interest_id`, `related_entity_id` (another fund of the firm this line is
    booked for — that fund's **integer `id`**, found by name by the step 1 entity-lookup
    rule, never its `fund_uuid`; sending the uuid there is refused as a validation
    error), `description`,
