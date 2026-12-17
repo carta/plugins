@@ -173,8 +173,8 @@ def build_columns(notional_first: bool) -> list[str]:
 # A page of that export is columnar: one `columns` header plus one flat value
 # array per row, named with the export's short forms (sal_p25, eq_p90_nv, …).
 # Those are not the keys this script writes into the workbook, so a page has to
-# be translated. The short names come from lib/comp_envelope.py, shared with
-# carta-compensation-app's save_benchmark_result.py, which reads the same page.
+# be translated. The short names come from lib/comp_envelope.py, shared with the
+# other reader of the same page.
 
 
 def export_column_map() -> dict[str, str]:

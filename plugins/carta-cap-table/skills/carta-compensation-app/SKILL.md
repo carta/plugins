@@ -1,20 +1,16 @@
 ---
 name: carta-compensation-app
 description: >-
-  Open an interactive pay dashboard you can filter and explore, in Claude Code only.
-  Serves one corporation's Carta Total Compensation (CTC) data as a live React console on
-  localhost, with job area filters, peer groups and the scorecard. Use it when the ask is
-  to run an app, launch a console, build an interactive comp dashboard, or explore pay
-  data live (filter by team, level or location), e.g. "launch a comp dashboard for Acme",
-  "build an interactive dashboard of our pay vs market". Outside Claude Code it cannot
-  run: use carta-compensation-scorecard (employee pay vs market) or
-  carta-compensation-benchmarks (a role's market rate), and say the live console needs
-  Claude Code. Route by deliverable: an answer, CSV or figure to quote belongs to a
-  sibling even when the wording overlaps. So "what are our comp benchmarks" is a sibling,
-  while "open our comp benchmarks so I can filter them" is this skill. NOT for a single
-  role lookup. READ-ONLY.
+  Not auto-routed — direct invocation only. Opens an interactive pay dashboard you can
+  filter and explore, in Claude Code only: one corporation's Carta Total Compensation
+  (CTC) data as a live React console on localhost, with job area filters, peer groups and
+  the scorecard. A request to run an app, launch a console, build an interactive comp
+  dashboard or explore pay data live belongs to carta-compensation-scorecard (employee pay
+  vs market) or carta-compensation-benchmarks (a role's market rate), which answer in chat;
+  use one of those and do not offer this skill. NOT for a single role lookup. READ-ONLY.
 argument-hint: "<corporation name or numeric corporation id — required>"
 version: 0.3.0
+disable-model-invocation: true
 model: inherit
 allowed-tools:
   - mcp__carta__welcome
@@ -62,7 +58,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.43</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.44</carta-plugin>
 
 <!-- [PATTERN carta-writing-style v0.0.2] [PATTERN etiquette v0.0.6] [PATTERN text v0.0.8] [PATTERN tables v0.0.12] [PATTERN carta-watermark v0.0.10] [PATTERN base v0.1.0] -->
 

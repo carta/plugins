@@ -9,7 +9,7 @@ description: >-
   market", "which employees are below P50", "is [employee] underpaid", "compare our
   employees' pay to benchmarks", "our salaries vs Carta benchmarks by level", "gap to
   p50", "pressure-test our pay bands", "our internal pay bands vs benchmarks", "pay
-  adjustment analysis". Outside Claude Code, also use it for a dashboard of employee pay
+  adjustment analysis". Also use it for a dashboard, console or comp app of employee pay
   vs market. Do NOT use for a role's market rate (use carta-compensation-benchmarks), job
   classification (use carta-compensation-rolematcher), or fund performance scorecards.
 version: 0.1.0
@@ -32,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.43</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.44</carta-plugin>
 
 # CTC Scorecard
 
@@ -116,9 +116,9 @@ The corp-level band distribution is derived from the employee endpoint (matching
 - *"List employees at market"* (band-filtered)
 - *"Compare our employees' salaries to Carta benchmarks by level"* (the word "benchmarks" does not send it to `carta-compensation-benchmarks`: the user's own employees are the subject)
 
-### Dashboard asks outside Claude Code
+### Dashboard asks
 
-A request for an interactive pay dashboard of the user's employees comes here when the host is not Claude Code. Give the rollup and the per-employee table in chat. Say once that the live, filterable console (`carta-compensation-app`) needs Claude Code.
+A request for an interactive pay dashboard of the user's employees comes here. Give the rollup and the per-employee table in chat.
 
 ### Ambiguous
 
