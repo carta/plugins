@@ -260,9 +260,9 @@ Then repeat the follow-up menu (now minus the update option). Updating is not
 
 - `409 execution_pending` → "The run is still finalizing — want me to try the
   update again?" Retry the same call.
-- `403` → "You don't have permission to update holding values for this firm."
+- `role_required` (or `403`) → "You don't have permission to update holding values for this firm."
   Return to the menu.
-- `404 target_not_found` → "That target couldn't be found or reached." Return to
+- `not_found` (or `404`) with `details.error` = `target_not_found` → "That target couldn't be found or reached." Return to
   the menu.
 - `501 save_context_not_supported` → "Updating holding values isn't supported for
   this run." Return to the menu.
@@ -271,7 +271,7 @@ Then repeat the follow-up menu (now minus the update option). Updating is not
 - `500 waterfall_save_failed` → "Something went wrong updating — want me to
   retry?" Retry the same call.
 
-403 / 404 / 501 stop; 409 / 502 / 500 prompt first, then retry the same call.
+`role_required` / `403` / `not_found` / `404` / `501` stop; `409` / `502` / `500` prompt first, then retry the same call.
 
 ## Download Carta's waterfall export (only when offered)
 
@@ -313,7 +313,7 @@ read_tool({"name": "<export_status_command with all ':' replaced by '__'>", "arg
 
 - `complete` → write `{"company": "<company name>", "status": <the response, verbatim>}` (in a batch,
   add `"scenario": "<its equity value, or its total with several start entities, in compact form, as in its BLUF>"`) to
-  `<outputs-directory>/export-<user_report_pk>.json`, then run, on one line, exactly as written:
+  `<outputs-directory>/export-<user_report_pk>.json` (`<outputs-directory>` as in `artifact-output.md` §Build), then run, on one line, exactly as written:
 
   ```
   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/export_link.py" --config "<outputs-directory>/export-<user_report_pk>.json"

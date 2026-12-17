@@ -96,7 +96,7 @@ ride each page but stay inert.
   `include_breakpoints: false`, run the loop lean, and tell the user breakpoints are
   unavailable this run. No breakpoints are cached, so the follow-up menu leaves out
   `Show breakpoints`.
-- Shared: `403`, `404 target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
+- Shared: `role_required` (or `403`), `not_found` (or `404`) with `details.error` = `target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
 
 ## BLUF lead
 
@@ -158,7 +158,7 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
 - `excel` → write the **Sensitivity** tab per `excel-output.md` §"Sensitivity" tab.
 - `chat` → the two steps below.
 
-1. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>.json` (`<slug>` as
+1. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>.json` (`<outputs-directory>` and `<slug>` as
    in `artifact-output.md` §Build), exactly in this shape:
 
    ```

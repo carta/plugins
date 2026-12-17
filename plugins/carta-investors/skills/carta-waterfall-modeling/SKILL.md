@@ -41,11 +41,14 @@ allowed-tools:
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_artifact.py" *)
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" *)
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/export_link.py" *)
+  - Write(//**/sensitivity-*.json)
+  - Write(//**/waterfall-*.json)
+  - Write(//**/export-*.json)
   - Artifact
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.112.2</carta-plugin>
+<carta-plugin>carta-investors:7.112.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -185,15 +188,15 @@ never the generic BM25 search.
 
 ## Error handling
 
-Never auto-retry: `404` / `403` / `409 ambiguous_ownership_root` / `501` stop; `502` / `504` prompt first, then
+Never auto-retry: `404` / `not_found` / `403` / `role_required` / `409 ambiguous_ownership_root` / `501` stop; `502` / `504` prompt first, then
 retry the **same call**. These recur across steps — don't restate them per step:
 
 | Symptom | Cause | Tell the user |
 | --- | --- | --- |
-| `403` with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, then offer a different portfolio company (back to Step 2). |
-| `403` with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the raw `details.error` code. Then, word for word and in place of the error's `fix`: _"Ask a firm admin for access, or pick a different company."_ and stop. |
-| Bare `403` (no `details.error`) | Permission denied for this action | Word for word, in place of the error's `message` and `fix`: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ and stop. |
-| `404 target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
+| `role_required` (or `403`) with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, never the error `code` or `details.error`, then offer a different portfolio company (back to Step 2). |
+| `role_required` (or `403`) with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the error `code` or `details.error`. Then, word for word and in place of the error's `fix`: _"Ask a firm admin for access, or pick a different company."_ and stop. |
+| `role_required` (or `403`) with no `details.error` | Permission denied for this action | Reply with this exact sentence only — do not reword it, do not show the error `code`, do not use the error's `message`, and do not use `fix`: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ Then stop. |
+| `not_found` (or `404`) with `details.error` = `target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Ignore `fix` and offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
 | `501 waterfall_route_not_supported` | This kind of waterfall isn't supported yet | _"Waterfalls for this company aren't supported yet."_ Offer a different company; point to the Carta waterfall page for this one. |
 | `409 ambiguous_ownership_root` | The deal group starts from several companies, and waterfalls that start from several companies are off for this firm | _"**{target name}** starts from several companies, and a waterfall for it isn't available for your firm yet."_ Offer a different target (Step 2) and stop. Never retry, whatever the error's `fix` says. |
 | `502 target_lookup_failed` | The upstream data feed didn't respond. From a deal group run it can instead mean the group starts from several companies: Step 5 tells the two apart before this line applies | _"Couldn't look up the issuer right now — the upstream data feed didn't respond. Want me to retry?"_ |
@@ -387,9 +390,9 @@ entities — **{label 1}**, **{label 2}**, … — and each one starts the run o
 
 **Error handling** (stop, do not retry automatically):
 
-- `404 target_not_configured_for_waterfall` → tell the user this company has no waterfall model
-  configured, and stop.
-- Shared: `403`, `404 target_not_found`, `409 ambiguous_ownership_root`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.
+- `not_found` (or `404`) with `details.error` = `target_not_configured_for_waterfall` → tell the user this company has no waterfall model
+  configured, ignore `fix`, and stop.
+- Shared: `role_required` (or `403`), `not_found` (or `404`) with `details.error` = `target_not_found`, `409 ambiguous_ownership_root`, `501 waterfall_route_not_supported`, `502 target_lookup_failed` — see §Error handling.
 
 ## Step 4 — Collect inputs from the user
 
@@ -472,7 +475,7 @@ first `get_command` call in Step 6 is what waits on completion.
   the options again (Step 3's call, same arguments): `409 ambiguous_ownership_root` → that line of
   §Error handling, and stop; the catalog → the upstream lookup failed, so §Error handling's
   `502 target_lookup_failed` line. For any other target, that line at once.
-- Shared: `403`, `404 target_not_found`, `501 waterfall_route_not_supported` — see §Error handling.
+- Shared: `role_required` (or `403`), `not_found` (or `404`) with `details.error` = `target_not_found`, `501 waterfall_route_not_supported` — see §Error handling.
 
 ### Running several scenarios at once (same company + date)
 

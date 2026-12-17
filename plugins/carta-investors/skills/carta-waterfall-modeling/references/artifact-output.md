@@ -41,7 +41,8 @@ Exit scenarios page does. **Only for `core_results`**; a `niagara_results` run s
 
 Once per run, after the results doc's fetch loop holds every entity's pages (and, when fetched,
 the breakpoint holders above). `<slug>` is the
-company name lowercased with non-alphanumerics collapsed to `-`. Pass every value as **one JSON
+company name lowercased with non-alphanumerics collapsed to `-`; `<outputs-directory>` is the
+session outputs directory, or `/tmp` when none is set. Pass every value as **one JSON
 object in a file** — never as `--flag` arguments. First `Write` the object to
 `<outputs-directory>/waterfall-<slug>-<execution_id>.json`, exactly in this shape:
 

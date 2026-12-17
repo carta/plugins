@@ -225,7 +225,7 @@ exactly once — same shape.
   run the lean loop from page 1 as usual (`include_breakpoints: false`, and no `node_id` on the root's
   page 1) — its first page still carries `total_count`, `proceeds`, `grand_totals`, and
   `nodes_summary` — and tell the user breakpoints are unavailable this run.
-- Shared: `403`, `404 target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
+- Shared: `role_required` (or `403`), `not_found` (or `404`) with `details.error` = `target_not_found`, `502 target_lookup_failed` — see `SKILL.md` §Error handling.
 
 ## BLUF lead — multi-entity (`chat`)
 
@@ -389,11 +389,11 @@ render the entity sections as empty under their headers with a single line:
 
 **Error handling**:
 
-- `404 target_not_found` → tell the user the issuer couldn't be resolved
+- `not_found` (or `404`) with `details.error` = `target_not_found` → tell the user the issuer couldn't be resolved
   for firm scoping; offer to keep the unfiltered table.
 - `501 firm_holders_route_not_supported` → tell the user firm filtering
   isn't supported for this issuer kind yet. Keep the unfiltered table.
-- `403` → permission denied. Stop the filter; keep the unfiltered table.
+- `role_required` (or `403`) → permission denied. Stop the filter; keep the unfiltered table.
 
 ## Sensitivity analysis (a batch, on request)
 
@@ -407,7 +407,7 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
 1. **Breakpoint holders** — fetch every breakpoint of the highest run per §Breakpoint drill (same
    gate; that run's `execution_id`, `grouping: "BY_HOLDER"`), reusing any already fetched. Set
    `breakpoints[i].allocations` on that run's cached tiers to the accumulated rows, verbatim.
-2. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>.json` (`<slug>` as
+2. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>.json` (`<outputs-directory>` and `<slug>` as
    in `artifact-output.md` §Build), exactly in this shape:
 
    ```

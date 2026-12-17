@@ -196,6 +196,6 @@ Errors: `403` / `404` / any → one line that liquidation preferences aren't ava
 ## Error handling (never block results on the cap table)
 
 - "still running" / not-ready → offer to retry the same fetch; if declined, proceed to the results fetch.
-- `403` → say the user can't view this company's cap table; `404` / any other error → one line
+- `role_required` (or `403`) → say the user can't view this company's cap table; `not_found` (or `404`) / any other error → one line
   that the cap table isn't available. Either way, proceed to the results fetch — its failure must not stop
   results.
