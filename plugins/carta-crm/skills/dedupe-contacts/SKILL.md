@@ -17,7 +17,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.1</carta-plugin>
+<carta-plugin>carta-crm:1.22.2</carta-plugin>
 
 ## Overview
 
@@ -60,7 +60,8 @@ be in more than one group. M is the number of groups in the list. When a type ha
 ## Step 3: Walk the groups one at a time
 
 For each group, start with its position: **Group N of M**, then the match type and the
-matched value.
+matched value. Keep the group's `comparison.groupId`: every `resolve_contact_duplicates`
+call for the group passes it, and a delete without it is refused.
 
 Show the contacts side by side in one table: name, email, LinkedIn, company. Use the
 group's `comparison` fields when the group has them. Do not show contact ids. If the group
@@ -93,6 +94,7 @@ groups. Skip a group that has fewer than two contacts left, and say so.
    ```
    crm_call_tool({ "name": "crm:resolve_contact_duplicates", "arguments": {
      "contactIds": ["<every contact id of the group>"],
+     "groupId": "<comparison.groupId>",
      "survivorId": "<survivorId>"
    } })
    ```
@@ -114,6 +116,7 @@ groups. Skip a group that has fewer than two contacts left, and say so.
    crm_call_tool({ "name": "crm:resolve_contact_duplicates", "arguments": {
      "action": "merge",
      "contactIds": ["<every contact id of the group>"],
+     "groupId": "<comparison.groupId>",
      "survivorId": "<survivorId>",
      "fieldChoices": { },
      "previewToken": "<merge.previewToken>",
@@ -131,6 +134,7 @@ groups. Skip a group that has fewer than two contacts left, and say so.
    ```
    crm_call_tool({ "name": "crm:resolve_contact_duplicates", "arguments": {
      "contactIds": ["<every contact id of the group>"],
+     "groupId": "<comparison.groupId>",
      "deleteIds": ["<contacts to trash>"]
    } })
    ```
@@ -143,6 +147,7 @@ groups. Skip a group that has fewer than two contacts left, and say so.
    crm_call_tool({ "name": "crm:resolve_contact_duplicates", "arguments": {
      "action": "delete",
      "contactIds": ["<every contact id of the group>"],
+     "groupId": "<comparison.groupId>",
      "deleteIds": ["<delete.deleteIds>"],
      "previewToken": "<delete.previewToken>",
      "confirm": true
