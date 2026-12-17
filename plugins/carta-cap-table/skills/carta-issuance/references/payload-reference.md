@@ -89,7 +89,7 @@ issuance. Do not add percentages to unit counts.
 | `grant_expiration_date` | always | `MM/DD/YYYY` only (`CharField`) | Default is the **plan's** term — see [Grant expiration](#grant-expiration-follows-the-plan). Required for ISO. ISO `YYYY-MM-DD` is rejected with `Date is invalid` — see [Date format quirks](#date-format-quirks) |
 | `exemption` | US issuers | enum | Autofilled by `so_type` — but **omit on US grants**; the server defaults to `Rule 701`. See [so_type auto-fill rules](#so_type-auto-fill-rules) |
 | `state_exemption` | US, optional | string | Free-form; don't default. **Not collected by carta-issuance** |
-| `document_set_id` | always | int | |
+| `document_set_id` | always, once the company has one | int | |
 | `custom_label` | optional | string | Server auto-generates `ES-{n}`. Unique per corp |
 | `early_exercise` | optional | bool | **Rejected for ZEPO** |
 | `auto_exercise_at_vest` | optional | bool | |

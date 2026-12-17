@@ -45,7 +45,7 @@ The steps below say "the type's" where these differ.
 
 | | `certificate` | `option_grant` | `piu` |
 |---|---|---|---|
-| Account gate | none | stop if no live option plan or `document_sets` empty ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)) | PIU rows of same gate; `prefix` = unit class; set `option_plan` only if named; never send `equity_plan_id` |
+| Account gate | none | stop if no live option plan ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)) | PIU rows of same gate; `prefix` = unit class; set `option_plan` only if named; never send `equity_plan_id` |
 | `company_setup` picks | share class, legend, vesting template | 409A, plan, vesting template, document set | unit class, plan, vesting template, acceleration, document set |
 | Summary adds | price + source, share class room, capital-interest corresponding interest ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) | exercise price + 409A, pool room | threshold, plan/unit-class room, corresponding interest ([piu-fields.md](piu-fields.md#what-to-say-about-a-corresponding-interest)) |
 | `set_label` | `Certificates #<draft_set_id>` | `Options #<draft_set_id>` | `PIUs #<draft_set_id>` |
@@ -182,7 +182,10 @@ Once each:
      pick, else for `legend_id` the legend [certificate-fields.md § Legend resolution](certificate-fields.md#legend-resolution-certificate)
      picks with no ask, as a `company_setup` pick with `label` `Default legend` (`<class> legend`
      when the class name picks it), else a `needs_input` cell. A `document_set_id` item
-     recommends the newest set, the one with the highest `id`.
+     recommends the newest set, the one with the highest `id`. `document_set_id` with
+     `document_sets` `count` 0: leave it unset
+     ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)); never a `needs_input` cell
+     or a card item.
    - `rule_144_date` on a certificate or an RSA: when `required` and no file or the prompt gives
      it, the row's issue date at a US company, with an *I assumed* line, else a `needs_input`
      cell.

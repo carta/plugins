@@ -31,7 +31,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     # A pending grant has no issue date: the server refuses one before the board approves.
     "grant_expiration_date": <plan term from issue_date, capped at plan expiration, MM/DD/YYYY>, # always — CharField (MM/DD/YYYY only)
     "exemption": <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
-    "document_set_id": <doc_set.id>, # always
+    "document_set_id": <doc_set.id>, # always; omit when the company has none
     "acceleration_template": <template.id or omit>, # optional — only with vesting
     "notes": <user or omit>, # optional
     "custom_label": <user or omit>, # optional — server auto-generates ES-{n}
@@ -75,11 +75,10 @@ render it without recomputing it.
 ### Document-set resolution
 
 A fallback, like every [shared resolution helper](engine.md#shared-resolution-helpers) — it
-runs only when the collection surface didn't already resolve the field, on either adapter. The
-zero-templates stop already ran in Phase 0.5's [account-setup
-gate](engine.md#account-setup-gate-option-grant-and-piu), so by now the list holds at least
-one entry: **don't re-check the count here, and don't re-issue `cap_table:get:document_sets`
-for data the gate already holds.**
+runs only when the collection surface didn't already resolve the field, on either adapter.
+**Don't re-issue `cap_table:get:document_sets` for data the
+[account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) already holds.** None →
+stamp nothing, as the gate says.
 
 Use the `document_sets` list the gate validated — init's section, or the gate's fallback fetch
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag

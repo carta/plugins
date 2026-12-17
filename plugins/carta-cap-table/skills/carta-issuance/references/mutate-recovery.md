@@ -4,19 +4,16 @@ What to do when a save, a validation, the issue preview or the issue job comes b
 Read this when [companion-surface.md](companion-surface.md) or
 [issue-and-close.md](issue-and-close.md) sends you here — not on a clean success.
 
-Two rules govern every branch below:
+These rules govern every branch below:
 
 - **Quote server messages word for word, then add the fix, as [hard rule
   4](../SKILL.md#hard-rules) says.** Don't mirror or paraphrase its validation.
 - **Every re-call carries `draft_set_id` and each row's `draft_pk`** ([hard rule
   3](../SKILL.md#hard-rules)). Omitting `draft_set_id` mints a second draft set; omitting
-  `draft_pk` inserts a new row instead of updating. `save_drafts` patches, so a row of
-  `draft_pk` plus the fields you mean to change keeps the rest — resending every required
-  field is belt-and-braces, not required. Check the response's `cleared_fields` for anything
-  a save emptied.
-- **Send only the rows you actually changed.** Recovery is the case where a `drafts` payload is
-  right — you are editing values, so they must go back. Rows you did not touch are already
-  correct on the server; resending them re-opens the divergence [hard rule
+  `draft_pk` inserts a new row instead of updating. `save_drafts` patches: a row of `draft_pk`
+  and the changed fields keeps the rest. Check the response's `cleared_fields` for anything a
+  save emptied.
+- **Send only the rows you changed.** Resending the others re-opens the divergence [hard rule
   6](../SKILL.md#hard-rules) exists to close. Once the set is clean, and with no app, preview
   the issue again ([issue-and-close.md § The preview](issue-and-close.md#the-preview)).
 
@@ -79,26 +76,32 @@ too few authorized shares, offer [the authorized shares change](#fix-it-in-this-
 ## Missing setup: the page that adds it
 
 A stop because the company has no record of a kind the type needs (no equity plan, only expired
-plans, no unit class) ends with the page where the user adds one.
+plans, no unit class), or a set saved with no document template, ends with the page where the user
+adds one.
 `issuance_defaults.setup_urls` names it: the same page the issuance app links to.
 
 | Missing | Key | With a link | With `null` |
 |---|---|---|---|
 | No equity plan, or every plan expired | `equity_plan` | *"You need an equity plan to issue \<type plural\>. You can add one in Carta: \<link\>. Or I can create it here with you. Which do you want?"* | *"You need an equity plan to issue \<type plural\>. Contact your company admin or Carta Support for help."* |
 | A unit class (PIU) | `share_class` | *"This company has no unit class yet. Create one in Carta: \<link\>. Then tell me to continue."* | *"This company has no unit class yet. To add one, contact your company admin or Carta Support."* |
+| A document template (option grant, RSU, SAR) | `document_set`; with no such key, the link is \<BASE_URL\>/corporations/\<CORP_ID\>/templates/#js-document-sets | *"This company has no document template for \<type plural\>, so the set can't issue yet. Add one in Carta: \<link\>. Then tell me to continue."* | *"This company has no document template for \<type plural\>, so the set can't issue yet. To add one, contact your company admin or Carta Support."* |
 
 - Say the reason first when the stop has one the line does not say (the blocker's `message`, or
   the expired plan and its date), then the line. The line takes the place of the stop's "in the
   Carta app" sentence.
-- Give the link exactly as Carta sends it. Never build one: Carta sends a link only for a page
-  this user can use.
+- Give the link exactly as Carta sends it; never build one but the `document_set` row's.
 - `null` means the user cannot use that page. Never tell them to add the record themselves.
 - The `equity_plan` line with a link is the offer to create the plan in this chat. On "create it
   here", follow [§ Fix it in this chat](#fix-it-in-this-chat).
-- With no `setup_urls` (an older Carta, or the `issuance_defaults` section failed), keep the
-  stop's own message and say the fix is in the Carta app.
+- For a stop with no `setup_urls` (an older Carta, or the `issuance_defaults` section failed),
+  keep the stop's own message and say the fix is in the Carta app.
 - Save nothing. On the user's word that the record is added, or once the plan create in this
   chat succeeds, read `issuance_init` again and run the gates again.
+- `document_set` alone saves the rows. On the user's word that the template is added, read
+  `cap_table:get:document_sets`, save the new `id` as `document_set_id` on every row of the set,
+  each with its `draft_pk`, and validate, then attach the one-holder files again as
+  [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 5 says. Render
+  nothing: the app refreshes by itself.
 
 ---
 

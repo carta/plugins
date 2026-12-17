@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.44</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.45</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

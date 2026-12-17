@@ -177,7 +177,7 @@ If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unf
 As soon as you have `security_type` and `corporation_id`, run `cap_table:get:issuance_init` to check
 the account-level hard stops before any save (Phase 0.5 reuses the same response):
 - **No companion:** no `companion` in `issuance_init` → stop before any save (no `prepare_drafts`/`save_drafts`), say [SKILL.md](../SKILL.md#issue-securities)'s Drafts UI sentence, log `out_of_scope`.
-- **Option grant:** no live plan ([Blockers](#blockers--act-on-them-first)) or `document_sets.count == 0`
+- **Option grant:** no live plan ([Blockers](#blockers--act-on-them-first))
 - **PIU:** `certificate_share_classes.count == 0` ([Account-setup gate](#account-setup-gate-option-grant-and-piu))
 
 The other six types have their gates in [other-types.md](other-types.md).
@@ -252,20 +252,22 @@ counts below can stop the flow; no other `count: 0` gates.
 ### Account-setup gate (option grant and PIU)
 
 Runs once right after `issuance_init`, before any save ([Step 4](#step-4--run-the-account-level-hard-stops-first));
-skipped for `certificate`. Read each section under its exact name (`count >= 1` passes; no other
-section's zero gates):
+skipped for `certificate`:
 
 | `security_type` | Section | On `count == 0` |
 |---|---|---|
-| `option_grant` | `document_sets` | **Hard stop** (`document_set_id` is `always`) |
+| `option_grant` | `document_sets` | **No template** — save on, as below |
 | `piu` | `certificate_share_classes` | **Hard stop** (`prefix` is `always`) |
 | `piu` | `document_sets` | **Soft** — omit question and note in one line; `validate_drafts` decides ([SKILL.md hard rule 4](../SKILL.md#hard-rules)) |
-| `certificate` | — | skipped |
 
 Hard stop, before saving anything (no unit class: see [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it)):
 
-> *"Your corporation doesn't have any option-grant document templates set up yet. Create one in the Carta app, then come back."*
 > *"Your corporation doesn't have any unit classes set up yet. Create one in the Carta app, then come back."*
+
+**No template** (option grant, or RSU or SAR with `document_sets` `count` 0) is not a stop. Render
+the app, save the rows with no `document_set_id` and file the sources: Carta's check shows the
+missing agreements on the Documents cell, and holds the issue. Then say the `document_set` line of
+[Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it).
 
 Soft one-liner:
 > *"This company has no profits-interest document templates. Carta will reject the issuance if your company requires a grant agreement — set one up in the Carta app if it does."*
