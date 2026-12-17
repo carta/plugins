@@ -41,7 +41,9 @@ host table it reads, `${CLAUDE_PLUGIN_ROOT}/references/app-host.md` (both are th
   same shape: the parameters that file puts beside `name` and `arguments` go beside them here
   too. Every command this skill names only reads, and a host can run `read_tool` without asking
   the user to approve each call. Never use `call_tool`, except for the one elevation the
-  skill's step 1 names when a call answers `break_the_glass_required`. `set_context` in the
+  skill's step 1 names when a call answers `break_the_glass_required`, and for
+  `companion_hub__mutate__navigate` when ToolSearch finds no tool of that name, the fallback
+  `open-hub-panel.md` names for moving a hub that is already open. `set_context` in the
   skill's step 6b is not a command: it is called directly, and it switches the user's active firm.
 - **The link** is one pasted or the pane's page, as above.
 - **The commands** are the ones this skill names, not `fa:` commands, and the firm is picked as

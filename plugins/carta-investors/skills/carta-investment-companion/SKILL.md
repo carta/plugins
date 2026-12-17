@@ -34,10 +34,13 @@ allowed-tools:
   - mcp__claude_ai_Carta__break_the_glass
   - mcp__claude_ai_Carta__view_remote_inline
   - mcp__claude_ai_Carta__view_remote_panel
+  - mcp__claude_ai_Carta__companion_hub__mutate__navigate
   - mcp__carta__view_remote_inline
   - mcp__carta__view_remote_panel
+  - mcp__carta__companion_hub__mutate__navigate
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_inline
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__companion_hub__mutate__navigate
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__read_tool
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__get_current_user
@@ -47,6 +50,7 @@ allowed-tools:
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__break_the_glass
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote_inline
   - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__view_remote_panel
+  - mcp__8eb65db0-0cbd-4f50-833b-3057c150d41a__companion_hub__mutate__navigate
   - mcp__claude_ai_Carta_Sandbox__read_tool
   - mcp__claude_ai_Carta_Sandbox__get_current_user
   - mcp__claude_ai_Carta_Sandbox__list_accounts
@@ -55,6 +59,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Sandbox__break_the_glass
   - mcp__claude_ai_Carta_Sandbox__view_remote_inline
   - mcp__claude_ai_Carta_Sandbox__view_remote_panel
+  - mcp__claude_ai_Carta_Sandbox__companion_hub__mutate__navigate
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__read_tool
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__get_current_user
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__list_accounts
@@ -63,6 +68,7 @@ allowed-tools:
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__break_the_glass
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote_inline
   - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__view_remote_panel
+  - mcp__33b9b857-8443-4b2d-b191-2d9b6c50eb86__companion_hub__mutate__navigate
   - mcp__claude_ai_Carta_Test__read_tool
   - mcp__claude_ai_Carta_Test__get_current_user
   - mcp__claude_ai_Carta_Test__list_accounts
@@ -71,6 +77,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Test__break_the_glass
   - mcp__claude_ai_Carta_Test__view_remote_inline
   - mcp__claude_ai_Carta_Test__view_remote_panel
+  - mcp__claude_ai_Carta_Test__companion_hub__mutate__navigate
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__read_tool
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__get_current_user
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__list_accounts
@@ -79,6 +86,7 @@ allowed-tools:
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__break_the_glass
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote_inline
   - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__view_remote_panel
+  - mcp__640916d9-5e0c-4d0b-830a-03500fa93e5e__companion_hub__mutate__navigate
   - mcp__claude_ai_Carta_Preprod__read_tool
   - mcp__claude_ai_Carta_Preprod__get_current_user
   - mcp__claude_ai_Carta_Preprod__list_accounts
@@ -87,6 +95,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Preprod__break_the_glass
   - mcp__claude_ai_Carta_Preprod__view_remote_inline
   - mcp__claude_ai_Carta_Preprod__view_remote_panel
+  - mcp__claude_ai_Carta_Preprod__companion_hub__mutate__navigate
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__read_tool
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__get_current_user
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__list_accounts
@@ -95,6 +104,7 @@ allowed-tools:
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__break_the_glass
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote_inline
   - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__view_remote_panel
+  - mcp__1af3c326-9402-463c-ba5c-d62de59cf57b__companion_hub__mutate__navigate
   - mcp__claude_ai_Carta_Demo__read_tool
   - mcp__claude_ai_Carta_Demo__get_current_user
   - mcp__claude_ai_Carta_Demo__list_accounts
@@ -103,6 +113,7 @@ allowed-tools:
   - mcp__claude_ai_Carta_Demo__break_the_glass
   - mcp__claude_ai_Carta_Demo__view_remote_inline
   - mcp__claude_ai_Carta_Demo__view_remote_panel
+  - mcp__claude_ai_Carta_Demo__companion_hub__mutate__navigate
   - mcp__Claude_Browser__preview_start
   - mcp__Claude_Browser__tabs_context
   - mcp__Claude_Browser__navigate
@@ -123,7 +134,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.112.0</carta-plugin>
+<carta-plugin>carta-investors:7.112.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -153,7 +164,8 @@ Then pick the Carta server and the firm as `pick-firm.md` says. Its `organizatio
 `${CLAUDE_PLUGIN_ROOT}/skills/carta-investment-companion/references/open-hub-panel.md`
 and the plugin's `${CLAUDE_PLUGIN_ROOT}/references/open-remote-panel.md` together.
 Do not search for them. Follow those steps in place of `open-companion-page.md` for that
-read's page, and print no link to a page the panel opened. A result with no `show_panel` opens its page
+read's page, and print no link to a page the panel opened in this turn (a moved hub
+still gets its link, `open-hub-panel.md`). A result with no `show_panel` opens its page
 as `open-companion-page.md` says, everywhere below. Once the panel has opened in this chat,
 the browser pane's page is not a link (`pick-firm.md`) and step 4's pane check does not apply:
 a request for one company that names none and no link asks which company, and a read with
@@ -180,7 +192,7 @@ no holding. Skip the rest of this step and steps 3 to 6. First, in one tool bloc
 That call is never skipped, wherever the firm was picked.
 Follow `open-companion-page.md` with the result's `companion_url`. The page names the firm and
 lists its investments, each company linking to its own page. Print its link unless the hub panel
-opened the page. A null
+opened the page in this turn. A null
 `companion_url` → say in one line there is no Investments page here, and offer to open a
 company's page. Never build or guess a URL.
 
@@ -234,7 +246,7 @@ page is open, and stop. A null `companion_url` → say nothing and stop.
 
 Otherwise follow `open-companion-page.md` with the read's `companion_url`. The page holds the
 company's name and a Holdings section. Always print the link, even when the browser pane opens;
-when the hub panel opened the page instead, print none.
+when the hub panel opened the page in this turn instead, print none.
 
 ## 5. Say what you found
 

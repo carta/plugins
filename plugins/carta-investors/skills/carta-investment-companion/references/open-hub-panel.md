@@ -4,11 +4,24 @@ Use the plugin's `references/open-remote-panel.md` from the skill's hub panel st
 Never call the panel for a read that has no `show_panel`.
 
 When `get:investments_page` and `list:holdings` both carry an offer in one tool block,
-open the panel once, from `get:investments_page`'s offer. Another page or holding
-replaces what the panel shows.
+open the panel once, from `get:investments_page`'s offer.
 
-If the panel opens, say in one line that the page is beside the chat and answer from the reads.
-Print no link to the page: the panel already shows it, and a link would take the user out to a
+**Once the hub is open in this chat**, a later read's offer moves it instead of opening it again.
+After a `view_remote_panel` call in this conversation showed the companion hub, first say in one
+short line that you are moving the hub beside the chat to the page, then load
+`select:mcp__<server>__companion_hub__mutate__navigate` with ToolSearch, on the server whose
+`view_remote_panel` showed the hub, and call that tool with the offer's
+`show_panel.arguments.params` in place of the panel steps: the open hub moves to that page within
+a few seconds, so no second panel tab opens. It moves only the user's own panel and changes
+nothing in Carta. Only when ToolSearch finds no such tool, call `call_tool` on the same server with
+`{"name": "companion_hub__mutate__navigate", "arguments": <the same params>}` instead. Then answer
+from the reads and print the offer's `companion_url` as a plain link (*Open Meetly's page*): the
+skill cannot see whether the user closed the hub since, and the link is their way to the page if
+they did. When the move answers that the command is unknown or refused, or the user says the hub
+is closed, open the panel from the offer as above.
+
+If this turn's `view_remote_panel` opens the panel, say in one line that the page is beside the
+chat and answer from the reads. Print no link to the page: the panel already shows it, and a link would take the user out to a
 browser. Never take a figure, count or company from the panel.
 
 If the panel does not open, follow `open-companion-page.md` with the same read's `companion_url`.
