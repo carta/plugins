@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.32</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.33</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -48,7 +48,7 @@ the review gates below are not a formality; they are the last point at which a m
 The flow is five steps, mirroring the app:
 
 1. **Establish the company, then the stakeholder(s)** — resolve both to Carta records.
-2. **Termination date + reason** — plus the post-termination relationship.
+2. **Termination date + reason** — plus the post-termination relationship and the contact email.
 3. **Review the securities** — what happens to each holding, with per-security deadlines.
 4. **Confirm** — two separate stops: check the full consequence, then a final yes.
 5. **Write** — `apply_plan` on the previewed plan, then follow its job and report per person.
@@ -100,7 +100,9 @@ to update the cap table."* · *"Process the pending terminations from Rippling."
 1. **Never guess the date or the reason.** Both change what the holder gets: the reason
    selects which post-termination exercise period (PTEP) the server applies, and the date
    sets vesting cutoff and every deadline. If the user didn't state one, ask. An HRIS prefill
-   is a *suggestion to confirm*, never a silent default.
+   is a *suggestion to confirm*, never a silent default. The same holds for the other values the
+   web form prefills: the new relationship and the contact email. Show each one and ask the
+   user to confirm or change it.
 2. **Always run the preview and show it before confirming.** The preview saves a plan and
    writes nothing; `apply_plan` commits that exact plan. So what the user approves is what
    runs — provided you show them the preview. Never go from a date straight to `apply_plan`.
@@ -294,9 +296,9 @@ The per-stakeholder defaults are in **`sections.terminations`**, one entry per s
 
 - **`new_relationship`** — the post-termination relationship the server derives from the
   current one (Employee → Ex-Employee, Consultant → Ex-Consultant, Advisor → Ex-Advisor, and
-  so on). **Null** when there is no `Ex-` counterpart — **Founder**, Executive, Officer,
-  Investor — and *only then* ask the user to choose. It is required at submit, so a null must
-  be resolved.
+  so on), as the web form prefills it. Confirm it in [Step 2](#post-termination-relationship).
+  **Null** when there is no `Ex-` counterpart — **Founder**, Executive, Officer, Investor — and
+  then the user must choose. It is required at submit, so a null must be resolved.
 - **`termination_date` / `termination_reason`** — prefilled from the company's HRIS
   integration when there is one, and null when there isn't. **Confirm; never silently adopt**
   (Hard rule 1): *"Your HRIS has Jamie's last day as 14 Mar 2026, reason Voluntary — is that
@@ -312,13 +314,16 @@ The per-stakeholder defaults are in **`sections.terminations`**, one entry per s
 
 Two other sections matter: **`fields.termination_reason`**, which narrows the Step 2 options
 to this company's reasons; and **`sections.stakeholders.rows`**, which carries each holder's
-`name`, `email` and current `relationship` for the confirmation text.
+`name`, `email` and current `relationship` for the confirmation text. That `email` is the
+**contact email** the web form prefills: Carta saves it on the stakeholder. Confirm it in
+[Step 2](#contact-email).
 
 An id that is not on this company simply has no entry in `sections.terminations`. Name any id
 you asked for and did not get back, and drop it rather than guessing.
 
 **Batch terminations (a layoff) run as one call**, sharing a date, a reason and a
-`new_relationship` — the last is one value for every id in the preview call. **At most 10 stakeholders
+`new_relationship` — the last is one value for every id in the preview call. A contact email is
+per person, so people with different emails can share a run. **At most 10 stakeholders
 per call**; a larger layoff is several runs, and say so rather than silently dropping anyone.
 Split into separate runs too, and say so, when people need a different date, reason, or
 relationship override: an Executive's null filled with *Ex-Employee* must not ride in the same
@@ -403,10 +408,10 @@ mcp__carta__read_tool({"name": "cap_table__compute__dismiss_hris_terminations_pr
 ## Step 2 — Termination date and reason
 
 **Ask the open questions of this step in one `AskUserQuestion` call**: the date check, the
-reason, and the relationship when it is null — one question each, at most four in a call, and
-a second call only for more. Put the value you inferred, or the HRIS prefill, as the first
-option and say in its description where it came from. The admin can then accept all of them
-in one answer.
+reason, the relationship and the contact email — one question each, at most four in a call, and
+a second call only for more (a batch has one contact email question per person). Put the value
+you inferred, the HRIS prefill or the web form's prefill as the first option and say in its
+description where it came from. The admin can then accept all of them in one answer.
 
 ### Termination date
 
@@ -488,9 +493,11 @@ offerable set decides, and either way confirm.
 
 ### Post-termination relationship
 
-Use the derived `new_relationship` from `stakeholder_bootstrap` and **say where it came from**:
-*"Their relationship will change from Employee to Ex-Employee."* Only ask when it is null
-(Founder, Executive, Officer, Investor).
+Use the derived `new_relationship` from `stakeholder_bootstrap`, **say where it came from and
+ask the user to confirm it**: *"Their relationship changes from Employee to Ex-Employee, as
+Carta's Terminate page prefills it. Is that right?"* Put the derived value first, then the other
+`Ex-` values. When it is null (Founder, Executive, Officer, Investor), there is no prefill: ask
+the user to choose.
 
 **Offer the values from that company's own `fields.relationship`, never a list from memory.**
 The set is per company: it carries Carta's standard relationships plus the company's own, and
@@ -501,6 +508,20 @@ you leave out is one the admin needed.
 
 Pass `new_relationship` **to the preview** only when overriding or filling a null; omit it to
 let the server derive one per stakeholder.
+
+### Contact email
+
+The contact email is saved on the stakeholder, and Carta sends any email that the preview's
+`side_effects` lists for them to that address. The web form prefills it with their email now
+(`email` in `sections.stakeholders.rows`). A leaver often loses access to a work email, so
+**always ask** — never skip this question: *"Carta has jamie@acme.com as Jamie's contact email.
+Is that still right, or do you want to use another, such as a personal email?"* Show the email in full; the admin needs to see it to
+confirm it. Options: the current email first (*"Keep jamie@acme.com"*), then *"Use another
+email"*. When they pick another, ask for it and echo it back.
+
+Pass a changed email **to the preview** in `contact_emails`, one entry per person who changes;
+leave out everyone who keeps their email. When `email` is empty, there is no prefill: ask for
+one. Carta refuses the preview without it.
 
 ---
 
@@ -515,6 +536,7 @@ mcp__carta__read_tool({"name": "cap_table__compute__terminate_stakeholders_previ
   # optional, each settled before the preview that 4b commits:
   "thread_id": "<thread_id>",            # every preview after the first
   "new_relationship": "Ex-Employee",     # only when overriding or filling a null
+  "contact_emails": [{"stakeholder": 8821, "email": "jamie@personal.com"}],  # only a changed email
   "send_review_changes": false,
   "deadlines": [{"security_type": "option_grant", "security": 104, "date": "2027-03-14"}],
   "forfeit": [{"security_type": "rsa", "security": 77}]}})
@@ -522,8 +544,8 @@ mcp__carta__read_tool({"name": "cap_table__compute__terminate_stakeholders_previ
 
 It answers `{plan_id, status, summary, side_effects, checks, expires_at, thread_id, revision,
 stakeholders}`.
-`stakeholders` has one entry per person — `id`, `name`, `relationship`, `new_relationship` and
-`securities` — and each security carries `security_type`, `id`, `label`, `deadline`,
+`stakeholders` has one entry per person — `id`, `name`, `relationship`, `new_relationship`,
+`contact_email` (the email Carta saves on the stakeholder) and `securities` — and each security carries `security_type`, `id`, `label`, `deadline`,
 `expiration_date`, `forfeited`, `acceptance_status`, `quantity`, `vested_quantity` and
 `unvested_quantity`. Grants whose exercise window already lapsed as of the termination date are
 omitted.
@@ -636,8 +658,8 @@ Then, before 4a:
 - **Ask the summary-email question** ([The summary email](#step-4--confirm)), unless it is
   already answered: its answer is an argument of the preview below.
 - **Preview again** on the first preview's `thread_id`, with every answer folded in: the
-  remaining `stakeholders`, plus `new_relationship`, `send_review_changes`, `deadlines` and
-  `forfeit`. The plan holds only
+  remaining `stakeholders`, plus `new_relationship`, `contact_emails`, `send_review_changes`,
+  `deadlines` and `forfeit`. The plan holds only
   what this call carried, and `apply_plan` can add nothing, so a value missing here is a value
   4a shows and the termination does not do. That preview's plan is the one 4a shows and 4b
   commits.
@@ -701,7 +723,7 @@ and sending both blocks the preview.
 ## Step 4 — Confirm
 
 Two different stops (Hard rule 3). Settle every input that changes what runs **before** the
-first one — the date, reason and relationship, each RSA repurchase-or-forfeit choice, each
+first one — the date, reason, relationship and contact email, each RSA repurchase-or-forfeit choice, each
 PIU keep-or-forfeit choice and each kept PIU's last day to repurchase, every answer to a
 [preview check](#check-the-preview-before-you-present-it) that hit and the override or the
 dropped stakeholder it leaves behind, every deadline override, and whether to send you the
@@ -724,13 +746,13 @@ its own, in the server's words, rather than asserting who will or will not hear 
 ### 4a — Preview
 
 **Build this from the final preview** — the one that carried every answer: `new_relationship`,
-`send_review_changes`, `deadlines` and `forfeit` — and hold its `plan_id` and `summary` for
+`contact_emails`, `send_review_changes`, `deadlines` and `forfeit` — and hold its `plan_id` and `summary` for
 Step 5. Don't re-run it afterwards: a new
 preview is a new revision, and the one the user approved is the one that must be applied. If
 the final preview differs from the first, say what changed in one line at the top of the
 preview, above the table. Then show every value it staged,
 per stakeholder, as a table with the header `| Security | Field | Before | After |`: one row
-for the relationship, and for each security one row for each value that changes. Under the
+for the relationship, one for the contact email (its `contact_email`), and for each security one row for each value that changes. Under the
 table, put Carta's linked PIU clause word for word, each `side_effects` label, the answer about
 the summary email, and what else the stakeholder holds:
 
@@ -739,7 +761,8 @@ the summary email, and what else the stakeholder holds:
 >
 > | Security | Field | Before | After |
 > |---|---|---|---|
-> | Jamie Chen | Relationship | Employee | Ex-Employee (set by Carta from the current one) |
+> | Jamie Chen | Relationship | Employee | Ex-Employee (Carta's prefill, you confirmed it) |
+> | Jamie Chen | Contact email | jamie@acme.com | jamie@personal.com (you set this) |
 > | ES-104 (option grant) | Unvested options | 800 | 0, cancelled |
 > | ES-104 | Last day to exercise | — | 12 Jun 2026, for 1,200 vested options |
 > | ES-190 (option grant) | Last day to exercise | — | 25 May 2027 (you set this: the grant expires then, 4 days before its computed 29 May 2027) |
@@ -799,8 +822,8 @@ mcp__carta__cap_table__mutate__apply_plan({
 
 This is the connector's **named** apply tool, loaded in [Phase 0](#phase-0--preflight).
 
-Nothing else goes in: the date, reason, relationship, notification choice, deadlines and
-forfeits are already in the plan, and this call cannot add or change one. **Never edit the
+Nothing else goes in: the date, reason, relationship, contact email, notification choice,
+deadlines and forfeits are already in the plan, and this call cannot add or change one. **Never edit the
 summary** — Carta compares it with the stored plan and refuses a mismatch, which is the guard
 that the thing approved is the thing applied. The host may add its own approval prompt on this
 call; that is on top of Step 4's two stops, never in place of them.

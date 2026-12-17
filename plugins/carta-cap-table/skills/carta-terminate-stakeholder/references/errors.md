@@ -49,6 +49,7 @@ exercise extension was refused wastes the admin's time and invites a wrong date:
 |---|---|
 | `termination_date`, `termination_reason` | Step 2, and re-ask that value |
 | `new_relationship` | the relationship question in Step 2 |
+| `contact_emails` | that person's contact email question in Step 2 |
 | `deadlines`, with *"Last day to repurchase is required when repurchasing PIUs"* | that PIU's keep-or-forfeit question ([security-treatment.md](security-treatment.md#piu--ask-the-user-and-ask-for-the-date)). Carta computes no date for a PIU it keeps, so ask the user for one. Never forfeit the PIU on this message alone |
 | `deadlines` | that security's deadline question in Step 3 |
 | `forfeit` on an **RSA** | that RSA's repurchase-or-forfeit question in Step 3 |
