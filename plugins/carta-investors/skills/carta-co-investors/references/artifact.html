@@ -1049,8 +1049,9 @@
       cap_latest AS (SELECT CORPORATION_ID, STAKEHOLDER_NAME, STAKEHOLDER_GROUP_NAME, STAKEHOLDER_FULLY_DILUTED_OWNERSHIP, SECURITY_CLASS_TYPE, AS_CONVERTED_SHARCLASS_STOCK_TYPE FROM FUND_ADMIN.STAKEHOLDER_CAP_TABLE WHERE CORPORATION_ID IN (SELECT CORPORATION_ID FROM cap_link) QUALIFY AS_OF_DATE = MAX(AS_OF_DATE) OVER (PARTITION BY CORPORATION_ID)),
       cap_cov AS (SELECT DISTINCT a.ISSUER_NAME AS INV_NAME FROM FUND_ADMIN.AGGREGATE_INVESTMENTS a JOIN cap_link l ON a.FIRM_ID = l.FIRM_ID AND a.ENTITY_LINK_ID = l.ENTITY_LINK_ID WHERE a.FIRM_ID = '${FIRM_UUID}' AND a.ASSET_CLASS_TYPE IN ('PREFERRED_EQUITY', 'COMMON_EQUITY') AND a.ISSUER_NAME IS NOT NULL AND l.CORPORATION_ID IN (SELECT CORPORATION_ID FROM cap_latest WHERE ${CAP_INVESTOR_HOLDER})),
       convertible_rollover AS (SELECT ISSUER_NAME FROM FUND_ADMIN.AGGREGATE_INVESTMENTS WHERE FIRM_ID = '${FIRM_UUID}' AND ISSUER_NAME IS NOT NULL GROUP BY ISSUER_NAME HAVING MAX(CASE WHEN ASSET_CLASS_TYPE = 'PREFERRED_EQUITY' THEN 1 ELSE 0 END) = 0 AND MAX(CASE WHEN ASSET_CLASS_TYPE = 'COMMON_EQUITY' THEN 1 ELSE 0 END) = 1 AND MAX(CASE WHEN ASSET_CLASS_TYPE IN ('SAFE', 'CONVERTIBLE_DEBT') AND IS_ACTIVE_INVESTMENT = FALSE THEN 1 ELSE 0 END) = 1),
+      llc_lp_entity AS (SELECT DISTINCT ISSUER_NAME FROM FUND_ADMIN.AGGREGATE_INVESTMENTS WHERE FIRM_ID = '${FIRM_UUID}' AND ISSUER_NAME IS NOT NULL AND REGEXP_LIKE(TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(TRIM(REGEXP_REPLACE(UPPER(ISSUER_NAME), ' *[(][^)]*[)].*$', '')), ' +(D[.]?/?B[.]?/?A[.]?|F[.]?/?K[.]?/?A[.]?|N[.]?/?K[.]?/?A[.]?|A[.]?K[.]?A[.]?|FORMERLY( +KNOWN +AS)?) +.*$', '')), '[ ,]+WHICH +ACQUIRED +.*$', '')), '.*[ ,]+(L[.]?L[.]?C[.]?|LIMITED +LIABILITY +COMPANY|L[.]?L[.]?P[.]?|L[.]?P[.]?|LIMITED +PARTNERSHIP)[.]? *$')),
       spa_cov AS (SELECT DISTINCT MATCHED_INV_NAME AS INV_NAME FROM spa_match WHERE MATCHED_INV_NAME IS NOT NULL),
-      priced_equity_scope AS (SELECT INV_NAME FROM norm_investments_base WHERE INV_NAME NOT IN (SELECT ISSUER_NAME FROM convertible_rollover) OR INV_NAME IN (SELECT INV_NAME FROM spa_cov) OR INV_NAME IN (SELECT INV_NAME FROM cap_cov))`;
+      priced_equity_scope AS (SELECT INV_NAME FROM norm_investments_base WHERE (INV_NAME NOT IN (SELECT ISSUER_NAME FROM convertible_rollover) AND INV_NAME NOT IN (SELECT ISSUER_NAME FROM llc_lp_entity)) OR INV_NAME IN (SELECT INV_NAME FROM spa_cov) OR INV_NAME IN (SELECT INV_NAME FROM cap_cov))`;
 
     // Query S — one row per purchaser, with the companies they appear alongside
     // and the portfolio size embedded on every row.
@@ -1131,9 +1132,10 @@
     // An SPA with no purchasers extracted leaves no trace in Queries S and R, so
     // this is the only place it shows up as coverage.
     // Filters to `priced_equity_scope` (defined in `SPA_CTE`), which excludes
-    // common-only holdings rolled over from converted SAFEs/notes that have
-    // neither a matching SPA nor a shared cap table with investor holders —
-    // keeping every covered company in the status map and matching Query S / Mode B's N.
+    // common-only holdings rolled over from converted SAFEs/notes and LLC/LP
+    // entities (which use Unit Purchase Agreements) that have neither a
+    // matching SPA nor a shared cap table with investor holders — keeping every
+    // covered company in the status map and matching Query S / Mode B's N.
     // GROUP BY returns one row per company, so ISSUER_NAME is a unique ORDER BY
     // key: offset paging returns each row once only when the sort key is unique.
     function buildStatusSql() {

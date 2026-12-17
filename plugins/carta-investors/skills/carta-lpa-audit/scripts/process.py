@@ -86,22 +86,25 @@ _NULL_STRS = {"", "null", "NULL", "Null", "—", "-"}
 
 
 def parse_ndjson(text: str) -> list[dict[str, Any]]:
-    """Parse a carta-mcp NDJSON response into a list of row dicts."""
+    """Parse a complete carta-mcp NDJSON response into a list of row dicts."""
     rows: list[dict[str, Any]] = []
-    if not text:
-        return rows
-    body = text
-    stripped = text.lstrip()
-    if stripped:
-        first_line = stripped.splitlines()[0]
-        if first_line.startswith(_METADATA_HEADER_PREFIX) and "\n\n" in text:
-            _header, body = text.split("\n\n", 1)
+    body = text.lstrip()
+    total_rows = None
+    if body.startswith(_METADATA_HEADER_PREFIX):
+        header, _, body = body.partition("\n")
+        fields = {
+            key.strip(): value.strip()
+            for key, _, value in (field.partition(":") for field in header.split("|"))
+        }
+        if fields.get("truncated") == "true" or "next_offset" in fields or int(fields.get("offset", "0")) != 0:
+            raise ValueError("Partial result page")
+        total_rows = int(fields["total_rows"].replace(",", ""))
     for line in body.splitlines():
         line = line.strip()
         if not line:
             continue
         if line.startswith("(Result truncated"):
-            continue
+            raise ValueError("Result truncated")
         try:
             obj = json.loads(line)
         except json.JSONDecodeError as e:
@@ -109,7 +112,20 @@ def parse_ndjson(text: str) -> list[dict[str, Any]]:
             continue
         if isinstance(obj, dict):
             rows.append(obj)
+    if total_rows is not None and len(rows) != total_rows:
+        raise ValueError("Result row count does not match the reported total")
     return rows
+
+
+def read_document_rows(path: str, label: str) -> list[dict[str, Any]]:
+    try:
+        return parse_ndjson(Path(path).read_text(encoding="utf-8"))
+    except ValueError:
+        raise SystemExit(
+            f"Carta returned incomplete {label} data, so the text report could not be built. "
+            "Try running the report again in a moment. If it keeps happening, contact Carta Support at "
+            "https://support.carta.com/kb/guide/en/how-to-get-support-with-carta-help-T8DEfuxhi9/Steps/3724508"
+        ) from None
 
 
 # ---------------------------------------------------------------------------
@@ -2384,9 +2400,9 @@ def main() -> None:
     args = parser.parse_args()
 
     print("Parsing NDJSON responses…", flush=True)
-    lpa_rows = parse_ndjson(Path(args.lpa_rows).read_text(encoding="utf-8"))
-    oa_rows = parse_ndjson(Path(args.operating_agreement_rows).read_text(encoding="utf-8"))
-    sl_rows = parse_ndjson(Path(args.side_letter_rows).read_text(encoding="utf-8"))
+    lpa_rows = read_document_rows(args.lpa_rows, "partnership agreement")
+    oa_rows = read_document_rows(args.operating_agreement_rows, "operating agreement")
+    sl_rows = read_document_rows(args.side_letter_rows, "side-letter")
     print(f"  Query T: {len(lpa_rows)} LPA rows", flush=True)
     print(f"  Query O: {len(oa_rows)} operating agreement rows", flush=True)
     print(f"  Query L: {len(sl_rows)} side letter rows", flush=True)
