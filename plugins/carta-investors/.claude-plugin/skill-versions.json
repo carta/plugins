@@ -8,8 +8,8 @@
     "headline": "The Peer gallery has Slide ideas: six slide options for your firm, a fund or one company."
   },
   "carta-lp-summary": {
-    "version": "1.5.1",
-    "headline": "The page now opens on your latest finalized quarter, and an As of menu beside the title switches to any earlier quarter."
+    "version": "1.6.0",
+    "headline": "The LP Summary now leaves your own funds out of the list and totals so their capital is not counted twice, merges an investor that appears under several IDs, and says what to do when Carta cannot be reached."
   },
   "carta-soi": {
     "version": "1.4.14",

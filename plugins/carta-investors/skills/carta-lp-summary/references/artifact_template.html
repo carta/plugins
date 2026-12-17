@@ -416,6 +416,9 @@
     .f-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: var(--ink-size-global-radius-subtle); background: var(--ink-color-global-feedback-info-subtle); color: var(--ink-color-global-feedback-info-strong); font: 400 var(--ink-font-global-size-body-1)/20px var(--ink-font-global-family-base); }
     .f-chip button { all: unset; cursor: pointer; display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: var(--ink-size-global-radius-subtle); }
     .f-chip button:hover { background: rgb(0 0 0 / 0.06); }
+    .entity-note { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding: 8px var(--local-page-x); border-bottom: 1px solid var(--ink-color-global-border-subtle); font: 400 var(--ink-font-global-size-small-1)/20px var(--ink-font-global-family-base); color: var(--ink-color-global-text-subtle); }
+    .entity-note[hidden] { display: none; }
+    .entity-tag { display: inline-block; padding: 0 6px; border-radius: var(--ink-size-global-radius-subtle); background: var(--local-color-wash); color: var(--ink-color-global-text-subtle); font: 500 var(--ink-font-global-size-small-1)/18px var(--ink-font-global-family-base); white-space: nowrap; }
     .f-chip button:focus-visible { outline: 2px solid var(--ink-color-global-border-focus-default); }
     /* Each view fades while the pane opens; the one leaving goes first. */
     .pane-view { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; transition: opacity 160ms ease-out, visibility 0s linear 160ms; }
@@ -764,6 +767,7 @@
           </div>
         </div>
         <div class="pane-chips" id="pane-chips" aria-label="Active filters"></div>
+        <p class="entity-note" id="entity-note" role="status" hidden></p>
         <div class="pane-body">
           <div class="pane-view view-list" id="view-list">
             <div class="lp-head" aria-hidden="true"><span id="lp-head-name"></span><span>Committed</span></div>
@@ -1105,12 +1109,28 @@
       return { primary, others };
     }
 
-    // records: one per partner per fund. A family is FIRM_PARTNER_GROUP_ID; a record with
-    // no group stands alone.
+    // A name as the books spell it, for matching: accents, case, spaces and punctuation drop
+    // ("Acme Partners Fund, LP" and "ACME PARTNERS FUND LP" read the same), and so does a
+    // trailing share-class tag the partner name carries (" - Series B Preferred Interests",
+    // " - Class C-1"). Other " - " endings stay, so "Smith - Family Trust" is not "Smith".
+    // '' when nothing is left to match on.
+    const NAME_CLASS_SUFFIX = /\s+-\s+(?:series|class|preferred)\b.*$/i;
+    // One alphabet for every name compared: accents dropped, lower case.
+    const foldName = s => String(s == null ? '' : s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    function entityKey(name) {
+      return foldName(name).replace(NAME_CLASS_SUFFIX, '').replace(/[^\p{L}\p{N}]/gu, '');
+    }
+
+    // records: one per partner per fund. A family is one LP: its partner records that share a
+    // normalized name. Carta gives the same investor a new FIRM_PARTNER_GROUP_ID in each SPV and
+    // co-invest vehicle, so the group id alone would list one LP once per vehicle. A record
+    // with no group stands alone, and so does a grouped one with no name to match on.
     function buildFamilies(records) {
       const byKey = new Map();
       for (const r of records) {
-        const key = r.family_id != null && r.family_id !== '' ? 'g:' + r.family_id : 'p:' + r.fund_uuid + ':' + r.partner_id;
+        const grouped = r.family_id != null && r.family_id !== '';
+        const named = grouped ? entityKey(r.family_name) : '';
+        const key = named ? 'n:' + named : grouped ? 'g:' + r.family_id : 'p:' + r.fund_uuid + ':' + r.partner_id;
         if (!byKey.has(key)) byKey.set(key, { key, records: [] });
         byKey.get(key).records.push(r);
       }
@@ -1125,6 +1145,50 @@
         families.push(fam);
       }
       return families;
+    }
+
+    // ── the firm's own entities ──
+    // An LP that is one of the firm's own funds is not outside money: its capital comes from the
+    // same firm (a fund investing through its SPVs and co-invests), so counting it beside the
+    // outside LPs counts that capital twice. 'own' is an exact name match with one of the firm's
+    // funds. 'affiliate' is any other LP whose name carries the firm's own name (a holding
+    // company or GP entity Carta has no fund for): flagged, never hidden unless the viewer asks.
+    const FIRM_NAME_FILLER = new Set(['the', 'and', 'of', 'partners', 'partner', 'capital', 'management', 'group', 'advisors', 'advisers',
+      'holdings', 'ventures', 'fund', 'funds', 'lp', 'llc', 'llp', 'inc', 'ltd', 'co', 'company', 'investors', 'investments', 'investment',
+      'equity', 'asset', 'assets', 'partnership', 'gp']);
+    const MIN_FIRM_CORE = 4;
+
+    // The firm's own fund names as match keys.
+    function firmEntityKeys(fundNames) {
+      return new Set(fundNames.map(entityKey).filter(Boolean));
+    }
+
+    // What is distinctive in the firm's name ("Acme Partners" -> "acme"), as one match key. Dots
+    // are dropped and letters separated by spaces join, so "L.P." and "L. P." both read as the
+    // filler "lp" and "J. P." as the word "jp"; a letter followed by a longer word stays apart
+    // from it ("A Plus Capital" -> "aplus"). '' when too little is left to match on without
+    // catching unrelated names.
+    function firmNameCore(firmName) {
+      const tokens = foldName(firmName).replace(/\./g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const words = tokens.reduce((out, w, i) => {
+        if (w.length === 1 && i > 0 && tokens[i - 1].length === 1) out[out.length - 1] += w; else out.push(w);
+        return out;
+      }, []).filter(w => !FIRM_NAME_FILLER.has(w));
+      const core = words.join('');
+      return core.length >= MIN_FIRM_CORE ? core : '';
+    }
+
+    function classifyEntity(name, ownKeys, firmCore) {
+      const key = entityKey(name);
+      if (!key) return null;
+      if (ownKeys.has(key)) return 'own';
+      return firmCore && key.includes(firmCore) ? 'affiliate' : null;
+    }
+
+    // How many LPs a set of families is, and what they committed in each currency (never added across).
+    function tallyFamilies(families) {
+      const lines = Array.from(currencyGroups(families.flatMap(f => f.records)), ([code, rs]) => ({ code, committed: sumBy(rs, r => r.committed) }));
+      return { count: families.length, lines };
     }
 
     // ── LP profile ──
@@ -2254,11 +2318,13 @@
   <script>
     const CONFIG = JSON.parse(document.getElementById('lp-summary-data').textContent);
     const CARTA_MCP_SERVER = CONFIG.mcp_server;
-    const CALL_TOOL = 'call_tool';
+    // Every table the page reads is a read-only command, so it goes through the connector's read tool.
+    // The connector keeps its write tool for commands that change data, which this page never sends.
+    const READ_TOOL = 'read_tool';
     const WELCOME_TOOL = 'welcome';
     const INSTRUMENTATION_V2 = { skills: ['carta-investors:carta-lp-summary'], from_ui: true };
     // Matches .claude-plugin/skill-versions.json; the update banner compares it to the published one.
-    const ARTIFACT_VERSION = '1.5.1';
+    const ARTIFACT_VERSION = '1.6.0';
 
     // Config values land in SQL, so only plain identifiers are accepted.
     const IDENT = /^[A-Za-z0-9_.]+$/;
@@ -2311,6 +2377,36 @@
       return _mcpNsPromise;
     }
 
+    // The connector rejects a call it could not run with an error code. The codes that have their
+    // own fix read as that fix; any other reads "[code] message", so a failure is never a bare
+    // "Connector call failed".
+    const CONNECTOR_MESSAGES = {
+      server_not_connected: 'The Carta connector is not connected. Connect it in Claude’s connector settings, then reopen this page.',
+      needs_reauth: 'Your Carta sign-in has expired. Reconnect the Carta connector, then reopen this page.',
+      approval_required: 'This page needs your approval to use the Carta connector. Choose Allow when Claude asks, then reopen this page.',
+      not_in_manifest: 'This page was published without access to a Carta tool it needs. Ask Claude to rebuild the LP Summary.',
+    };
+    // Repeating these cannot succeed, whatever the error says about retrying.
+    const NEVER_RETRY = new Set([
+      ...Object.keys(CONNECTOR_MESSAGES),
+      'blocked_by_policy', 'selection_required', 'not_granted', 'capability_disabled', 'capability_removed',
+    ]);
+    const connectorField = (err, name) => err[name] ?? (err.data && err.data[name]) ?? (err.details && err.details[name]);
+
+    // A connector rejection as an Error whose message is ready to show and whose `code`,
+    // `retryable` and `retryAfterMs` the retry reads. Anything without a code is returned as it is.
+    function connectorError(err) {
+      const code = err && typeof err.code === 'string' ? err.code : '';
+      if (!code) return err;
+      const detail = (err.message && String(err.message).trim()) || 'the Carta connector call failed';
+      const wrapped = new Error(CONNECTOR_MESSAGES[code] || '[' + code + '] ' + detail);
+      wrapped.code = code;
+      wrapped.retryable = connectorField(err, 'retryable') === true && !NEVER_RETRY.has(code);
+      wrapped.retryAfterMs = Number(connectorField(err, 'retryAfterMs')) || 0;
+      wrapped.cause = err;
+      return wrapped;
+    }
+
     async function callCartaTool(tool, args) {
       const mcp = await mcpNamespace();
       if (!mcp) throw new Error('this page reads live data and no Carta connector is available in this view');
@@ -2320,7 +2416,7 @@
         if (err && err.code === 'tool_error') {
           return { isError: true, code: err.code, result: err.result, content: [{ type: 'text', text: err.message || 'tool error' }] };
         }
-        throw err;
+        throw connectorError(err);
       }
     }
 
@@ -2387,12 +2483,43 @@
     const RETRIES = 2;
     const BACKOFF_MS = [700, 2100];
 
-    async function withRetry(run, label) {
-      for (let attempt = 0; ; attempt++) {
+    // How long to wait before the next try of a retryable connector error: what the connector
+    // asked for (capped), else the first backoff, plus a little jitter so parallel loads spread out.
+    const MAX_RETRY_AFTER_MS = 5000;
+    // How long a call keeps waiting while the connector says it is retryable (a viewer can take
+    // a while to answer its permission prompt), counted from the call's first try.
+    const CONNECTOR_WAIT_MS = 60000;
+    function connectorRetryDelay(err) {
+      const asked = Number(err.retryAfterMs);
+      const base = asked > 0 ? Math.min(asked, MAX_RETRY_AFTER_MS) : BACKOFF_MS[0];
+      return base + Math.floor(Math.random() * 250);
+    }
+
+    // An error with a connector code retries for as long as the connector says it is retryable,
+    // until `waitMs` has passed; then the error is shown. Calls that can meet the connector's
+    // permission prompt (the session setup, the first reads) keep the default CONNECTOR_WAIT_MS,
+    // since calls are rejected that way until the viewer has answered it. A read the page
+    // tolerates failing passes MAX_RETRY_AFTER_MS: once the prompt is answered, a retryable
+    // code is an upstream fault. Any other error retries on the message, up to RETRIES times,
+    // whatever the connector retries came before.
+    async function withRetry(run, label, waitMs = CONNECTOR_WAIT_MS) {
+      const startedAt = Date.now();
+      let transientRetries = 0;
+      for (;;) {
         try { return await run(); } catch (err) {
-          if (attempt >= RETRIES || !TRANSIENT.test((err && err.message) || String(err || ''))) throw err;
-          status(`${label} — connection dropped, retrying (${attempt + 1} of ${RETRIES})…`);
-          await new Promise(r => setTimeout(r, BACKOFF_MS[attempt] || BACKOFF_MS[BACKOFF_MS.length - 1]));
+          let delay;
+          if (err && err.code) {
+            if (!err.retryable) throw err;
+            delay = connectorRetryDelay(err);
+            if (Date.now() - startedAt + delay > waitMs) throw err;
+            status(`${label} — Carta was not ready, retrying…`);
+          } else {
+            if (transientRetries >= RETRIES || !TRANSIENT.test((err && err.message) || String(err || ''))) throw err;
+            delay = BACKOFF_MS[transientRetries];
+            status(`${label} — connection dropped, retrying (${transientRetries + 1} of ${RETRIES})…`);
+            transientRetries++;
+          }
+          await new Promise(r => setTimeout(r, delay));
         }
       }
     }
@@ -2498,7 +2625,7 @@
     // The connector's `limit` is sent as the page size so a smaller default can never cut a page
     // short and end paging early; its `offset` is never sent (see queryAll).
     async function queryOnce(sql) {
-      const text = unwrap(await callMcpWithWelcomeRetry(CALL_TOOL, { name: 'dwh__execute__query', arguments: { sql, format: 'markdown', limit: PAGE_SIZE } }));
+      const text = unwrap(await callMcpWithWelcomeRetry(READ_TOOL, { name: 'dwh__execute__query', arguments: { sql, format: 'markdown', limit: PAGE_SIZE } }));
       return parseTable(text);
     }
 
@@ -2562,6 +2689,15 @@
               FROM ${table('funds')} f
               WHERE (f.SERVICE_STOP_DATE IS NULL OR f.SERVICE_STOP_DATE > CURRENT_DATE())${firmPin('f')}
               ORDER BY f.FUND_NAME, f.FUND_UUID`;
+    }
+
+    // Every fund the firm has, serviced or not: the names an LP is matched against to tell the
+    // firm's own funds from outside investors. Unlike fundsSql it keeps funds Carta no longer services.
+    function firmFundNamesSql() {
+      return `SELECT f.FUND_UUID AS fund_uuid, f.FUND_NAME AS fund_name, f.FIRM_ID AS firm_id
+              FROM ${table('funds')} f
+              WHERE f.FUND_NAME IS NOT NULL${firmPin('f')}
+              ORDER BY f.FUND_UUID`;
     }
 
     // The LP accounts the page covers today: the Current page, the firm probe and the wire rows.
@@ -2708,7 +2844,7 @@
     // ── state ──
     const data = {
       loaded: false, firmName: CONFIG.firm_name || '', today: new Date().toISOString().slice(0, 10),
-      families: [], funds: new Map(), fundDates: [], wireRestricted: false, ctx: null, notes: [],
+      allFamilies: [], families: [], funds: new Map(), fundDates: [], wireRestricted: false, ctx: null, notes: [],
     };
     // The All Limited Partners table opens sorted by committed capital, largest first, with
     // every column's sort icon at rest until one is clicked (ui.sortKey stays null till then).
@@ -2734,17 +2870,23 @@
       // wires, funds: the LP pane's filters (wire issues; picked fund uuids, none = all funds).
       // selBefore: the LP selected before a filter moved the selection, restored when filters clear.
       wires: false, funds: [], selBefore: null,
+      // hideOwn, hideAffiliates: leave the firm's own funds (an exact name match) and LPs flagged as
+      // possible affiliates out of the list, the table, the overview and the export. Its own funds
+      // are out until the viewer shows them, since counting them double counts the firm's capital.
+      hideOwn: true, hideAffiliates: false,
       // wiresSeen: the wire-issue count the viewer last saw by opening the filter menu. The button's
       // dot reads as a notification, so it clears once seen and returns only if the count grows.
       wiresSeen: 0,
     };
 
     const NO_LPS = 'No limited partners were found for this firm.';
+    // With every LP hidden as a firm entity, "none found" would be wrong.
+    const noLpsText = () => (data.allFamilies.length ? 'Every limited partner is one of the firm’s own entities, which are hidden. Use Show above to see them.' : NO_LPS);
     const NO_RETURNS_YET = 'No capital called yet';
     const noMatch = (q, who = 'Limited Partners') => `No ${who} match “${esc(q.trim())}”.`;
     // The list's and table's empty text: with a filter on, it names the filters too.
     function emptyRows() {
-      if (!data.families.length) return NO_LPS;
+      if (!data.families.length) return noLpsText();
       if (!ui.wires && !ui.funds.length) return noMatch(ui.q);
       return ui.q.trim() ? noMatch(ui.q, 'LPs in these filters') : 'No Limited Partners match these filters.';
     }
@@ -2776,6 +2918,50 @@
     function moneyLines(lines, key, fmt) {
       if (lines.length === 1) return esc(fmt(lines[0][key], lines[0].code));
       return '<span class="multi">' + lines.map(l => '<span>' + esc(fmt(l[key], l.code)) + '</span>').join('') + '</span>';
+    }
+
+    const ENTITY_TAGS = {
+      own: ['Firm fund', 'One of the firm’s own funds. Its capital also sits in the funds it invests through.'],
+      affiliate: ['Possible affiliate', 'The name carries the firm’s name but matches none of its funds. If it is a firm entity, hide it from the filter menu.'],
+    };
+    function entityTagHtml(fam) {
+      const t = ENTITY_TAGS[fam.entity];
+      return t ? `<span class="entity-tag" title="${esc(t[1])}">${esc(t[0])}</span>` : '';
+    }
+    const entityTagText = fam => (ENTITY_TAGS[fam.entity] ? ENTITY_TAGS[fam.entity][0] + ' · ' : '');
+
+    // Which families the entity filters leave out; data.families is what remains.
+    const isHidden = fam => (ui.hideOwn && fam.entity === 'own') || (ui.hideAffiliates && fam.entity === 'affiliate');
+    function applyEntityFilter() { data.families = data.allFamilies.filter(f => !isHidden(f)); }
+
+    function setEntityFilter(hideOwn, hideAffiliates) {
+      Object.assign(ui, { hideOwn, hideAffiliates, selBefore: null });
+      applyEntityFilter();
+      ui.tableChecked = new Set(Array.from(ui.tableChecked).filter(findFamilyKey));
+      if (!findFamilyKey(ui.sel)) ui.sel = data.families.length ? data.families[0].key : null;
+      syncSelection();
+      renderAll();
+    }
+
+    // The note under the filters: what is left out and what it committed, or, with the firm's own
+    // funds shown, that their capital is in the figures.
+    function renderEntityNote() {
+      const el = $('entity-note');
+      const hidden = data.allFamilies.filter(isHidden);
+      const own = data.allFamilies.filter(f => f.entity === 'own');
+      if (!data.loaded || (!hidden.length && !own.length)) { el.hidden = true; el.innerHTML = ''; return; }
+      const amount = t => t.lines.map(l => esc(moneyRounded(l.committed, l.code))).join(' and ');
+      const btn = (attr, label) => `<button class="link-btn" type="button" ${attr}>${label}</button>`;
+      let html;
+      if (hidden.length) {
+        const nOwn = hidden.filter(f => f.entity === 'own').length, nAff = hidden.length - nOwn;
+        const parts = [nOwn ? nOwn + ' of the firm’s own funds' : '', nAff ? nAff + ' possible affiliate' + (nAff === 1 ? '' : 's') : ''].filter(Boolean);
+        html = `<span>Hiding ${parts.join(' and ')}, ${amount(tallyFamilies(hidden))} committed.${nOwn ? ' Counting them would count the same money twice.' : ''}</span>${btn('data-entity-show', 'Show')}`;
+      } else {
+        html = `<span>Showing ${own.length} of the firm’s own funds, ${amount(tallyFamilies(own))} committed, in the figures.</span>${btn('data-entity-hide', 'Hide')}`;
+      }
+      el.innerHTML = html;
+      el.hidden = false;
     }
 
     function familyView(fam) {
@@ -2911,6 +3097,9 @@
       const box = $('filter'), chips = $('pane-chips');
       if (!data.loaded) { box.innerHTML = ''; chips.innerHTML = ''; return; }
       const funds = filterFunds();
+      const matching = data.allFamilies.filter(f => matchesSearch(f, ui.q));
+      const nOwn = matching.filter(f => f.entity === 'own').length, nAff = matching.filter(f => f.entity === 'affiliate').length;
+      const entities = data.allFamilies.some(f => f.entity);
       const c = filterCounts(data.families.filter(f => matchesSearch(f, ui.q)), ui.wires, ui.funds, funds.map(f => f.key));
       const active = ui.wires || ui.funds.length > 0;
       const open = ui.menu === 'filter';
@@ -2921,6 +3110,9 @@
       const menu = !open ? '' : `<div class="menu filter-menu" role="menu" aria-label="Filter Limited Partners" data-menu-for="filter">
           <div class="menu-head">Status</div>
           ${opt('data-filter-wires', ui.wires, 'Wire issues', c.wires, c.wires ? '<span class="wire-dot" aria-hidden="true"></span>' : '', !c.wires && !ui.wires)}
+          ${!entities ? '' : `<hr><div class="menu-head">Firm entities</div>
+          ${opt('data-filter-own', ui.hideOwn, 'Hide firm funds', nOwn, '', !nOwn && !ui.hideOwn)}
+          ${opt('data-filter-affiliates', ui.hideAffiliates, 'Hide possible affiliates', nAff, '', !nAff && !ui.hideAffiliates)}`}
           <hr><div class="menu-head">Fund</div>
           ${opt('data-filter-fund=""', !ui.funds.length, 'All funds', c.allFunds)}
           ${funds.map(f => opt(`data-filter-fund="${esc(f.key)}"`, ui.funds.includes(f.key), esc(f.label), c.funds[f.key])).join('')}
@@ -2929,7 +3121,9 @@
       const label = 'Filter Limited Partners' + (dot ? ', ' + c.wires + ' with wire issues' : '') + (active ? ', filters on' : '');
       box.innerHTML = `<button class="filter-btn${active ? ' is-active' : ''}" type="button" data-menu="filter" aria-haspopup="menu" aria-expanded="${open}" aria-label="${label}" title="Filter">${FILTER_ICON}${dot ? '<span class="wire-dot filter-dot" aria-hidden="true"></span>' : ''}</button>${menu}`;
       const chip = (text, attrs) => `<span class="f-chip">${text}<button type="button" ${attrs} aria-label="Remove ${text} filter">${ICON.closeSmall}</button></span>`;
-      chips.innerHTML = (ui.wires ? chip('Wire issues', 'data-chip-wires') : '')
+      chips.innerHTML = (ui.hideOwn && data.allFamilies.some(f => f.entity === 'own') ? chip('Hide firm funds', 'data-chip-own') : '')
+        + (ui.hideAffiliates && data.allFamilies.some(f => f.entity === 'affiliate') ? chip('Hide possible affiliates', 'data-chip-affiliates') : '')
+        + (ui.wires ? chip('Wire issues', 'data-chip-wires') : '')
         + ui.funds.map(k => chip(esc(fundLabel(k)), `data-chip-fund="${esc(k)}"`)).join('');
     }
 
@@ -3319,7 +3513,7 @@
       ul.innerHTML = views.map(({ fam, fig }) => {
         const commits = fig.lines.map(l => `<span class="num" title="${esc(moneyExact(l.committed, l.code))}">${esc(moneyRounded(l.committed, l.code))}</span>`).join('');
         return `<li><button class="lp-item" type="button" data-pick="${esc(fam.key)}" aria-current="${fam.key === ui.sel}">
-          <span class="lp-item-main"><span class="lp-item-name">${esc(fam.name)}</span></span>
+          <span class="lp-item-main"><span class="lp-item-name">${esc(fam.name)}</span>${entityTagHtml(fam)}</span>
           <span class="lp-item-figs">${commits}</span>
         </button></li>`;
       }).join('');
@@ -3540,11 +3734,11 @@
       const el = $('detail');
       if (!data.loaded) { el.innerHTML = $('error').hidden ? DETAIL_SHIMMER : ''; return; }
       const fam = selectedFamily();
-      if (!fam) { el.innerHTML = data.families.length ? '' : `<div class="empty">${NO_LPS}</div>`; return; }
+      if (!fam) { el.innerHTML = data.families.length ? '' : `<div class="empty">${noLpsText()}</div>`; return; }
       const pf = familyProfile(fam.records);
       if (unverifiedCount(fam) && !unverifiedShown.has(fam.key)) { unverifiedShown.add(fam.key); track('render', 'Detail.EmailUnverified.Show'); }
       el.innerHTML = `<button class="m-back" type="button" data-back><span aria-hidden="true">←</span>All Limited Partners</button>
-        <div class="d-title"><h2 class="d-name">${esc(fam.name)}</h2>${lpWireChip(fam)}</div>
+        <div class="d-title"><h2 class="d-name">${esc(fam.name)}</h2>${entityTagHtml(fam)}${lpWireChip(fam)}</div>
         <div class="d-meta">
           <span class="d-line">${profileLineHtml(pf, fam)}</span>
           ${contactLineHtml(fam, missingDetails(pf, fam))}
@@ -3617,7 +3811,7 @@
         const open = multi && ui.open.has(fam.key);
         const key = esc(fam.key);
         const contact = fam.contact && fam.contact.name ? esc(fam.contact.name) + ' · ' : '';
-        const sub = multi ? fam.records.length + ' Funds' : esc(fam.records[0].fund_short);
+        const sub = esc(entityTagText(fam)) + (multi ? fam.records.length + ' Funds' : esc(fam.records[0].fund_short));
         rows.push(`<div class="t-grid t-row" role="row" tabindex="0" data-open="${key}">
           <div class="t-frozen" role="cell">
             <label class="t-check"><input type="checkbox" data-table-check="${key}"${ui.tableChecked.has(fam.key) ? ' checked' : ''} aria-label="Select ${esc(fam.name)} for export"><span class="ink-checkbox" aria-hidden="true">${ICON.checkbox}</span></label>
@@ -3673,6 +3867,7 @@
       renderExport();
       renderOverview();
       renderFilter();
+      renderEntityNote();
       renderList();
       renderDetail();
       renderTable();
@@ -4263,6 +4458,12 @@
         track('click', ui.wires ? 'Filter.Attention.Off' : 'Filter.Attention.On');
         setFilters(!ui.wires, ui.funds); refocus('[data-filter-wires]'); return;
       }
+      if (t.closest('[data-filter-own]')) { track('click', ui.hideOwn ? 'Filter.FirmFunds.Off' : 'Filter.FirmFunds.On'); setEntityFilter(!ui.hideOwn, ui.hideAffiliates); refocus('[data-filter-own]'); return; }
+      if (t.closest('[data-filter-affiliates]')) { track('click', ui.hideAffiliates ? 'Filter.Affiliates.Off' : 'Filter.Affiliates.On'); setEntityFilter(ui.hideOwn, !ui.hideAffiliates); refocus('[data-filter-affiliates]'); return; }
+      if (t.closest('[data-chip-own]')) { track('click', 'Filter.FirmFunds.Off'); setEntityFilter(false, ui.hideAffiliates); refocus('#pane-chips button, [data-menu="filter"]'); return; }
+      if (t.closest('[data-chip-affiliates]')) { track('click', 'Filter.Affiliates.Off'); setEntityFilter(ui.hideOwn, false); refocus('#pane-chips button, [data-menu="filter"]'); return; }
+      if (t.closest('[data-entity-show]')) { track('click', 'Filter.Entities.Show'); setEntityFilter(false, false); refocus('[data-entity-hide]'); return; }
+      if (t.closest('[data-entity-hide]')) { track('click', 'Filter.Entities.Hide'); setEntityFilter(true, ui.hideAffiliates); refocus('[data-entity-show]'); return; }
       const fundOpt = t.closest('[data-filter-fund]');
       if (fundOpt) {
         const k = fundOpt.dataset.filterFund;
@@ -4467,9 +4668,15 @@
         });
       }
       // The LP list opens largest commitment first.
-      data.families = buildFamilies(records).map(familyView)
+      // An LP that is one of the firm's own funds is its own money; tag it so the page can leave it out.
+      const ownKeys = firmEntityKeys(res.ownFunds.rows.map(f => f.fund_name));
+      const firmCore = firmNameCore(data.firmName);
+      const families = buildFamilies(records);
+      for (const fam of families) fam.entity = classifyEntity(fam.name, ownKeys, firmCore);
+      data.allFamilies = families.map(familyView)
         .sort(compareFamilies(DEFAULT_SORT.key, DEFAULT_SORT.dir))
         .map(v => v.fam);
+      applyEntityFilter();
       // The header's as-of: each fund's latest LP valuation month.
       const byFund = new Map();
       for (const r of records) if (r.nav_date && (!byFund.has(r.fund_uuid) || r.nav_date > byFund.get(r.fund_uuid).nav_date)) byFund.set(r.fund_uuid, { fund_short: r.fund_short, nav_date: r.nav_date });
@@ -4570,14 +4777,14 @@
           const args = { firm_uuid: FIRM_CONTEXT_ID, period, year: q.year };
           let published = false;
           const read = async (name, filters) => {
-            const result = await withRetry(() => published ? null : callMcpWithWelcomeRetry(CALL_TOOL, {
+            const result = await withRetry(() => published ? null : callMcpWithWelcomeRetry(READ_TOOL, {
               name, arguments: { ...args, ...filters },
             }, () => published).catch(err => {
               // Another batch can finish this period before this request times out.
               // Keep late failures out of the page's retry status.
               if (published) return null;
               throw err;
-            }), 'Checking published reports');
+            }), 'Checking published reports', MAX_RETRY_AFTER_MS);
             return published ? null : JSON.parse(unwrap(result));
           };
           // The full tracker can exceed the response limit. A summary state of done
@@ -4619,8 +4826,9 @@
     async function loadAll() {
       const key = asOf.key;
       await assertSessionOnFirm();
-      const [funds, partners, latest, flows, contacts, holdings, wires, masters, tags, geoTags, hq] = await Promise.all([
+      const [funds, ownFunds, partners, latest, flows, contacts, holdings, wires, masters, tags, geoTags, hq] = await Promise.all([
         queryAll(fundsSql(), 'Loading funds'),
+        queryAll(firmFundNamesSql(), 'Checking the firm’s own funds'),
         queryAll(partnersSql(key), 'Loading limited partners'),
         queryAll(latestNavSql(key), 'Loading NAV'),
         queryAll(flowsSql(key), 'Loading capital activity'),
@@ -4634,7 +4842,7 @@
       ]);
       // The queries ran in parallel; a firm switch during them leaves some empty, not foreign.
       await assertSessionOnFirm();
-      return { key, res: { funds, partners, latest, flows, contacts, holdings, wires, masters, tags, geoTags, hq } };
+      return { key, res: { funds, ownFunds, partners, latest, flows, contacts, holdings, wires, masters, tags, geoTags, hq } };
     }
 
     // Reloads the figures at another quarter-end ('' is Current), keeping the LP on screen.
@@ -4671,7 +4879,7 @@
     // Silent on every failure: a banner the user cannot act on is worse than none.
     async function checkForUpdate() {
       try {
-        const res = JSON.parse(unwrap(await callMcpWithWelcomeRetry('read_tool', { name: 'plugin__get__version', arguments: { plugin: 'carta-investors', skill: 'carta-lp-summary' } })));
+        const res = JSON.parse(unwrap(await callMcpWithWelcomeRetry(READ_TOOL, { name: 'plugin__get__version', arguments: { plugin: 'carta-investors', skill: 'carta-lp-summary' } })));
         const latest = res && typeof res.version === 'string' ? res.version : null;
         if (!latest || !updateAvailable(ARTIFACT_VERSION, latest)) return;
         try { if (localStorage.getItem(UPDATE_DISMISS_KEY) === latest) return; } catch (_) {}
