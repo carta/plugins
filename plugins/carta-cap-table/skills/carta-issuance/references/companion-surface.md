@@ -27,10 +27,11 @@ Carta URL in a browser/tab or post a link to it. [Hard rules](../SKILL.md#hard-r
 **First rule: save what you know, record its sources, then ask.** True on every host, even with no app or 100 rows.
 
 [engine.md Step 1](engine.md#step-1--load-every-tool-in-one-toolsearch-call)'s `ToolSearch` loads
-`view_remote_inline`, `view_remote_panel`, and `cap_table__mutate__apply_plan`.
+`view_remote_inline`, `view_remote_panel`, and `cap_table__mutate__apply_plan`. Rule out a host
+only after a `ToolSearch` named its tool: if none did, first load the unnamed host tools in one `ToolSearch`.
 
 - **App host**: `issuance_init` returned `companion.issuance_app` and `ToolSearch` loaded `view_remote_panel`. Never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
-- **Card host**: `ToolSearch` loaded `view_remote_inline` (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if the tool didn't load, Carta refused the card call, or the user says it didn't show.
+- **Card host**: `ToolSearch` loaded `view_remote_inline` (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if it didn't load after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show.
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
@@ -723,7 +724,7 @@ render stays in the chat, so render it only at these times:
 A card message that asks where a document says a value: name the set's tab and the cell to select
 in the app, and save nothing.
 
-**No `view_remote_panel` after one `ToolSearch`, or this chat's `issuance_init` answered with a
+**No `view_remote_panel` after a `ToolSearch` that named it, or this chat's `issuance_init` answered with a
 `companion` that has no `issuance_app`**: there is no app and no page. Go on in the chat: review and
 issue as [§ 8](#8-issue)'s *Elsewhere* says. A request to see the page, or where a document says a
 value, gets an answer in the chat: the file, page and quote from the sources you recorded.

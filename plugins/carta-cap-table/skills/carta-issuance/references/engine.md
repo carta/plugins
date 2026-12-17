@@ -90,7 +90,7 @@ before Step 1.
 
 Run these four steps in order before any user interaction or input gathering: one `ToolSearch`, one
 `list_accounts` (plus ≤ 3 disambiguation probes), one `issuance_init` (serving both account hard
-stops and Phase 0.5), and — in the same message as `issuance_init` — `get_current_user` (for
+stops and Phase 0.5), and, in the same message as `issuance_init`, `get_current_user` (for
 `BASE_URL`) and `cap_table:get:company_profile` (for `country`). If a UUID/ambiguous prefix sits
 beside another server, call its `get_current_user` first alone. A server switch adds one `ToolSearch`
 and one `get_current_user` ([SKILL.md § The connected Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta)).
@@ -98,15 +98,16 @@ and one `get_current_user` ([SKILL.md § The connected Carta](../SKILL.md#the-co
 ### Step 1 — Load every tool in ONE ToolSearch call
 
 ```
-ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__search_tools,mcp__carta__welcome,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__cap_table__get__draft_set_companion,mcp__carta__cap_table__mutate__apply_plan,mcp__carta__view_remote_inline,mcp__carta__view_remote_panel,mcp__carta__skill_checkpoint"
+ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__cap_table__get__draft_set_companion,mcp__carta__cap_table__mutate__apply_plan,mcp__carta__view_remote_inline,mcp__carta__view_remote_panel,mcp__carta__skill_checkpoint"
 ```
 
-Substitute the prefix picked by
+Send every name, also unused ones: what loads decides the host
+([companion-surface.md § 1](companion-surface.md#1-tools)). Substitute the prefix picked by
 [SKILL.md § The connected Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta) for
-`mcp__carta__` (zero matches on `mcp__carta__` means wrong prefix, not disconnected — retry with the
-discovered prefix). If no prefix exposes the [Carta connector](../SKILL.md#identify-the-carta-connector),
-report it unavailable and stop. A missing `view_remote_panel` only means no app host, never a
-connection error. Don't call `search_tools` in the hot path — every command is in Step 2.
+`mcp__carta__` (zero matches on it means wrong prefix, not disconnected: retry with the
+picked prefix). If no prefix exposes the [Carta connector](../SKILL.md#identify-the-carta-connector),
+report it unavailable and stop. A `view_remote_panel` missing after a `ToolSearch` that named it
+only means no app host, never a connection error. No `search_tools`: every command is in Step 2.
 
 ### Step 2 — Command names and `BASE_URL`
 
