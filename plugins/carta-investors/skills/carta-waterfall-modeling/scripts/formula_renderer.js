@@ -63,7 +63,8 @@ function tabKey(sheet) {
 
 function sheetPrefix(sheet, onSheet) {
   if (sheet === onSheet) return '';
-  const plain = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(sheet) && !/^[A-Za-z]{1,3}[0-9]+$/.test(sheet) && !/^(TRUE|FALSE)$/i.test(sheet);
+  const plain = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(sheet) && !/^[A-Za-z]{1,3}[0-9]+$/.test(sheet) && !/^(TRUE|FALSE)$/i.test(sheet)
+    && !/^(R\d*)?(C\d*)?$/i.test(sheet);
   return (plain ? sheet : "'" + sheet.replace(/'/g, "''") + "'") + '!';
 }
 
@@ -295,7 +296,8 @@ function checks(binding, pages) {
 
 function toleranceOf(name, rowFormat) {
   const [, blockKey, rowKey, colKey] = NAME.exec(name);
-  return formatOf(blockKey, rowKey, colKey, undefined, rowFormat) === PERCENT_FORMAT ? PERCENT_TOLERANCE : TOLERANCE;
+  const format = formatOf(blockKey, rowKey, colKey, undefined, rowFormat);
+  return format === PERCENT_FORMAT || format === EXACT_PERCENT_FORMAT ? PERCENT_TOLERANCE : TOLERANCE;
 }
 
 // `values[i]` is the workbook's value at `list[i]`.
@@ -347,6 +349,7 @@ function explain(binding, pages, sheet, address) {
 // Each cell's number format, by its block, row and column key: the first rule that names it wins,
 // then the row's own format when the spec gives one, and anything left is currency.
 const PERCENT_FORMAT = '0.00%';
+const EXACT_PERCENT_FORMAT = '0.00####%';
 const NUMBER_FORMAT = '#,##0.00';
 const NUMBER_FORMATS = [
   { format: 'General', columns: ['label', 'assumption', 'about', 'breakpoint', 'holder_name', 'interest_type', 'class', 'interest', 'holder_id', 'interest_id', 'holder'] },
@@ -371,7 +374,7 @@ function currencyFormat(currency) {
   return '_(' + s + '* #,##0.00_);_(' + s + '* (#,##0.00);_(' + s + '* "-"??_);_(@_)';
 }
 
-const ROW_FORMATS = { PERCENT: () => PERCENT_FORMAT, NUMBER: () => NUMBER_FORMAT, CURRENCY: currencyFormat };
+const ROW_FORMATS = { PERCENT: () => EXACT_PERCENT_FORMAT, NUMBER: () => NUMBER_FORMAT, CURRENCY: currencyFormat };
 
 function formatOf(blockKey, rowKey, colKey, currency, rowFormat) {
   const inBlock = (rows) => Object.keys(rows || {}).some((k) => (blockKey === k || blockKey.endsWith('_' + k)) && rows[k].includes(rowKey));
@@ -609,6 +612,7 @@ function shown(value, name, currency, rowFormat) {
   const format = formatOf(blockKey, rowKey, colKey, currency, rowFormat);
   const fixed = (style, extra) => new Intl.NumberFormat('en', { style, minimumFractionDigits: 2, maximumFractionDigits: 2, ...extra });
   if (format === PERCENT_FORMAT) return fixed('percent').format(value);
+  if (format === EXACT_PERCENT_FORMAT) return fixed('percent', { maximumFractionDigits: 6 }).format(value);
   if (format === 'General' || format === 'yyyy-mm-dd') return String(value);
   if (format === NUMBER_FORMAT) return fixed('decimal').format(value);
   if (!currencyOf(currency)) return fixed('decimal').format(value);
