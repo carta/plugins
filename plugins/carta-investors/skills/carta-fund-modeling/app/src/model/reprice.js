@@ -356,8 +356,10 @@ export function exitHorizonFor(assumptions, snapshot, fundId) {
 export function quarterOffsetDate(anchorISO, q) {
   const [y, m, d] = String(anchorISO || "").split("-").map(Number);
   if (!y) return anchorISO;
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
-  dt.setUTCMonth(dt.getUTCMonth() + (Math.round(q) || 0) * 3);
+  const targetMonth = (m || 1) - 1 + (Math.round(q) || 0) * 3;
+  // Start at month end so a 31st cannot spill into the next quarter.
+  const dt = new Date(Date.UTC(y, targetMonth + 1, 0));
+  dt.setUTCDate(Math.min(d || 1, dt.getUTCDate()));
   return dt.toISOString().slice(0, 10);
 }
 
