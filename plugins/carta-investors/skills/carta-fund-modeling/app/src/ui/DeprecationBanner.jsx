@@ -83,7 +83,8 @@ export default function DeprecationBanner({ deprecation, firm }) {
         <strong>Fund Modeling is moving to a new location in Carta.</strong>{" "}
         Your scenarios will be migrated for you, and this address will stop working on {date}.
       </p>
-      <a className="fm-deprecation-link" href={href} data-testid="deprecation-banner-link"
+      {/* The banner renders in the app shell's iframe, and Carta refuses to load in a frame. */}
+      <a className="fm-deprecation-link" href={href} target="_top" data-testid="deprecation-banner-link"
         style={{ ...sans, fontSize: FS.body, fontWeight: 500, display: "inline-flex", alignItems: "center", height: 32, padding: "0 12px",
           borderRadius: 4, textDecoration: "none", whiteSpace: "nowrap",
           background: "var(--ink-button-background-color-primary-base-default)", color: "var(--ink-button-font-color-primary-base)" }}>
