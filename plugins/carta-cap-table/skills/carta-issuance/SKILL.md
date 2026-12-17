@@ -15,6 +15,7 @@ description: >-
   does Jane have?", "how's our equity issuance looking?"), use carta-cap-table; for vesting, carta-grant-vesting; for the UK
   allotment register or SH01 data, carta-register-of-allotments.
 when_to_use: >-
+  Use when asked to issue securities or "can I issue grant awards?" with no details yet.
   To create, amend or terminate an equity plan, or add shares to its pool, with no
   issuance, use carta-equity-plans; to create or change a share class or its authorized
   shares, use carta-share-classes. A fix that unblocks this issuance stays here.
@@ -65,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.41</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.42</carta-plugin>
 
 # Issue Securities
 

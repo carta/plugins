@@ -39,7 +39,8 @@ by name.
    this vesting schedule?"**, with the options
    **"Create it"** (first) and **"Not now"**. Put the preview's `summary` word for word and a
    table `| Tranche | Length | Percent |` of at most 12 rows in the `preview` of "Create it".
-   Say in the question each cadence or cliff that step 1 gave. Rows with different terms are
+   Include in `question` each cadence or cliff that step 1 gave (e.g. *"Create this vesting
+   schedule? Monthly, no cliff."*). Rows with different terms are
    one preview each, with one question each, batched as
    [companion-surface.md § No card host](companion-surface.md#no-card-host) batches items.
    Preview each batch just before its question: a plan expires as

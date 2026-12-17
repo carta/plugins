@@ -14,46 +14,37 @@ holds a value before review, and a `None` or empty is a skill bug.
 
 ```python
 {
-    "name":                    <stakeholder.name>,                # always
-    "email":                   <stakeholder.email>,               # always
-    "stakeholder_id":          <stakeholder.id>,                  # always
-    "stakeholder_kind":        <stakeholder.kind | "INDIVIDUAL">, # always — collected per row for
-                                                                   # grants too (real Carta option
-                                                                   # grants can go to a non-individual
-                                                                   # holder, same as certificates);
-                                                                   # resolve it the same way as the
-                                                                   # certificate row
-                                                                   # (certificate-fields.md)
-    "issue_date_relationship": <stakeholder.event_relationship>,  # always
-    "so_type":                 <file/user, else US: ISO for an Employee, NSO otherwise>,  # always — § Grant type
-    "quantity":                <user>,                            # always
-    "exercise_price":          <user or "0" for ZEPO>,            # always except ZEPO; a "0" on
-                                                                   # any other type goes back to
-                                                                   # the user before the save
-                                                                   # (engine.md § Phase 1)
-    "currency":                <autofill per so_type>,            # always
-    "needs_board_approval":    <bool>,                            # always — true=pending, false=approved
-    "board_approval_date":     <user, YYYY-MM-DD>,                # omit when needs_board_approval=true
-    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always — OMIT when needs_board_approval is true
-    "vesting_template":        <template.id | null>,              # always — null only after explicit "No vesting"
-    "vesting_start_date":      <the start date this holder's documents give, else issue_date, as MM/DD/YYYY>,  # non-milestone template (CharField) — § Vesting start date
+    "name": <stakeholder.name>, # always
+    "email": <stakeholder.email>, # always
+    "stakeholder_id": <stakeholder.id>, # always
+    "stakeholder_kind": <stakeholder.kind | "INDIVIDUAL">, # always; resolve as certificate-fields.md
+    "issue_date_relationship": <stakeholder.event_relationship>, # always
+    "so_type": <file/user, else US: ISO for Employee, NSO otherwise>, # always — § Grant type
+    "quantity": <user>, # always
+    "exercise_price": <user or "0" for ZEPO>, # always except ZEPO; "0" on others goes back before save (engine.md § Phase 1)
+    "currency": <autofill per so_type>, # always
+    "needs_board_approval": <bool>, # always — false if consent, signed agreement grant date (§ Board approval), or user gives date; true=pending
+    "board_approval_date": <consent, signed agreement grant date, or user, YYYY-MM-DD>, # omit when pending
+    "issue_date": <file/user, else board_approval_date, else today_iso, YYYY-MM-DD>, # always — OMIT when pending
+    "vesting_template": <template.id | null>, # always — null only after explicit "No vesting"
+    "vesting_start_date": <holder's documents start date, else issue_date, MM/DD/YYYY>, # non-milestone (CharField) — § Vesting start date
     # A pending grant has no issue date: the server refuses one before the board approves.
-    "grant_expiration_date":   <plan term from issue_date, capped at the plan's own expiration, as MM/DD/YYYY>,  # always — silent default; CharField (MM/DD/YYYY only)
-    "exemption":               <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
-    "document_set_id":         <doc_set.id>,                      # always
-    "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
-    "notes":                   <user or omit>,                    # optional
-    "custom_label":            <user or omit>,                    # optional — server auto-generates ES-{n}; unique per corp
-    "early_exercise":          <bool or omit>,                     # optional — rejected for ZEPO
-    "auto_exercise_at_vest":   <bool or omit>,                     # optional
-    "is_flexible_issue_date":  <bool or omit>,                     # optional
-    "is_hmrc_notified":        <bool or omit>,                     # EMI only — cleared for other so_type
-    "hmrc_notified":           <user, YYYY-MM-DD or MM/DD/YYYY, or omit>,  # EMI only
-    "employment_related":      <bool>,                             # REQUIRED for Unapproved on UK issuers — ask up
-                                                                   # front, never leave to validation; omit otherwise
-    "ato_notified":         <bool or omit>,                     # AU types only (Startup Concessions/Non-Concessional/ZEPO)
-    "grant_reason":            <user or omit>,                    # optional — picklist (carta-web's own field-contract.md), not free-form
-    "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
+    "grant_expiration_date": <plan term from issue_date, capped at plan expiration, MM/DD/YYYY>, # always — CharField (MM/DD/YYYY only)
+    "exemption": <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
+    "document_set_id": <doc_set.id>, # always
+    "acceleration_template": <template.id or omit>, # optional — only with vesting
+    "notes": <user or omit>, # optional
+    "custom_label": <user or omit>, # optional — server auto-generates ES-{n}
+    "early_exercise": <bool or omit>, # optional — rejected for ZEPO
+    "auto_exercise_at_vest": <bool or omit>, # optional
+    "is_flexible_issue_date": <bool or omit>, # optional
+    "is_hmrc_notified": <bool or omit>, # EMI only — cleared for other so_type
+    "hmrc_notified": <user, YYYY-MM-DD or MM/DD/YYYY, or omit>, # EMI only
+    "employment_related": <bool>, # REQUIRED for Unapproved on UK issuers — ask up
+    # front, never leave to validation; omit otherwise
+    "ato_notified": <bool or omit>, # AU types only (Startup Concessions/Non-Concessional/ZEPO)
+    "grant_reason": <user or omit>, # optional — picklist, not free-form
+    "draft_pk": <previous_save.draft_pk or omit>, # retry only
 }
 ```
 

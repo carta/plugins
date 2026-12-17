@@ -17,7 +17,8 @@ type): never guess a type, and never call `cap_table:list:draft_sets` without on
    `issuance_init` with the set's `security_type`, and the type's account gate.
 2. **Pick the set up** as
    [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set)
-   says: find it, load it, read it, show the page once and ask once.
+   says: find it, load it, read it, show the page once and ask once (a set that is gone:
+   [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set), step 2).
 
 The rows are already on the server, so unless the user edits them, the issue reads them by
 `draft_set_id`, with no `drafts` payload ([hard rule 6](../SKILL.md#hard-rules)).

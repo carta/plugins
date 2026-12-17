@@ -22,9 +22,9 @@ Two more reads, each at its own moment:
 
 1. **The field contract lives in [payload-reference.md](payload-reference.md).** Read it before
    constructing any payload. No invented keys.
-2. **Templates only — no custom payloads** for legends, acceleration, or exercise periods:
-   *"Custom \<thing\> isn't supported here. Set it up in the Drafts UI in the Carta app."* Stop and
-   do not save unless asked. Unmatched vesting terms are not a stop: create the schedule per
+2. **Templates only — no custom payloads** for legends, acceleration, or exercise periods: say
+   [SKILL.md § Out of scope](../SKILL.md#issue-securities)'s Drafts UI sentence. Stop and do not
+   save unless asked. Unmatched vesting terms are not a stop: create the schedule per
    [new-vesting-schedule.md](new-vesting-schedule.md).
 3. **No id sniffing.** Required values come from the files or user input, the stakeholder roster
    this run resolved against, a habit Carta computes (`issuance_defaults`, such as the most used
@@ -166,8 +166,7 @@ second failure, wait. Do not vary the call or fall back to another tool or `sear
 
 ### Step 3 — Resolve the corporation by name
 
-If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unfiltered). Strip
-`corporation_pk:` from `id` and send only the integer.
+If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unfiltered).
 
 **Several exact name matches:** probe **at most three** candidates with `cap_table__list__stakeholders`
 (`{"corporation_id": <id>, "search": "<named holder>"}`), stop at the first hit, and if 0 or >1 hit
@@ -177,6 +176,7 @@ If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unf
 
 As soon as you have `security_type` and `corporation_id`, run `cap_table:get:issuance_init` to check
 the account-level hard stops before any save (Phase 0.5 reuses the same response):
+- **No companion:** no `companion` in `issuance_init` → stop before any save (no `prepare_drafts`/`save_drafts`), say [SKILL.md](../SKILL.md#issue-securities)'s Drafts UI sentence, log `out_of_scope`.
 - **Option grant:** no live plan ([Blockers](#blockers--act-on-them-first)) or `document_sets.count == 0`
 - **PIU:** `certificate_share_classes.count == 0` ([Account-setup gate](#account-setup-gate-option-grant-and-piu))
 
@@ -283,7 +283,7 @@ failure). Two rules follow:
 `include_bootstrap: true` always returns `blockers` (`[{key, severity, message, evidence}]`) and
 `blockers_summary`. **Branch on `key`, never on message text.**
 - `hard_stop`: save nothing; stop and report `message`.
-- `needs_decision`: continue, put the decision to the human; never resolve it yourself.
+- `needs_decision`: continue, put the decision to the human; never resolve it yourself. Exception: a non-US `valuation.no_active_fmv` stops like a `hard_stop` (see its row).
 - `informational`: note in one line of the reply; do not block.
 
 | Key | Severity | Means |
@@ -291,7 +291,7 @@ failure). Two rules follow:
 | `option_plan.none_selectable` | `hard_stop` | No live plan (none or all expired). A live plan with 0 shares left does not fire it (see below) |
 | `grant_expiration.before_issue_date` | `hard_stop` | Plan-derived expiry < issue date |
 | `grant_expiration.unchecked_no_issue_date` | `informational` | No `issue_date` passed; compare each plan's derived expiry against `knowns_seed.today_iso` (expiry < today = `before_issue_date` hard stop) |
-| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: link `BASE_URL/corporations/<CORP_ID>/valuations/international/` |
+| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: stop and save nothing; ask no exercise price, offer no 409A, and give no 409A article link; reply with `BASE_URL/corporations/<CORP_ID>/valuations/international/` |
 | `valuation.multiple_active_same_class` | `needs_decision` | HMRC AMV and UMV both live — admin picks; leave exercise price unanswered until they do |
 | `jurisdiction.unresolved_conflict` | `needs_decision` | Competing signals and **no verdict** — present evidence to admin; **do not** run the precedence ladder below |
 
@@ -337,7 +337,7 @@ CSOP, SHARE_PRICE):
 3. **Two or more survive on the same class** (e.g. HMRC AMV + UMV) → **do not pick**; put both to
    the admin as one item.
 4. **`active` empty, `history` non-empty** → expired. US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price.
-5. **Both empty** → `valuation.no_active_fmv`: ask no price; follow [Blockers](#blockers--act-on-them-first).
+5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](#blockers--act-on-them-first).
 
 If `international_valuations` is `null` in `errors`, fall back to `valuations_409a` (`current_409a`,
 checking `is_expired`); if both failed, call `cap_table:list:valuations` without `type` (page with
