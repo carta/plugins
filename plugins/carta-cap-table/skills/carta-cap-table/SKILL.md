@@ -15,12 +15,12 @@ description: >-
   reports or files, ownership by holder group and the liquidation seniority stack, use
   carta-reporting.
 when_to_use: >-
-  For one equity plan's terms, status, amendments or sub-pools, or to create, approve,
-  amend or terminate a plan or add to its pool, use carta-equity-plans. For a share
-  class's settings (prefix, par value, votes, authorized shares), or to create or change
-  one, use carta-share-classes. Options left in the pool, ownership by share class, adding
-  a file to the document library and company profile changes (legal name, entity type,
-  address, country, phone, tax id, registration number, incorporation) stay here.
+  For an equity plan's terms, amendments or sub-pools, or to create, approve, amend or
+  terminate a plan or add to its pool, use carta-equity-plans. For a share class's
+  settings or to create or change one, use carta-share-classes. Options left in the
+  pool, ownership by share class, resending stakeholder Carta invites, adding a file to
+  the document library and company profile changes (legal name, entity type, address,
+  tax id, incorporation) stay here.
 user-invocable: false
 model: inherit
 allowed-tools:
@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.39</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

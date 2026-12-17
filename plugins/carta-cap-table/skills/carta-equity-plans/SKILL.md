@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.39</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -126,6 +126,8 @@ Match the plan the admin names to a row by its name. When several rows match, as
 3. For an increase or an amendment, `reserved_quantity` is the plan's **total after the change**: the reserved shares now plus the shares to add, or minus the shares to remove. For an amendment edit, it is that amendment's own reserved shares (from `amendments` of the plan read) after the correction. Show this calculation in one line. For a new plan it is the plan's size, and for a sub-pool the sub-pool's own size. A pour-over `quantity` is the number of shares that move.
 
 ## Step 3: preview
+
+Do not check Carta's date or pool rules yourself. Send the preview with the admin's values and let Carta check them.
 
 Call the preview of the action, with `company` and the inputs from Step 2 only. For example:
 

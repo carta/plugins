@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.39</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.40</carta-plugin>
 
 # Benchmark Query
 
@@ -578,7 +578,7 @@ Capture these from the response:
 >
 > **On HTTP 400**, compare every filter value you sent with Step 2b's `params` and resend the listed `value`. Retry at most once; if it 400s again, stop and report the error.
 >
-> Bucketing across many job functions? Iterate over Step 2b's `params.job[].value` — do **not** loop over display labels.
+> Need benchmarks for two or more job areas? Use `compensation:export:benchmarks` with `jobs` from Step 2b's `params.job[].value` (see *Step 4 — bulk-fetch nuances*). Do not loop `compensation:get:benchmark`.
 
 > **`focus` is an exact name, not an enum — and a near-miss fails silently.**
 > A `focus` the version does not carry returns the **job-area blend with HTTP 200**, not a 400, so a wrong one looks like a good answer. `AI_AND_MACHINE_LEARNING`, `ai and machine learning` and `AI/ML` all come back as the blend. Choose the focus **before** calling:
@@ -691,7 +691,7 @@ If the dimension is one of the three known values, continue to Step 4 above.
 
 **Single-job bulk:** omit `level` to get every level for one job in one call (one row per level in that job's `levels`, fits well under the server response budget).
 
-**Multi-job bulk (CSV or Excel across many functions): use `compensation:export:benchmarks`.** It returns the market matrix for many job areas in one columnar response, and it is the command built for exactly this. Pass `jobs` as a list of Step 2b `params.job[].value`s, or omit `jobs` to sweep every job area a page at a time. Carry over the same filters you would have sent to `compensation:get:benchmark` — `equity_quantity` (the four-year-grant value, per the rule above — the export defaults to next-12-months vesting exactly as `get:benchmark` does), `level`, `location`, `focus`, `is_leader`, the peer-group bucket param, `benchmark_version_id`.
+**Multi-job requests (two or more job areas — chat table, CSV, or Excel): use `compensation:export:benchmarks`.** It returns the market matrix for many job areas in one columnar response, and it is the command built for every multi-job request, including an in-chat comparison table. Pass `jobs` as a list of Step 2b `params.job[].value`s, or omit `jobs` to sweep every job area a page at a time. For a chat table whose named job areas fit on one page (see *Paging* below), send one inline call (omit `response_mode` and `job_limit`); do not loop `compensation:get:benchmark`. Carry over the same filters you would have sent to `compensation:get:benchmark` — `equity_quantity` (the four-year-grant value, per the rule above — the export defaults to next-12-months vesting exactly as `get:benchmark` does), `level`, `location`, `focus`, `is_leader`, the peer-group bucket param, `benchmark_version_id`.
 
 The response is columnar — `{"columns": [...], "rows": [[...], ...]}`, one row per `(job, ladder, level)` — and its column names are the export's short forms (`sal_p25`, `tcc_p50`, `eq_p75_fd`, `eq_p90_nv`, …), not the nested objects `get:benchmark` returns. Zip `columns` against each row **by name**: the server may append a column, so a positional read silently shifts every figure. You do not have to do that mapping yourself — `export_benchmarks.py --export-page` does it (below), for a CSV as well as for the workbook; the "Field source map" above lists the names it applies.
 
