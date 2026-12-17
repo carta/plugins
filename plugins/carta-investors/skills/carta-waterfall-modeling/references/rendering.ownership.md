@@ -50,4 +50,4 @@ An option plan row's `fully_diluted_shares` is the plan total — it reconciles 
 
 **Total (bold), from `summary`:** Outstanding `total_outstanding`, Ownership
 `total_outstanding_ownership`, Fully diluted `total_fully_diluted`, Ownership (FD)
-`total_fully_diluted_ownership`, Capital contributed `total_cash_raised`. Authorized units and Stock type blank.
+`total_fully_diluted_ownership`, Capital contributed `total_share_classes_cash_raised`. Authorized units and Stock type blank.

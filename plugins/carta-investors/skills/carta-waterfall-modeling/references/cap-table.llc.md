@@ -148,7 +148,7 @@ chat. Read `references/rendering.llc_interest_vesting_schedule.md` first, then:
 ```
 read_tool({"name": "portfolio_valuations__get__llc_interest_vesting_schedule", "arguments": {
   "interest_id": "<interestId from the drilled holderRows[].interests[]>"
-  // optional "asOfDate": "<YYYY-MM-DD>" for a historical snapshot; omit for today
+  // optional "asOfDate": "<YYYY-MM-DD>T00:00:00Z" for a historical snapshot; omit for today
 }})
 → { interestId, totalNominalQuantity, totalVestedQuantity, totalUnvestedQuantity, accountTimezone,
     tranches: [ { state, nominalQuantity, vestedQuantity, unvestedQuantity, serviceCondition, performanceConditions } ] }

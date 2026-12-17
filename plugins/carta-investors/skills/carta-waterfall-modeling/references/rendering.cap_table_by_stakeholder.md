@@ -44,9 +44,10 @@ for page in 2 .. ceil(total / page_size):
 ```
 
 `page_size` starts at 25. The response carries `count` (rows in this page) and `total`
-(stakeholders across all pages). `response too large` → halve `page_size` and re-page from page 1,
-discarding partials; stop at `page_size: 1`. **Never drop data to fit** — shrinking `page_size` is
-the only answer; if `page_size: 1` still overflows, say the by-stakeholder view isn't available.
+(stakeholders across all pages). A page cut to fit the response comes back with `meta.truncated:
+true` and a `next`: re-page from page 1 at its `next.page_size`, discarding partials, and again
+whenever another page is cut. **Never drop data to fit** — shrinking `page_size` is the only answer;
+if one stakeholder alone doesn't fit, say the by-stakeholder view isn't available.
 
 ## Drill fields — individuals & securities (opt-in)
 

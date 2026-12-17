@@ -150,6 +150,7 @@ written to Excel**. Same `corporation_id` + `as_of_date`, paginated:
 ```
 read_tool({"name": "cap_table__get__cap_table_by_stakeholder", "arguments": {
   "corporation_id":       "<root cap table>",
+  "organization_id":      "<org_pk from Step 1>",
   "as_of_date":           "<WATERFALL_DATE, YYYY-MM-DD>",
   "detail":               "full",
   "include_non_dilutive": true,
@@ -179,6 +180,7 @@ render the drill straight from the response in hand — **never re-fetch a holde
    ```
    read_tool({"name": "cap_table__get__cap_table_by_stakeholder", "arguments": {
      "corporation_id":       "<root cap table>",
+     "organization_id":      "<org_pk from Step 1>",
      "as_of_date":           "<WATERFALL_DATE, YYYY-MM-DD>",
      "search":               "<holder name>",
      "detail":               "full",
@@ -201,6 +203,7 @@ render the drill straight from the response in hand — **never re-fetch a holde
    ```
    read_tool({"name": "cap_table__get__cap_table_by_stakeholder", "arguments": {
      "corporation_id":       "<root cap table>",
+     "organization_id":      "<org_pk from Step 1>",
      "as_of_date":           "<WATERFALL_DATE, YYYY-MM-DD>",
      "detail":               "full",
      "include_securities":   true,
