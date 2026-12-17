@@ -83,8 +83,7 @@ def _tool_prefix(name: Optional[str]) -> str:
     prefixes** like "claude_ai_Carta" (underscored, no space). Normalize a display name
     to that prefix form before comparing it against `_servers`, or the exact case this
     whole mechanism exists for (a production user's native connector token lapsing)
-    never matches. Mirrors `carta-compensation-app`'s `location_fetch._tool_prefix`,
-    which solves the same init-event-name-vs-tool-prefix problem."""
+    never matches."""
     return re.sub(r"_+", "_", re.sub(r"[^A-Za-z0-9_-]", "_", name or "")).strip("_")
 
 

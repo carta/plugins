@@ -6,11 +6,9 @@
 
 serve.py uses find_claude() and probe() to decide whether sharing can run and which
 binary to use; share_bridge.py reads CLAUDE_BIN_ENV for the env-var override's name.
-Ported from carta-compensation-app's script of the same name. Keep probe() and
-auth_status() in sync with it by hand. The lookup (find_claude_located(), and
-find_claude() over it) is this copy's own, as is the absence of an `install` command:
-this copy only looks, because the plugin directory does not allow the skill to
-install software the user did not ask for. There is no shared scripts/ directory
+The lookup (find_claude_located(), and find_claude() over it) is this skill's own, as
+is the absence of an `install` command: this skill only looks, because the plugin
+directory does not allow it to install software the user did not ask for. There is no shared scripts/ directory
 across skills to import from (see
 plugins/carta-investors/lib/README.md for the one that does exist, for live-artifact
 rendering only).

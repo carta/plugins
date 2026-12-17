@@ -177,8 +177,7 @@ Carta that mirrors your own reports privately, with no effect on Share.
   literally `claude.ai Carta` (a space, mixed case), not the underscored **tool-call
   prefix** (`claude_ai_Carta`) the Bridge's own candidate-server tuples hold. `_probe_welcome`
   normalizes each init-event name with `_tool_prefix` (every run of characters outside
-  `[A-Za-z0-9_-]` becomes one underscore, trimmed at the ends — the same rule
-  `carta-compensation-app`'s `location_fetch._tool_prefix` uses for the identical problem)
+  `[A-Za-z0-9_-]` becomes one underscore, trimmed at the ends)
   before comparing it against the candidate servers — without this, the exact case this
   whole mechanism exists for (a production user's native connector token lapsing) would
   never be detected as "configured" at all. The normalized form is what `ShareError.configured`
