@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.111.30</carta-plugin>
+<carta-plugin>carta-investors:7.111.31</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
