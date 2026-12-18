@@ -134,7 +134,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.19</carta-plugin>
+<carta-plugin>carta-investors:7.113.21</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -167,7 +167,8 @@ Do not search for them. Follow those steps in place of `open-companion-page.md` 
 read's page, and print no link to a page the panel opened in this turn (a moved hub
 still gets its link, `open-hub-panel.md`). A result with no `show_panel` opens its page
 as `open-companion-page.md` says, everywhere below. Once the panel has opened in this chat,
-the browser pane's page is not a link (`pick-firm.md`) and step 4's pane check does not apply:
+never open or navigate the browser pane for a later page the hub opens or moves to: moving the hub is the whole action.
+The browser pane's page is then not a link (`pick-firm.md`) and step 4's pane check does not apply:
 a request for one company that names none and no link asks which company, and a read with
 `show_panel` follows the panel steps above.
 
@@ -190,7 +191,7 @@ gives the firm already): there is
 no holding. Skip the rest of this step and steps 3 to 6. First, in one tool block, call
 `portfolio_holding:get:investments_page` with `{"owner_id": <owner_id>}`. Pass nothing else.
 That call is never skipped, wherever the firm was picked.
-Follow `open-companion-page.md` with the result's `companion_url`. The page names the firm and
+Follow `open-companion-page.md` with the result's `companion_url`, unless the hub panel opened or moved for this read (`open-hub-panel.md`). The page names the firm and
 lists its investments, each company linking to its own page. Print its link unless the hub panel
 opened the page in this turn. A null
 `companion_url` → say in one line there is no Investments page here, and offer to open a
@@ -241,10 +242,11 @@ financials, so the page must show them. When none of `profit_and_loss`, `balance
 `cash_flow` is in the holding read's `related_reads`, or all three are in `unavailable`,
 the new figures are not showing yet. A company with only some of the three still opens its page. Skip this page: call `portfolio_holding:get:investments_page`
 with `{"owner_id": <owner_id>}` and follow `open-companion-page.md` with its `companion_url`
-instead, say in one line that the new figures are still being added and the firm's Investments
-page is open, and stop. A null `companion_url` → say nothing and stop.
+instead, unless the hub panel opened or moved for this read (`open-hub-panel.md`). Either way,
+say in one line that the new figures are still being added and the firm's Investments page is
+open, and stop. A null `companion_url` → say nothing and stop.
 
-Otherwise follow `open-companion-page.md` with the read's `companion_url`. The page holds the
+Otherwise follow `open-companion-page.md` with the read's `companion_url`, unless the hub panel opened or moved for this read (`open-hub-panel.md`). The page holds the
 company's name and a Holdings section. Always print the link, even when the browser pane opens;
 when the hub panel opened the page in this turn instead, print none.
 

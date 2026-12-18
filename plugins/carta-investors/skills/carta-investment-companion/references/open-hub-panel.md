@@ -24,4 +24,9 @@ If this turn's `view_remote_panel` opens the panel, say in one line that the pag
 chat and answer from the reads. Print no link to the page: the panel already shows it, and a link would take the user out to a
 browser. Never take a figure, count or company from the panel.
 
+A `view_remote_panel` call that returns the view with no error is success, even though you cannot
+see the panel yourself: never also open the browser pane for that page. Once the hub is open in
+this chat, a later page the hub moves to is not opened or navigated in the browser pane either:
+moving the hub is the whole action.
+
 If the panel does not open, follow `open-companion-page.md` with the same read's `companion_url`.
