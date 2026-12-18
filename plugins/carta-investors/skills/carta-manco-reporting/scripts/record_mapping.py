@@ -65,12 +65,6 @@ def load_accounts(dashboard_dir):
     return _read_json(Path(dashboard_dir) / "accounts.json")
 
 
-def load_mapping_rows(dashboard_dir):
-    """`budget-mapping.json`'s `rows` — the operator's own recorded answers,
-    same shape `record_budget_mapping()` merges into (build_manco_datadir.py)."""
-    return _read_json(Path(dashboard_dir) / "budget-mapping.json").get("rows") or {}
-
-
 def query_unresolved(accounts):
     """Budget lines that will render with no actuals, and what each needs —
     `unresolved_budget_rows()`'s own output, already written to accounts.json."""

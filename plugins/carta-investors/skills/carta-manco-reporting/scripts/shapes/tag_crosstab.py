@@ -719,13 +719,6 @@ def _detect_gl_label_columns(ws, first_data_row: int, last_col: int,
     return gl_col, label_col
 
 
-def _clean_label(value) -> str:
-    """Strip the leading whitespace that indents nested lines in col B."""
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
 _PERIOD_END_RX = re.compile(
     r"period\s+ending\s+([A-Z][a-z]+)\s+(\d{1,2}),?\s+(20\d{2})", re.IGNORECASE)
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july",

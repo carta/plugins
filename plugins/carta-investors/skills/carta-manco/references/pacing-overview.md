@@ -55,7 +55,7 @@ can rerun by editing source data).
 
 **"Chat only"** — render the same table inline; don't write.
 
-#### Color coding — Variance column (applies to both write modes)
+#### Color coding — Variance column (excel-addin only)
 
 Apply font color to the `Variance` cells based on sign:
 
@@ -66,11 +66,11 @@ Apply font color to the `Variance` cells based on sign:
 Use conditional formatting so the color follows the value if the user edits source data — never hard-code colors per cell.
 
 - **Excel add-in (`<RUNTIME>` = `excel-addin`):** add two `cellValue` conditional-format rules on the Variance column range — one with `operator: "greaterThan"`, `formula1: "0"`, `format.font.color = "#0A8A4A"`; one with `operator: "lessThan"`, `formula1: "0"`, `format.font.color = "#C0392B"`.
-- **Local file (`<RUNTIME>` = `local-file`):** in `write_workbook.py`, emit two openpyxl `CellIsRule` rules (`operator='greaterThan'` / `'lessThan'` with `Font(color=...)`) on the Variance column range. If the script doesn't yet support a `conditional_format` op, add it.
+- **Local file (`<RUNTIME>` = `local-file`):** `write_workbook.py` has no conditional-format op, so skip the sign colouring and leave the Variance cells in the default colour.
 
 Apply the same rule to the `Projected Variance` column if it's written — same sign convention.
 
-#### Color coding — Flag column (applies to both write modes)
+#### Color coding — Flag column (excel-addin only)
 
 Apply a background fill to the `Flag` column based on the value so users can scan pacing health at a glance. **This is a fill rule** — the Flag column carries text, not numbers, so font color (used for Variance) wouldn't add signal.
 
@@ -82,7 +82,7 @@ Apply a background fill to the `Flag` column based on the value so users can sca
 Use conditional formatting so the fill follows the cell value when the user edits the underlying data — never hard-code the fill per cell.
 
 - **Excel add-in (`<RUNTIME>` = `excel-addin`):** add three `cellValue` conditional-format rules on the Flag column range, each with `operator: "equalTo"`, `formula1: "\"Over\""` / `"\"Under\""` / `"\"New activity\""`, and `format.fill.color = "#F8D7DA"` / `"#FFF3CD"` / `"#D1ECF1"` respectively.
-- **Local file (`<RUNTIME>` = `local-file`):** in `write_workbook.py`, emit three openpyxl `CellIsRule` rules (`operator='equal'` with the literal string) on the Flag column range, with `PatternFill(start_color=..., end_color=..., fill_type='solid')`. If the script doesn't yet support a `conditional_format` op for fill rules, add it — same shape as the Variance font-color rules.
+- **Local file (`<RUNTIME>` = `local-file`):** `write_workbook.py` has no conditional-format op, so skip the Flag fill and leave the Flag cells unfilled.
 
 ### 6. Key tie-outs
 

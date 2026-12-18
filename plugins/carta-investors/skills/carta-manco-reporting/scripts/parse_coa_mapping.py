@@ -184,21 +184,6 @@ def carta_sub_accounts(path):
     return {v for v in out if v}
 
 
-def carta_vendor_names(path):
-    """Every vendor name the firm's own journal entries carry.
-
-    Same ground truth pattern as `carta_tag_values`/`carta_sub_accounts` —
-    identifies a mapping sheet's vendor column by its actual values,
-    since a firm can head that column "Vendor", "Payee", or "Supplier".
-    """
-    try:
-        payload = json.loads(Path(path).expanduser().read_text())
-    except Exception:
-        return set()
-    return {(e.get("vendor") or "").strip() for e in (payload.get("entries") or [])
-            if (e.get("vendor") or "").strip()}
-
-
 def carta_account_names(path):
     """{gl: name} from the chart-of-accounts dump Step 3 saves.
 

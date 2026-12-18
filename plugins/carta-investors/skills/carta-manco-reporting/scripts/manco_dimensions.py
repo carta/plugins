@@ -66,16 +66,6 @@ def has_dimension_values(entries, dimension):
     return any(dimension_value_of(e, dimension) for e in (entries or []))
 
 
-def has_tag_category(entries, category):
-    """True when at least one JE carries this REPORTING_TAGS_JSON category.
-
-    False means the firm never tagged with it, so every scoped actual would
-    read $0 — which is not the same claim as "they spent nothing".
-    """
-    return any(x.get("category") == category
-               for e in (entries or []) for x in (e.get("tags") or []))
-
-
 def dimension_census(entries, sources=COLUMN_DIMENSION_SOURCES, values_limit=25):
     """Dimensions this firm could break a budget out by, with their values.
 
@@ -213,32 +203,6 @@ def resolve_dimension(configured, census, labels=None):
         c = census[0]
         return {k: c[k] for k in ("source", "category") if c.get(k)}
     return None
-
-
-def resolve_tag_category(configured, census):
-    """Which category scopes this budget — from evidence, never a default.
-
-    An explicit choice recorded at ingest wins. Failing that, a firm using
-    exactly one category has already answered: there is nothing to choose
-    between. More than one is genuinely ambiguous and returns None, which
-    scopes nothing rather than guessing a dimension and reporting another
-    firm's convention as this firm's numbers.
-    """
-    if configured:
-        return configured
-    if len(census) == 1:
-        return census[0]["category"]
-    return None
-
-
-def rank_dimensions(census, labels):
-    """Rank dimensions by how well their values match a workbook's columns.
-
-    Works on whatever the census holds — a reporting-tag category today,
-    a row-level breakout when one is censused — because the evidence is
-    the same either way: the values look like the headings.
-    """
-    return rank_tag_categories(census, labels)
 
 
 def rank_tag_categories(census, labels):
@@ -636,34 +600,6 @@ def unclaimed_dimension_values(census, claims):
     # value carrying mostly income would otherwise lead on a figure the
     # question is not about.
     return sorted(out, key=lambda x: -(x.get("expense") or 0))
-
-
-def tag_census(entries):
-    """Every reporting-tag category this firm actually uses, with its values.
-
-    Firms tag for their own reasons — team, office, fund, initiative — and
-    the budget breaks out along whichever one they chose. Nothing can be
-    assumed, so this reports what is there and lets the ingest ask.
-    """
-    cats = {}
-    for e in (entries or []):
-        amt = abs(float(e.get("amount") or 0))
-        for t in (e.get("tags") or []):
-            cat, val = t.get("category"), t.get("value")
-            if not cat or not val:
-                continue
-            c = cats.setdefault(cat, {"category": cat, "entries": 0,
-                                      "amount": 0.0, "_vals": {}})
-            c["entries"] += 1
-            c["amount"] += amt
-            c["_vals"][val] = c["_vals"].get(val, 0.0) + amt
-    out = []
-    for c in cats.values():
-        vals = sorted(c.pop("_vals").items(), key=lambda kv: -kv[1])
-        out.append({**c, "amount": round(c["amount"]),
-                    "value_count": len(vals),
-                    "values": [{"value": v, "amount": round(a)} for v, a in vals[:25]]})
-    return sorted(out, key=lambda c: -c["amount"])
 
 
 # How much of a value's own wording a label has to carry before the value

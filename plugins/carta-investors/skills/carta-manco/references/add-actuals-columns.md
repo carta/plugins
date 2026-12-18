@@ -84,7 +84,7 @@ Conditional formatting (never hard-code per cell):
 - Zero / blank → default
 
 `excel-addin`: two `cellValue` rules per V-column range (`greaterThan 0` / `lessThan 0`), applied to D/G/J/M/P/S/V/Y/AB/AE/AH/AK + AN.
-`local-file`: two openpyxl `CellIsRule` rules per range. Add `conditional_format` op to `write_workbook.py` if not yet supported.
+`local-file`: skip the sign colouring — `write_workbook.py` has no conditional-format op.
 
 ### 6. Tie-out check (before preview)
 
