@@ -17,8 +17,8 @@ their columns to the run's § 2, gives the block step a note or warrant set need
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
 | Never recommend | a valuation cap, a discount, an interest rate or a maturity no file gives | a purchase price | a share class, a prefix or an exercise price no file gives | a tax filing status | a base price that no file or 409A gives | a plan, a share class, a base value or threshold |
 
-A value a board consent approves overrides the *Never recommend* row, as
-[companion-surface.md § The card](companion-surface.md#the-card)'s `documents_disagree` row says.
+A value a board consent approves overrides this table's *Never recommend* row, as
+[companion-surface.md § The card](companion-surface.md#the-card) says.
 
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else
 `issued`. Its payment columns follow [certificate-fields.md § Payment](certificate-fields.md#payment)'s

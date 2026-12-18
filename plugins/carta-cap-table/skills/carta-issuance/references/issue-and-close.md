@@ -15,7 +15,7 @@ real Carta prefix ([engine.md Step
 ```
 mcp__carta__read_tool({"name": "cap_table__compute__issue_draft_set_preview", "arguments": {
   "company": <corporation_id>, "security_type": "<security_type>",
-  "draft_set_id": <draft_set_id>, "version": <version>}})
+  "draft_set_id": <draft_set_id>, "version": "<version>"}})
 ```
 
 Send `"version"` from your last `cap_table:get:draft_set_companion` read: copy it, and leave it
@@ -69,8 +69,8 @@ mcp__carta__read_tool({"name": "cap_table__get__task", "arguments": {
   "company": <corporation_id>, "task_id": "<task.task_id>"}})
 ```
 
-Call it again after `poll_after_seconds` until `done` is true, at most 3 times. The draft set read
-does not show the job state, so never read the set in its place. Then:
+Read it again after `poll_after_seconds` until `done` is true, but read the job at most 3 times
+in all. The draft set read does not show the job state, so never read the set in its place. Then:
 
 | Job | Do |
 |---|---|

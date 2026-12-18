@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.136.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.136.5</carta-plugin>
 
 # Benchmark Query
 
@@ -682,9 +682,11 @@ If the dimension is one of the three known values, continue to Step 4 above.
 
 **Two or more job areas — chat table, CSV or Excel: one `compensation:get:benchmark` call per job area.** Send each call its own job area's `job` (a `params.job[].value` from Step 2b) and the same `equity_quantity` (the four-year-grant value, per the rule above), `location`, `is_leader`, peer-group bucket param and `benchmark_version_id` on all of them, so the rows are comparable. Check `focus` against each job's `coverage` focuses and leave it out of a call whose job area does not list it, saying so in the reply. Check `level` against each job's `levels`; for a job area that does not list it, send no call for that area, say it has no data at that level, and offer that job's `levels`. Issue the calls in parallel, read each response with the "Field source map" above, and present or export them together.
 
-> **Six job areas is the cap for one request.** Past six, do not issue the calls. Say what the limit is and ask the user which six job areas they want:
+> **Six job areas is the cap for one request.** Past six, do not issue the calls. Reply with this line word for word, then list the job areas from Step 2b for the user to choose from:
 >
 > *"I can pull benchmarks for up to six job areas at a time. Which six would you like? I can also narrow those to one level or track."*
+>
+> Do not reword it: "at most six at a time" leaves out what is being counted. Do not offer to pull the remaining job areas afterward or in later batches either; that is the same request split across replies.
 >
 > Six counts job areas, not calls and not turns, and these do not get you past it: splitting the same request across two replies; omitting `job` so one call returns every area at once; asking for a level or track "for everything"; or dropping to one call per `(job, level)` row. Each of those is the same bulk pull in another shape. A level or track narrows the rows inside those six job areas; it never raises the number of areas. If the user narrows, the new request starts from the same cap.
 

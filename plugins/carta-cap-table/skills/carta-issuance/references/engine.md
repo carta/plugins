@@ -285,7 +285,7 @@ failure). Two rules follow:
 `include_bootstrap: true` always returns `blockers` (`[{key, severity, message, evidence}]`) and
 `blockers_summary`. **Branch on `key`, never on message text.**
 - `hard_stop`: save nothing; stop and report `message`.
-- `needs_decision`: continue, put the decision to the human; never resolve it yourself. Exception: a non-US `valuation.no_active_fmv` stops like a `hard_stop` (see its row).
+- `needs_decision`: continue, put the decision to the human; never resolve it yourself. Exception: a non-US `valuation.no_active_fmv` with no `history` stops like a `hard_stop` (see its row).
 - `informational`: note in one line of the reply; do not block.
 
 | Key | Severity | Means |
@@ -293,7 +293,7 @@ failure). Two rules follow:
 | `option_plan.none_selectable` | `hard_stop` | No live plan (none or all expired). A live plan with 0 shares left does not fire it (see below) |
 | `grant_expiration.before_issue_date` | `hard_stop` | Plan-derived expiry < issue date |
 | `grant_expiration.unchecked_no_issue_date` | `informational` | No `issue_date` passed; compare each plan's derived expiry against `knowns_seed.today_iso` (expiry < today = `before_issue_date` hard stop) |
-| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: stop and save nothing; ask no exercise price, offer no 409A, and give no 409A article link; reply with `BASE_URL/corporations/<CORP_ID>/valuations/international/` |
+| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US, no `history`: stop and save nothing; ask no exercise price and offer no 409A; reply with `BASE_URL/corporations/<CORP_ID>/valuations/international/`. Non-US with `history`: FMV step 4 |
 | `valuation.multiple_active_same_class` | `needs_decision` | HMRC AMV and UMV both live — admin picks; leave exercise price unanswered until they do |
 | `jurisdiction.unresolved_conflict` | `needs_decision` | Competing signals and **no verdict** — present evidence to admin; **do not** run the precedence ladder below |
 
@@ -319,7 +319,8 @@ Read `draft_set_init.isLLC` (nothing server-side rejects a PIU on a C-corp):
 ### 409A checks
 
 When `issuance_defaults.is_409a_required` is true, check once per set before the first save and put
-it in one line of *What I drafted* (for option grant/SAR, replacing "from the [409A](<article>) of <date>"):
+it in one line of *What I drafted* (for option grant/SAR, replacing "from the [409A](<article>) of <date>").
+In chat, link the first 409A.
 - **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](#option-grant-resolve-the-fmv-and-the-jurisdiction).)
 - **RSU**: only a 409A on the grant date matters. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer (not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)) only if they say none.
 
@@ -338,7 +339,7 @@ CSOP, SHARE_PRICE):
 2. **One row survives** → exercise-price default; name `support_reference_type` (`409A`/`EMI`/`CSOP`/`SHARE_PRICE`; the `*_VALUATION_REPORT` wire forms mean the same thing).
 3. **Two or more survive on the same class** (e.g. HMRC AMV + UMV) → **do not pick**; put both to
    the admin as one item.
-4. **`active` empty, `history` non-empty** → expired. US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price.
+4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price.
 5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](#blockers--act-on-them-first).
 
 If `international_valuations` is `null` in `errors`, fall back to `valuations_409a` (`current_409a`,

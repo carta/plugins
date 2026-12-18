@@ -36,7 +36,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.136.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.136.5</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -103,8 +103,9 @@ One row per report, from every Financial Reporting scenario, latest period first
 ### Step 1 — Read the reports
 
 Call `cap_table__list__expense_reports` first, for every question this skill covers, before any
-other read. Do not read grants, RSUs, vesting or valuations (`cap_table__list__grants`,
-`cap_table__list__rsus`, `cap_table__get__security`, `cap_table__list__valuations`) to answer an expense question.
+other read. This also applies to a period in the future: Step 5 reads the scenarios only after
+this read, and picks the scenario from its rows. Do not read grants, RSUs, vesting or
+valuations (`cap_table__list__grants`, `cap_table__list__rsus`, `cap_table__get__security`, `cap_table__list__valuations`) to answer an expense question.
 
 When the period asked isn't on the page and the response has a `next`, send it as `after` and
 read the next page before saying no report covers it.

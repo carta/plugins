@@ -80,14 +80,13 @@ the files and prompt do not give:
 Use the `legends` section from the Phase 0.5 `issuance_init` payload (if init named it in
 `errors`, use its fallback in [engine.md § Phase 0.5](engine.md#phase-05--configure-the-issuance)). Use the
 first step that applies: (1) one legend → use it; (2) a preferred class, and legends whose name
-names its class or series → the one such legend, or with several an item in the one ask that
-offers only them and recommends none; (3) the one legend with `default` true → use it; (4) else an
-item in the one ask. Put the legend that step 2 or 3 picks, with its source, under **I assumed**
+names its class or series → the one such legend, or with several a `pick_one` card item that
+offers only them and recommends none; (3) the one legend with `default` true → use it; (4) else a
+`needs_input` cell: a `pick_one` card item after the save, never a question before it. Put the legend that step 2 or 3 picks, with its source, under **I assumed**
 (never only in *What I drafted*) ([companion-surface.md § 6](companion-surface.md#the-reply)). Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
 server resolves it). **Also stamp the chosen legend's full body text onto the row as
 `legend_body`** ([review-only field](#review-only-fields-certificate--never-sent-to-the-mutate)
-— never sent to the mutate) — the review's "View legend" modal renders this field verbatim,
-and the user is attesting to it, so a row that skips this stamp opens an empty modal.
+— never sent to the mutate): the review's "View legend" modal shows it, and without it opens empty.
 
 ---
 

@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.136.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.136.5</carta-plugin>
 
 # Manage securities
 
@@ -372,11 +372,11 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
    - **Edit:** `securities` (a list of ids; the other previews take `security`), or `changes` for
      securities with different values or of several types
      ([change-flow.md § Several securities](references/change-flow.md#several-securities)).
-     Send the new values in `fields`, each under the field's `name` from the bootstrap. See
-     [references/change-flow.md](references/change-flow.md) for fields, reason,
-     note, Rule 144 and the Change page. The field formats are in
-     [references/field-contract.md](references/field-contract.md). To add files, see
-     [change-flow.md § Documents](references/change-flow.md#documents).
+     Send the new values in `fields`, each under the field's `name` from the bootstrap. A `threshold_value`
+     with no type follows [field-contract.md § Threshold pair](references/field-contract.md#rules-users-trip-on)
+     in this round, before the preview. The field formats and rules are in
+     [references/field-contract.md](references/field-contract.md); fields, reason, note, Rule 144 and the Change
+     page in [references/change-flow.md](references/change-flow.md); files in [change-flow.md § Documents](references/change-flow.md#documents).
    - **Cancel:** `security`, `cancel_date` (not in the future) and `cancel_reason`, and the
      optional `cancel_amount` (the realized value: the cash the company got from the cancel, a
      decimal string with no currency sign) and `notes`. Carta Web's cancel form asks for all four,
