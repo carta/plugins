@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.47</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.48</carta-plugin>
 
 # Benchmark Query
 

@@ -36,7 +36,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.47</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.48</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -132,8 +132,9 @@ report is final. Then link `meta.web_url`, where the full report is.
 
 ### Step 4 — Report files and errors
 
-For the report you answered from, when the user wants its detail, files, errors or journal
-entry (or after the total, to link the files):
+For the report you answered from, when the user wants its detail, files or errors (or after the
+total, to link the files). Per-award lines, a department split or the journal entry start at
+*Lines, department split and journal entry* below, with its `search_tools` call, not here:
 
 ```
 read_tool({"name": "financial_reporting__get__report-review", "arguments": {"corporation_id": corporation_id, "scenario_id": scenario_id, "period_end": period_end}})
