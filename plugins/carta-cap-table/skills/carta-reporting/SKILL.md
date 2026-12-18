@@ -1,23 +1,23 @@
 ---
 name: carta-reporting
 description: >-
-  Build a custom cap table report as an interactive page, markdown table or Excel file.
+  Build a custom cap table report as an interactive page, markdown table or Excel.
   Covers filtered, sorted or multi-column tables of grants, vesting schedules of all
   grants ("show me vesting schedules" with no person named), stakeholders, securities,
   preferred holders, liquidation seniority, and rights & preferences for one company.
   Also handles any request starting with "Generate Carta Excel —". For a single fact or a
   short answer (one holder's ownership, the largest grants, one stakeholder), use carta-cap-table. Defers
-  to specialized skills for: listing one security type ("list our SAFEs", "show me
-  convertible notes") or managing a security (carta-manage-securities), SAFE/note
+  to other skills for: listing one security type with no filter or sort ("list our SAFEs",
+  "show me convertible notes") or managing a security (carta-manage-securities), SAFE/note
   conversion math, voting rights, issuance, plan or share class changes
   (carta-equity-plans, carta-share-classes), per-stakeholder vesting detail
   (carta-grant-vesting for "How much has [name] vested?"), and round history
   (carta-round-history for "What was our Series B round?"). Not for cross-portfolio data.
 when_to_use: >-
-  Use when asked to show, pull, list or export many rows of one company's
-  cap table: "show me the full cap table", "pull the current fully diluted
-  cap table", "export the cap table to Excel", "list every shareholder with
-  5% or more", "make an Excel file of all our SAFEs", "all grants with
+  Use to show, pull, list or export many rows of one company's cap table:
+  "show me the full cap table", "pull the fully diluted cap table", "export
+  the cap table to Excel", "list every shareholder with 5% or more", "make an
+  Excel file of all our SAFEs", "this year's notes as a table", "all grants with
   vesting and terminations", "group fully diluted ownership into founders,
   investors and employees, with vested and unvested", "what's the
   liquidation seniority stack", "build me a custom report", or "what
@@ -61,7 +61,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.48</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.49</carta-plugin>
 
 # Custom Reports
 
@@ -103,7 +103,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "Compare my option grant spreadsheet with Carta" (see Reconciliation below)
 - "Show me the direct and indirect holders of [company]" or "total ownership by holder, including through holding entities" (see Total and indirect ownership below)
 - "Show the cap table by investor group" or "holders by group" or "ownership by a stakeholder property" (see Holders by group below)
-- NOT: "List our SAFEs" or "Show me convertible notes" (use carta-manage-securities to list one security type)
+- NOT: "List our SAFEs" or "Show me convertible notes" (use carta-manage-securities to list one security type with no filter or sort)
 - NOT: "What's [Alice]'s vesting schedule?" (use carta-grant-vesting instead)
 - NOT: "What was our Series B round?" (use carta-round-history instead)
 - NOT: "When does our 2016 plan expire?" or "Add 500,000 shares to the pool" (use carta-equity-plans instead)
