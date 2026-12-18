@@ -34,7 +34,7 @@ Two more reads, each at its own moment:
    ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)).
 4. **Pre-save assertion.** Before *any* `save_drafts`, verify every `always` field
    ([Row templates](#row-templates)) is non-null. If missing, recover **before** saving: (a) row
-   template default; (b) re-run stakeholder lookup (`detail=full`) and re-stamp
+   template default; (b) re-run `list:stakeholders` and re-stamp
    `issue_date_relationship`/`email`/`stakeholder_kind`; (c) `AskUserQuestion`. Never save past a
    missing `always` field or offer Carta's server tolerance as an option (a null `stakeholder_id`
    silently creates zero securities).
@@ -211,7 +211,7 @@ mcp__carta__read_tool({"name": "cap_table__get__issuance_init", "arguments": {
 ```
 
 - `include_instructions: false`: [companion-surface.md](companion-surface.md) is the run.
-- `stakeholder_names`: resolves named people at `detail=full` (`id`, `full_name`, `email`,
+- `stakeholder_names`: resolves named people (`id`, `full_name`, `email`,
   `event_relationship`, `kind`). Omit if nobody is named yet. Never pass two people in one `search=`.
 - `include_bootstrap: true`: returns `blockers`, `blockers_summary`, and `knowns_seed` (legal name,
   LLC flag, threshold noun, currency/candidates, active FMVs, `today_iso`, `jurisdiction_evidence.signals` — no verdict).

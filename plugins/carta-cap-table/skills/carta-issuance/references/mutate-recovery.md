@@ -25,7 +25,7 @@ Find the missing value in this order, and stop at the first that applies:
 
 1. The documented default from the row template — tag it `(default — applied after server
    flagged it missing)`.
-2. Re-run the stakeholder lookup with `detail=full` and re-stamp `issue_date_relationship`,
+2. Re-run `list:stakeholders` (`stakeholder`/`search`, no `detail`) and re-stamp `issue_date_relationship`,
    `email`, `stakeholder_kind`, `stakeholder_id` from the record.
 3. `AskUserQuestion` for that field.
 
