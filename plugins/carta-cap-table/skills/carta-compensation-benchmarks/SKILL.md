@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.50</carta-plugin>
+<carta-plugin>carta-cap-table:6.135.0</carta-plugin>
 
 # Benchmark Query
 
@@ -695,7 +695,7 @@ If the dimension is one of the three known values, continue to Step 4 above.
 
 The response is columnar — `{"columns": [...], "rows": [[...], ...]}`, one row per `(job, ladder, level)` — and its column names are the export's short forms (`sal_p25`, `tcc_p50`, `eq_p75_fd`, `eq_p90_nv`, …), not the nested objects `get:benchmark` returns. Zip `columns` against each row **by name**: the server may append a column, so a positional read silently shifts every figure. You do not have to do that mapping yourself — `export_benchmarks.py --export-page` does it (below), for a CSV as well as for the workbook; the "Field source map" above lists the names it applies.
 
-**Paging — one call is not the sweep.** The server returns at most 12 job areas per response, and an explicit `job_limit` above 12 is a 400 error rather than a clamp, so never raise it, and never change it mid-sweep (that shifts the window under offsets you already computed — one value for the whole sweep, whether that is omitted here or the fixed `job_limit: 6` of the no-blob fallback below). Omit `job_limit`, then call again with `job_offset` set to the previous response's `next_job_offset`, until that field comes back `null`. **The sweep is complete only when the union of every page's `jobs_covered` and `jobs_empty` equals `total_job_areas`** — `export_benchmarks.py` re-checks that and refuses a short sweep. Never present one page as every job area. (Same contract as `carta-compensation-app`'s `references/queries.md` §3 — keep the two in step rather than restating the numbers anywhere else.)
+**Paging — one call is not the sweep.** The server returns at most 12 job areas per response, and an explicit `job_limit` above 12 is a 400 error rather than a clamp, so never raise it, and never change it mid-sweep (that shifts the window under offsets you already computed — one value for the whole sweep, whether that is omitted here or the fixed `job_limit: 6` of the no-blob fallback below). Omit `job_limit`, then call again with `job_offset` set to the previous response's `next_job_offset`, until that field comes back `null`. **The sweep is complete only when the union of every page's `jobs_covered` and `jobs_empty` equals `total_job_areas`** — `export_benchmarks.py` re-checks that and refuses a short sweep. Never present one page as every job area.
 
 **Writing the pages to a file rather than reading the numbers yourself** (every CSV and every XLSX built from the export): send `"response_mode": "blob"` on the **first** call and on every page after it — do not fetch a page and then re-fetch it. Your client writes each page to disk and returns only the counts and the paging cursor. Pass every saved path to the export script, which maps the export columns by name. `--output` decides the format — `.csv` for a CSV, `.xlsx` for the branded workbook. Add `--notional-first` at the end when `peer_group.notional_available` is true — this route skips Steps 1–3 of the Excel export, where that flag is otherwise named, so without it a ≥ $500M peer group's file comes out in the default order with notional last:
 
@@ -703,9 +703,9 @@ The response is columnar — `{"columns": [...], "rows": [[...], ...]}`, one row
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-compensation-benchmarks/scripts/export_benchmarks.py" --export-page "<page_1_path>" --export-page "<page_2_path>" --output "<output_path>.csv" --attribution "<full attribution string>"
 ```
 
-> **Benchmark figures reach a CSV or XLSX only through that script.** Never hand-copy them out of a page and never retype them into a JSON file or a heredoc — except the verbatim page save in the no-blob fallback below, where the whole response goes to disk unedited. A page carries thousands of numbers and a single wrong digit is invisible in the output — the same rule `carta-compensation-app` states in its capture contract.
+> **Benchmark figures reach a CSV or XLSX only through that script.** Never hand-copy them out of a page and never retype them into a JSON file or a heredoc — except the verbatim page save in the no-blob fallback below, where the whole response goes to disk unedited. A page carries thousands of numbers and a single wrong digit is invisible in the output.
 
-**If `response_mode` comes back as an unknown parameter**, this MCP predates blob delivery and the page arrives inline. Drop the parameter and set `job_limit: 6`, so a page is small enough to write back out faithfully. The offsets are then known up front — 0, 6, 12, … up to `total_job_areas` — so fetch each page at its own offset rather than following the cursor. Save each page **verbatim** with the Write tool — the whole response object as received, nothing re-keyed, no figure retyped — then pass every saved path to `--export-page` as above. Do not fall back to a `compensation:get:benchmark` loop. (Same fallback as `carta-compensation-app`'s `references/queries.md` §3.)
+**If `response_mode` comes back as an unknown parameter**, this MCP predates blob delivery and the page arrives inline. Drop the parameter and set `job_limit: 6`, so a page is small enough to write back out faithfully. The offsets are then known up front — 0, 6, 12, … up to `total_job_areas` — so fetch each page at its own offset rather than following the cursor. Save each page **verbatim** with the Write tool — the whole response object as received, nothing re-keyed, no figure retyped — then pass every saved path to `--export-page` as above. Do not fall back to a `compensation:get:benchmark` loop.
 
 > **Do not loop `compensation:get:benchmark` once per job area.** The server rejects it by design. Equally, do not call `get:benchmark` with both `job` and `level` omitted: that asks for every job at every level in one payload, which never fits.
 
