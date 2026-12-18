@@ -2,7 +2,7 @@
 # An organization whose MCP_UI_HOME_ENABLED is off gets no resource from crm-api, so Step 1
 # finds nothing to publish and the skill stops there rather than publishing an empty page.
 name: carta-crm-home-build
-# `/crm-home` is the one Home command a user types. It hands a publish ask ("publish my crm home") to
+# `/carta-crm-home` is the one Home command a user types. It hands a publish ask ("publish my crm home") to
 # this skill, so two Home commands in the slash menu would only make the user choose between them.
 user-invocable: false
 description: >
@@ -14,7 +14,7 @@ description: >
   or asks for a CRM Home page they can bookmark. For a fund firm's Carta Home (SOI, fund
   performance, LP reporting) use carta-investors' carta-home-build; for a company's cap
   table use carta-cap-table's carta-captable-home-build. To see the Home inside this
-  conversation rather than publish it, use the `crm-home` skill.
+  conversation rather than publish it, use the `carta-crm-home` skill.
 model: inherit
 allowed-tools:
   # The only source for a connector's name
@@ -38,12 +38,12 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_read_tool
   - Bash(uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-crm-home-build/scripts/build_artifact.py" *)
   - Artifact
-  - Skill(carta-crm:crm-home)
+  - Skill(carta-crm:carta-crm-home)
 version: 1.0.0
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.3</carta-plugin>
+<carta-plugin>carta-crm:1.23.0</carta-plugin>
 
 # Carta CRM Home — publish
 
@@ -92,7 +92,7 @@ dashboard.
 
 **Confirm this surface can publish.** Do this before any other call. If the `Artifact` tool
 is not present, say in one line that a bookmarkable page is not available here. Then invoke
-the `crm-home` skill to render the Home in the conversation, and stop. The `crm-home` skill renders
+the `carta-crm-home` skill to render the Home in the conversation, and stop. The `carta-crm-home` skill renders
 in the conversation when the `Artifact` tool is missing, so it does not hand the request back.
 
 **Resolve the connector name.** Call `list_connectors` and take the Carta connector's display
@@ -237,10 +237,10 @@ Rebuild with the right name and republish to the same `url`.
 
 ## What this skill does not do
 
-**It does not render the Home in the conversation.** That is the `crm-home` skill, and it is the
+**It does not render the Home in the conversation.** That is the `carta-crm-home` skill, and it is the
 one that works everywhere the CRM MCP is reachable. This skill only publishes.
 
-**It does not choose between the two.** The `crm-home` skill selects a target and calls this one
+**It does not choose between the two.** The `carta-crm-home` skill selects a target and calls this one
 when the user wants a page.
 
 **It does not build the page.** If the Home looks wrong, the fix is in crm-api's

@@ -36,49 +36,49 @@ Claude will collect any missing required information, call the right MCP tools, 
 ### Add records
 | Skill | Trigger phrases |
 |-------|----------------|
-| `add-investor` | "add investor", "add investor to Carta CRM", "create investor record", "add VC fund to CRM" |
-| `add-company` | "add a company", "create company record", "add company to CRM" |
-| `add-contact` | "add a contact", "create contact record", "add contact to CRM", "save a contact" |
-| `add-deal` | "add a deal", "create a deal", "log a deal", "add deal to CRM" |
-| `add-note` | "add a note", "log a note", "add note to a deal" |
-| `add-fundraising` | "add a fundraising", "create a fundraising", "log a fundraising round" |
+| `carta-crm-add-investor` | "add investor", "add investor to Carta CRM", "create investor record", "add VC fund to CRM" |
+| `carta-crm-add-company` | "add a company", "create company record", "add company to CRM" |
+| `carta-crm-add-contact` | "add a contact", "create contact record", "add contact to CRM", "save a contact" |
+| `carta-crm-add-deal` | "add a deal", "create a deal", "log a deal", "add deal to CRM" |
+| `carta-crm-add-note` | "add a note", "log a note", "add note to a deal" |
+| `carta-crm-add-fundraising` | "add a fundraising", "create a fundraising", "log a fundraising round" |
 
 ### Search & retrieve
 | Skill | Trigger phrases |
 |-------|----------------|
-| `search-investors` | "find an investor", "search investors", "look up an investor" |
-| `search-companies` | "find a company", "search companies", "look up a company" |
-| `search-contacts` | "find a contact", "search contacts", "look up a person" |
-| `search-deals` | "find a deal", "search deals", "show me deals for [company]" |
-| `search-notes` | "find a note", "search notes", "look up a note" |
-| `search-fundraisings` | "find a fundraising", "search fundraisings", "show fundraising pipeline" |
-| `search-reports` | "run my report", "run the [name] report", "what reports do we have" |
+| `carta-crm-search-investors` | "find an investor", "search investors", "look up an investor" |
+| `carta-crm-search-companies` | "find a company", "search companies", "look up a company" |
+| `carta-crm-search-contacts` | "find a contact", "search contacts", "look up a person" |
+| `carta-crm-search-deals` | "find a deal", "search deals", "show me deals for [company]" |
+| `carta-crm-search-notes` | "find a note", "search notes", "look up a note" |
+| `carta-crm-search-fundraisings` | "find a fundraising", "search fundraisings", "show fundraising pipeline" |
+| `carta-crm-search-reports` | "run my report", "run the [name] report", "what reports do we have" |
 
 ### Update records
 | Skill | Trigger phrases |
 |-------|----------------|
-| `update-investor` | "update an investor", "edit investor", "update investor details" |
-| `update-company` | "update a company", "edit company", "update company details" |
-| `update-contact` | "update a contact", "edit contact", "update contact details" |
-| `update-deal` | "update a deal", "move deal to [stage]", "change deal stage" |
-| `update-note` | "update a note", "edit note", "update note content" |
-| `update-fundraising` | "update a fundraising", "edit fundraising", "update fundraising details" |
+| `carta-crm-update-investor` | "update an investor", "edit investor", "update investor details" |
+| `carta-crm-update-company` | "update a company", "edit company", "update company details" |
+| `carta-crm-update-contact` | "update a contact", "edit contact", "update contact details" |
+| `carta-crm-update-deal` | "update a deal", "move deal to [stage]", "change deal stage" |
+| `carta-crm-update-note` | "update a note", "edit note", "update note content" |
+| `carta-crm-update-fundraising` | "update a fundraising", "edit fundraising", "update fundraising details" |
 
 ### Research & enrichment
 | Skill | Trigger phrases |
 |-------|----------------|
-| `enrich-company` | "enrich this company", "look up company info", "research this company" |
+| `carta-crm-enrich-company` | "enrich this company", "look up company info", "research this company" |
 
 ### Analytics & reporting
 | Skill | Trigger phrases |
 |-------|----------------|
-| `deal-flow-analytics` | "deal flow analytics", "analyze our deal flow", "who introduced most of our deals", "breakdown of deals by sector", "deal flow by geography" |
-| `adviser-tracker` | "adviser tracker", "advisor tracker", "M&A adviser tracker", "show our advisers", "who are our top banks" |
+| `carta-crm-deal-flow-analytics` | "deal flow analytics", "analyze our deal flow", "who introduced most of our deals", "breakdown of deals by sector", "deal flow by geography" |
+| `carta-crm-adviser-tracker` | "adviser tracker", "advisor tracker", "M&A adviser tracker", "show our advisers", "who are our top banks" |
 
 ### Meeting prep
 | Skill | Trigger phrases |
 |-------|----------------|
-| `prepare-for-meeting` | "prepare me for my meeting", "meeting brief", "brief me for this meeting", "prep for upcoming meeting", "what do I need to know before my call with [company]" |
+| `carta-crm-prepare-for-meeting` | "prepare me for my meeting", "meeting brief", "brief me for this meeting", "prep for upcoming meeting", "what do I need to know before my call with [company]" |
 
 Builds a one-page tear sheet for **the next upcoming meeting** with a counterparty, from CRM
 data only:
@@ -102,7 +102,7 @@ guessed at.
 ### Warm introductions
 | Skill | Trigger phrases |
 |-------|----------------|
-| `get-angles` | "how can I get introduced to [company]", "who do I know at [company]", "find intro angles into [company]", "warm intro to [company]", "any connections at [domain]" |
+| `carta-crm-get-angles` | "how can I get introduced to [company]", "who do I know at [company]", "find intro angles into [company]", "warm intro to [company]", "any connections at [domain]" |
 
 Finds your best way into a company you have no relationship with:
 
