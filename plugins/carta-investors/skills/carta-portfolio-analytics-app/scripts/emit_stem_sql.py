@@ -8,10 +8,8 @@ No stem filters by a hand-templated `fund_uuid IN (...)` list. `holdings`/
 `fdshares`/`deal_irr`/`holdings_history` reach fund scope through a `NOT ILIKE
 '%SPV%'` subquery over `MONTHLY_NAV_CALCULATIONS` instead of an IN-list read back
 out of a previously-fetched stem; `capstack` has no fund/firm column to filter on
-at all. So there is no `fund_uuids.txt` step and no per-firm fund-list slot — this
-is simpler than the fund-modeling equivalent (see
-`carta-fund-modeling/scripts/emit_stem_sql.py`), which still fills a
-`{fund_uuids}` IN-list per firm.
+at all. So there is no `fund_uuids.txt` step and no per-firm `{fund_uuids}` IN-list
+slot.
 
 `set_context` row scoping alone is NOT trusted: for a staff user it is one shared
 grant per user (not per session), and any other surface of the same user (another

@@ -46,11 +46,12 @@ allowed-tools:
   - mcp__claude-in-chrome__navigate
   - ToolSearch
   - Read
+  - Glob
   - AskUserQuestion
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.7</carta-plugin>
+<carta-plugin>carta-investors:7.113.8</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -113,6 +114,7 @@ Rules for every card:
 2. **Access.** List the firm's scenarios with `fa__list__fund_modeling_scenario`. This call is the access check.
    - The command isn't found, or the reply says it is **not enabled for this user**: say in one line that Fund Modeling isn't turned on for them in Carta, and stop. Don't retry, don't look for a similar command, and don't model the scenario in chat, in a spreadsheet or with another skill instead.
    - A 403 or `role_required`: say the user doesn't have access to Fund Modeling at that firm, name the firm, and stop.
+   - **Scenarios saved in the old local app.** In Claude Code only, once per conversation, follow `${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-modeling/references/local-scenarios.md` (this skill's own `references/`; do not search for it): it finds scenarios the user kept in the old local app that never reached Carta and offers to copy them in. Anywhere else, skip it.
 3. **Existing scenarios.** The same list answers "is there a scenario already?". If the user names one ("my downside case"), use it. If one in-progress scenario's name matches what they describe, offer to continue it before creating another.
 4. **The page.** The list reply's `home_url` (also its `companion_url`) is the Fund Modeling page with no scenario open, and each scenario's `page_url` opens that scenario. When the user asks to open or see the page, open it as section 9 says. A read opens it only when it sends the user to the page (section 8). When `companion_url` is null, leave the link out. When the user says the page can't be found or won't open, the page isn't available to them at that firm: say so in one line and carry on in the chat, where the commands still work.
 

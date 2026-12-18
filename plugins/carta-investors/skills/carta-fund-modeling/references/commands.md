@@ -75,6 +75,7 @@ call_tool({"name": "fa__create__fund_modeling_scenario", "arguments": {"firm_uui
 - `name`: up to 120 characters.
 - `copy_from` (optional): the uuid of a scenario the user can see, shared or their own, to start from its edits. Omit it for a blank scenario. A copy of a shared scenario is made this way, with no confirmation; name it `<shared name> (copy)` unless the user gave a name.
 - `color` (optional): `#RRGGBB`.
+- `payload` and `source_key` (optional, together): only for copying a scenario saved in the old local app (`local-scenarios.md`). `payload` is that scenario's saved `{companies, assumptions, extensions}`, created whole as the user's own in-progress scenario; `source_key` (`local:<id>`) comes back as the new scenario's `snapshot_basis.source_key` in the scenario list, so the same one is never copied twice. Never with `copy_from`. A payload Fund Admin won't take is refused as `bad_payload`.
 
 `changed` is empty and `before` is null. `after` has the new scenario's figures. A copy starts at version 1 with the source's edits.
 

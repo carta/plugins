@@ -28,8 +28,7 @@ DEFAULT_ALLOWED_TOOLS = "Read,Edit,Write,Grep,Glob"  # NO Bash
 # chat_session.py wrapper re-exports these as the object this module defines
 # (not a copy), served to the browser via GET /api/models and used to
 # validate the inbound model on POST /api/chat — manco is this module's only
-# consumer so far; fund-modeling and carta-valuations-goal-seek still keep
-# their own separate catalogs.
+# consumer so far; carta-valuations-goal-seek keeps its own separate catalog.
 CLAUDE_MODELS = [
     {"value": "haiku", "label": "Haiku — fast"},
     {"value": "sonnet", "label": "Sonnet — balanced", "default": True},
