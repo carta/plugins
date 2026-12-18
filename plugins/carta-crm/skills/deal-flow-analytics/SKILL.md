@@ -3,8 +3,9 @@ name: deal-flow-analytics
 description: >
   Shows the organization's recent deal flow: deals added per month and breakdowns by stage,
   source, region, deal lead and each custom field worth reporting on, with a concentration
-  callout. It publishes a live page that reads the numbers from Carta each time it opens, or
-  builds a local deal-flow report file when live pages are not on for the user. Use this skill
+  callout. It shows the numbers in the chat where the in-chat view is on for the user; otherwise it
+  publishes a live page that reads the numbers from Carta each time it opens, or builds a local
+  deal-flow report file when live pages are not on for the user. Use this skill
   when the user says things like "deal flow analytics", "analyze our deal flow", "review deals
   added in the last 12 months", "who introduced most of our deals", "breakdown of deals by
   sector (a custom field)", "where is our deal flow coming from", or "/deal-flow-analytics". Covers the trailing 12 months. Returns counts per
@@ -27,6 +28,10 @@ allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
+  # The in-chat view, which draws the numbers with no build step
+  - mcp__carta__crm_view_tool
+  - mcp__claude_ai_Carta__crm_view_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   - Read
   - Write(./deal-flow-analytics.html)
 version: 2.0.0
@@ -34,27 +39,30 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.22.2</carta-plugin>
+<carta-plugin>carta-crm:1.22.3</carta-plugin>
 
 # Deal Flow Analytics
 
 Requires the Carta connector.
 
-Publishes the page as **`Deal Flow Analytics - <Organization>`**, icon **📈**.
+Shows the deal flow in the chat where the in-chat view is on for the user (see "The in-chat
+view"). Otherwise, or when the user asks for a page, publishes the page as
+**`Deal Flow Analytics - <Organization>`**, icon **📈**.
 
-**On this file's path, this skill never reads deal data and never copies any.** The page fetches the analytics from
-Carta when someone opens it, in one call. Do not call `aggregate_deals`, `get_deal_fields` or
+**On this file's path, this skill never reads deal data and never copies any.** The in-chat view, or the page when
+someone opens it, fetches the analytics from Carta in one call. Do not call `aggregate_deals`, `get_deal_fields` or
 `search_deals` here.
 
 ## Voice
 
 On this file's path, never mention the template, the script, tool names, files, paths, steps, the
 feature check or this skill. Progress lines
-speak in the user's words: "Setting up your page", "Publishing the page".
+speak in the user's words: "Showing your deal flow", "Setting up your page", "Publishing the page".
 
 ## Budget
 
-A live page that already exists opens after **one** turn with tool calls (Step 0). A first publish
+The in-chat view shows after **one** turn with tool calls (Step 0), and the skill ends there. A
+live page that already exists opens after **one** turn with tool calls (Step 0). A first publish
 takes **two**: Step 0, then Step 3 and Step 4 together in one message. Step 1 and Step 2 apply what
 Step 0 read and make no call. When a tool is deferred, add the one turn Step 0 names. Add no other
 call. When a step fails in a way this skill does not name, stop and tell the user in plain words what
@@ -67,6 +75,7 @@ failed and what to try next. Do not paste raw tool output. Do not retry with a v
 | `get_current_user` | No answer, or no organization | Nothing. Leave the organization out and go on. |
 | `list_connectors` | No Carta entry | Nothing yet. Step 2 publishes with `Carta` and Step 5 says so. |
 | `crm_read_tool` | Refused, or no such tool | Nothing. Follow `references/v1.md`. |
+| `crm_view_tool` | Says the tool has no view, the tool is not found, or fails | Nothing. Go on to Step 1. |
 | Step 3 command | Exits with an error | The publish sent with it fails too. Say "I could not set up your page." Stop. Do not retry. |
 | Step 4 publish | Refused or fails | "I could not publish the page." Stop. Say what to try next. |
 
@@ -98,11 +107,27 @@ Artifact({action: "list", scope: "mine", limit: 50})
   `references/`; do not search for it), follow its steps instead of this file's, and ignore the
   other answers of this turn. This plugin's root is `${CLAUDE_PLUGIN_ROOT}`: wherever
   `references/v1.md` writes `<plugin_root>`, write this path out in full. The tool is read-only, so `crm_read_tool` must accept it; a refusal counts as a failed call.
+- `crm_view_tool({ "name": "crm:get_deal_flow_analytics", "arguments": {} })`, for the in-chat
+  view, unless the user asked for a page: words like "page", "publish", "share", "link",
+  "rebuild", "republish" or "redeploy". Make this call once and never retry it.
 
-When `Artifact`, `get_current_user` or `crm_read_tool` is deferred, replace each deferred call
-with one `ToolSearch` that loads all of them (`select:Artifact`, `get_current_user` and
-`crm_read_tool`). In the next turn, make every call it replaced, in parallel. That turn
-counts toward the Budget.
+When `Artifact`, `get_current_user`, `crm_read_tool` or `crm_view_tool` is deferred, replace each
+deferred call with one `ToolSearch` that loads all of them (`select:Artifact`, `get_current_user`,
+`crm_read_tool` and `crm_view_tool`). In the next turn, make every call it replaced, in parallel.
+That turn counts toward the Budget.
+
+## The in-chat view
+
+The view draws the deal flow in the user's chat from Carta, with no build step and no page. Read
+its answer before any other step, unless Step 0 sent you to `references/v1.md`:
+
+- **It returns normally:** the deal flow is in the chat. You never see the view, so a view that did
+  not draw looks the same as one that did: never say it rendered. Reply in one line: "Your deal
+  flow for the last 12 months is above. If nothing appeared, ask me to publish it as a page."
+  Make no other call: no build and no publish. Stop here.
+- **It says the tool has no view, the tool is not found, or the call fails:** the view is off for
+  this user. Do not mention it. Go on to Step 1.
+- **You did not make the call** because the user asked for a page: go on to Step 1.
 
 ## Step 1: Find the published page
 
