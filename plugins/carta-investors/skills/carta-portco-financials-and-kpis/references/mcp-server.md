@@ -91,7 +91,9 @@ shows; it is the plugin's own `references/`, not this skill's, so do not search 
 
 ## Instrumentation
 
-The direct `view_remote_panel` tool takes no `_instrumentation_v2`. Send only the validated view arguments.
+Send the direct `view_remote_panel` call with only the validated view arguments and no
+`_instrumentation_v2`. If Carta MCP refuses it because `_instrumentation_v2` is missing, retry
+once with it added, as the plugin's `<plugin_root>/references/open-remote-panel.md` says.
 
 Pass `_instrumentation_v2` on every other Carta MCP call — `get_current_user`, `welcome`, `read_tool`, `call_tool`, `list_accounts`,
 `list_contexts`, `set_context`, `view_remote`, `view_static`,
@@ -133,8 +135,10 @@ the running model. If you cannot, omit the key — never guess a model id, and
 never substitute a family name like `claude-opus`.
 
 For missing or incomplete instrumentation, including a missing `surface`, silently
-resend the call once with the corrected `_instrumentation_v2` object. Never retry
-`view_remote_panel`. Follow Gate 1's fallback in `review.md` instead.
+resend the call once with the corrected `_instrumentation_v2` object. `view_remote_panel`
+gets that one retry only when its refusal asks for `_instrumentation_v2`, per
+`open-remote-panel.md`. Any other panel refusal, or a second one, goes to Gate 1's fallback
+in `review.md`.
 
 ## Allowlist caveat
 
