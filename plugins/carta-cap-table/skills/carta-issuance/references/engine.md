@@ -398,12 +398,11 @@ See [piu-fields.md § Resolution helpers](piu-fields.md#resolution-helpers-piu):
 
 ### Option-plan reconciliation (option grant)
 
-From `issuance_init`'s `option_plans`: use the named plan if given, else default to the latest
-non-expired plan (`is_expired: false`, highest `id`) with shares left (or latest non-expired if none
-has shares left). Zero non-expired → Phase 0.5's [live-plan check](#blockers--act-on-them-first)
-already stopped the run; if you get here, stop now with that same message rather than issuing off an
-expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first
-mutate; stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
+From `issuance_init`'s `option_plans`: use the named plan, else the latest non-expired plan
+(`is_expired: false`, highest `id`) with shares left (else the latest non-expired). Zero non-expired
+→ stop with Phase 0.5's [live-plan check](#blockers--act-on-them-first) message; never issue off an
+expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first mutate;
+stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
 
 ---
 
@@ -415,8 +414,8 @@ See [resume-flow.md](resume-flow.md#resume-an-existing-draft-set).
 
 ## Shared resolution helpers
 
-The picklist source, default posture, and "no value" handling for each open pick; any open pick
-becomes a single item in [companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once),
+The picklist source, default posture, and "no value" handling for each open pick; each becomes
+one item in [companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once),
 never a question of its own, except the default schedule below.
 
 ### Vesting resolution
@@ -430,12 +429,15 @@ schedule that none matches. Stated terms never take `default_vesting_template`.
 | Flow | Default posture | "No vesting" |
 |---|---|---|
 | Certificate / PIU | `default_vesting_template`, else opt-in | Normal |
-| Option grant | Required server-side | Accepted, warn — atypical |
+| Option grant | `default_vesting_template`, else item in ask | Accepted, warn — atypical |
 | RSA, RSU, SAR, CBU | `default_vesting_template`, else item in ask | Normal |
 
 When `issuance_defaults.default_vesting_template` is set, that template is the pick when no file or
 the prompt gives a schedule, as [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
 step 1 says; it is not an item in the ask.
+
+When it is not set, an "item in ask" flow's schedule is a `needs_input` card item, even with one
+template or a clean check: never pick or omit it.
 
 ### Acceleration resolution
 
@@ -445,7 +447,7 @@ Only when vesting is set: `acceleration_templates` → `acceleration_template: <
 
 - **Certificate**: [Legend](certificate-fields.md#legend-resolution-certificate), [Dividend accrual start date](certificate-fields.md#dividend-accrual-start-date-resolution), [Rule 144 difference reason](certificate-fields.md#rule-144-difference-reason), [Corresponding interest](certificate-fields.md#corresponding-interest-capital-interests).
 - **Option grant**: [Exercise periods, document set, board approval](option-grant-fields.md#resolution-helpers-option-grant).
-- **PIU**: [Unit class, equity plan, threshold, document set, board approval, corresponding interest](piu-fields.md#resolution-helpers-piu) (**unit class is never ranked**; sole class defaults, ≥2 asks), [Dividend accrual start date](certificate-fields.md#dividend-accrual-start-date-resolution).
+- **PIU**: [Unit class, equity plan, threshold, document set, board approval, corresponding interest](piu-fields.md#resolution-helpers-piu) (**unit class is never ranked**; sole class defaults, ≥2 asks), Dividend accrual start date (as Certificate).
 
 ---
 

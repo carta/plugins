@@ -217,7 +217,7 @@ Once each:
    one `cap_table:mutate:save_drafts` with every row, never `is_bulk_import` (it returns no
    `draft_pk`), then `cap_table:mutate:validate_drafts`. Keep `draft_set_id`, each row's
    `draft_pk` and the `revision`.
-4. `cap_table:mutate:draft_set_sources`: record a source for every set value in 50-row batches (1–50, 51–100, …) on every host, even with no app (100 rows = 2 calls; never skip). Each call has:
+4. `cap_table:mutate:draft_set_sources`: record a source for every set value, and a `needs_input` source for each step 1 `needs_input` cell, in 50-row batches (1–50, 51–100, …) on every host, even with no app (never skip). Each call has:
    - `files: {<key>: {...}}`: each source file for those rows (including files naming other people), plus every upload in the first call (cited or not).
    - `shared.row_columns: [<column or save key>, …]`: columns covered by each row's single `source` quote (table row, letter's equity sentence, or chat line).
    - `rows: [{draft_pk, source, fields}]`: `source` quotes those words (sent only with `shared.row_columns`, even without `shared.fields`); `fields` (`{<key>: source}`) holds per-cell sources with their own quotes.
