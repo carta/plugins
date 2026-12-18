@@ -36,21 +36,16 @@ EXPORT_PAYLOAD_KEYS = ("columns", "jobs_covered", "jobs_empty")
 
 # The percentile suffixes the columnar bulk export uses, and the short column name it
 # gives each figure at that percentile (sal_p25, eq_p50_fd, …). Mirrors
-# BENCHMARK_COLUMNS in compensation-service's columnar_serializers.py. Declared here
-# because both export-page readers need the same vocabulary: save_benchmark_result.py
-# reads values out by these names, export_benchmarks.py maps them onto its own field
-# keys. A renamed column is one edit here; a new percentile or figure also needs
-# export_benchmarks.py's build_columns() and save_benchmark_result.py's
-# _export_row_to_benchmark, which choose what each output carries.
+# BENCHMARK_COLUMNS in compensation-service's columnar_serializers.py.
+# save_benchmark_result.py reads values out of an export page
+# by these names. A renamed column is one edit here; a new percentile or figure also
+# needs save_benchmark_result.py's _export_row_to_benchmark, which chooses what the
+# output carries.
 EXPORT_PCT_KEYS = ("p25", "p50", "p75", "p90")
 
 
 def export_pct_columns(pct):
-    """Short export column names at one percentile, keyed by the figure each carries.
-
-    The figure key doubles as the field-key prefix the CSV and workbook use, so a
-    caller that needs the long form builds it as ``"<figure>_<pct>"``.
-    """
+    """Short export column names at one percentile, keyed by the figure each carries."""
     return {
         "salary": "sal_%s" % pct,
         "tcc": "tcc_%s" % pct,
@@ -224,8 +219,8 @@ def find_export_page(node):
     Narrows to export pages BEFORE ranking, which is what separates it from
     walk_for_payload: an envelope that also carries a richer payload-shaped
     object — a longer `benchmarks` list, say — would otherwise rank that object
-    first and the export page would be missed. Both --export-page readers call
-    this, so the page one accepts is the page the other accepts.
+    first and the export page would be missed. save_benchmark_result.py's
+    --export-page mode calls this to pick the page.
     """
     pages = [p for p in collect_payloads(node) if looks_like_export_page(p)]
     return max(pages, key=candidate_rows) if pages else None
