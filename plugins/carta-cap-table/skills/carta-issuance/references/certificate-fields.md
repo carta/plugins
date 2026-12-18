@@ -42,38 +42,13 @@ the plan the source names, else each live plan:
 
 ## Share-class reconciliation (certificate)
 
-Use the `certificate_share_classes` section from the Phase 0.5 `issuance_init` payload — no
-separate call (fall back to
-`mcp__carta__read_tool({"name": "cap_table__get__certificate_share_classes", "arguments": {"corporation_id": <id>}})`
-only if init named it in `errors`).
+Use `certificate_share_classes` from Phase 0.5 `issuance_init` (fallback `cap_table__get__certificate_share_classes` only if listed in `errors`).
 
-Each result has `id`, `name`, `prefix`, `authorized`, `outstanding`, `available`
-(server-computed — **never recompute client-side**, it accounts for warrants + the option
-pool), `is_common`, `closing_date` (when the class's primary financing closed),
-`original_issue_price`, `par_value`, and `dividend` (`"Non-cash"`/`"Cash"`/`"No dividend"`/`null`). Match names
-case-insensitively; capture `prefix` for the payload and `dividend` to drive the
-[Dividend accrual start date resolution](#dividend-accrual-start-date-resolution). For
-unmatched names, build one table (User-supplied / Suggested match / Confidence) and ask
-**once**: `"Accept suggested mappings"` / `"Map manually"` / `"Skip unmatched rows"` —
-never per-row.
+Fields: `id`, `name`, `prefix`, `authorized`, `outstanding`, `available` (server-computed — **never recompute**, includes warrants + option pool), `is_common`, `closing_date`, `original_issue_price`, `par_value`, and `dividend` (`"Non-cash"`/`"Cash"`/`"No dividend"`/`null`). Match names case-insensitively; capture `prefix` and `dividend` ([Dividend accrual start date resolution](#dividend-accrual-start-date-resolution)). For unmatched names, show one table (User-supplied / Suggested match / Confidence) and ask **once**: `"Accept suggested mappings"` / `"Map manually"` / `"Skip unmatched rows"`.
 
-**No class named or implied → use the class only when the corp has exactly one** (for a
-quantity given as a percentage, exactly one `PERCENT` class; see
-[payload-reference.md § PBO quantity](payload-reference.md#pbo-quantity)). With two or more classes, ask; never
-pre-select: which class a holder lands in sets their liquidation preference, their price and
-their economics. The question may recommend one class: the newest common class (`is_common`
-true) by `closing_date`, with `detail` `Newest common class`. Never recommend a preferred class,
-and never rank by the response order, which is not dependable: Metal corporation 7 returns its
-eight classes in neither `id` nor `created` order, so the last entry there is `PC` (Series C,
-created 2016) while the newest class is `PSB` (2019). With no `closing_date` on the common
-classes, recommend none.
+**No class named or implied → use the class only when the corp has one** (for a percentage quantity, one `PERCENT` class; [payload-reference.md § PBO quantity](payload-reference.md#pbo-quantity)). With two or more, ask (omit `prefix` so it stays unselected); recommend only the newest common class (`is_common` true) by `closing_date` with `detail` `Newest common class` — never a preferred class, response order, or without `closing_date`.
 
-Carry a share-class prefix into the surface only when the prompt actually named or implied a class.
-Omitting it is what leaves the control unselected; never pick a class yourself and pass it as
-if the user had asked for it.
-
-**A PIU follows the same rule, with no recommendation,** under the name "unit class" — see [piu-fields.md §
-Unit-class reconciliation](piu-fields.md#unit-class-reconciliation).
+**PIUs follow the same rule with no recommendation** ([piu-fields.md § Unit-class reconciliation](piu-fields.md#unit-class-reconciliation)).
 
 ---
 
@@ -107,8 +82,8 @@ Use the `legends` section from the Phase 0.5 `issuance_init` payload (if init na
 first step that applies: (1) one legend → use it; (2) a preferred class, and legends whose name
 names its class or series → the one such legend, or with several an item in the one ask that
 offers only them and recommends none; (3) the one legend with `default` true → use it; (4) else an
-item in the one ask. Name the legend that step 2 or 3 picks, with its source, in
-*I assumed* ([companion-surface.md § 6](companion-surface.md#the-reply)). Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
+item in the one ask. Put the legend that step 2 or 3 picks, with its source, under **I assumed**
+(never only in *What I drafted*) ([companion-surface.md § 6](companion-surface.md#the-reply)). Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
 server resolves it). **Also stamp the chosen legend's full body text onto the row as
 `legend_body`** ([review-only field](#review-only-fields-certificate--never-sent-to-the-mutate)
 — never sent to the mutate) — the review's "View legend" modal renders this field verbatim,
@@ -206,31 +181,31 @@ holds a value before review, and a `None` or empty is a skill bug.
 
 ```python
 {
-    "name":                    <stakeholder.name>,                # always
-    "email":                   <stakeholder.email>,               # always
-    "stakeholder_id":          <stakeholder.id>,                  # always — bypasses dup detection
-    "stakeholder_kind":        <stakeholder.kind | "INDIVIDUAL">, # always
+    "name": <stakeholder.name>,  # always
+    "email": <stakeholder.email>,  # always
+    "stakeholder_id": <stakeholder.id>,  # always — bypasses dup detection
+    "stakeholder_kind": <stakeholder.kind | "INDIVIDUAL">,  # always
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
-    "currency":                <"USD", or outside the US companion-surface.md § 5>,  # always
-    "prefix":                  <share_class.prefix>,              # always — NOT share_class
-    "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
-    "law_firm_price":          <user>,                            # paid issuances; 0 only for LLC corps; offers: § Price
-    "board_approval_date":     <user, YYYY-MM-DD>,                # always
-    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
-    "rule_144_date":           <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
-    "legend_id":               <legend.id>,                       # US — NEVER body
-    "exemption":               <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
-    "dividend_accrual_start_date": <user, else omit>,           # optional; only when share class has non-cash dividends
+    "currency": <"USD", or outside the US companion-surface.md § 5>,  # always
+    "prefix": <share_class.prefix>,  # always — NOT share_class
+    "quantity": <user>,  # percentage on PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
+    "law_firm_price": <user>,  # paid issuances; 0 only for LLC corps; offers: § Price
+    "board_approval_date": <user, YYYY-MM-DD>,  # always
+    "issue_date": <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
+    "rule_144_date": <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
+    "legend_id": <legend.id>,  # US — NEVER body
+    "exemption": <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
+    "dividend_accrual_start_date": <user, else omit>,  # optional; only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
-    "notes":                   <user or omit>,                    # optional
-    "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in — unlike grants, omit entirely on "No vesting"
-    "vesting_start_date":      <issue_date as MM/DD/YYYY or omit>, # only when vesting_template is set (non-milestone)
-    "acceleration_template":   <template.id or omit>,             # optional — only meaningful once vesting is set
-    "prefix_number":           <user or omit>,                    # optional — server auto-numbers if omitted
-    "cash_paid":                <user, price × quantity on a preferred class with no conversion named, or omit>,  # optional — § Payment
-    "corresponding_interest":  <true, false or omit>,             # user's answer only; INVESTED_CAPITAL — § Corresponding interest (capital interests)
-    "debt_canceled":           <user, a converted SAFE or note, or omit>,  # optional — § Payment
-    "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
+    "notes": <user or omit>,  # optional
+    "vesting_template": <template.id or omit>,  # default_vesting_template, else opt-in — omit on "No vesting"
+    "vesting_start_date": <issue_date as MM/DD/YYYY or omit>,  # only when vesting_template is set (non-milestone)
+    "acceleration_template": <template.id or omit>,  # optional — only once vesting is set
+    "prefix_number": <user or omit>,  # optional — server auto-numbers if omitted
+    "cash_paid": <user, price × quantity on preferred class with no conversion, or omit>,  # optional — § Payment
+    "corresponding_interest": <true, false or omit>,  # user's answer only; INVESTED_CAPITAL — § Corresponding interest (capital interests)
+    "debt_canceled": <user, a converted SAFE or note, or omit>,  # optional — § Payment
+    "draft_pk": <previous_save.draft_pk or omit>,  # retry only
 }
 ```
 

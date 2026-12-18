@@ -37,9 +37,10 @@ me." When they do, read `cap_table:get:document_sets` with `security_type` `rsa`
 the pick.
 
 An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
-drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. An RSU row with
-`needs_board_approval` true stays a draft until a board admin approves it in a board consent: say
-so, and offer to draft an amended consent. An RSU set that gets a Rule 701 disclosure issues from
+drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. With no board approval date
+or signed agreement, send `needs_board_approval` true on each RSU row (also when `field_spec`
+does not list it): each row stays a draft until a board admin approves it in a board consent —
+state that in *What I drafted* and offer to draft a board consent. An RSU set that gets a Rule 701 disclosure issues from
 the chat too; its next step is the issue result's `rule_701_disclosure`, as
 [companion-surface.md § What issued](companion-surface.md#what-issued) says.
 
@@ -61,9 +62,9 @@ requires it.
 
 An RSA, warrant, RSU, SAR, CBU or PIU row with a vesting schedule that is not milestone-based takes its
 `vesting_start_date` (MM/DD/YYYY) as [option-grant-fields.md § Vesting start date](option-grant-fields.md#vesting-start-date)
-says. A start date from the `issue_date` has the source `company_setup` (`default_used` when the set
-is built from documents) with `label` `The grant date`, and its *I assumed* line is `- Vesting
-start date <date> — the grant date. Change it if vesting starts on another date.` A row waiting
+says. A start date from `issue_date` is an assumption ([companion-surface.md § 6](companion-surface.md#the-reply))
+with `label` `The grant date`, and *I assumed*
+`- Vesting start date <date> — the grant date. Change it if vesting starts on another date.` A row waiting
 for the board (`needs_board_approval` true) gets no `vesting_start_date` from this rule, also an
 RSU row that has an `issue_date`.
 
@@ -73,15 +74,23 @@ required. The base price is the one the files or the prompt give, else the
 one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks).
 Else, for a base price that the files or the prompt give, say nothing about a 409A. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
-There Carta calls SARs UARs: say UARs, and use the LLC `set_label`.
+**At an LLC, write only `UAR` / `UARs` and the LLC `set_label` everywhere in the reply**: never
+write `SAR` or `SARs` anywhere in your reply — do not repeat what the user typed, do not explain
+why the reply says `UARs`, do not add brackets, and use `UAR` and `unit` in the definition
+sentence.
 
 A debt note, under a block whose `note_type` is `debt` or `convertible_debt`, needs its maturity
 date (column `maturityDate`, save key `maturity_date`) as well as the principal: with none given,
-it is a `needs_input` cell, though `field_spec` does not list it. A SAFE has no maturity date:
-never ask for one.
+save first (never ask before the save, and never in `AskUserQuestion` on a card host), record it as
+`needs_input` in row `fields` (though `field_spec` does not list it), and ask it as
+[companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once) says. A SAFE has no
+maturity date: never ask for one.
 
 A warrant row's expiration date (column `expirationDate`, save key `expiration_date`) is
-required with no default. With none given, its item is a `pick_one` of three options labelled
+required with no default. With none given, save first (never ask before the save, and never in
+`AskUserQuestion` on a card host), record it as `needs_input` in row `fields`, and ask it as
+[companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once) says: a `pick_one` of
+three options labelled
 `<N> years · <YYYY-MM-DD>`, each the issue date plus N years: 10 years first, recommended with
 `detail` `The most common term`, then 5 and 7 years. The user may type another. Its `body` asks the user to check the warrant agreement: *"Expiry: 10 years after the
 issue date (<date>), the most common term. Is that what the warrant agreement says? Or 5 or 7
@@ -101,7 +110,9 @@ the issue date, none recommended. A SAFE row with a valuation cap takes the post
 
 A CBU is a unit of value paid in cash, not a share. Each row takes a `base_value`, or a
 `threshold_value` and its `threshold_value_type`, never both. A phantom CBU changes no share
-count. Never ask for an exercise price, a 409A or an option pool for a CBU.
+count. Never ask for an exercise price, a 409A or an option pool for a CBU. When `type_name` is
+returned, use it and never write "CBU" or "CBUs", even in brackets
+([companion-surface.md § 2](companion-surface.md#2-per-type-values)).
 
 ## No block yet
 
