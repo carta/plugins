@@ -253,27 +253,30 @@ function parseDate(v) {
   const dt  = new Date(day);
   return mo >= 1 && dt.getUTCMonth() === +mo - 1 && dt.getUTCDate() === +d ? day : null;
 }
-const PCT = v => { if (isBlank(v)) return '—'; if (isPercentText(v)) return v; const n = parseNum(v); return n === null ? '—' : (n * 100).toFixed(4) + '%' };
+// d: the decimal places the config set on the column (report_processor's col.decimals), else the type's default.
+const fixed = d => ({ minimumFractionDigits: d, maximumFractionDigits: d });
+const PCT = (v, d) => { if (isBlank(v)) return '—'; if (isPercentText(v)) return v; const n = parseNum(v); return n === null ? '—' : (d === undefined ? (n * 100).toFixed(4) : (n * 100).toLocaleString(undefined, fixed(d))) + '%' };
 // Integer and decimal columns: grouped, whole numbers stay whole, fractions keep up to 6 places.
 // A count column can carry a percentage cell (a cap table's ownership row), which keeps its own text.
-const NUM = v => { if (isBlank(v)) return '—'; if (isPercentText(v)) return v; const n = parseNum(v); return n === null ? '—' : n.toLocaleString(undefined, { maximumFractionDigits: 6 }) };
+const NUM = (v, d) => { if (isBlank(v)) return '—'; if (isPercentText(v)) return v; const n = parseNum(v); return n === null ? '—' : n.toLocaleString(undefined, d === undefined ? { maximumFractionDigits: 6 } : fixed(d)) };
 // cur is a currency object {code, symbol}. Prefer ISO-code-driven Intl currency
 // formatting (correct symbol + grouping per the viewer's locale); fall back to a
 // symbol prefix + grouped decimal when the code is missing/invalid. With no currency
 // at all the amount shows bare: never assert USD. Negatives render in parentheses per
 // Carta number rules. At least 2 and up to 6 decimals, so $0.0001 is not shown as $0.00.
 const MON_DIGITS = { minimumFractionDigits: 2, maximumFractionDigits: 6 };
-const MON = (v, cur) => {
+const MON = (v, cur, d) => {
   if (isBlank(v)) return '—';
   const n = parseNum(v);
   if (n === null) return '—';
   const code = cur && cur.code;
-  const plain = () => ((cur && cur.symbol) || '') + Math.abs(n).toLocaleString(undefined, MON_DIGITS);
+  const digits = d === undefined ? MON_DIGITS : fixed(d);
+  const plain = () => ((cur && cur.symbol) || '') + Math.abs(n).toLocaleString(undefined, digits);
   let a;
-  try { a = code ? new Intl.NumberFormat(undefined, Object.assign({ style: 'currency', currency: code }, MON_DIGITS)).format(Math.abs(n)) : plain(); } catch (e) { a = plain(); }
+  try { a = code ? new Intl.NumberFormat(undefined, Object.assign({ style: 'currency', currency: code }, digits)).format(Math.abs(n)) : plain(); } catch (e) { a = plain(); }
   return n < 0 ? '(' + a + ')' : a;
 };
-const FMT = (v, t, cur) => { if (isBlank(v)) return '—'; switch (t) { case 'percentage': return PCT(v); case 'integer': case 'decimal': return NUM(v); case 'money': return MON(v, cur); case 'date': return v || '—'; default: return String(v) } };
+const FMT = (v, t, cur, d) => { if (isBlank(v)) return '—'; switch (t) { case 'percentage': return PCT(v, d); case 'integer': case 'decimal': return NUM(v, d); case 'money': return MON(v, cur, d); case 'date': return v || '—'; default: return String(v) } };
 const NUM_TYPES   = new Set(['integer', 'money', 'percentage', 'decimal']);
 const BADGE_COLS  = new Set(['Security Type', 'Award Type', 'Base Award Type']);
 const STATUS_COLS = new Set(['Status', 'Award Status', 'Grant Status', 'Certificate Status']);
@@ -503,7 +506,7 @@ function renderBody(idx) {
       td.dataset.col = ci;
       td.className   = NUM_TYPES.has(col.type) ? 'num' : '';
       const v   = rd[ci] !== undefined ? rd[ci] : null;
-      const fmt = FMT(v, col.type, cellCurrency(sh, row, ci));
+      const fmt = FMT(v, col.type, cellCurrency(sh, row, ci), col.decimals);
       const bc  = BADGE_COLS.has(col.name)  ? BADGE(fmt)      : null;
       const sc  = STATUS_COLS.has(col.name) ? STATUS_KEY(fmt) : null;
       const blc = BOOL_COLS.has(col.name)   ? BOOL_BADGE(fmt) : null;
@@ -612,7 +615,7 @@ function renderTotalsBar(idx) {
         const curs  = new Set(cells.map(c => c.cur ? (c.cur.code || c.cur.symbol) : ''));
         const mixed = col.type === 'money' && op !== 'count' && curs.size > 1;
         const totCur = cells.length ? cells[0].cur : null;
-        td.innerHTML = `<span class="tot-op">${esc(op)}</span>${result !== null && !mixed ? esc(FMT(result, op === 'count' ? 'integer' : col.type, totCur)) : '—'}`;
+        td.innerHTML = `<span class="tot-op">${esc(op)}</span>${result !== null && !mixed ? esc(op === 'count' ? FMT(result, 'integer') : FMT(result, col.type, totCur, col.decimals)) : '—'}`;
       } else {
         td.textContent = '—';
       }

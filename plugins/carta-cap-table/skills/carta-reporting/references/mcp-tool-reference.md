@@ -198,7 +198,9 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   Totals go in a sheet's `summary`, never `aggregations`.
   #   { schema_version: 1, default_name, source: { report_type, params },
   #     sheets: [{ name, from: { match: "exact" | "prefix" | "suffix", value, merge? },
-  #                columns: [{ key }], filters: [{ key, op, value }], sort: [{ key, direction }] }] }
+  #                columns: [{ key, decimals? }], filters: [{ key, op, value }], sort: [{ key, direction }] }] }
+  #   `decimals` (0-6) sets the decimal places a number column (decimal, integer, money, percentage) shows;
+  #   leave it out for Carta's default. Carta refuses it on any other column, a custom field included.
   #   `params` are the report's own settings, as the report was created with them (a cap table's `reports`,
   #   `group_selected`, `report_currency`); never the scoping filters. Carta refuses a param a report needs on
   #   every run (forbidden_param): starting_date, ending_date, to_date, stakeholder_pk, option_plan_pk,
@@ -208,7 +210,7 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   A sheet with totals has `summary` in place of `columns` and `sort` (its filters run first), written from a
   #   report_processor `summary_table`:
   #     summary: { rows: [1 or 2 keys], pivot?: key, values: [{ key, fn: "sum" | "count",
-  #                percent_of?: "total" | "group", id?, header? }], totals?: { rows?, columns? },
+  #                percent_of?: "total" | "group", id?, header?, decimals? }], totals?: { rows?, columns? },
   #                subtotals?, order?: "key_asc" | "value_desc", headers?: { <row key>: <1-60 characters> } }
   #   `id` is needed when a key repeats (a sum and its share); `header` is 1-60 characters; `headers`
   #   names a row column's header. A pivot takes one value with no percent_of, id or header. Carta sums a money column whatever its currency, so totals of amounts in

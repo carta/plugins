@@ -61,7 +61,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.135.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.135.1</carta-plugin>
 
 # Custom Reports
 
@@ -640,7 +640,7 @@ A custom report holds **one report type**. It keeps totals laid out as a `summar
    - **It exits 1 and prints `{"refused": [...]}`:** nothing is saved. Tell the user why in plain words, one line per reason, and offer to change the report so it can be saved (for example, drop the formula, or pick another column for the column or filter a reason names). Do not retry the same input. These reasons are what this plugin can write, not what Carta can do: say "I can't save that here", never that Carta can't. Only Carta's own answer to the save (step 6) says what Carta refuses.
    - **`dropped_params` is not empty:** step 2 already told the user; after the save, say again that the custom report does not keep those filters (name each one the report used: people, plans, securities, share classes or issue dates), so every run covers all of them.
 
-6. **Save it.** `Read` `carta-reporting/template-definition.json`, then `call_tool({"name": "reporting__create__report_template", "arguments": { corporation_id, name, visibility, definition }})`. `name` is the definition's `default_name`, and `definition` is passed exactly as the file holds it, so the two names match. `visibility` is `"creator"` for "Only me" and `"company_admins"` for "All company admins". When the user chose to show it on the cap table, add `show_on_cap_table: true`; otherwise leave it out. On success the result has the custom report's `id`: put `{ id, display_name, report_type, last_modified: now }` at the front of `_templates_<corporation_id>`, so step 2b offers it on the next request, then say: "Saved **{name}** in Carta — {Only you can run it | Company admins can run it}. Run it again from Run Reports at a new as-of date." When it is on the cap table, add: "It's also a tab on the cap table." When step 2 found differences, add what the saved custom report keeps and what it does not, in one or two sentences (for example "It keeps the {Report Type} sheets with the columns, filters and sort you saw, and none of {what was left out}."). When it kept a `summary_table`, say what: "It keeps the totals by {rows}{, with a column per {pivot}}{, a subtotal per {first row column}}{ and a Total row}, worked out again at every run." Never show the id.
+6. **Save it.** `Read` `carta-reporting/template-definition.json`, then `call_tool({"name": "reporting__create__report_template", "arguments": { corporation_id, name, visibility, definition }})`. `name` is the definition's `default_name`, and `definition` is passed exactly as the file holds it, so the two names match. `visibility` is `"creator"` for "Only me" and `"company_admins"` for "All company admins". When the user chose to show it on the cap table, add `show_on_cap_table: true`; otherwise leave it out. On success the result has the custom report's `id`: put `{ id, display_name, report_type, last_modified: now }` at the front of `_templates_<corporation_id>`, so step 2b offers it on the next request, then say: "Saved **{name}** in Carta — {Only you can run it | Company admins can run it}. Run it again from Run Reports at a new as-of date." When it is on the cap table, add: "It's also a tab on the cap table." When step 2 found differences, add what the saved custom report keeps and what it does not, in one or two sentences (for example "It keeps the {Report Type} sheets with the columns, filters and sort you saw, and none of {what was left out}."). When a column or summary value in `carta-reporting/template-definition.json` has `decimals`, add: "It keeps the decimal places you set." When it kept a `summary_table`, say what: "It keeps the totals by {rows}{, with a column per {pivot}}{, a subtotal per {first row column}}{ and a Total row}, worked out again at every run." Never show the id.
 
 **When the save does not go through, always tell the user; never drop a save silently. The report on screen is unchanged.**
 
@@ -689,6 +689,7 @@ Keep the contents in memory the first time you read it; do not read it again wit
 | `unknown_filter_columns` non-empty | A filter named a column this sheet does not have, so **that filter did not run** and the rows shown are broader than asked for. Never present the result as filtered. | "I couldn't filter on '[Column]' — it isn't in this report, so these rows are unfiltered. Here are the columns I can filter on: […]" Offer to re-run against a real column. |
 | `unknown_sort_columns` non-empty | A sort named a column this sheet does not have, so **that sort did not run** and the rows are not in the order asked for. Never present the result as sorted. A column that is one of the `formulas` names you requested is computed after the sort runs, so it cannot be sorted on (unless it is aggregated by a `group_by`). A sheet with a `summary_table` names every sort column here: the summary orders its own rows. | Formula column: "I can't sort by a computed column — the rows are not sorted by '[Column]'". `summary_table` sheet: drop the `sort`, and for largest first rerun with `"order": "value_desc"`. Any other name: "I couldn't sort by '[Column]' — it isn't in this report, so the rows are not sorted by it. Here are the columns I can sort on: […]" Offer to re-run against a real column. |
 | `unsupported_filters` non-empty | A `>`, `<`, `>=` or `<=` filter named a text column, which has no order, so **that filter did not run** and the rows shown are broader than asked for. Never present the result as filtered. | "I couldn't apply '[Column] [op] [value]' — '[Column]' is text, so these rows are unfiltered on it." Offer `=`, `!=` or `contains` instead, or a numeric or date column. |
+| `decimals_not_applied` non-empty | The config set decimal places on a header that is not a number column of this sheet (text, a pivot's columns, or no such column), so it shows as before. | Text: "Decimal places apply only to number columns, so '[Column]' is unchanged." Pivot: "A table with a column per {pivot} keeps the default decimal places." No such column: rerun with the header exactly as the sheet heads it. |
 | `structural_rows_dropped` > 0 | The sheet has section headings or total rows, and a filter, sort, column pick, formula or aggregation was applied, which cannot keep them in place. | "Section headings and totals were left out because of the filters/sort — say so if you want them back unsorted." |
 | `warnings.unknown_sheets` present | A name in `warnings.unknown_sheets.requested` is not in this report, so it was left out. | "This report has no sheet called '[Name]'. Its sheets are: […]" (list `warnings.unknown_sheets.available`) Offer to re-run with a real sheet. |
 | `warnings.data_quality` present | The report has data-quality sheets (`{sheet name: row count}`); they are left out of `data` unless `sheets` names them. | One sentence with a clause for each sheet in `warnings.data_quality`: "Carta flagged {N} securities with data warnings" ({N} is the "Data Warnings" count) and "{M} defective securities" ({M} is the "Defective Securities" count). |
@@ -794,9 +795,9 @@ neither can be saved.
 A sheet with a filter asking for zero on a numeric column (op `=` with value 0, or op `in` with a 0
 in its list) keeps its all-zero rows (no `empty_rows_dropped`); other numeric filters still drop them.
 
+`decimals` — optional dict mapping a column header to the decimal places to show, 0 to 6, when the user asks for them ("ownership with 4 decimals", "no decimals on share counts"): `{"Ownership %": 4, "Shares": 0}`. A sheet's own `decimals` replaces the global one. It applies to number columns only (each carries `"decimals"` in the output; every other header, one the sheet lacks included, is listed in `decimals_not_applied`); for a `summary_table`, name a value by its header. A pivot takes none. A custom report keeps them. Leave it out for the default formatting.
 `label_overrides` — optional dict mapping raw string cell values to display names. Applied to all string-typed columns across every sheet. Use to replace Carta's internal security type codes with the corporation's configured equity language names (e.g. `{"CBU": "Phantom Units"}`). Matching is exact and case-sensitive.
 `sheets` leaves out the data-quality sheets "Data Warnings" and "Defective Securities" unless it names them. Named, they ignore the global `columns`, `filters`, `sort`, `formulas` and `aggregations` and take only their own per-sheet entry.
-
 
 Multi-sheet with per-sheet config:
 Write `carta-reporting/config.json` (in the working directory) with:
@@ -848,11 +849,10 @@ All fields except the file source are optional — omit or set to `null` to skip
 {
   "data":  {sheet_name: {"columns": [...], "rows": [...]}},
   "stats": {sheet_name: {"original_row_count": N, "filtered_row_count": N,
-                         "empty_rows_dropped": N, "kept_row_count": N,
-                         "displayed_row_count": N,
+                         "empty_rows_dropped": N, "kept_row_count": N, "displayed_row_count": N,
                          "missing_columns": [], "unknown_filter_columns": [], "unknown_sort_columns": [],
-                         "unsupported_filters": [],
-                         "skipped_formulas": [], "structural_rows_dropped": N,
+                         "unsupported_filters": [], "skipped_formulas": [], "structural_rows_dropped": N,
+                         "decimals_not_applied": [],    // `decimals` headers not set: no number column of that name, or a pivot
                          "mixed_currency_columns": [],   // merged tabs: every list stat is the union over the merged sources
                          "renamed_group_values": {"Share Class": {"CBU": "Phantom Units"}},  // summary_table only: renames among the grouped rows
                          "group_currencies": {"Threshold Value": "EUR"},  // summary_table only: the currency of each money group column

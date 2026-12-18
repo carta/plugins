@@ -20,7 +20,7 @@ Config JSON fields:
                                    List form: filter to named sheets, apply global transforms.
                                    Dict form: per-sheet config — each key is a sheet name,
                                    value is an object with any of: columns, filters, sort,
-                                   formulas, aggregations. Per-sheet values override globals.
+                                   formulas, aggregations, decimals. Per-sheet values override globals.
   columns         list[str]        Global columns to include, in order (null = all)
   filters         list             Global filter predicates (see below)
   sort            list             Global sort spec (see below)
@@ -29,6 +29,11 @@ Config JSON fields:
   label_overrides dict             Map raw string cell values → display names, applied to all
                                    string-typed columns across every sheet (e.g. {"CBU": "Phantom Units"}).
                                    Matching is exact and case-sensitive. Applied before filtering and column selection.
+  decimals        dict             Decimal places to show per column header, 0 to 6
+                                   (e.g. {"Ownership %": 4, "Shares": 0}). Set on number columns
+                                   only, never on a pivot: each such output column carries
+                                   "decimals"; every other header, one the sheet lacks included,
+                                   is listed in stats.decimals_not_applied.
   preview         int              Return first N rows only per sheet (null = all rows)
 
 Per-sheet dict example:
@@ -103,7 +108,13 @@ for _root in Path(__file__).resolve().parents:
     if (_root / "lib" / "report_rows.py").is_file() and (_root / "lib" / "report_numbers.py").is_file():
         sys.path.insert(0, str(_root / "lib"))
         break
-from report_display import DATA_QUALITY_SHEETS, detect_hidden_columns, normalize_columns  # noqa: E402
+from report_display import (  # noqa: E402
+    DATA_QUALITY_SHEETS,
+    NUMBER_TYPES,
+    column_decimals,
+    detect_hidden_columns,
+    normalize_columns,
+)
 from report_hosts import DOWNLOAD_TIMEOUT_SECONDS, check_download_url  # noqa: E402
 from report_numbers import parse_fraction, parse_number  # noqa: E402
 from report_rows import is_structural, relabel_structural  # noqa: E402
@@ -166,8 +177,7 @@ def download(url):
 ORDERING_OPS = (">", "<", ">=", "<=")
 LIST_OP = "in"
 VALID_FILTER_OPS = ORDERING_OPS + ("=", "!=", "contains", LIST_OP)
-NUMERIC_TYPES = ("money", "decimal", "percentage", "integer")
-ORDERED_TYPES = NUMERIC_TYPES + ("date",)
+ORDERED_TYPES = NUMBER_TYPES + ("date",)
 
 
 def unknown_columns(spec, names):
@@ -188,7 +198,7 @@ def _keeps(val, op, thr, ctype):
         return any(_keeps(val, "=", one, ctype) for one in thr)
     keep = True
     try:
-        if ctype in NUMERIC_TYPES:
+        if ctype in NUMBER_TYPES:
             parse = _numeric_parser(ctype)
             v, t = parse(val), parse(thr)
             if v is None or t is None:
@@ -307,7 +317,7 @@ def drop_empty_rows(columns, rows):
     Rows where ALL value columns are None, 0, "0", or "" are dropped.
     If the report has no value columns at all, no rows are dropped.
     """
-    value_types = NUMERIC_TYPES
+    value_types = NUMBER_TYPES
     value_indices = [i for i, col in enumerate(columns) if col.get("type") in value_types]
     if not value_indices:
         return rows
@@ -544,7 +554,7 @@ class _SummaryColumn:
 
     def group(self, row):
         cell = self.cell(row)
-        if self.type in NUMERIC_TYPES:
+        if self.type in NUMBER_TYPES:
             return _numeric_parser(self.type)(cell)
         return None if cell in (None, "") else cell
 
@@ -556,7 +566,7 @@ class _SummaryColumn:
         """Numbers sort as numbers, anything else as text without case, and blank sorts last."""
         if group is None:
             return (1, 0, "")
-        if self.type in NUMERIC_TYPES:
+        if self.type in NUMBER_TYPES:
             return (0, group, "")
         return (0, 0, str(group).lower())
 
@@ -566,7 +576,7 @@ class _SummaryColumn:
             return BLANK_LABEL
         if self.type == "money":
             return f"{self.symbol}{group:,.2f}"
-        if self.type in NUMERIC_TYPES:
+        if self.type in NUMBER_TYPES:
             return _decimal_text(group)
         return str(group)
 
@@ -598,7 +608,7 @@ def apply_summary_table(columns, rows, spec, currencies, base_currency):
     if missing:
         raise ValueError(f"summary_table names columns this sheet does not have: {', '.join(map(str, missing))}")
     for value in values:
-        if value["fn"] == "sum" and types[value["column"]] not in NUMERIC_TYPES:
+        if value["fn"] == "sum" and types[value["column"]] not in NUMBER_TYPES:
             raise ValueError(f'summary_table can only sum a number column, and "{value["column"]}" is not one')
 
     all_ids = range(len(rows))
@@ -684,7 +694,7 @@ def apply_summary_table(columns, rows, spec, currencies, base_currency):
     if totals.get("rows"):
         out_rows.append({"_t": [TOTAL_LABEL, *[None] * (len(row_sources) - 1), *cells(rows, grand)]})
 
-    out_cols = [{"name": name, "type": "string" if types[name] in NUMERIC_TYPES else types[name]}
+    out_cols = [{"name": name, "type": "string" if types[name] in NUMBER_TYPES else types[name]}
                 for name in spec["rows"]]
     if pivot:
         value_type = "integer" if values[0]["fn"] == "count" else types[values[0]["column"]]
@@ -843,7 +853,7 @@ def sort_rows_with_indices(columns, rows, orig_indices, sort_spec):
             """The sort key of the row's cell; None when it has no value."""
             row = pair[1]
             val = row[ci] if ci < len(row) else None
-            if ctype in NUMERIC_TYPES:
+            if ctype in NUMBER_TYPES:
                 return _numeric_parser(ctype)(val)
             if ctype == "date":
                 return _parse_date(val)
@@ -935,6 +945,7 @@ def main():
     g_sort        = config.get("sort", [])
     g_formulas    = config.get("formulas", [])
     g_aggregations = config.get("aggregations")
+    g_decimals     = config.get("decimals")
 
     if local_file:
         with open(local_file) as f:
@@ -969,6 +980,13 @@ def main():
                 sc.get("aggregations", g_aggregations),
             )
         return g_columns, g_filters, g_sort, g_formulas, g_aggregations
+
+    def sheet_decimals(name):
+        """The sheet's own `decimals`, else the global one; a data-quality sheet takes only its own."""
+        own = sheets_config.get(name, {}) if per_sheet else {}
+        if "decimals" in own or name in DATA_QUALITY_SHEETS:
+            return own.get("decimals")
+        return g_decimals
 
     result: dict = {}
     stats:  dict = {}
@@ -1045,7 +1063,7 @@ def main():
         # Carta emits even when the company has never issued that security type.
         # A filter asking for zero on a numeric column (`= 0`, or `in` with a 0 in its list) wants the
         # all-zero rows: they are an answer, not placeholders, so the drop is skipped.
-        numeric_parsers = {c["name"]: _numeric_parser(c["type"]) for c in cols if c.get("type") in NUMERIC_TYPES}
+        numeric_parsers = {c["name"]: _numeric_parser(c["type"]) for c in cols if c.get("type") in NUMBER_TYPES}
         asks_for_zero = any(numeric_parsers[f["column"]](value) == 0
                             for f in filters or [] if f["column"] in numeric_parsers
                             for value in _equals_values(f))
@@ -1133,6 +1151,10 @@ def main():
             named.add(aggregations["group_by"])
         cols = [{k: v for k, v in col.items() if k != "hidden"} if col["name"] in named else col
                 for col in cols]
+        # A pivot's columns are headed by group values, which a saved custom report can't set decimals on.
+        pivoted = is_summary_table and aggregations.get("pivot")
+        places, decimals_not_applied = column_decimals([] if pivoted else cols, sheet_decimals(sheet_name))
+        cols = [{**col, "decimals": places[col["name"]]} if col["name"] in places else col for col in cols]
 
         # After aggregations: summary appends one totals row (no original index);
         # group_by and summary_table collapse all rows (all original indices lost).
@@ -1206,6 +1228,7 @@ def main():
             "skipped_formulas":      skipped_fmls,
             "mixed_currency_columns": mixed_currency_columns,
             "structural_rows_dropped": structural_dropped,
+            "decimals_not_applied":   decimals_not_applied,
         }
         if is_summary_table:
             stats[sheet_name].update(summary_stats)
@@ -1223,7 +1246,7 @@ def main():
         # List stats are the union over the sources actually merged, in first-seen order.
         lists = {k: [] for k in ("missing_columns", "unknown_filter_columns", "unknown_sort_columns",
                                  "unsupported_filters",
-                                     "skipped_formulas", "mixed_currency_columns")}
+                                     "skipped_formulas", "mixed_currency_columns", "decimals_not_applied")}
         schema_warnings: list = []
         counts = {"original_row_count": 0, "filtered_row_count": 0,
                   "empty_rows_dropped": 0, "kept_row_count": 0,

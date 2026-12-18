@@ -24,9 +24,10 @@ Usage:
 The config names columns by header, and headers follow each company's terminology. The
 definition names them by `key`, which the downloaded report JSON carries on every column, so the
 script looks each header up in that file. It writes only what a template stores, and only what
-the screen showed: the sheets in report order, the columns, the filters and the sort, or for a
-sheet with a `summary_table` aggregation, the filters and the summary (groups, pivot, sums and
-counts, shares, totals and subtotals) with each column headed as the screen headed it, and the
+the screen showed: the sheets in report order, the columns with the decimal places the config's
+`decimals` set on a number column, the filters and the sort, or for a sheet with a `summary_table`
+aggregation, the filters and the summary (groups, pivot, sums and counts, shares, totals and
+subtotals) with each column headed, and its decimal places set, as the screen showed it, and the
 report's own settings (a cap table's sub-reports, its report currency) as the source's params. A
 template never stores an as-of date: every run asks for one. It ignores the config's `label_overrides`:
 a renamed value is a display choice, and Carta's template renders its own labels. A filter on a
@@ -63,7 +64,7 @@ for _root in Path(__file__).resolve().parents:
     if (_root / "lib" / "report_display.py").is_file() and (_root / "lib" / "report_rows.py").is_file():
         sys.path.insert(0, str(_root / "lib"))
         break
-from report_display import detect_hidden_columns, excel_sheet_name, normalize_columns  # noqa: E402
+from report_display import column_decimals, detect_hidden_columns, excel_sheet_name, normalize_columns  # noqa: E402
 from report_rows import is_structural  # noqa: E402
 from report_summary import SUMMARY_TABLE, default_header, summary_value_header  # noqa: E402
 
@@ -194,7 +195,7 @@ def _unreproducible_filters(config):
 
 
 def _sheet_transforms(config, report):
-    """{sheet name: (columns, filters, sort, aggregations, shared)} for the sheets to save, in the order
+    """{sheet name: (columns, filters, sort, aggregations, decimals, shared)} for the sheets to save, in the order
     report_processor shows them: report order. A named sheet the report lacks comes last, so it
     is refused.
 
@@ -217,14 +218,14 @@ def _sheet_transforms(config, report):
     for name in names:
         own = per_sheet.get(name, {})
         values, shared = [], set()
-        for field in ("columns", "filters", "sort", "aggregations"):
+        for field in ("columns", "filters", "sort", "aggregations", "decimals"):
             if field in own:
                 values.append(own[field])
             else:
                 values.append(config.get(field))
                 shared.add(field)
-        columns, filters, sort, aggregations = values
-        transforms[name] = (columns, filters or [], sort or [], aggregations or None, frozenset(shared))
+        columns, filters, sort, aggregations, decimals = values
+        transforms[name] = (columns, filters or [], sort or [], aggregations or None, decimals, frozenset(shared))
     return transforms
 
 
@@ -276,6 +277,14 @@ def _column_key(sheet_name, column, reasons):
     return None
 
 
+def _saved_column(key, decimals):
+    """A definition column: a custom field as its reference, any other as {"key"}, with the decimal
+    places the screen set on it. A custom field holds text, so it never takes decimals."""
+    if isinstance(key, FieldRef):
+        return key
+    return {"key": key} if decimals is None else {"key": key, "decimals": decimals}
+
+
 def _incomplete(item, fields, what, sheet_name, reasons):
     missing = [field for field in fields if not isinstance(item, dict) or field not in item]
     if missing:
@@ -284,8 +293,15 @@ def _incomplete(item, fields, what, sheet_name, reasons):
 
 
 def _sheet_definition(sheet_name, sheet, transforms, headers_elsewhere, stats, reasons):
-    columns, filters, sort, aggregations, shared = transforms
+    columns, filters, sort, aggregations, decimals, shared = transforms
     shown = _shown_columns(sheet)
+    # report_processor shows set decimals on number columns only, so only those are saved. Every
+    # value of a summary is a number, headed as the screen heads it.
+    try:
+        places, _ = column_decimals(shown, decimals)
+    except ValueError as error:
+        reasons.append(f'In "{sheet_name}", {error}.')
+        places, decimals = {}, None
     by_header = {}
     for column in shown:
         by_header.setdefault(column["name"], []).append(column)
@@ -313,22 +329,25 @@ def _sheet_definition(sheet_name, sheet, transforms, headers_elsewhere, stats, r
 
     if is_summary:
         # The summary decides the columns and their order, so the sheet keeps neither columns nor sort.
-        summary = _summary(sheet_name, aggregations, stats, key_of, reasons)
+        summary = _summary(sheet_name, aggregations, stats, key_of, decimals or {}, reasons)
         if summary is not None:
             definition["summary"] = summary
         keys, output_headers = [], set()
     elif columns:
         chosen = [header for header in columns if applies(header, "columns")]
         keys = [key_of(header) for header in chosen]
+        headers = chosen
         output_headers = {header for header in chosen if header in by_header}
     else:
         # The columns the screen shows: a spacer only lays the sheet out, and a hidden column
         # (an id or an email address) was never in front of the user.
         visible = [c for c in shown if not c.get("spacer") and not c.get("hidden")]
         keys = [_column_key(sheet_name, c, reasons) for c in visible]
+        headers = [c["name"] for c in visible]
         output_headers = {c["name"] for c in shown}
 
-    saved_keys = [key for key in keys if key is not None]
+    saved = [(header, key) for header, key in zip(headers, keys) if key is not None] if not is_summary else []
+    saved_keys = [key for _, key in saved]
     if not keys and not is_summary:
         reasons.append(f'"{sheet_name}" has no column to save.')
     if len(saved_keys) > MAX_COLUMNS:
@@ -338,7 +357,7 @@ def _sheet_definition(sheet_name, sheet, transforms, headers_elsewhere, stats, r
         reasons.append(f'"{sheet_name}" names the same column more than once ({", ".join(map(str, repeated))}).')
 
     if not is_summary:
-        definition["columns"] = [key if isinstance(key, FieldRef) else {"key": key} for key in saved_keys]
+        definition["columns"] = [_saved_column(key, places.get(header)) for header, key in saved]
 
     # report_processor filters before it selects columns, so a filter may name any column.
     saved_filters = []
@@ -392,7 +411,7 @@ def _sheet_definition(sheet_name, sheet, transforms, headers_elsewhere, stats, r
     return definition
 
 
-def _summary(sheet_name, spec, stats, key_of, reasons):
+def _summary(sheet_name, spec, stats, key_of, decimals, reasons):
     """The `summary` block for a report_processor summary_table, or None after recording why it
     can't be saved. report_processor already refused every shape a custom report can't hold, so
     this maps headers to keys and writes each value's header as the screen showed it. `stats` is
@@ -432,6 +451,9 @@ def _summary(sheet_name, spec, stats, key_of, reasons):
                         "characters, which a custom report can't keep. Give it a shorter name."
                     )
                 out["header"] = header
+            # A value takes the decimals set on its header; a pivot's columns are headed by group values.
+            if header in decimals:
+                out["decimals"] = decimals[header]
             # Each column needs its own key: a column summed twice (an amount and its share) takes an id.
             if key in taken:
                 out["id"] = _summary_id(value, key, taken)

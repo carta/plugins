@@ -1,5 +1,6 @@
 """How a report's sheets and columns are shown: the name a blank header gets, which columns are
-hidden by default, which sheets flag data quality, and the tab name Excel accepts for a sheet.
+hidden by default, which sheets flag data quality, which columns take a set number of decimal
+places, and the tab name Excel accepts for a sheet.
 
 Shared by report_processor.py, excel_exporter.py and build_template_definition.py, so a saved
 template holds what the screen and the workbook show. Stdlib only and Python 3.9-safe: the
@@ -11,6 +12,26 @@ import re
 # Sheets Carta adds to a report to flag securities with bad data. They are not report content, so
 # report_processor.py leaves them out unless the config's `sheets` names them.
 DATA_QUALITY_SHEETS = frozenset({"Data Warnings", "Defective Securities"})
+
+# Column types that hold numbers, and the most decimal places a config's `decimals` may set on one.
+# Carta's custom report catalog publishes the same rule (`column_rules`), so what the screen shows
+# with set decimals is what a saved template keeps.
+NUMBER_TYPES = ("money", "decimal", "percentage", "integer")
+MAX_DECIMALS = 6
+
+
+def column_decimals(columns, decimals):
+    """Split a config's `decimals` ({header: places}) over a sheet's columns: ({header: places} for
+    its number columns, [every other header, one the sheet lacks included]). Raises ValueError when
+    places is not a whole number from 0 to MAX_DECIMALS."""
+    decimals = decimals or {}
+    for header, places in decimals.items():
+        if isinstance(places, bool) or not isinstance(places, int) or not 0 <= places <= MAX_DECIMALS:
+            raise ValueError(f'decimals for "{header}" must be a whole number from 0 to {MAX_DECIMALS}')
+    types = {column["name"]: column.get("type") for column in columns}
+    numbers = {header: places for header, places in decimals.items() if types.get(header) in NUMBER_TYPES}
+    others = [header for header in decimals if header not in numbers]
+    return numbers, others
 
 
 def normalize_columns(columns):

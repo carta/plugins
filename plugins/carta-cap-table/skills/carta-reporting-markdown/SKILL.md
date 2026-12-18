@@ -15,7 +15,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.135.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.135.1</carta-plugin>
 
 # Transform Configuration
 
@@ -286,5 +286,6 @@ If the user chooses **Excel**, invoke `Skill(carta-cap-table:carta-reporting-exc
 - **Summary line above each table** — e.g. "89 of 212 grants matched (Vested % > 50%)."
 - **Money columns** — format as `1,234.56` with the row's currency symbol or code from the data (never assume `$`).
 - **Percentage columns** — format as `12.34%` (script stores as decimal, including percentage totals and formula columns; multiply × 100 for display. A cell that already reads like `5%` is already formatted).
+- **A column with `decimals`** — show exactly that many decimal places (a percentage after × 100), keeping the thousands separators.
 - **Date columns** — format as `MMM D, YYYY` (e.g. `May 3, 2026`) — the Carta brand standard.
 - If multiple sheets are returned and only one has data after filtering, hide the empty sheets.

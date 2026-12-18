@@ -28,7 +28,7 @@ for _root in Path(__file__).resolve().parents:
     if (_root / "lib" / "report_rows.py").is_file() and (_root / "lib" / "report_numbers.py").is_file():
         sys.path.insert(0, str(_root / "lib"))
         break
-from report_display import excel_sheet_name  # noqa: E402
+from report_display import NUMBER_TYPES, excel_sheet_name  # noqa: E402
 from report_numbers import is_percent_text, parse_fraction, parse_number  # noqa: E402
 from report_rows import is_section_list  # noqa: E402
 
@@ -94,7 +94,6 @@ def _parse_date(val):
     return None
 
 
-NUMBER_TYPES = {"money", "integer", "percentage", "decimal"}
 
 EXCEL_AGG_FN = {
     "sum":   "SUM",
@@ -247,7 +246,7 @@ def _write_sheet(ws, columns, rows, title, as_of_date, generated_by, summary_met
                     # The "Total" label sits in a visible column without an op (report_processor.py picked it); the rest are blank.
                     cell = ws.cell(row=row_idx, column=col_idx, value=val)
             else:
-                if col["type"] in ("integer", "money", "percentage", "decimal") and val is not None:
+                if col["type"] in NUMBER_TYPES and val is not None:
                     number = parse_fraction(val)
                     if number is not None:
                         if is_percent_text(val):
