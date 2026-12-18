@@ -12,7 +12,7 @@ description: >-
   drafting capital calls or distributions (carta-workhub-build); reviewing or approving work the
   Workhub hosts, such as expense payments, financial packages, management fees or cash
   reconciliation (carta-workhub-build); fund
-  closings and LP invites (carta-crm:fund-closings).
+  closings and LP invites (carta-crm:carta-crm-fund-closings).
 version: 1.0.0
 allowed-tools:
   # Production
@@ -68,7 +68,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.9</carta-plugin>
+<carta-plugin>carta-investors:7.113.19</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
