@@ -15,7 +15,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.135.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.136.0</carta-plugin>
 
 # Transform Configuration
 

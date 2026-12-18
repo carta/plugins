@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.135.1</carta-plugin>
+<carta-plugin>carta-cap-table:6.136.0</carta-plugin>
 
 # Benchmark Query
 
@@ -157,16 +157,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 >
 > Note: equity percentiles are nested objects (`percentiles.p25.as_shares`, etc.), not flat values like salary/tcc.
 >
-> Rows that came from the bulk export (`compensation:export:benchmarks`, Step 4) have a different source: that response is columnar and already flat, with its own short column names. Zip `columns` against each row **by name** — the export may append a column, so a positional read shifts every figure — and map:
->
-> - `salary_p*` → `sal_{p25,p50,p75,p90}`
-> - `tcc_p*` → `tcc_{p25,p50,p75,p90}`
-> - `equity_fd_pct_p*` → `eq_{p25,p50,p75,p90}_fd`
-> - `equity_shares_p*` → `eq_{p25,p50,p75,p90}_sh`
-> - `equity_notional_p*` → `eq_{p25,p50,p75,p90}_nv`
-> - `job`, `ladder`, `level`, `currency` → the same names
->
-> `export_benchmarks.py --export-page` applies exactly this mapping — use it rather than mapping a page by hand. It writes the CSV too: pass `--output "<path>.csv"` and it emits the field keys above as the header row, in this order, with the attribution as the final row in a single cell.
+> `export_benchmarks.py` writes the CSV as well as the workbook: pass `--output "<path>.csv"` and it emits the field keys above as the header row, in this order, with the attribution as the final row in a single cell.
 >
 > If a column's source field is missing for a particular row (e.g. some roles have no equity), leave that cell blank — do not invent zeros and do not drop the column.
 >
@@ -187,8 +178,6 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 > - ❌ Omitting `--notional-first` when `peer_group.notional_available` is true
 
 ### Excel export — exact steps
-
-> **Came from the bulk export?** When the rows came from `compensation:export:benchmarks` (Step 4), skip Steps 1 and 2 entirely: pass each saved page straight to the script with a repeated `--export-page <saved_page_path>`, and it maps the export's columns (`sal_p25`, `eq_p90_nv`, …) onto the output's columns by name and checks the sweep covered every job area. The same call writes a CSV instead of the workbook when `--output` ends in `.csv`. Add `--notional-first` when `peer_group.notional_available` is true — this path skips Step 3, where that flag is otherwise named, so without it a large peer group's export silently gets the default order with notional last. Do not rebuild the rows below by hand from a page — that is the hand-copying the capture rule forbids. Steps 1–3 below are for rows you read from `compensation:get:benchmark`.
 
 **Step 1 — Build a JSON array of row objects** (one dict per `(job, ladder, level)`). Use `null` for missing values, never `0` or empty string.
 
@@ -578,7 +567,7 @@ Capture these from the response:
 >
 > **On HTTP 400**, compare every filter value you sent with Step 2b's `params` and resend the listed `value`. Retry at most once; if it 400s again, stop and report the error.
 >
-> Need benchmarks for two or more job areas? Use `compensation:export:benchmarks` with `jobs` from Step 2b's `params.job[].value` (see *Step 4 — bulk-fetch nuances*). Do not loop `compensation:get:benchmark`.
+> Need benchmarks for two or more job areas? Call `compensation:get:benchmark` once per job area, within the cap in *Step 4 — several job areas*; past it, ask the user which job areas they want.
 
 > **`focus` is an exact name, not an enum — and a near-miss fails silently.**
 > A `focus` the version does not carry returns the **job-area blend with HTTP 200**, not a 400, so a wrong one looks like a good answer. `AI_AND_MACHINE_LEARNING`, `ai and machine learning` and `AI/ML` all come back as the blend. Choose the focus **before** calling:
@@ -592,7 +581,7 @@ Capture these from the response:
 ```
 read_tool({"name": "compensation__get__benchmark", "arguments": {
   "corporation_id": <corporation_pk>,
-  "job": <job_area>,                        # omit to get ALL job areas
+  "job": <job_area>,                        # one job area per call — never omit (see Step 4 — several job areas)
   "level": <level>,                         # omit to get ALL levels for the job
   "focus": <focus>,                         # omit if null
   "is_leader": <true if track == "manager" or track == "executive" else false>,
@@ -687,27 +676,21 @@ Why this is a stop-not-guess: each dimension's bucket param accepts values from 
 
 If the dimension is one of the three known values, continue to Step 4 above.
 
-### Step 4 — bulk-fetch nuances
+### Step 4 — several job areas
 
 **Single-job bulk:** omit `level` to get every level for one job in one call (one row per level in that job's `levels`, fits well under the server response budget).
 
-**Multi-job requests (two or more job areas — chat table, CSV, or Excel): use `compensation:export:benchmarks`.** It returns the market matrix for many job areas in one columnar response, and it is the command built for every multi-job request, including an in-chat comparison table. Pass `jobs` as a list of Step 2b `params.job[].value`s, or omit `jobs` to sweep every job area a page at a time. For a chat table whose named job areas fit on one page (see *Paging* below), send one inline call (omit `response_mode` and `job_limit`); do not loop `compensation:get:benchmark`. Carry over the same filters you would have sent to `compensation:get:benchmark` — `equity_quantity` (the four-year-grant value, per the rule above — the export defaults to next-12-months vesting exactly as `get:benchmark` does), `level`, `location`, `focus`, `is_leader`, the peer-group bucket param, `benchmark_version_id`.
+**Two or more job areas — chat table, CSV or Excel: one `compensation:get:benchmark` call per job area.** Send each call its own job area's `job` (a `params.job[].value` from Step 2b) and the same `equity_quantity` (the four-year-grant value, per the rule above), `location`, `is_leader`, peer-group bucket param and `benchmark_version_id` on all of them, so the rows are comparable. Check `focus` against each job's `coverage` focuses and leave it out of a call whose job area does not list it, saying so in the reply. Check `level` against each job's `levels`; for a job area that does not list it, send no call for that area, say it has no data at that level, and offer that job's `levels`. Issue the calls in parallel, read each response with the "Field source map" above, and present or export them together.
 
-The response is columnar — `{"columns": [...], "rows": [[...], ...]}`, one row per `(job, ladder, level)` — and its column names are the export's short forms (`sal_p25`, `tcc_p50`, `eq_p75_fd`, `eq_p90_nv`, …), not the nested objects `get:benchmark` returns. Zip `columns` against each row **by name**: the server may append a column, so a positional read silently shifts every figure. You do not have to do that mapping yourself — `export_benchmarks.py --export-page` does it (below), for a CSV as well as for the workbook; the "Field source map" above lists the names it applies.
+> **Six job areas is the cap for one request.** Past six, do not issue the calls. Say what the limit is and ask the user which six job areas they want:
+>
+> *"I can pull benchmarks for up to six job areas at a time. Which six would you like? I can also narrow those to one level or track."*
+>
+> Six counts job areas, not calls and not turns, and these do not get you past it: splitting the same request across two replies; omitting `job` so one call returns every area at once; asking for a level or track "for everything"; or dropping to one call per `(job, level)` row. Each of those is the same bulk pull in another shape. A level or track narrows the rows inside those six job areas; it never raises the number of areas. If the user narrows, the new request starts from the same cap.
 
-**Paging — one call is not the sweep.** The server returns at most 12 job areas per response, and an explicit `job_limit` above 12 is a 400 error rather than a clamp, so never raise it, and never change it mid-sweep (that shifts the window under offsets you already computed — one value for the whole sweep, whether that is omitted here or the fixed `job_limit: 6` of the no-blob fallback below). Omit `job_limit`, then call again with `job_offset` set to the previous response's `next_job_offset`, until that field comes back `null`. **The sweep is complete only when the union of every page's `jobs_covered` and `jobs_empty` equals `total_job_areas`** — `export_benchmarks.py` re-checks that and refuses a short sweep. Never present one page as every job area.
+**For a CSV or an Excel file**, build the flat row objects from each response exactly as the "Field source map" above describes, then run `export_benchmarks.py --data` per the Excel export steps. `--output` decides the format — `.csv` for a CSV, `.xlsx` for the branded workbook — and `--notional-first` goes on the end when `peer_group.notional_available` is true.
 
-**Writing the pages to a file rather than reading the numbers yourself** (every CSV and every XLSX built from the export): send `"response_mode": "blob"` on the **first** call and on every page after it — do not fetch a page and then re-fetch it. Your client writes each page to disk and returns only the counts and the paging cursor. Pass every saved path to the export script, which maps the export columns by name. `--output` decides the format — `.csv` for a CSV, `.xlsx` for the branded workbook. Add `--notional-first` at the end when `peer_group.notional_available` is true — this route skips Steps 1–3 of the Excel export, where that flag is otherwise named, so without it a ≥ $500M peer group's file comes out in the default order with notional last:
-
-```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-compensation-benchmarks/scripts/export_benchmarks.py" --export-page "<page_1_path>" --export-page "<page_2_path>" --output "<output_path>.csv" --attribution "<full attribution string>"
-```
-
-> **Benchmark figures reach a CSV or XLSX only through that script.** Never hand-copy them out of a page and never retype them into a JSON file or a heredoc — except the verbatim page save in the no-blob fallback below, where the whole response goes to disk unedited. A page carries thousands of numbers and a single wrong digit is invisible in the output.
-
-**If `response_mode` comes back as an unknown parameter**, this MCP predates blob delivery and the page arrives inline. Drop the parameter and set `job_limit: 6`, so a page is small enough to write back out faithfully. The offsets are then known up front — 0, 6, 12, … up to `total_job_areas` — so fetch each page at its own offset rather than following the cursor. Save each page **verbatim** with the Write tool — the whole response object as received, nothing re-keyed, no figure retyped — then pass every saved path to `--export-page` as above. Do not fall back to a `compensation:get:benchmark` loop.
-
-> **Do not loop `compensation:get:benchmark` once per job area.** The server rejects it by design. Equally, do not call `get:benchmark` with both `job` and `level` omitted: that asks for every job at every level in one payload, which never fits.
+> **Every `get:benchmark` call names one `job`.** Omitting it returns every job area in one payload — the bulk pull the cap above forbids, and with `level` omitted too it never fits. Only `level` may be left out, to get every level of that one job.
 
 ### Step 5 — Present results
 
