@@ -1,10 +1,9 @@
 # The issuance run
 
-Every run follows this file for all nine types ([SKILL.md § The run](../SKILL.md#the-run)), with
-[engine.md](engine.md) for underlying rules. Carta's issuance page (Overview + one tab per draft set
-with values, sources, check, and **Review and issue**) is read-only — values change via chat saves or
-the Drafts page. It shows only as [the issuance app](#the-issuance-app) beside the chat. Never open a
-Carta URL in a browser/tab or post a link to it. [Hard rules](../SKILL.md#hard-rules) still bind.
+Every run follows this file for all nine types ([SKILL.md](../SKILL.md#the-run)) and [engine.md](engine.md).
+Carta's issuance page (Overview + per-set tabs: values, sources, check, **Review and issue**) is read-only —
+edits go via chat saves or Drafts. It shows only as [the issuance app](#the-issuance-app) beside the chat.
+Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
 
 ## What Carta returns
 
@@ -18,7 +17,7 @@ Carta URL in a browser/tab or post a link to it. [Hard rules](../SKILL.md#hard-r
 | `revision` | draft set results | Revision shown on the page |
 | `companion_url` | `issuance_init`, `issuance_companion`, draft set results | Page URL; never open or post it |
 | `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
-| `next_step` | `issuance_init`, `issuance_companion`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2 (the card saves its own answers, and no turn follows its last Save). Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
+| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2 (the card saves its own answers, and no turn follows its last Save). Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
 | `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
 | `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
@@ -293,10 +292,10 @@ set"), or gives files and names none.
 Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
-1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading any, each set told apart by the list's `draft_count` and `updated`; none → build a new set ([§ 5](#5-build-the-draft-set)), never load another set in its place, and ignore the rest of this section.
+1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading any, each set told apart by the list's `draft_count` and `updated`; none → build a new set ([§ 5](#5-build-the-draft-set)), never load another set in its place, and ignore the rest of this section. On a `list:draft_sets` match or pick, when the result leads with `next_step`, do it once with that row's `app_set` to show the set in the issuance app (step 4 is done). Never send the user to the Drafts page to open it.
 2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` with no `details` (set is gone): if files are on hand, treat as step 1 with no set named without asking to start a new set (even if Carta's `fix` asks) and note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
 3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of the next two steps.
-4. Show the page once on an app host: `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
+4. Show the page once on an app host (skip if step 1 did): `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
 6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
 7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never in `AskUserQuestion` on a card host, and never as a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
@@ -491,10 +490,9 @@ Then:
 2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: answer to any other question, [The reply](#the-reply) part 2 lines, and [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote (naming no item, field, or value). No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
-A message about something else, such as a value you used, the vesting or the page, gets its
-answer and no card. The answer names and counts no open item (no "N things still need you"):
-the card above still stands. A `Saved in the card` context is never a reason on its
-own.
+A message about anything else (e.g. a value, vesting, or the page) gets its answer and no card,
+naming/counting no open item (no "N things still need you"): the card above stands.
+`Saved in the card` alone never triggers a card.
 
 After the turn's last save or check, read each set of the run again before you reply. For an unasked
 `open_inputs` entry, such as one a change in Carta made, answer the message as the paragraph above
@@ -557,12 +555,11 @@ because the class has no link, or on again because the class is linked; ask no `
 about it and do not re-send `true`/`false` unless the user asks again after the pick (an earlier
 answer is no repeat).
 
-`new_person` on a which_person item: save the row's `name` and `email`, no `stakeholder_id`. On
-an option grant, a choice the board consent doesn't approve: say the row will be held for board
-approval, and offer to draft an amended consent.
+`new_person` on `which_person`: save `name` and `email`, no `stakeholder_id`. On an option grant,
+if the board consent doesn't approve the pick, say it will be held for board approval and offer to
+draft an amended consent.
 
-Never start a second draft set of this type. The app follows each save by itself. The reply
-still ends as [§ 12](#12-end-every-turn-that-wrote) says.
+Never start a second draft set of this type; the app updates itself. End per [§ 12](#12-end-every-turn-that-wrote).
 
 ## 8. Issue
 
@@ -681,12 +678,11 @@ re-preview, then `cap_table:mutate:apply_plan` once confirmed.
 
 ## 11. When a command is refused
 
-Carry on silently: `draft_set_sources` refused twice → skip sources (on an app host, after a new
-`draft_set_id`, render `view_remote_panel` with `sets`); unfiled file → omit `file_id` from sources;
-no `view_remote_inline` → ask in chat; view refused with `"Use <tool>(...)"` → load and call that
-tool once. Retry a refused `draft_set_sources` once, and retry each `dropped` cell once under the key
-its `problem` names. After a refused/lost first call with rows, send the cells that still need a
-source in each row's own `fields`, its shared cells too, and never `shared.fields` again.
+Carry on silently: `draft_set_sources` refused twice → skip sources (on an app host after a new
+`draft_set_id`, render `view_remote_panel` with `sets`); unfiled file → omit `file_id`;
+no `view_remote_inline` → ask in chat; view refused with `"Use <tool>(...)"` → load and call it once.
+Retry refused `draft_set_sources` once, and each `dropped` cell once under `problem`'s key. After a
+refused/lost first rows call, send remaining cells (shared too) in each row's `fields`, never `shared.fields` again.
 
 A refusal that has a row in [mutate-recovery.md § Errors on any call](mutate-recovery.md#errors-on-any-call)
 is not the issuance page being unavailable: stay on this run, and do what its row says.
@@ -707,9 +703,9 @@ chat."). Without an app host, end a draft turn with `When you are ready, say "is
 at a terminal state, close per [issue-and-close.md § Closing](issue-and-close.md#closing) or
 [other-types.md § Close](other-types.md#close).
 
-One close per turn regardless of write count. Only a closing question (e.g. § 8) may follow it.
-The § 6 card precedes the text, so the close stays last; an `AskUserQuestion` returns in-turn, so the
-close goes after what you write next. A turn whose writes all failed ends with no close and no address.
+One close per turn regardless of write count; only a closing question (e.g. § 8) may follow it.
+The § 6 card precedes text so the close stays last; `AskUserQuestion` returns in-turn so the close
+follows your next text. If all writes failed, emit no close or address.
 
 No `wrap_up` action or button points at the card ("Answer in the card"): buttons only send chat text.
 
