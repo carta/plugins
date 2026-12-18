@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.134.46</carta-plugin>
+<carta-plugin>carta-cap-table:6.134.47</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -62,7 +62,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 
 - **Load the voice rules once.** Invoke `Skill(carta-cap-table:carta-cap-table)` once per conversation, before your first answer.
 - **Nothing is written without approval.** Reads and previews write nothing. The only write is `cap_table__mutate__apply_plan`, after the admin picks the action option in Step 4. Free text, or an answer to another question, is not a yes, and the host's own approval prompt never replaces that question. One approval covers one apply, of the latest preview only.
-- **Never guess a value.** When the admin did not give a date, a number of shares or a name, ask with `AskUserQuestion`. Never use today's date as a default. When the admin says "today", send the date in `meta.as_of` of your last Carta read.
+- **Never guess a value.** When the admin did not give a date, a number of shares or a name, ask with `AskUserQuestion`. Never use today's date as a default. When the admin says "today", send the date in `meta.as_of` of your last Carta read, never the date in your system prompt or in the request: Carta's today can be behind yours.
 - **Only an admin changes plans.** When the plan read gives `amendments: null`, the user is a viewer, an editor or an HR admin: say that only a company admin with full access can change plans, and stop. Run no preview and ask no question.
 - **Plain words.** Name plans, share classes and amendments by name and date. Never show an id, a field name or a command name.
 - **Quote Carta.** Copy each failed check and each error message word for word. Do not quote a message that names a command: say what it means.
@@ -127,7 +127,7 @@ Match the plan the admin names to a row by its name. When several rows match, as
 
 ## Step 3: preview
 
-Do not check Carta's date or pool rules yourself. Send the preview with the admin's values and let Carta check them.
+Do not check Carta's date or pool rules yourself. Send the preview with the admin's values, with "today" as `meta.as_of` (see the rules above), and let Carta check them.
 
 Call the preview of the action, with `company` and the inputs from Step 2 only. For example:
 
