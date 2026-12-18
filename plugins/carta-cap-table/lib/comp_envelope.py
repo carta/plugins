@@ -6,9 +6,9 @@ out of a multi-block envelope.
 
 Shapes handled:
   * a bare JSON object or a JSON array of rows
-  * the columnar bulk-export envelope — ``{"columns": [...], "rows": [[...]]}``
+  * the columnar benchmark page — ``{"columns": [...], "rows": [[...]]}``
     plus ``jobs_covered``/``jobs_empty``/``job_offset``/``next_job_offset``/
-    ``total_job_areas`` — from ``compensation:export:benchmarks``
+    ``total_job_areas``
   * the MCP content-block wrapper — e.g.
     ``[{"type":"text",...},{"type":"resource","resource":{"blob":"<base64>",...}}]``
     (or a dict with a ``content``/``result``/``rows``/``data`` key) — by
@@ -28,7 +28,7 @@ CONTAINER_KEYS = ("content", "result", "results", "rows", "data")
 PAYLOAD_KEYS = ("benchmarks", "peer_group", "benchmark_version", "is_subscribed",
                 "has_ctc_access", "job", "level", "versions")
 
-# Markers unique to the columnar bulk-export envelope (compensation:export:benchmarks).
+# Markers unique to a columnar benchmark page.
 # Kept separate from PAYLOAD_KEYS: "benchmark_version" alone is ambiguous (a plan
 # payload also carries it hoisted), but "columns" + "jobs_covered" together only ever
 # appear on an export page.
@@ -94,7 +94,7 @@ def looks_like_location_list(val):
 
 
 def looks_like_export_page(val):
-    """True when val is a columnar bulk-export page (compensation:export:benchmarks)."""
+    """True when val is a columnar benchmark page."""
     return isinstance(val, dict) and all(k in val for k in EXPORT_PAYLOAD_KEYS)
 
 
