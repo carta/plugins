@@ -77,6 +77,8 @@ shell variable, a different path, or a line break makes the call ask for approva
 uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_artifact.py" --config "<outputs-directory>/waterfall-<slug>-<execution_id>.json" --out "<outputs-directory>/waterfall-<slug>-<execution_id>.html"
 ```
 
+- `calculated_without_conversion` — include this top-level boolean only when the Core
+  results for this execution explicitly return true. Otherwise omit it.
 - Escape a `"` or `\` inside a value as `\"` / `\\` (it is JSON).
 - `currency` — leave the key out when Step 3 returned none.
 - `entity_values` — only with several start entities: one entry per `ENTITY_VALUES` row, in row order,
@@ -86,6 +88,8 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/build_arti
   adjustment as `"0"`) or `null` where it shows `—`. Leave the key out for any other run.
 - `base_url` — the `base_url` field of `get_current_user`; reuse it if the session already called
   it, else call it once. Never type a host. If `get_current_user` fails, leave the key out.
+- `exchange_rates` — optional top-level field for Core only. Copy page 1's nonempty list
+  verbatim (from_currency, to_currency, rate as a string, rate_date). Otherwise omit it.
 - `inputs` — one entry per row of this run's **Run inputs** (`inputs.md` §Run inputs), in order.
 - `entities` — the results doc's `per_entity`, in `ordered` order (roots first, `is_root: true` on
   them only, all of them with several start entities). `allocations` is every accumulated `BY_HOLDER` row, verbatim, in page order;

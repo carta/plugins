@@ -41,7 +41,8 @@ Core is single-node — nothing to bootstrap from, no `node_id` to narrow by. Th
 response carries `node_id` and a 1-element `nodes_summary`; both are inert here —
 ignore them. Fetch page 1 with **both** breakpoints and allocations; the backend
 polls the engine on this first call, waiting out the compute. Breakpoints ride
-this page; later pages page the allocations **lean**.
+this page; later pages page the allocations **lean**. Cache the optional top-level
+`exchange_rates` list from page 1 for this execution, including each pair's rate and date.
 
 ```
 read_tool({"name": "<get_command with all ':' replaced by '__'>", "arguments": {
@@ -56,9 +57,15 @@ read_tool({"name": "<get_command with all ':' replaced by '__'>", "arguments": {
   "include_allocations": true
 }})
 → response: { grouping, page, page_size, total_pages, total_count,
-             allocations, breakpoints, grand_totals,
+             allocations, breakpoints, grand_totals, calculated_without_conversion?,
              node_id, nodes_summary: [<1 entry>] }
 ```
+
+Read the optional top-level `calculated_without_conversion` from page 1 for this execution.
+Only when it is true, say once in chat before the payouts, including for a lookup by ID:
+"This run used amounts in different currencies without converting them. Run the waterfall
+again to apply currency conversion." Pass the true flag to the results page when building one.
+Never infer this from missing rates, recalculate saved payouts or start a new run automatically.
 
 The results call always sends `owner_kind`, `owner_id`, `target_kind`, `target_id`,
 and `execution_id`. `grouping` is only ever `BY_HOLDER` or `BY_TYPE` — never send
@@ -102,6 +109,11 @@ ride each page but stay inert.
 
 Core is always single-node → use the shared single-entity BLUF in `SKILL.md`
 §BLUF lead — single-entity.
+
+Keep page 1's nonempty `exchange_rates` for this execution only. In chat, show each once
+after the lead, for example **1 USD = 0.75123 GBP (2026-06-29)**. Use the saved `rate`
+verbatim and its `rate_date`, never a current quote or the exit date. Omit this line
+when rates are empty or absent. For a results page, pass the rates to the page builder.
 
 ## Allocations table
 

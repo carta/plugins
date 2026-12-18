@@ -383,7 +383,11 @@ function renderInputs(inputs) {
     }).join('') + '</dl>';
   }
   const head = '<thead><tr><th>Input</th><th>Value used</th><th>Source</th></tr></thead>';
-  const rows = inputs.map(function (i) {
+  const rates = (CFG.exchange_rates || []).map(function (r) {
+    return { label: 'Exchange rate', display_value: '1 ' + r.from_currency + ' = ' + r.rate + ' ' + r.to_currency,
+      source: 'Rate on ' + r.rate_date };
+  });
+  const rows = inputs.concat(rates).map(function (i) {
     return '<tr>' + td('label', esc(i.label)) + td('display_value', esc(i.display_value)) + td('source', esc(i.source)) + '</tr>';
   }).join('');
   return '<h2 class="wf-results-title" id="wf-input-title">Run inputs</h2>' +
@@ -467,7 +471,10 @@ function renderApp() {
   const d = S.data[currentKey()];
   // The holder filter narrows the proceeds table only.
   const belt = currentView() === 'proceeds' && !IS_SENSITIVITY ? renderBelt(d) : '';
-  return renderHeader() +
+  const warning = CFG.calculated_without_conversion === true
+    ? '<p class="wf-conversion-warning"><strong>This run used amounts in different currencies without converting them.</strong> Run the waterfall again to apply currency conversion.</p>'
+    : '';
+  return renderHeader() + warning +
     '<section class="wf-results" aria-label="Waterfall results">' + renderResultsTitle() + belt + '</section>' +
     renderTabs() +
     '<section class="wf-body" id="wf-body">' + renderBody() + '</section>';

@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.22</carta-plugin>
+<carta-plugin>carta-investors:7.113.34</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -158,6 +158,15 @@ thrash to avoid). Derive `<SERVER>` from any visible Carta tool (e.g.
 `mcp__<SERVER>__read_tool({"name": "<command with ':' → '__'>", "arguments": {…}})`.
 If you genuinely must search, use the connector's own `mcp__<SERVER>__search_tools`,
 never the generic BM25 search.
+
+## Existing Simple Waterfall by ID
+
+If the user asks to see an existing run and supplies its ID, resolve the owner, target and
+options as usual. For a `core_results` get command, use that ID as `execution_id` and go
+directly to the results read in `references/results.core_results.md` Step 6a. Skip input
+collection, review and dispatch. Show the saved allocations and any conversion warning
+inline if the original inputs are unavailable. Never invent inputs, fetch a current cap
+table as a historical one, or start a replacement run on a failed lookup.
 
 ## UX rules
 

@@ -141,6 +141,8 @@ def validate(cfg):
           "--get-command must be <domain>:get:niagara_results or <domain>:get:core_results; "
           "got {!r}".format(command))
     out["get_command"] = command
+    if command.endswith(":core_results") and cfg.get("calculated_without_conversion") is True:
+        out["calculated_without_conversion"] = True
     out["target_name"] = _text(cfg, "target_name", "--target-name")
     out["root_name"] = _text(cfg, "root_name", "--root-name")
     out["is_multi_entity"] = bool(cfg.get("is_multi_entity"))
@@ -168,6 +170,17 @@ def validate(cfg):
           "--waterfall-date must be YYYY-MM-DD; got {!r}".format(date))
     out["waterfall_date"] = date
     out["currency"] = validate_currency(cfg, "--currency")
+    rates = cfg.get("exchange_rates")
+    if command.endswith(":core_results") and rates:
+        _need(isinstance(rates, list), "exchange_rates must be a list")
+        for entry in rates:
+            _need(isinstance(entry, dict) and set(entry) == {"from_currency", "to_currency", "rate", "rate_date"}
+                  and all(isinstance(v, str) for v in entry.values())
+                  and CURRENCY_RE.fullmatch(entry["from_currency"]) and CURRENCY_RE.fullmatch(entry["to_currency"])
+                  and DATE_RE.fullmatch(entry["rate_date"])
+                  and re.fullmatch(r"\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?", entry["rate"]),
+                  "Expected a saved currency pair, decimal rate and rate date")
+        out["exchange_rates"] = rates
     out["carta_url"] = carta_url(cfg.get("base_url"), out)
     out["entities"] = entities(cfg.get("entities"))
     return out
