@@ -125,8 +125,8 @@ WHERE CORPORATION_ID = '<targetId>'
   AND FREQUENCY IN ('ANN', 'QTR')
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY FIRM_ID, CORPORATION_ID, PERIOD_END, MNEMONIC,
-                 FREQUENCY, REPORT_TYPE, INSTANCE_TYPE
-    ORDER BY DATE(AS_OF_DATE) DESC, INSTANCE_ID DESC
+                 FREQUENCY, REPORT_TYPE
+    ORDER BY IFF(INSTANCE_TYPE = 'Actual' AND FLOAT_VALUE IS NOT NULL, 0, IFF(FLOAT_VALUE IS NOT NULL, 1, 2)), DATE(AS_OF_DATE) DESC, INSTANCE_ID DESC
 ) = 1
 ORDER BY PERIOD_END DESC, NAME
 LIMIT 100
@@ -140,8 +140,13 @@ LIMIT 100
   ID is right, do not fall back to a different ID — the data simply
   isn't there. Proceed to the zero-data outcome below.
 - `QUALIFY ROW_NUMBER() ... = 1` — exclude superseded data points. The
-  same metric for the same period can be reported multiple times; keep
-  the one with the newest `AS_OF_DATE`, then the highest `INSTANCE_ID`.
+  same metric for the same period can be reported multiple times. Rank
+  an `Actual` with a value first, then any row with a value (latest
+  `AS_OF_DATE`, then highest `INSTANCE_ID`), and a row with no value only
+  when nothing else exists for that period. An `Estimate` is a forecast
+  made before the period closed, so it is dropped once the period has an
+  `Actual` with a value; it stays for periods that have none. A row with
+  an empty `INSTANCE_TYPE` never outranks an `Actual`.
 - `REPORT_TYPE IN ('Profit and Loss', 'KPI')` — valuations primarily
   use P&L (revenue, EBITDA, net income) and KPIs. Cash flow and
   balance sheet are out of scope for the default render. If the user
