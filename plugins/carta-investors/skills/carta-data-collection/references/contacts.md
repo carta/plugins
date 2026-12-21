@@ -90,8 +90,10 @@ read_tool({"name": "data_collection__list__companies",
 
 Contacts roughly triple each row, so narrow rather than pulling a whole portfolio with them
 attached: `search` for a name fragment, `fund_ids` for a fund — "add Dana to everyone in Fund III"
-is one filtered call — or `page_size`. See `references/send-request.md`, Step 2, for the fund
-filters.
+is one filtered call — or `page_size`, which must stay at 75 or less with contacts: the 200 the
+roster reads use elsewhere in this skill overflows the response once contacts are attached. When
+you need every company's contacts, page through at 75. See `references/send-request.md`, Step 2,
+for the fund filters.
 
 Each company comes back with both lists. `firm_contacts` entries carry an `id` — it identifies that
 contact **on that company alone**, which is why the bulk command removes by email address instead.
