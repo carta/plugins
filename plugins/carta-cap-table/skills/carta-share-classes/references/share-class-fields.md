@@ -29,10 +29,11 @@ the **Values** column writes it.
 | Votes per share | `votes_per_share` | whole number | "non-voting" = `0` |
 | Certificated | `is_certificated` | `true`, `false` | "uncertificated" = `false` |
 | Deferred shares | `is_deferred` | `true`, `false` (not for US companies) | |
-| Board approval date | `board_approval_date` | `YYYY-MM-DD`, only a date the user names | |
+| Board approval date | `board_approval_date` | `YYYY-MM-DD`: for a new incorporation document, the date step 6 of SKILL.md § Incorporation document gives; otherwise only a date the user names | |
 
 A value that is not in the **Values** list: show the list and ask. Carta cannot set the currency,
-protective provisions, consent thresholds or documents of a class here: say to do it in Carta.
+protective provisions or consent thresholds of a class here: say to do it in Carta. A new
+incorporation document takes its own preview, in the skill's *Incorporation document* section.
 
 ## Settings the reads do not show
 
