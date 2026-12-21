@@ -8,7 +8,8 @@ when_to_use: >-
   Use when the user asks who has access to the company in Carta, or to manage its users:
   "who can see our cap table", "who are the admins", "what access does Dana have", "am I an
   admin", "invite our new CFO as an editor", "give our auditor view-only access", "add our
-  lawyer to Carta", "make Priya an admin", "change Lee's title on our Carta account", "John left, remove his Carta
+  lawyer to Carta", "make Priya an admin", "make John a limited admin of the Common share
+  class" (this skill says where Carta does it), "change Lee's title on our Carta account", "John left, remove his Carta
   access", "resend Maria's invite to our Carta account". Not for a stakeholder's Carta invite to
   accept their securities (the stakeholder ledger's Resend invite) or its reminder, or terminating
   someone's equity. For board members, use carta-boardroom.
@@ -30,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.1</carta-plugin>
 
 # Company users and roles
 

@@ -93,7 +93,7 @@ they come from the `issue_summary` you kept at the review
 With neither, write no list and name no gap, such as a signatory you could not read: say only
 who Carta notified, as the issue result says, then link the ledger.
 With `issue_result.rule_701_disclosure` ([What issued](companion-surface.md#what-issued)),
-items 1 and 2 happen only after the disclosure, and item 4 offers no signatory reminder.
+items 1 and 2 happen only after the disclosure, and item 4 offers a signatory reminder only for after the disclosure.
 
 1. **Who signs:** with `next_steps`, when its `waiting_for_corresponding_interests` is above 0,
    first give its `corresponding_interest_sentence` as it is: those securities go to sign only

@@ -16,7 +16,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.1</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -71,8 +71,10 @@ Read("${CLAUDE_PLUGIN_ROOT}/skills/carta-field-definitions/glossary.md", offset=
 ```
 
 The file is larger than one `Read` returns, so read it in parts of 300 lines. Continue with
-`offset=601` and up until a part returns fewer than 300 lines. Use only `Read`: never Bash,
-`grep` or `Glob`, which cannot reach plugin files in Cowork.
+`offset=601` and up only while the last part returned 300 lines: a part with fewer lines is the end
+of the file. Use only `Read`: never Bash, `grep` or `Glob`, which cannot reach plugin files in Cowork.
+Read the file once per question. After the user picks a row in Step 2, answer from the rows you
+already read: never read the file again.
 
 The file contains all field definitions grouped by report in markdown tables. Each row has four columns: **Field** | **Type** | **Tabs** | **Definition**.
 

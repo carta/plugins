@@ -240,8 +240,7 @@ Absence must never raise, and must never be reported as fact.
 
 **Never state a configuration fact you inferred from an absent key.** Saying *"Carta shows
 no corresponding-interest link for this unit class"* on the strength of a missing field is
-an assertion the evidence does not support — it was reported to a user once, on a corp
-whose manage-share-classes page showed the link plainly.
+an assertion the evidence does not support.
 
 **Which class is "the resolved unit class".** In order:
 
@@ -266,8 +265,8 @@ change. Later class picks (card or chat) need no question or second save. `deriv
 turned on, not off. Send `corresponding_interest` only for the user's answer (`true` = yes/request,
 `false` = no).
 
-If a class change reverses their answer (yes → off, or no → on), read `load_drafts`, note the
-change in the reply, and re-send only if they repeat it.
+After a class change, follow [companion-surface.md § 7](companion-surface.md#7-answers) for the
+row's corresponding interest.
 
 One line for the user: *"Yes also issues a matching interest in the parent LLC."* Say the
 LLC's name in place of "the parent LLC" when a read gives it, as
@@ -292,7 +291,7 @@ without that sentence, as `issue_result.detail` says it.
 
 #### An explicit request is never silently dropped
 
-When the prompt **asks for a corresponding interest** and the resolved class does not
+When this message **asks for a corresponding interest** and the resolved class does not
 report `true`, the read is not the authority — the server is. Do not drop the request and
 issue anyway: that ships a one-sided grant, a PIU in the ManCo with no matching interest
 in the parent LLC, and nothing on screen says so.
@@ -301,8 +300,7 @@ in the parent LLC, and nothing on screen says so.
 `DraftCorrespondingInterestValidator` accepts it or rejects it with a precise message
 (*"This unit class has no per-interest corresponding-interest link…"*), which is a fact,
 unlike anything inferrable from the read. Surface that message verbatim.
-If a class change turns off a request, note it (§ Corresponding interest) and re-send `true` only
-if repeated.
+A request from before a class change is no request here: [§ Corresponding interest](#corresponding-interest).
 
 The one case to resolve before issuing, not after: when the key is **absent** (unknown)
 and the user asked for the designation, **block the review** and say what you are blocked

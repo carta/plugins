@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.0</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.1</carta-plugin>
 
 # Manage securities
 
@@ -531,7 +531,10 @@ change, ask in one `AskUserQuestion` whether to go on with the next change.
 
 ## Closing
 
-End the run with one short message and nothing after it:
+End the run with one short message and nothing after it. It never names the reason given for the
+change (such as *Clerical error*), your note for it or the audit log: the preview, the Change page
+and Carta show them. A security's own notes field gets a before → after bullet like any other field.
+It never repeats the request or what Carta reported, nor offers more. It has only these parts:
 
 - One line: what was done and on which company. For several changes, start with their count,
   such as *"Two changes on Acme Corp: 1 applied, 1 not applied."*
@@ -554,6 +557,3 @@ End the run with one short message and nothing after it:
 - ES-218 · Board approval date 08/01/2022 → 06/15/2024
 - ES-219 · Board approval date 08/01/2022 → 06/15/2024
 ```
-
-Leave out the reason, the note and the audit log (the Change page and Carta show them), and
-any repeat of the request, of what Carta reported, or of an offer to do more.

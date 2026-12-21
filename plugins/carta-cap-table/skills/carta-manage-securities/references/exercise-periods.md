@@ -51,7 +51,8 @@ from the grant's termination date. Send it for one grant at a time only.
   user did not say whether the last day moves too, ask before the preview.
 - When the grant has no `termination_date` and the user asks to move the last day to exercise,
   the holder's departure is not recorded in Carta: send the user to `carta-terminate-stakeholder`
-  and stop. Ask nothing about the departure, such as the last day or the reason: that skill asks.
+  and stop. Ask nothing about the departure, such as the last day or the reason, and never offer
+  to take it here: that skill asks for it. You may offer to start that skill.
 - For an RSU, SAR or CBU, send `update_last_day_to_exercise` only when the user asks for more or
   less time to exercise, and ask for the termination reason and date that you need.
 - When the user names the new last day, not a period ("give the holder of ES-12, who left, until
@@ -62,7 +63,8 @@ from the grant's termination date. Send it for one grant at a time only.
   the grant's expiration date.
 - For an RSU, SAR or CBU, when Carta answers that the grant is not terminated, the holder's
   departure is not recorded in Carta: send the user to `carta-terminate-stakeholder` and stop.
-  Ask nothing about the departure, such as the last day or the reason: that skill asks.
+  Ask nothing about the departure, such as the last day or the reason, and never offer to take
+  it here: that skill asks for it. You may offer to start that skill.
 
 ## Show and approve
 

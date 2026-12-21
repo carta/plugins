@@ -352,15 +352,12 @@ answers, the reply is these parts, in this order, and no other text:
    Email: ends in .comm in the consent too. Tell me the right one if it is a typo."). With none,
    leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
-   `on_issue`, its steps word for word, in order: one step on one
-   line as "When you issue: <step>"; several as "When you issue:" then a numbered list, one step
-   per line. With several sets, each set gets its own `<set_label> — When you issue:` line,
-   with its one step after it or its numbered steps under it, and no shared "When you issue"
-   heading above them (for example:
-   `Certificates #508 — When you issue: Lena Ortiz signs each certificate, then 2 holders get an email to accept.`
-   followed on the next line by
-   `PIUs #509 — When you issue: Sam Okafor signs each profits interest, then 2 holders get an email to accept.`).
-   Only in this reply.
+   `on_issue`, its steps copied word for word (no name for "1 holder", no other rewording), in order: one step as
+   "When you issue: <step>"; several as "When you issue:" then a numbered list, one step per line.
+   With several sets: a **When you issue** heading, then per set `- <set_label>: <step>`, the label
+   in full with its `#` number, never the type alone
+   (`- Certificates #508: Lena Ortiz signs each certificate, then 2 holders get an email to accept.`)
+   or the label and its numbered steps under it. Only in this reply.
 2. The lines the card result's `next_step` quotes, word for word. Without a `next_step`,
    say "N things need you, in the card above.", N the card's items ("1 thing needs you" for
    one). The text names no item,
@@ -470,13 +467,14 @@ these parts, in this order, and no other text:
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
 3. While items are open, this line word for word: "N things still need you. Say when, and I'll
-   ask again." ("1 thing still needs you." for one). Nothing goes between its two sentences.
+   ask again." ("1 thing still needs you." for one). Nothing goes between or after its two sentences: it names no item.
    Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
-Outside § 8's review, the reply names no item, field, value or check message (no "Still needed"
-list and no unanswered field names after `Leave it for now`), except in its
-*Check before issuing* lines.
+Outside § 8's review, the reply names no item, field, value or check message, except in its
+*Check before issuing* lines. After `Leave it for now`, the part 3 line is all it says of the
+open items: no "Still open" or "Still needed" list, no unanswered field name and no request for
+a value.
 
 ### Asked again
 
@@ -549,11 +547,11 @@ warning. A check error on it is an item.
 corresponding interest; [piu-fields.md](piu-fields.md#corresponding-interest)). `derived` lists
 sourced fills (`key`, `label`, `note`; off omitted). Don't ask or re-save; record your save's
 `derived` as `company_setup` by `key` (e.g. `corresponding_interest` / `correspondingInterest`) in
-[§ 5](#5-build-the-draft-set) step 4 (card records its own). If a card class pick reverses a prior corresponding-interest yes/no, read `load_drafts` and state
-in the final reply (even after a declined review) that Carta turned corresponding interest off
-because the class has no link, or on again because the class is linked; ask no `AskUserQuestion`
-about it and do not re-send `true`/`false` unless the user asks again after the pick (an earlier
-answer is no repeat).
+[§ 5](#5-build-the-draft-set) step 4 (card records its own). After any class change (card or chat) on a row whose corresponding interest the user answered or
+asked for, read `load_drafts`. When its `corresponding_interest` differs from that, say in the
+final reply (even after a declined review) that Carta turned corresponding interest off because the
+class has no link, or on again because the class is linked. Ask nothing about it, even after an
+explicit request, and re-send `true`/`false` only if the user asks again after the change.
 
 `new_person` on `which_person`: save `name` and `email`, no `stakeholder_id`. On an option grant,
 if the board consent doesn't approve the pick, say it will be held for board approval and offer to
@@ -605,14 +603,14 @@ once:
 - `failed`: say the app shows why. `running`: say the app is still issuing.
 - `null`: if `status` is `issued`/`partially_issued`/`pending_board_approval`, close with § 10; else say it's not issued yet.
 
-**Elsewhere**, read `cap_table:get:draft_set_companion`, then preview ([issue-and-close.md § The preview](issue-and-close.md#the-preview)).
+**Elsewhere**, Read [issue-and-close.md](issue-and-close.md), read `cap_table:get:draft_set_companion`, then preview with its `version` ([§ The preview](issue-and-close.md#the-preview)).
 Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) applies, ask one
 `AskUserQuestion` naming the preview's `revision` verbatim: "Issue revision 7?" (one per set,
 prefixed with `set_label` when multiple sets). Put the review in the Issue option's `preview`
 (`issue_summary` agreement, signatories, holders to email, and preview `summary` — never print the
-review as prose before the question). Once confirmed, call `apply_plan`, poll `cap_table:get:task`,
+review as prose before the question). Once confirmed, call `apply_plan`, read `cap_table:get:task`,
 and on success read with `issue_id = task_id` ([issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan)).
-If not confirmed: include part 1 of [The reply](#the-reply) only on the build turn, then "The draft
+If not confirmed: on the build turn, give all of part 1 of [The reply](#the-reply), When you issue lines too, then "The draft
 set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
 
 **Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
@@ -638,7 +636,7 @@ When files/prompt cover two or more supported types, build all of them in this r
 
 1. `cap_table:get:issuance_init` once per type.
 2. Build one draft set per type (§ 5 steps 1–6; never a second set of one type). § 5's company check covers all types' documents together before the first save.
-3. One card for all sets with items (`other_sets` for sets with none), then one reply: one *What I drafted* block (each set's lines prefixed with `set_label`), one *Check before issuing* block (prefixed with `set_label`), each set's own When you issue line as [§ 6](#the-reply) gives it, even if signers match, then the close. No card host: prefix each question with `set_label`.
+3. One card for all sets with items (`other_sets` for sets with none), then one reply: one *What I drafted* block (each set's lines prefixed with `set_label`), one *Check before issuing* block (prefixed with `set_label`), the When you issue lines as [§ 6](#the-reply) gives them, even if signers match, then the close. No card host: prefix each question with `set_label`.
 
 The app shows an Overview and one tab per type.
 The admin issues each set from its own tab, in any order, once its inputs are answered and its
