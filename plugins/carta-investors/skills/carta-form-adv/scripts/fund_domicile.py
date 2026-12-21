@@ -28,7 +28,9 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import sec_adviser_lookup as sec
-from prior_filing import DEFAULT_TYPE_LABEL, MATCH_ID, TYPE_LABELS, domicile_funds, match_prior_funds
+from data_checks import funds_without_data
+from own_funds import name_role_words
+from prior_filing import DEFAULT_TYPE_LABEL, MATCH_ID, TYPE_LABELS, domicile_funds, match_prior_funds, to_number
 from schedule_d_answers import (DOMICILE_PRECEDENCE, SOURCE_ADV, SOURCE_FORMD, SOURCE_HINT, SOURCE_LABELS,
                                 SOURCE_WAREHOUSE_DOMICILE, SOURCE_WAREHOUSE_INCORPORATION, FORM_D_FILE_NUMBER, source_suggestion)
 
@@ -342,20 +344,61 @@ def adv_fund_types(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) 
             for i in _strict_matches(funds, prior)]
 
 
+def _without_master(name: Any) -> str:
+    """A fund's loose name (`sec.normalize_fund`) without the word "master"; a feeder, blocker or parallel word stays."""
+    return " ".join(t for t in sec.normalize_fund(str(name or "")).split() if t != "master")
+
+
+def _master_twins(funds: List[Dict[str, Any]], prior: List[Dict[str, Any]],
+                  pairs: List[Tuple[Optional[int], Optional[str]]]) -> Dict[int, int]:
+    """Carta fund index -> index in `prior` of the master whose private fund ID that fund probably holds. A filing fund
+    that is a master (its own name or its Carta fund's carries "master") is paired with a Carta fund that has no data
+    (`funds_without_data`); the twin is the one other Carta fund with data and no filing fund of its own whose
+    name is the empty master's apart from the word "master" and that carries no role word (feeder, blocker, parallel). A twin
+    claimed by two masters, or a master with no single twin, gives nothing."""
+    empty = {f.get("fund_uuid") for f in funds_without_data(funds)}
+    claims = {}  # type: Dict[int, List[int]]
+    for m, (index, _) in enumerate(pairs):
+        if index is None or funds[m].get("fund_uuid") not in empty:
+            continue
+        if "master" not in name_role_words(funds[m].get("fund_name")) + name_role_words(prior[index].get("name")):
+            continue
+        base = _without_master(funds[m].get("fund_name"))
+        twins = [t for t, other in enumerate(funds)
+                 if t != m and pairs[t][0] is None and other.get("fund_uuid") not in empty
+                 and not name_role_words(other.get("fund_name"))
+                 and sec.normalize_fund(str(other.get("fund_name") or "")) == base]
+        if len(twins) == 1:
+            claims.setdefault(twins[0], []).append(index)
+    return {t: found[0] for t, found in claims.items() if len(found) == 1}
+
+
 def adv_fund_ids(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
     """Per Carta fund, in order: the private fund ID its fund in the Form ADV read gives, as a `source_suggestion`; None
     for a fund the filing does not hold or gives no ID for. The match is by private fund ID, else a strict name (the same
     legal form and series letter, `_strict_pairs`): another legal form or a feeder is another entity with an ID of its own.
-    An ID is a characteristic of the fund, so the filing's date does not matter."""
+    An ID is a characteristic of the fund, so the filing's date does not matter.
+
+    A fund the filing does not hold may get its master's ID (`_master_twins`): the suggestion then carries `master_twin`
+    true and the master's `gross_assets` in the filing (a number, 0 when the filing prints zero, None when the read has no Q11;
+    the Actions row leaves the amount out for both)."""
     prior = domicile_funds(read)
     if not prior:
         return [None] * len(funds)
     origin = adv_filing_origin(read)
+    pairs = _strict_pairs(funds, prior)
+    twins = _master_twins(funds, prior, pairs)
     out = []  # type: List[Optional[Dict[str, Any]]]
-    for index, how in _strict_pairs(funds, prior):
+    for n, (index, how) in enumerate(pairs):
         found = prior[index].get("fund_id") if index is not None else None
-        out.append(source_suggestion(found, SOURCE_ADV, origin, str(prior[index].get("name") or "").strip(),
-                                      how != MATCH_ID) if found else None)
+        if found:
+            out.append(source_suggestion(found, SOURCE_ADV, origin, str(prior[index].get("name") or "").strip(), how != MATCH_ID))
+        elif n in twins and prior[twins[n]].get("fund_id"):
+            master = prior[twins[n]]
+            out.append(dict(source_suggestion(master["fund_id"], SOURCE_ADV, origin, str(master.get("name") or "").strip(), False),
+                            master_twin=True, gross_assets=to_number(master.get("q11"))))
+        else:
+            out.append(None)
     return out
 
 

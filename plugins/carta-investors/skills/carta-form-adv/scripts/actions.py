@@ -80,6 +80,12 @@ SUGGESTION_VERIFY_TEXT = {
     answers.FORM_D_ROW: "Check the Form D file number: EDGAR lists {display} for {name}.",
     answers.EXEMPTION_ROW: "Check the exemption: EDGAR's Form D names {display}.",
 }
+# The Verify row for the private fund ID of a master that has no data in Carta, suggested to the fund that holds its data:
+# {name} is the master's name in the filing, {assets} is empty or ", gross assets USD 1,234" (empty when the filing's Q11 is
+# zero or missing), {fund} is this fund's name. The ID belongs to one fund, so the row says not to file the master with it too.
+MASTER_TWIN_TEXT = ("Check the private fund ID: your last Form ADV lists {name} ({display}{assets}) as the master; in Carta that "
+                    "master has no data and {fund} holds the assets. If they are the same fund in IARD, use {display} for it "
+                    "and do not file {name} as a separate fund with the same ID.")
 # Who the value in a Verify row came from, said as the subject of "... shows <value>". A Form ADV value names its filing's
 # type and date instead (the row's `origin`).
 SHOWS_BY_SOURCE = {s: "%s %s" % (answers.SOURCE_LABELS[s], "show" if s == answers.SOURCE_WAREHOUSE_DOMICILE else "shows")
@@ -217,7 +223,12 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple
             template = VERIFY_SUGGESTION_TEXT if r["source"] == answers.SOURCE_HINT else VERIFY_TEXT
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
                                    shows=_shows(r))
-            if r.get("source_name"):
+            if r.get("master_twin"):
+                gross = r.get("source_gross_assets")
+                text = MASTER_TWIN_TEXT.format(
+                    name=r["source_name"], display=r["display"], fund=fund.get("fund_name"),
+                    assets=", gross assets " + prior_filing.format_amount(prior_filing.FILING_CURRENCY, gross) if gross else "")
+            elif r.get("source_name"):
                 text = SUGGESTION_VERIFY_TEXT[r["id"]].format(shows=_shows(r), display=r["display"], name=r["source_name"])
                 if r["note"]:
                     text += " " + r["note"]

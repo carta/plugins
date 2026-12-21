@@ -332,6 +332,8 @@ FORM_D_KEYS = (("file_number", FORM_D_ROW, LABEL_FORM_D), ("exemption", EXEMPTIO
 ROW_FIELDS = {FUND_ID_ROW: FIELD_FUND_ID, FORM_D_ROW: FIELD_FORM_D, EXEMPTION_ROW: FIELD_EXEMPTION}
 
 NOTE_FUND_ID_BY_NAME = "Matched by name, not by fund ID; check it is the same fund."
+NOTE_FUND_ID_MASTER_TWIN = ("The ID of a master fund that has no data in Carta. An ID belongs to one fund only: check it is this "
+                           "fund's, and do not file the master with it too.")
 
 
 def source_suggestion(value: str, source: str, origin: str, name: str, by_name: bool) -> Dict[str, Any]:
@@ -344,7 +346,8 @@ def source_suggestion(value: str, source: str, origin: str, name: str, by_name: 
 
 def _fund_id(fund: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The private fund ID row: Carta's own ID when the fund row holds one, else the fund's `fund_id_suggestion` (its row
-    also carries `source_name`, the fund's name in that source); None when neither is a well-formed ID."""
+    also carries `source_name`, the fund's name in that source, and for a master's ID suggested to the fund that holds its
+    data, `master_twin` and `source_gross_assets`); None when neither is a well-formed ID."""
     own = str(fund.get("private_fund_id") or "").strip()
     if FUND_ID.fullmatch(own):
         return _row("Q1", FUND_ID_ROW, LABEL_FUND_ID, own, VERIFY, SOURCE_DATA, "")
@@ -353,9 +356,14 @@ def _fund_id(fund: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if not FUND_ID.fullmatch(value):
         return None
     source = found.get("source")
+    twin = bool(found.get("master_twin"))
+    note = NOTE_FUND_ID_MASTER_TWIN if twin else NOTE_FUND_ID_BY_NAME if found.get("by_name") else ""
     row = _row("Q1", FUND_ID_ROW, LABEL_FUND_ID, value, VERIFY, source if source in SOURCE_LABELS else SOURCE_HINT,
-               NOTE_FUND_ID_BY_NAME if found.get("by_name") else "", origin=str(found.get("from") or "").strip())
+               note, origin=str(found.get("from") or "").strip())
     row["source_name"] = str(found.get("name") or "").strip()  # the fund's name in the source, for the Actions row
+    if twin:  # the ID is the empty master's, suggested for the fund that holds the master's data
+        row["master_twin"] = True
+        row["source_gross_assets"] = found.get("gross_assets")
     return row
 
 
