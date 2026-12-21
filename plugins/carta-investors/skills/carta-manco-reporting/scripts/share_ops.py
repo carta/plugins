@@ -27,7 +27,6 @@ MUTATE_COMMAND = "fa__mutate__budget_report"
 # Claude, and Carta still checks every recipient when a share is sent.
 USERS_CACHE_FILE = ".shareable-users.json"
 USERS_CACHE_MAX_AGE = 24 * 3600
-PULL_BATCH = 25
 Emit = Callable[[str], None]
 
 

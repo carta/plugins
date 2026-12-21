@@ -126,8 +126,6 @@ Emit = Callable[[str], None]
 # (manco_paths.write_own_sync_status) for diagnosis — --plan never reads it.
 # preflight_claude's own reasons are recorded as they are.
 BLOCKED_NO_USER_ID = "no_user_id"
-BLOCKED_NOT_INSTALLED = preflight_claude.REASON_NOT_INSTALLED
-BLOCKED_NOT_LOGGED_IN = preflight_claude.REASON_NOT_LOGGED_IN
 BLOCKED_UNREACHABLE = share_bridge.UNREACHABLE
 
 

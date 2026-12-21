@@ -250,22 +250,6 @@ def update_mapping(dashboard_dir, section, compute):
         return changed
 
 
-def record_budget_mapping(dashboard_dir, answers, section=("rows",)):
-    """Merge answers into the dir's mapping file, never replacing it.
-
-    This file is the only record of decisions a client made — which fund a
-    fee line means, which account a category covers, what is budget-only.
-    Nothing else holds them, and they cost a conversation each. Write the
-    whole file and one careless run erases work nobody can reconstruct.
-
-    `section` is the key path the answers merge under — one of
-    `_PROVENANCE_SECTIONS`. Every other section is left as found.
-
-    Returns the number of answers added or changed.
-    """
-    return update_mapping(dashboard_dir, section, lambda _mapping: answers)
-
-
 # Who gave a recorded answer: the operator themselves, or the model on their
 # behalf. `record_mapping.py` stamps one of these on every answer it writes.
 SOURCE_OPERATOR = "operator"
