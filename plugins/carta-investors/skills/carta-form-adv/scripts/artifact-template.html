@@ -2857,9 +2857,9 @@ function answersConfirm(button) {
 function answersConfirmButton(fund) {
   return `<button type="button" class="btn ans-confirm-btn" data-fund="${escRaw(fund.fund_uuid)}" aria-label="${escRaw(ANSWER_LABELS.confirm_all + ' for ' + fundLabel(fund))}" onclick="answersConfirm(this)">${esc(ANSWER_LABELS.confirm_all)}</button>`;
 }
-// Copy this fund's answer into the same answer of every other fund that has no signal of its own: a box the filer typed or confirmed, one
-// that holds a different Carta value, a suggestion and a row with a note under its box are left as they are. The copy is entered as if the
-// user had typed it there.
+// Copy this fund's answer into the same answer of every other fund, except a box the filer typed or confirmed: those stay as they are.
+// A box that holds Carta's value (one that differs, a suggestion, a row with a note under its box) is replaced, and Carta's own answer stays
+// in the row's data and the Actions text. The copy is entered as if the user had typed it there.
 // Pressing it is the filer confirming the answer for every fund, this one included, so a value equal to a fund's Carta value counts as Reviewed.
 function answerApplyAll(button) {
   const t = answerTarget(button);
@@ -2871,8 +2871,7 @@ function answerApplyAll(button) {
   answerOtherFunds(t.f.fund_uuid, t.r.id).forEach(g => {
     const key = fundKey(g.fund_uuid, t.r.id);
     if (isEdited(g.fund_uuid, t.r.id) || answersReviewed[key]) return;
-    const rows = answerRows(g.fund_uuid), j = rows.findIndex(x => x.id === t.r.id), row = rows[j];
-    if (answerIsSuggestion(row) || row.hint || (answerKind(g, row) === 'carta' && answerValue(g, row).trim() !== text.trim())) return;
+    const rows = answerRows(g.fund_uuid), j = rows.findIndex(x => x.id === t.r.id);
     answerSet(g, rows[j], text);
     if (answerKind(g, rows[j]) === 'carta') answersReviewed[key] = true;
     if (['entered', 'reviewed'].indexOf(answerKind(g, rows[j])) === -1) return;

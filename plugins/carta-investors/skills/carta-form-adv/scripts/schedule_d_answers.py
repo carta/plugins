@@ -120,7 +120,7 @@ ANSWER_CARTA = "Carta"
 ANSWER_REVIEWED = "Reviewed"
 ANSWER_ENTERED = "You entered"
 APPLY_ALL_LABEL = "Apply to all funds"
-APPLY_ALL_DESCRIPTION = "Fills every other fund that has no answer you typed or confirmed, no different answer from Carta and no Carta note to check."
+APPLY_ALL_DESCRIPTION = "Fills this answer in every other fund, replacing what Carta shows there. Answers you typed or confirmed stay as they are."
 APPLY_ALL_FILLED = "Filled {count} funds"
 APPLY_ALL_FILLED_ONE = "Filled 1 fund"
 # "Confirm fund data" confirms every answer that holds a value from a real source; the status next to it says what it did.
