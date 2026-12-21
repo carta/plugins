@@ -544,11 +544,16 @@ def distinctive_name(normalized: str) -> bool:
     return len(normalized) >= MIN_SEC_NAME_CHARS and _distinctive(normalized)
 
 
+def same_spaceless(a: str, b: str) -> bool:
+    """Two normalised names equal once spaces are removed ("4d 1" and "4d1")."""
+    return a.replace(" ", "") == b.replace(" ", "")
+
+
 def _same_fund(a: str, b: str) -> bool:
-    """Two normalised names that name the same fund: equal, or the longer is the shorter plus vehicle words only,
-    with the same numbers."""
+    """Two normalised names that name the same fund: equal, equal once spaces are removed ("4d 1" and "4d1"), or the
+    longer is the shorter plus vehicle words only, with the same numbers."""
     short, long_ = (a, b) if len(a) <= len(b) else (b, a)
-    if short == long_:
+    if short == long_ or same_spaceless(short, long_):
         return True
     if not _contains(long_, short):
         return False

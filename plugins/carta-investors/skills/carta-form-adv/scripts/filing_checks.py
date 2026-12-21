@@ -15,7 +15,7 @@ no Verify row and no Data check appear.
 
 Only the funds Carta serves are compared; a finding is raised when a fund's gap is over both `FUND_GAP_PCT` and `FUND_GAP_MIN`. `pair_funds` matches each filing fund to a Carta fund (`prior_filing.match_prior_funds`): the ID first, then the same strict name
 (legal form and series letter kept, so "Fund IV" and "Fund IV-A" each pair with their own), then the same loose name (legal form may
-differ), then the vehicle-word rule (a vehicle word may differ), each among the funds those before left unpaired. Every
+differ), then the vehicle-word rule (a vehicle word may differ, or the names are equal once spaces are removed), each among the funds those before left unpaired. Every
 fund then falls in one bucket:
 
 * compared: in Carta with data and matched to one filing fund (a row of the fund table);
@@ -42,7 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import prior_filing as pf
 import data_checks as dc
 from data_checks import LISTED, NAMES_MAX, NOT_LISTED, _share_text, _warning, is_era, named, names_by_listing, plural
-from sec_adviser_lookup import normalize_fund
+from sec_adviser_lookup import normalize_fund, same_spaceless
 
 TITLE = "Filing comparison"
 FUND_GAP_PCT = 2         # a fund's gross assets differ from the filing's by more than this share ...
@@ -67,6 +67,7 @@ CODES = (NO_VALUE, FIRM_GAP, FUND_GAP, OWN_FUNDS, Q14, ITEM5, OTHER_ADVISER)
 BASIS_ID = "same private fund ID"
 BASIS_NAME = "same name"
 BASIS_LOOSE = "same name apart from legal form or numeral"
+BASIS_SPACING = "same name apart from spacing"
 BASIS_VEHICLE = "same name plus a vehicle word"
 
 SOURCE = "Source: {line}."
@@ -167,13 +168,15 @@ def match_basis(carta_name: str, filing_name: str, how: Optional[str]) -> str:
         return BASIS_NAME
     if normalize_fund(carta_name) == normalize_fund(filing_name):
         return BASIS_LOOSE
+    if same_spaceless(normalize_fund(carta_name), normalize_fund(filing_name)):
+        return BASIS_SPACING
     return BASIS_VEHICLE
 
 
 def pair_funds(carta_funds: List[Dict[str, Any]], filing_funds: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Per Carta fund, in order: {"fund", "filing" (the filing fund or None), "basis"}. A filing fund pairs with at most one
     Carta fund and the reverse. `pf.match_prior_funds` decides (private fund ID, then the strict name, so "X Fund IV" and
-    "X Fund IV-A" each pair with their own, then the exact loose name, then the vehicle-word rule, each among the funds
+    "X Fund IV-A" each pair with their own, then the exact loose name, then the vehicle-word rule (or the same name apart from spacing), each among the funds
     left); an ambiguous pair stays unpaired."""
     matches = pf.match_prior_funds(carta_funds, filing_funds)
     out = []  # type: List[Dict[str, Any]]

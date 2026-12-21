@@ -854,7 +854,7 @@ def match_prior_funds(carta_funds: List[Dict[str, Any]], prior_funds: List[Dict[
     strict name (`sec.same_fund_strict` on `sec.normalize_fund(strict=True)`, which keeps the legal form and the series
     letter, so "Fund IV" and "Fund IV-A" each find their own), then the exact loose name (`sec.normalize_fund` names that are
     equal, so "Fund I, L.P." pairs "Fund I, Ltd." and a feeder pairs its own feeder), then the vehicle-word rule
-    (`sec._same_fund`: a feeder's name is its main fund's plus a vehicle word). Each of the last two pairs a fund only when it
+    (`sec._same_fund`: a feeder's name is its main fund's plus a vehicle word, or the two names are equal once spaces are removed). Each of the last two pairs a fund only when it
     is the one fund of its side that fits one fund of the other side, so a series letter they cannot see never decides
     between two funds.
 
