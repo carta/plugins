@@ -220,19 +220,6 @@
     }
   },
   "carta-share-classes": null,
-  "carta-stakeholder-ledger-companion": {
-    "category": "reporting",
-    "name": "Stakeholder ledger",
-    "order": 40,
-    "prompts": [
-      "Show me the stakeholders at {{COMPANY}}",
-      "Show me [stakeholder name]'s holdings"
-    ],
-    "whatsNewCopy": {
-      "headline": "Browse your stakeholders on a live ledger beside chat",
-      "body": "Opens Carta's read-only stakeholder ledger next to the chat and follows along as you ask about anyone, from their details to every holding."
-    }
-  },
   "carta-start": null,
   "carta-stock-comp-expense": {
     "category": "governance",
@@ -282,20 +269,6 @@
     "whatsNewCopy": {
       "headline": "Change vesting schedules and accelerate grants in chat",
       "body": "Reads vesting for any Carta security or holder in chat, then applies a schedule, accelerates or records a performance condition after you approve a preview."
-    }
-  },
-  "carta-voting-rights-optimizer": {
-    "category": "governance",
-    "name": "Voting coalition finder",
-    "order": 20,
-    "prompts": [
-      "Which stockholders do we need to approve this charter amendment?",
-      "Can we reach 66% approval without [investor name]?",
-      "Here's our voting rights report — what's the smallest coalition that passes the protective provision?"
-    ],
-    "whatsNewCopy": {
-      "headline": "Find the fewest stockholders needed to pass a vote",
-      "body": "Reads your Carta voting rights report and charter thresholds, then works out the smallest coalition that approves an amendment, step by step in chat."
     }
   },
   "carta-witness-signatures": {

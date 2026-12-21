@@ -14,7 +14,7 @@ OAuth uses a two-leg redirect flow:
 
 ## Installation
 
-Install from the marketplace via `/plugin`, or use the install script in [`cap-table-scaffold`](../cap-table-scaffold/scripts/install/).
+Install from the marketplace via `/plugin`.
 
 After installing, restart Claude Code and run `/mcp` to complete OAuth authentication.
 
@@ -37,14 +37,12 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 | `carta-valuation-history` | Valuation and FMV history (409A, EMI, CSOP, share price) |
 | `carta-stock-comp-expense` | ASC 718 stock comp expense from the reports Carta already ran |
 | `carta-hmrc-limits` | UK HMRC EMI/CSOP limit usage — company allowance and per-holder headroom |
-| `carta-voting-rights-optimizer` | Legal tool — minimum stockholder coalition to pass a charter amendment or vote |
 | `carta-round-history` | Financing round history |
 | `carta-register-of-allotments` | UK register of allotments with SH01 filing status |
 | `carta-grant-vesting` | Vesting schedule for a specific option grant |
 | `carta-vesting` | Read the vesting of a security or holder, and change it with a preview first: schedules, acceleration, performance conditions |
 | `carta-witness-signatures` | Status of witness and spousal-consent signature requests on awards |
 | `carta-conversion-calculator` | Calculate SAFE/note conversion into equity |
-| `carta-client-triggers` | Surface time-based BD triggers across the portfolio |
 | `carta-market-benchmarks` | Cap structure patterns as market benchmarks |
 | `carta-compensation-benchmarks` | Carta Total Comp market benchmarks (salary, equity, total cash) for a role |
 | `carta-compensation-rolematcher` | Classify a job title into the CTC compensation taxonomy |
@@ -60,15 +58,6 @@ After installing, restart Claude Code and run `/mcp` to complete OAuth authentic
 ## MCP Server
 
 The Carta MCP server source code lives in [carta/carta-mcp](https://github.com/carta/carta-mcp). This plugin only contains the skills and hooks needed to use it from Claude.
-
-## Testing
-
-Run the verdict test suite with `/cap-table-scaffold:test`. Requires the `carta-local` MCP server running and authenticated — run `/mcp` first if needed.
-
-```
-/cap-table-scaffold:test                    # all suites in parallel
-/cap-table-scaffold:test ai-authorization   # single suite
-```
 
 ## Data & Privacy
 
