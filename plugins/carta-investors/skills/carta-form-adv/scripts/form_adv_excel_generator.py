@@ -31,7 +31,7 @@ from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era, no_nav_note
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
-                                FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW,
+                                FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW, FUND_ID_ROW,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, Q14_ROW, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, load_data_file, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label, FIRM_TOTALS_ORDER
@@ -970,8 +970,26 @@ def mark_saved(ws, row, col, data, fund, key):
     note.font = ITALIC
 
 
+def fund_id_answer(data, fund):
+    """The fund's private fund ID row of the Schedule D answers; None for a fund with no ID to check."""
+    rows = ((data.get("schedule_d_answers") or {}).get("by_fund") or {}).get(fund.get("fund_uuid")) or []
+    return next((r for r in rows if r["id"] == FUND_ID_ROW), None)
+
+
+def answer_shown(data, uuid, r):
+    """`(value, status, source, note, saved)` for an answer row as the workbook shows it, with the user's saved answer or
+    review applied: a saved answer is the value, called by the saved file's name, with Carta's value in the note."""
+    saved = saved_answers.overrides_of(data, uuid)
+    if r["id"] in saved:
+        label = saved_answers.earlier_label(data)
+        carta_text = saved_answers.marks(data)[(uuid, r["id"])]
+        return saved[r["id"]], label, label, f"Carta: {carta_text.strip() or '—'}", True
+    status = answers_reviewed_label if (uuid, r["id"]) in saved_answers.reviewed_rows(data) else r["status"]
+    return r["display"], status, r["source_label"], r["note"], False
+
+
 def write_answers(ws, row, data, fund, refs=None):
-    """One fund's Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
+    """One fund's Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
     Returns the next free row; nothing is written when the data file has none for the fund. When Q14 is written as a
     number, its cell goes into `refs["q14"]` for the Firm Overview to link to."""
     block = data.get("schedule_d_answers") or {}
@@ -984,17 +1002,15 @@ def write_answers(ws, row, data, fund, refs=None):
     sect(ws, row, block.get("title", ""), NOTES_COL); row += 1
     hdr(ws, row, ["Question", answers_carta_label, "Status", "Source", "Notes"]); row += 1
     uuid = fund.get("fund_uuid")
-    saved = saved_answers.overrides_of(data, uuid)
-    reviewed = saved_answers.reviewed_rows(data)
     for r in rows:
         ws.cell(row=row, column=1, value=required_fields.tagged(f"{r['q']} {r['label']}", r["required"])).font = BOLD
-        if r["id"] in saved:
+        value, status, source, note, saved = answer_shown(data, uuid, r)
+        if saved:
             # The user's saved answer stands in the answer cell; Carta's value is in the notes.
-            carta(ws, row, 2, saved[r["id"]]).fill = SAVED_FILL
-            ws.cell(row=row, column=3, value=saved_answers.earlier_label(data))
-            ws.cell(row=row, column=4, value=saved_answers.earlier_label(data))
-            carta_text = saved_answers.marks(data)[(uuid, r["id"])]
-            ws.cell(row=row, column=5, value=f"Carta: {carta_text.strip() or '—'}").font = ITALIC
+            carta(ws, row, 2, value).fill = SAVED_FILL
+            ws.cell(row=row, column=3, value=status)
+            ws.cell(row=row, column=4, value=source)
+            ws.cell(row=row, column=5, value=note).font = ITALIC
             row += 1
             continue
         if r["status_kind"] == "manual":
@@ -1005,9 +1021,9 @@ def write_answers(ws, row, data, fund, refs=None):
                 refs["q14"] = f"$B${row}"
         else:
             carta(ws, row, 2, r["display"])
-        ws.cell(row=row, column=3, value=answers_reviewed_label if (uuid, r["id"]) in reviewed else r["status"])
-        ws.cell(row=row, column=4, value=r["source_label"])
-        ws.cell(row=row, column=5, value=r["note"]).font = ITALIC
+        ws.cell(row=row, column=3, value=status)
+        ws.cell(row=row, column=4, value=source)
+        ws.cell(row=row, column=5, value=note).font = ITALIC
         row += 1
     return row
 
@@ -1195,10 +1211,12 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
 
         # Identification
         sect(ws, row, "Identification (Schedule D §7.B.(1))", 5); row += 1
+        id_row = fund_id_answer(data or {}, f)
+        fund_id = answer_shown(data or {}, f.get("fund_uuid"), id_row) if id_row else None
         # (label, value, filled from Carta, the card key of the value or None)
         for label, val, is_carta, card_key in [
             (FIELD_LEGAL_NAME,                                    f.get("fund_name"),                  True,  None),
-            (FIELD_FUND_ID,                                      None,                                 False, None),
+            (FIELD_FUND_ID,                                      fund_id[0] if fund_id else None, bool(fund_id), None),
             ("Fund type classification",                         f.get("fund_type_classification"),    True,  "fund_type_classification"),
             ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True,  "investment_strategy_code"),
             ("Legal structure",                                  f.get("legal_structure"),              True,  "legal_structure"),
@@ -1218,6 +1236,12 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                 value_cell = ws.cell(row=row, column=2)
                 value_cell.number_format = DATE_FORMAT
                 value_cell.alignment = Alignment(horizontal="left")
+            if label == FIELD_FUND_ID and fund_id:
+                _, status, source, note, saved = fund_id
+                if saved:
+                    ws.cell(row=row, column=2).fill = SAVED_FILL
+                text = ". ".join(dict.fromkeys([status, source])) + "."
+                ws.cell(row=row, column=NOTES_COL, value=f"{text} {note}" if note else text).font = ITALIC
             if card_key:
                 mark_saved(ws, row, 2, data or {}, f, card_key)
             if card_key == "organized_outside_us":

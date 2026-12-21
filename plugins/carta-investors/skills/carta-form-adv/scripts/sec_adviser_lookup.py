@@ -45,7 +45,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 USER_AGENT = "CartaFormADV/1.0"
 SEARCH_URL = "https://api.adviserinfo.sec.gov/search/firm?query=%s&hl=true&nrows=10&start=0"
@@ -482,8 +482,8 @@ def drop_company_tag(name: str) -> str:
     and stays: the places are the tables above. A code of three letters or fewer (a state or country code, a currency,
     TE, QP) keeps a parenthetical only when it is the whole parenthetical or the name writes it in capitals, so "(Ron
     Lee)" and "(Acme of Us)" are tags and "(TX)", "(Non-US)" and "(USD Hedged)" are not. No list names every variant:
-    when two Carta funds read the same once these are dropped, `fund_domicile._formd_pass` gives neither a Form D
-    record and `prior_filing.match_prior_funds` matches neither. A trailing ", a series of <Parent>" is dropped only
+    when two Carta funds read the same once these are dropped (`tag_alike_keys`), `fund_domicile._formd_pass` gives neither a Form D
+    record, `form_pf_form_d.search` searches for neither, and `prior_filing.match_prior_funds` matches neither. A trailing ", a series of <Parent>" is dropped only
     when the name before it names one fund by itself ("Oakmere Fund III, a series of ..." reads "Oakmere Fund III";
     "Series 1, a series of ..." keeps its parent, so series of different parents stay apart). Every name comparison in
     the skill and the name sent to EDGAR go through this."""
@@ -493,6 +493,17 @@ def drop_company_tag(name: str) -> str:
         if cut is None:
             return text
         text = text[:cut].rstrip(" ,;-")
+
+
+def tag_alike_keys(names: Iterable[str]) -> set:
+    """The loose keys (`normalize_fund` without `strict`) of fund names that read the same once a company tag is dropped while one of the
+    spellings carries a tag. Such a name could belong to either Carta fund, so neither takes a Form D record
+    (`fund_domicile._formd_pass`) and neither is searched (`form_pf_form_d.search`)."""
+    spelled = {}  # type: Dict[str, set]
+    for name in names:
+        spelled.setdefault(normalize_fund(name), set()).add(name)
+    return {key for key, spellings in spelled.items()
+            if len(spellings) > 1 and any(drop_company_tag(n) != n.strip() for n in spellings)}
 
 
 def count_company_tags(names: List[str]) -> int:

@@ -2,8 +2,9 @@
 # requires-python = ">=3.9"
 # dependencies = []
 # ///
-"""The Schedule D Section 7.B.(1) questions beyond Q1, Q11, Q13 and Q16, answered where Carta holds the data. Q10 has a
-row only for a fund whose Form ADV filing gives a type other than Carta's.
+"""The Schedule D Section 7.B.(1) questions beyond Q11, Q13, Q16 and the rest of Q1, answered where Carta holds the data. Q10 has a
+row only for a fund whose Form ADV filing gives a type other than Carta's. Q1.(b) has a row only for a fund with a private
+fund ID to check.
 
 Registered advisers and exempt reporting advisers (ERAs) both complete 7.B.(1) for every private fund, so the
 rows are the same for both. `attach` writes them into the data file as `schedule_d_answers`; the guide and the
@@ -23,7 +24,7 @@ from typing import Any, Dict, List, Optional
 from data_checks import is_era, looks_like_fund, money, share_pct
 import required_fields
 from own_funds import ROLE_HOLDS, merge_source, name_role_words
-from prior_filing import (GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
+from prior_filing import (FUND_ID, GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q10_type, q11_figures, q14_figure, to_number)
 
 # The data file's block of these answers. Its keys come from data (the full client types, fund ids), so a load keeps them as written.
@@ -212,6 +213,7 @@ SECTION_2B_CONVERT = "Each currency's total is shown separately. Convert them yo
 
 
 # The labels of the rows Carta cannot answer.
+LABEL_FUND_ID = "Private fund ID number (1.(b))"
 LABEL_Q2 = "State or country organized"
 LABEL_Q3 = "General partner or manager"
 LABEL_Q10 = "Type of private fund (Q10)"
@@ -232,7 +234,7 @@ FIELD_MIN_INVESTMENT = "Minimum investment amount"
 FIELD_EXEMPTION = "Fund exemption: 3(c)(1) or 3(c)(7)?"
 FIELD_FORM_D = "Form D file number (021- from SEC EDGAR)"
 # Every field a fund still needs typed into IARD that no answer row asks: (the field, where to find it). The Actions list
-# adds one row per fund and field.
+# adds one row per fund and field, except `FIELD_FUND_ID` for a fund that has a private fund ID row (`FUND_ID_ROW`).
 PER_FUND_ENTRIES = [
     (FIELD_FUND_ID, "Generate in IARD portal"),
     (FIELD_LEGAL_NAME, "Fund formation documents"),
@@ -307,9 +309,40 @@ def unconfirmed_domicile_funds(funds: List[Dict[str, Any]]) -> List[Dict[str, An
 # The id of the Schedule D Q2 row; saved_answers.py and the guide name the same row.
 Q2_ROW = "Q2"
 Q14_ROW = "Q14"  # the id of the Q14 row: the Excel file links the Firm Overview to its cell
+# The id of the private fund ID row (Schedule D 7.B.(1) Q1.(b)). A fund has one when it has an ID to check: Carta's own
+# (`private_fund_id`), else one a source suggested (`fund_id_suggestion`). A fund with neither has an Enter task for
+# `FIELD_FUND_ID` in the Actions list.
+FUND_ID_ROW = "Q1.(b)"
 # The answer rows that may carry a `note` (the line under the box and in the Excel notes column); every other row's
 # is empty.
-ROWS_WITH_NOTES = ("Q6", "Q10", "Q8.(a)", Q14_ROW)
+ROWS_WITH_NOTES = ("Q6", "Q10", "Q8.(a)", Q14_ROW, FUND_ID_ROW)
+
+
+NOTE_FUND_ID_BY_NAME = "Matched by name, not by fund ID; check it is the same fund."
+
+
+def fund_id_suggestion(value: str, source: str, origin: str, name: str, by_name: bool) -> Dict[str, Any]:
+    """What a source says a fund's private fund ID is, as `fund["fund_id_suggestion"]`: `source` is one of the
+    `SOURCE_*` tags (`SOURCE_ADV` for last year's Form ADV), `origin` names the filing or record it was read from, `name` is
+    the fund's name in that source and `by_name` is True when the source's fund was matched by name, not by the fund's own ID."""
+    return {"value": value, "source": source, "from": origin, "name": name, "by_name": by_name}
+
+
+def _fund_id(fund: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The private fund ID row: Carta's own ID when the fund row holds one, else the fund's `fund_id_suggestion` (its row
+    also carries `source_name`, the fund's name in that source); None when neither is a well-formed ID."""
+    own = str(fund.get("private_fund_id") or "").strip()
+    if FUND_ID.fullmatch(own):
+        return _row("Q1", FUND_ID_ROW, LABEL_FUND_ID, own, VERIFY, SOURCE_DATA, "")
+    found = fund.get("fund_id_suggestion")
+    value = str(found.get("value") or "").strip() if isinstance(found, dict) else ""
+    if not FUND_ID.fullmatch(value):
+        return None
+    source = found.get("source")
+    row = _row("Q1", FUND_ID_ROW, LABEL_FUND_ID, value, VERIFY, source if source in SOURCE_LABELS else SOURCE_HINT,
+               NOTE_FUND_ID_BY_NAME if found.get("by_name") else "", origin=str(found.get("from") or "").strip())
+    row["source_name"] = str(found.get("name") or "").strip()  # the fund's name in the source, for the Actions row
+    return row
 
 
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
@@ -490,7 +523,9 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
     q10 = _q10(fund)
     fof = to_number(demo.get("pct_fund_of_funds_nav"))
     label_q15_a = "% owned by funds of funds (15.(a))"
-    rows = [_q2(fund),
+    fund_id = _fund_id(fund)
+    rows = [*([fund_id] if fund_id else []),
+            _q2(fund),
             _manual("Q3", "Q3", LABEL_Q3, "", enter_from(FORMATION_DOCUMENTS)),
             q6,
             _q8_a(fund, positions),

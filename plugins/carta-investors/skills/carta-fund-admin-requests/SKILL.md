@@ -68,7 +68,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.54</carta-plugin>
+<carta-plugin>carta-investors:7.113.55</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 

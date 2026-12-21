@@ -28,9 +28,9 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import sec_adviser_lookup as sec
-from prior_filing import DEFAULT_TYPE_LABEL, TYPE_LABELS, domicile_funds, match_prior_funds
+from prior_filing import DEFAULT_TYPE_LABEL, MATCH_ID, TYPE_LABELS, domicile_funds, match_prior_funds
 from schedule_d_answers import (DOMICILE_PRECEDENCE, SOURCE_ADV, SOURCE_FORMD, SOURCE_HINT, SOURCE_LABELS,
-                                SOURCE_WAREHOUSE_DOMICILE, SOURCE_WAREHOUSE_INCORPORATION)
+                                SOURCE_WAREHOUSE_DOMICILE, SOURCE_WAREHOUSE_INCORPORATION, fund_id_suggestion)
 
 SETTLED = "settled"
 CONFLICT = "conflict"
@@ -284,10 +284,16 @@ def _lookalike(record: Optional[Dict[str, Any]], other_name: Any) -> Optional[Di
                 **{"from": "%s for \"%s\", %s" % (record["from"], str(other_name or "").strip(), LOOKALIKE_NOTE)})
 
 
+def _strict_pairs(funds: List[Dict[str, Any]], prior: List[Dict[str, Any]]) -> List[Tuple[Optional[int], Optional[str]]]:
+    """Per Carta fund, in order: (index, how) of its fund in `prior` by private fund ID, else by a strict name. The match
+    domicile, the Q10 type and the private fund ID use."""
+    return match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True)
+
+
 def _strict_matches(funds: List[Dict[str, Any]], prior: List[Dict[str, Any]]) -> List[Optional[int]]:
     """Per Carta fund, in order: the index of its fund in `prior` by private fund ID, else by a strict name (`_adv_pass`);
     None for a fund the filing does not clearly hold. The match fund domicile and the Q10 type use."""
-    return [index for index, _ in match_prior_funds(funds, prior, same_name=sec.same_fund_strict, strict=True)]
+    return [index for index, _ in _strict_pairs(funds, prior)]
 
 
 def _adv_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
@@ -336,6 +342,23 @@ def adv_fund_types(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) 
             for i in _strict_matches(funds, prior)]
 
 
+def adv_fund_ids(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+    """Per Carta fund, in order: the private fund ID its fund in the Form ADV read gives, as a `fund_id_suggestion`; None
+    for a fund the filing does not hold or gives no ID for. The match is by private fund ID, else a strict name (the same
+    legal form and series letter, `_strict_pairs`): another legal form or a feeder is another entity with an ID of its own.
+    An ID is a characteristic of the fund, so the filing's date does not matter."""
+    prior = domicile_funds(read)
+    if not prior:
+        return [None] * len(funds)
+    origin = adv_filing_origin(read)
+    out = []  # type: List[Optional[Dict[str, Any]]]
+    for index, how in _strict_pairs(funds, prior):
+        found = prior[index].get("fund_id") if index is not None else None
+        out.append(fund_id_suggestion(found, SOURCE_ADV, origin, str(prior[index].get("name") or "").strip(),
+                                      how != MATCH_ID) if found else None)
+    return out
+
+
 def _formd_entities(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> List[Tuple[str, List[Dict[str, Any]]]]:
     """Per Carta fund, in order: (its strict name, the newest filing of each EDGAR entity whose name is the fund's name
     apart from legal form and series letter), only when the fund's name is `sec.distinctive_name` (an unrelated issuer
@@ -378,13 +401,9 @@ def _formd_pass(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]):
     the tag was told from a word that names a vehicle."""
     own, looks = [], []  # type: List[Optional[Dict[str, Any]]], List[List[Dict[str, Any]]]
     pairs = _formd_entities(funds, read)
-    spelled = {}  # type: Dict[str, set]
-    for fund in funds:
-        name = str(fund.get("fund_name") or "")
-        spelled.setdefault(sec.normalize_fund(name), set()).add(name)
+    tag_alike = sec.tag_alike_keys(str(fund.get("fund_name") or "") for fund in funds)
     for fund, (strict_name, entities) in zip(funds, pairs):
-        names = spelled[sec.normalize_fund(str(fund.get("fund_name") or ""))]
-        if len(names) > 1 and any(sec.drop_company_tag(n) != n.strip() for n in names):  # alike once a company tag is dropped
+        if sec.normalize_fund(str(fund.get("fund_name") or "")) in tag_alike:  # alike once a company tag is dropped
             own.append(None)
             looks.append([])
             continue

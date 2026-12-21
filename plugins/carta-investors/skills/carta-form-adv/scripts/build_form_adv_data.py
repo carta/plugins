@@ -20,7 +20,7 @@ pages of a paged result, and writes the file both generators read.
     build_form_adv_data.py intake --dir DIR --adviser-source SOURCE [--legal-name NAME] [--crd CRD] [--details] [--adviser-type registered|era] [--prior-read FILE] [--form-d-read FILE]
     build_form_adv_data.py gross-method --dir DIR [--prior-read FILE] [--prior-filing-source sec_latest|user|none] [--crd CRD]
     build_form_adv_data.py names --dir DIR
-    build_form_adv_data.py lookups --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--sec search|reuse|skip] [--crd CRD]
+    build_form_adv_data.py lookups --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--sec search|reuse|skip|name] [--sec-name NAME] [--crd CRD]
     build_form_adv_data.py own-funds --dir DIR [--adviser-type registered|era]
     build_form_adv_data.py build --dir DIR --firm-name NAME --reporting-date YYYY-MM-DD [--adviser-type registered|era] [--outside-us CHOICE] [--gross-method METHOD] [--gross-method-confirmed]
                            [--feeders CHOICE] [--own-fund-lps CHOICE]
@@ -62,8 +62,9 @@ For an ERA, `own-funds` and `build` read Query 7 alone: only what the warehouse 
 assets (and so out of Section 2.B), no LP record is removed, and nothing is asked.
 
 `lookups` runs `names`, `sec_adviser_lookup.py search --other-advisers` (`--sec search`; `--sec reuse`
-reads the saved DIR/sec_lookup.json the user confirmed; `--sec skip` leaves the search out), `prior_filing.py read --source sec` for the matched
-adviser (a settled match, a reused one, or `--crd`), `domicile-names` and `form_d_lookup.py search`, writing the same files those commands write; only the SEC search is run a second time, after exit 1. It
+reads the saved DIR/sec_lookup.json the user confirmed; `--sec skip` leaves the search out; `--sec name --sec-name NAME` searches
+once under the exact name the user gave and takes a match as confirmed by that name), `prior_filing.py read --source sec` for the matched
+adviser (a settled match, a reused one, or `--crd`), `domicile-names` and `form_d_lookup.py search`, writing the same files those commands write; only the `--sec search` run of the SEC search gets a second run, after exit 1 (the `--sec name` search never does). It
 prints one JSON summary (`firm_name`, `fund_names_file`, `fund_count`, `sec_lookup_file` and the `sec`, `prior` and `form_d` blocks) and exits 0 whatever a
 lookup did. While the user has yet to be asked about the SEC match (`partial`, `none` or a failed search) the Form D search is `deferred`: a filing the
 answer brings settles funds first, so it runs once, after the answer.
@@ -98,7 +99,7 @@ The data file also carries `actions`: the one list of what to enter, verify, che
 guide's Actions tab shows (`actions.py` holds the rules). When Query 5 is saved its rows
 are kept as `funds_not_placed`, and each is an action; without it the list has no left-out funds.
 
-The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 per fund,
+The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
 `schedule_d_answers.py` holds the rules and the wording. Whenever Query 7 was saved (for a registered adviser, with Query 8), the data file also keeps Query 7's rows as
 `pooled_positions`, which Q8(a) reads to tell funds from operating companies.
@@ -671,6 +672,14 @@ def apply_fund_types(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]
             fund.update(fund_type_filing=found["type"], fund_type_filing_from=found["from"])
 
 
+def apply_fund_ids(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) -> None:
+    """Set `fund_id_suggestion` on each fund whose own fund in the Form ADV read gives a private fund ID;
+    `schedule_d_answers` turns it into the fund's Q1.(b) row."""
+    for fund, found in zip(funds, fund_domicile.adv_fund_ids(funds, read)):
+        if found:
+            fund["fund_id_suggestion"] = found
+
+
 def _hint_fields(decision: Dict[str, Any]) -> Dict[str, Any]:
     """A fund nobody settled, as the suggestion: the hint's own answer, or for a conflict the first record's, never
     confirmed. A conflict whose records name no place the skill knows suggests outside the US. A conflict made only of
@@ -909,9 +918,10 @@ def domicile_names(args: argparse.Namespace) -> int:
     return 0
 
 
-# What `lookups --sec` does with the SEC adviser search: run it, reuse the result file an earlier `lookups` wrote (the
-# user confirmed that match), or leave it out (the user already said the adviser type, or rejected the match).
-SEC_MODES = ("search", "reuse", "skip")
+# What `lookups --sec` does with the SEC adviser search: run it under the Carta firm name (`search`), run it once under the
+# exact name the user gave (`name`), reuse the result file an earlier `lookups` wrote (`reuse`: the user confirmed that match),
+# or leave it out (`skip`: the user already said the adviser type, or rejected the match).
+SEC_MODES = ("search", "reuse", "skip", "name")
 _SEC_REGISTERED = ("registered", "era")
 
 
@@ -942,13 +952,14 @@ def _lookup_exit(code: int, message: str) -> Dict[str, Any]:
 def lookups(args: argparse.Namespace) -> int:
     """The fund names, the SEC adviser search, the read of the matched filing, the funds no record settled and their
     Form D search, in one command. Each step is one attempt through the same `run` its own script uses, so every cap,
-    exit code and file is that script's; only the SEC search gets one more run, after exit 1 and never after 2 or 3.
+    exit code and file is that script's; only the `--sec search` run of the SEC search gets one more run, after exit 1 and never after
+    2 or 3 (the `--sec name` search is never run twice).
     It prints one JSON summary and exits 0 whatever a lookup did: a failed lookup is a field of the summary.
 
     Without an accepted SEC match the chain stops before the Form D search when the user has yet to be asked
     (`partial`, `none`, or a failed search): the answer may bring a filing the funds are settled from, and Form D runs once.
-    `--sec reuse` (the user said yes to a partial match) and `--sec skip` (any other answer, or the adviser type known
-    up front) run the rest."""
+    `--sec reuse` (the user said yes to a partial match), `--sec name` (the user named the firm the SEC lists it under) and
+    `--sec skip` (any other answer, or the adviser type known up front) run the rest."""
     names = _write_fund_names(args)
     firm_name = names["firm_name"] or args.firm_name
     sec_path = os.path.join(args.dir, SEC_LOOKUP_FILE)
@@ -957,15 +968,20 @@ def lookups(args: argparse.Namespace) -> int:
     summary = {"firm_name": firm_name, "fund_names_file": names["fund_names_file"],
                "fund_count": names["fund_count"]}  # type: Dict[str, Any]
     match = None  # type: Optional[Dict[str, Any]]
-    if args.sec == "search":
-        search_argv = ["search", "--name", firm_name, "--funds", names["fund_names_file"],
+    if args.sec in ("search", "name"):
+        if args.sec == "name" and not (args.sec_name or "").strip():
+            raise Unusable("--sec name needs --sec-name, the exact name the user gave")
+        searched = firm_name if args.sec == "search" else args.sec_name.strip()
+        search_argv = ["search", "--name", searched, "--funds", names["fund_names_file"],
                        "--reporting-date", args.reporting_date, "--out", sec_path, "--other-advisers"]
         code, result, message = sec.run(search_argv)
-        retried = code == 1  # exit 1 (unreachable, a timeout) gets one more run; 2 (unusable input) and 3 (refused) never do
+        # Only `search` retries: exit 1 (unreachable, a timeout) gets one more run; 2 (unusable input) and 3 (refused) never do.
+        retried = args.sec == "search" and code == 1
         if retried:
             code, result, message = sec.run(search_argv)
         summary["sec"] = _sec_summary(result) if result is not None else dict(_lookup_exit(code, message), match="failed")
-        summary["sec"]["retried"] = retried  # a field of every block a search produced
+        if args.sec == "search":
+            summary["sec"]["retried"] = retried  # a field of every block a `search` run produced
         match = summary["sec"]
     elif args.sec == "reuse":
         result = _read_json(sec_path, SEC_LOOKUP_FILE)
@@ -976,8 +992,10 @@ def lookups(args: argparse.Namespace) -> int:
     else:
         summary["sec"] = {"match": "skipped"}
     summary["sec_lookup_file"] = sec_path if os.path.exists(sec_path) and args.sec != "skip" else None
-    # The matched filing is read when the match is accepted: settled, or confirmed by the user (`reuse`); or for a CRD the user gave.
-    accepted = bool(match) and (match["match"] == "confirmed" or (args.sec == "reuse" and match["match"] != "none"))
+    # The matched filing is read when the match is accepted: settled, confirmed by the user (`reuse`), found under the name the
+    # user gave (`name`), or for a CRD the user gave.
+    accepted = bool(match) and (match["match"] == "confirmed"
+                                or (args.sec in ("reuse", "name") and match["match"] in ("confirmed", "partial")))
     crd = args.crd or (match["crd"] if accepted else None)
     # A read of a Form ADV the user shared (`source` client) that read `ok` is never replaced by the SEC's latest filing; a
     # shared file that did not read ok is replaced only when the SEC's read succeeds (`prior_filing.run` writes --out only then),
@@ -1019,6 +1037,11 @@ def lookups(args: argparse.Namespace) -> int:
     return 0
 
 
+def _carta_firm_name(funds: List[Dict[str, Any]]) -> str:
+    """The firm's name as Carta has it: the first non-empty `firm_name` in Query 1's rows."""
+    return next((str(f["firm_name"]).strip() for f in funds if str(f.get("firm_name") or "").strip()), "")
+
+
 def _write_fund_names(args: argparse.Namespace) -> Dict[str, Any]:
     """Write the firm's funds from Query 1 to DIR/fund_names.json (the file `sec_adviser_lookup.py search --funds`
     reads); return the firm's name, that path and the fund count."""
@@ -1026,7 +1049,7 @@ def _write_fund_names(args: argparse.Namespace) -> Dict[str, Any]:
     empty = {f.get("fund_uuid") for f in data_checks.funds_without_data(funds)}
     records = sec.fund_records([{"name": f.get("fund_name"), "formation_date": f.get(FORMATION_DATE_COLUMN),
                                  "no_value": f.get("fund_uuid") in empty} for f in funds])
-    firm = next((str(f["firm_name"]).strip() for f in funds if str(f.get("firm_name") or "").strip()), "")
+    firm = _carta_firm_name(funds)
     path = os.path.abspath(os.path.join(args.dir, FUND_NAMES_FILE))
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(records, fh, indent=1)
@@ -1187,7 +1210,7 @@ def intake(args: argparse.Namespace) -> int:
     dom = _Domicile(args)
     _write_fund_numbers(args, dom)
     funds = dom.funds
-    lines = [_agent_line("adviser_type", args.adviser_type), _adviser_line(args)]
+    lines = [_agent_line("adviser_type", args.adviser_type), _adviser_line(args, _carta_firm_name(funds))]
     if args.adviser_source == "unsure" and not era:
         lines.append("Item 5 applies only to registered advisers, so check last year's Form ADV cover page; "
                      "if you are an exempt reporting adviser, tell me and I will run it again.")
@@ -1232,18 +1255,28 @@ def _agent_line(key: str, value: Any) -> str:
     return "%s: %s" % (key, value)
 
 
-def _adviser_line(args: argparse.Namespace) -> str:
+def _adviser_line(args: argparse.Namespace, carta_firm_name: str = "") -> str:
+    """The adviser type and where it came from. For an SEC match whose legal name is a different firm name from Carta's
+    (compared by `sec.firm_core_name`, so "LLC" or "Capital Management" alone is no difference), it also names both.
+    A `sec_full` match takes its legal name and CRD from `--sec-lookup` when `--legal-name` and `--crd` are not given."""
     kind = ADVISER_LABELS[args.adviser_type]
-    who = "%s (CRD %s)" % (args.legal_name, args.crd) if args.legal_name and args.crd else (args.legal_name or "your firm")
+    legal_name, crd = args.legal_name, args.crd
+    found = _sec_lookup(args) if args.adviser_source == "sec_full" else {}
+    legal_name, crd = legal_name or found.get("legal_name"), crd or found.get("crd")
+    who = "%s (CRD %s)" % (legal_name, crd) if legal_name and crd else (legal_name or "your firm")
     if args.adviser_source == "sec_full":
-        why = "from the SEC's records: %s, %s" % (who, _sec_lookup(args)["matched_text"])
+        why = "from the SEC's records: %s, %s" % (who, found["matched_text"])
     elif args.adviser_source == "sec_confirmed":
         why = "from the SEC's records: you confirmed %s is your firm" % who
     elif args.adviser_source == "you":
         why = "from your answer"
     else:
         why = "set to registered because you were not sure which you are"
-    return "Adviser type: %s, %s." % (kind, why)
+    line = "Adviser type: %s, %s." % (kind, why)
+    if (args.adviser_source in ("sec_full", "sec_confirmed") and legal_name and crd and carta_firm_name
+            and sec.firm_core_name(legal_name) != sec.firm_core_name(carta_firm_name)):
+        line += " The SEC lists your firm as %s (CRD %s); Carta has %s." % (legal_name, crd, carta_firm_name)
+    return line
 
 
 def _sec_lookup(args: argparse.Namespace) -> Dict[str, Any]:
@@ -1369,6 +1402,7 @@ def build(args: argparse.Namespace) -> int:
     apply_domicile(funds, args.outside_us, plan, era=era)
     us_state_funds = apply_us_state(funds, args.us_state)
     apply_fund_types(funds, filing_read)
+    apply_fund_ids(funds, filing_read)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")
@@ -1662,7 +1696,8 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--firm-name", required=True, help="the name list_contexts gave for the firm; used when Query 1 has none")
             p.add_argument("--reporting-date", required=True, metavar="YYYY-MM-DD")
             p.add_argument("--sec", choices=SEC_MODES, default="search",
-                           help="search: ask the SEC; reuse: the user confirmed the match in DIR/%s; skip: no SEC search" % SEC_LOOKUP_FILE)
+                           help="search: ask the SEC; reuse: the user confirmed the match in DIR/%s; name: search once under --sec-name; skip: no SEC search" % SEC_LOOKUP_FILE)
+            p.add_argument("--sec-name", help="with --sec name: the exact name the user says the SEC lists the firm under")
             p.add_argument("--crd", help="read the SEC's latest filing for this CRD, which the user gave and `status` confirmed")
             continue
         p.add_argument("--adviser-type", choices=ADVISER_TYPES, default="registered",

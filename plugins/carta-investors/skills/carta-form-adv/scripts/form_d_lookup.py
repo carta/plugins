@@ -8,7 +8,7 @@
 
 Asks EDGAR's public full-text search (efts.sec.gov) once per fund name, in the file's order and at most
 FORMD_MAX_REQUESTS times in all, for the Form D filings (and amendments) under that exact name (as `sec.drop_company_tag` reads it), and keeps each filing
-entity's EDGAR code for its state or country of incorporation. The fund names in the file are the only thing sent, and
+entity's EDGAR code for its state or country of incorporation, the filing's form (D or D/A), its file number and the 3(c)(1) or 3(c)(7) exemptions it lists. The fund names in the file are the only thing sent, and
 every one is sent, including a fund that has filed no Form D. A name made only of generic words and numbers ("Growth
 Fund II") is not sent: any unrelated issuer can carry it, so it settles nothing. It uses the same client as `sec_adviser_lookup.py`: one request at a
 time, spaced out, the same generic User-Agent, never retried, and no attempt to get around a block. A block (HTTP 403 or
@@ -32,13 +32,21 @@ import sec_adviser_lookup as sec
 
 # EDGAR full-text search for Form D filings under an exact name (public, no key); `%s` is the quoted name.
 FORMD_URL = "https://efts.sec.gov/LATEST/search-index?q=%s&forms=D&size=100"
-FORMD_MAX_REQUESTS = 150  # per run, one per distinct fund name: the funds beyond it are left to the user's answer
-FORMD_TIME_BUDGET = 240  # seconds per run, below the 5-minute timeout SKILL.md gives the command: the funds beyond it are skipped
+FORMD_MAX_REQUESTS = 150  # per run, one per distinct fund name: the funds beyond it are left to the user's answer; form_pf_form_d counts its searches and its filing reads together against the same cap
+FORMD_TIME_BUDGET = 240  # seconds per run, below the 5-minute timeout SKILL.md gives the command (Form PF's Step 5b gives form_pf_form_d the same 5 minutes): the funds beyond it are skipped
 FORMD_FAILURE_STREAK = 2  # failures in a row (not a block) that end the run
 SOURCE = "edgar_form_d"
 
+EXEMPTIONS = {"3C.1": "3(c)(1)", "3C.7": "3(c)(7)"}  # the Form D item codes for the 3(c)(1) and 3(c)(7) exemptions
+
 _ACCESSION = re.compile(r"^\d{10}-\d{2}-\d{6}$")
 _NAME_CIK = re.compile(r"\s*\(CIK\s+\d+\)\s*$")
+
+
+def _at(values: Any, index: int, count: int) -> Optional[str]:
+    """One entity's value from a list that lines up with the filing's entities, else the filing's first value."""
+    items = values[index:index + 1] if isinstance(values, list) and len(values) == count else (values if isinstance(values, list) else [values])
+    return next((str(v).strip() for v in items if v not in (None, "") and str(v).strip()), None)
 
 
 def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
@@ -49,7 +57,8 @@ def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
     punctuation, legal form and series letter ignored). `fund_domicile` then separates the entities that also match
     in legal form and series letter, which are the fund's own, from the look-alikes, which settle nothing; a hit whose lists
     do not line up, or whose accession number is not in EDGAR's form, is skipped. Each entity: cik, name, code (EDGAR's
-    state or country code of incorporation), filed (YYYY-MM-DD) and accession."""
+    state or country code of incorporation), filed (YYYY-MM-DD), accession, form (D or D/A), file_number (the entity's own, else the
+    filing's first) and exemptions (the 3(c)(1) and 3(c)(7) labels the filing lists). The last three are read by `form_pf_form_d`."""
     try:
         hits = payload["hits"]["hits"]
     except (KeyError, TypeError):
@@ -65,11 +74,15 @@ def parse_hits(payload: Any, fund_name: str) -> List[Dict[str, Any]]:
         if not (isinstance(names, list) and isinstance(ciks, list) and isinstance(codes, list)
                 and len(names) == len(ciks) == len(codes)) or not _ACCESSION.match(accession):
             continue
-        for name, cik, code in zip(names, ciks, codes):
+        items = source.get("items") if isinstance(source.get("items"), list) else []
+        exemptions = [label for key, label in EXEMPTIONS.items() if any(str(i).strip().upper() == key for i in items)]
+        for i, (name, cik, code) in enumerate(zip(names, ciks, codes)):
             bare = _NAME_CIK.sub("", str(name))
             if sec.normalize_fund(bare) == wanted:
                 out.append({"cik": sec._clean(cik), "name": bare.strip(), "code": sec._clean(code),
-                            "filed": sec._clean(source.get("file_date")), "accession": accession})
+                            "filed": sec._clean(source.get("file_date")), "accession": accession,
+                            "form": sec._clean(source.get("form")), "file_number": _at(source.get("file_num"), i, len(names)),
+                            "exemptions": exemptions})
     return out
 
 
