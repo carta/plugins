@@ -101,12 +101,12 @@ and one `get_current_user` ([SKILL.md § The connected Carta](../SKILL.md#the-co
 ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__cap_table__get__draft_set_companion,mcp__carta__cap_table__mutate__apply_plan,mcp__carta__view_remote_inline,mcp__carta__view_remote_panel,mcp__carta__skill_checkpoint"
 ```
 
-Send every name, also unused ones: what loads decides the host
+Send every name, also unused ones: only a search that named a host tool rules its host out
 ([companion-surface.md § 1](companion-surface.md#1-tools)). Substitute the prefix picked by
 [SKILL.md § The connected Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta) for
 `mcp__carta__` (zero matches on it means wrong prefix, not disconnected: retry with the
 picked prefix). If no prefix exposes the [Carta connector](../SKILL.md#identify-the-carta-connector),
-report it unavailable and stop. A `view_remote_panel` missing after a `ToolSearch` that named it
+report it unavailable and stop. A `view_remote_panel` not loaded after a `ToolSearch` that named it
 only means no app host, never a connection error. No `search_tools`: every command is in Step 2.
 
 ### Step 2 — Command names and `BASE_URL`

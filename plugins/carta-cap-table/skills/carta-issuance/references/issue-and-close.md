@@ -51,9 +51,9 @@ mcp__carta__cap_table__mutate__apply_plan({"company": <corporation_id>,
 ```
 
 The named tool only: `call_tool` and `mutate` refuse `apply_plan`. Send the `plan_id` and
-`summary` of the **latest** preview the user approved, and no rows. When `ToolSearch` found no
-apply tool, apply nothing: *"Carta's apply tool isn't available in this chat, so nothing was
-issued. Reconnect Carta and ask again."*
+`summary` of the **latest** preview the user approved, and no rows. When the apply tool is not
+loaded after `ToolSearch`, apply nothing: *"Carta's apply tool isn't available in this chat, so
+nothing was issued. Reconnect Carta and ask again."*
 
 | Apply answer | Do |
 |---|---|

@@ -25,12 +25,12 @@ Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
 
 **First rule: save what you know, record its sources, then ask.** True on every host, even with no app or 100 rows.
 
-[engine.md Step 1](engine.md#step-1--load-every-tool-in-one-toolsearch-call)'s `ToolSearch` loads
-`view_remote_inline`, `view_remote_panel`, and `cap_table__mutate__apply_plan`. Rule out a host
-only after a `ToolSearch` named its tool: if none did, first load the unnamed host tools in one `ToolSearch`.
+A tool in your tools is loaded, whatever a `ToolSearch` returns: Carta loads `view_remote_inline` and
+`view_remote_panel` up front. Rule out a host only when its tool is not loaded after a `ToolSearch`
+named it: if none did, first load the unnamed host tools in one `ToolSearch`.
 
-- **App host**: `issuance_init` returned `companion.issuance_app` and `ToolSearch` loaded `view_remote_panel`. Never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
-- **Card host**: `ToolSearch` loaded `view_remote_inline` (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if it didn't load after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show.
+- **App host**: `issuance_init` returned `companion.issuance_app`. This host renders apps: never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
+- **Card host**: every host (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if `view_remote_inline` is not loaded after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show.
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
@@ -723,9 +723,9 @@ With `companion.issuance_app` on an app host, render the app only at these times
 
 A card message asking where a document says a value: name the set's tab and cell, save nothing.
 
-**No `view_remote_panel` after `ToolSearch` named it, or `companion` lacks `issuance_app`**: no app
-or page. Review and issue in chat ([§ 8](#8-issue) *Elsewhere*); answer page/source questions in chat
-with file, page, and quote.
+**No `view_remote_panel` loaded after `ToolSearch` named it, or `companion` lacks `issuance_app`**:
+no app or page. Review and issue in chat ([§ 8](#8-issue) *Elsewhere*); answer page/source
+questions in chat with file, page, and quote.
 
 ## Words
 
