@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.36</carta-plugin>
+<carta-plugin>carta-investors:7.113.40</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -204,7 +204,7 @@ retry the **same call**. These recur across steps — don't restate them per ste
 | --- | --- | --- |
 | `role_required` (or `403`) with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, never the error `code` or `details.error`, then offer a different portfolio company (back to Step 2). |
 | `role_required` (or `403`) with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the error `code` or `details.error`. Then, word for word and in place of the error's `fix`: _"Ask a firm admin for access, or pick a different company."_ and stop. |
-| `role_required` (or `403`) with no `details.error` | Permission denied for this action | Reply with this exact sentence only — do not reword it, do not show the error `code`, do not use the error's `message`, and do not use `fix`: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ Then stop. |
+| `role_required` (or `403`) with no `details.error` | Permission denied for this action | Your whole reply is this text, word for word: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ Write nothing before or after it: no lead-in about the call or the error, no error `code`, no error `message`, no `fix`, and no other next step. Then stop. |
 | `not_found` (or `404`) with `details.error` = `target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Ignore `fix` and offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
 | `501 waterfall_route_not_supported` | This kind of waterfall isn't supported yet | _"Waterfalls for this company aren't supported yet."_ Offer a different company; point to the Carta waterfall page for this one. |
 | `409 ambiguous_ownership_root` | The deal group starts from several companies, and waterfalls that start from several companies are off for this firm | _"**{target name}** starts from several companies, and a waterfall for it isn't available for your firm yet."_ Offer a different target (Step 2) and stop. Never retry, whatever the error's `fix` says. |
