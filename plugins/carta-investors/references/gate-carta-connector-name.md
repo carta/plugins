@@ -103,8 +103,7 @@ Reconnect button.
 like *"Gates clear — J. Smith at Acme, connector display name `Carta`"* is what not to write.
 Pass quietly; on failure use the copy above.
 
-## Not covered here
+## What passing proves
 
 Passing proves the connector answers *your* session, not the viewer's: a chat viewer's page
-has no `claude.use` and renders its degraded state. For which surfaces resolve MCP, the grant
-shape, and the error codes the page branches on, see `skill-dev:build-cowork-live-artifact`.
+has no `claude.use` and renders its degraded state.

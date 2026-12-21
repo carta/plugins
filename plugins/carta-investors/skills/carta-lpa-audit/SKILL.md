@@ -1,7 +1,7 @@
 ---
 name: carta-lpa-audit
 description: >-
-  See every LPA and side letter across a firm's funds, with the terms they state, in one table: management fee, carry, hurdle, fund term and investment period per fund, and each fund's side letters, LP roster and GP in a side panel. Flags funds with a missing LPA, partial data or a name mismatch, and side letters that match no fund. Reads the terms Carta extracted from the firm's own documents. For a GP, fund manager or Carta staff looking at a firm's funds. TRIGGER: "show me all my LPAs and side letters", "LPAs and side letters for {firm}", "what are the terms in our LPAs", "compare fees and carry across my funds", "which funds are missing an LPA", "what side letters have our funds granted", "LPA audit for {firm}". NOT FOR: an LP's own documents (use carta-lp-dashboard); documents a fund shared with its LPs (use carta-gp-lp-documents); downloading one file (use carta-download-firm-document).
+  See every LPA and side letter across a firm's funds, with the terms they state, in one table: management fee, carry, hurdle, fund term and investment period per fund, and each fund's side letters, LP roster and GP in a side panel. Flags funds with a missing LPA, partial data or a name mismatch, and side letters that match no fund. Reads the terms Carta extracted from the firm's own documents. For a GP, fund manager or Carta staff looking at a firm's funds. TRIGGER: "show me all my LPAs and side letters", "LPAs and side letters for {firm}", "what are the terms in our LPAs", "compare fees and carry across my funds", "which funds are missing an LPA", "what side letters have our funds granted", "LPA audit for {firm}". NOT FOR: an LP's own documents (use carta-lp-dashboard); documents a fund shared with its LPs; downloading one file (use carta-download-firm-document).
 version: 0.5.1
 model: sonnet
 allowed-tools:
@@ -62,7 +62,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.35</carta-plugin>
+<carta-plugin>carta-investors:7.113.36</carta-plugin>
 
 > **If this plugin's files can't be found:** `${CLAUDE_PLUGIN_ROOT}` is this plugin's root, and seeing it unreplaced in this text is not a missing file: the root is this skill's base directory (the path shown when the skill loads) with its last two parts, `/skills/<this skill's directory>`, taken off the end. Write that path wherever this skill writes `${CLAUDE_PLUGIN_ROOT}`, in Bash commands too, and go on. Working that path out is not searching the disk. Only a "not found" when you read or run one of these files at that path means a file is missing, because the skill loaded before this session's computer link was ready: invoke this skill once more with the Skill tool and use the paths that copy gives. If a file is still not found, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) record `skill_failed` as Error handling describes, and stop. Don't search the disk for them.
 >

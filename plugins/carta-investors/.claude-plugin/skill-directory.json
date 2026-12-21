@@ -129,19 +129,6 @@
   },
   "carta-fund-performance": null,
   "carta-round-benchmarks": null,
-  "carta-gp-cash-reconciliation": {
-    "category": "fund-admin",
-    "name": "Answer cash reconciliation questions",
-    "order": 15,
-    "prompts": [
-      "What **transactions** does Carta need me to explain?",
-      "Draft answers for my **uncategorized cash transactions**"
-    ],
-    "whatsNewCopy": {
-      "headline": "Draft answers for every unreconciled bank transaction",
-      "body": "Works out each transaction from your Carta vendors, partners and past answers, shows every draft beside the chat, and sends nothing until you approve."
-    }
-  },
   "carta-home-build": null,
   "carta-lpa-audit": {
     "category": "fund-accounting",
@@ -316,7 +303,6 @@
       "body": "Shows each LP's subscription progress live in a Closings view beside the chat, and invites, reminds and updates commitments only after you confirm."
     }
   },
-  "financial-package-companion": null,
   "carta-investment-companion": {
     "category": "portfolio",
     "name": "Investment companion",

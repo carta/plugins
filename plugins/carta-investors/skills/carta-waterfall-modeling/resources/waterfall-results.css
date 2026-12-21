@@ -1,4 +1,4 @@
-/* Carta Ink tokens, only those the page uses. Values from skill-dev:theme-with-ink/tokens.css. */
+/* Carta Ink tokens, only those the page uses. Values from Carta's internal Ink theme tokens. */
 @font-face {
   font-family: "SangBleu Versailles";
   src: url("__WF_SANGBLEU_WOFF2__") format("woff2");

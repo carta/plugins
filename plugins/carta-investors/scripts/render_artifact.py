@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 """Shared artifact renderer for the carta-investors Cowork artifact skills
-(carta-loan-overview, carta-loan-dashboard, carta-lp-summary, and siblings).
+(carta-loan-dashboard, carta-lp-summary, and siblings).
 
 Replaces each skill's Step-7 deterministic escape + substitute block. The
 executing model assembles the small data object (Step 6) and writes it to

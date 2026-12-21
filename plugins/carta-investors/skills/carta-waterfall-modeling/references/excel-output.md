@@ -8,9 +8,8 @@ this file covers only the workbook write — mechanics, the metadata band, and t
 two tabs (**Cap Table** and **Waterfall**), plus **Sensitivity** for a sensitivity analysis, and
 **Carta formulas** when the results doc routes there.
 
-`carta-valuations-excel` writes with the same conventions, except the header fill (Carta cream here, to
-match the in-app waterfall export), from its own
-[`references/excel-output.md`](../../carta-valuations-excel/references/excel-output.md) —
+The valuations Excel skill writes with the same conventions, except the header fill (Carta cream here, to
+match the in-app waterfall export), from its own `references/excel-output.md` —
 a change here to layout, number formats, widths, or tab classification belongs there too.
 
 ## Write mechanics
