@@ -24,7 +24,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.23.0</carta-plugin>
+<carta-plugin>carta-crm:1.23.1</carta-plugin>
 
 Requires the Carta CRM MCP (`crm_call_tool`) to be connected.
 
