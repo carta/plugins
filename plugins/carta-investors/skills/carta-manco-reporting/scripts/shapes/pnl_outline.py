@@ -1761,7 +1761,7 @@ _NATIVE_GL_RX = re.compile(r"^([4-7]\d{3})\b")
 def _native_gl_code(label):
     """A Carta GL account number the label states about itself (e.g. "4100
     - Client Fees") — four digits, leading 4-7, income/expense's own range.
-    Stricter than `_gl_codes_for`'s mapping-lookup code so it doesn't
+    Stricter than `_gl_codes_with_source`'s mapping-lookup code so it doesn't
     misread a year or a plan name ("401k") off of arbitrary label text."""
     m = _NATIVE_GL_RX.match(label)
     return int(m.group(1)) if m else None
@@ -1903,15 +1903,6 @@ def _vendor_for(mapping, section, label, aliases=None):
             if vendor:
                 vendors.add(vendor)
     return vendors.pop() if len(vendors) == 1 else None
-
-
-def _gl_codes_for(mapping, section, label, aliases=None, column_gl=None):
-    """Match a workbook line label to Carta GL codes — see
-    `_gl_codes_with_source` for the matching rules and precedence. A thin
-    wrapper exposing just the codes, for the common case callers don't
-    need to tell a mapping match from a workbook-stated one.
-    """
-    return _gl_codes_with_source(mapping, section, label, aliases, column_gl)[0]
 
 
 _LEADING_SEPARATOR_RX = re.compile(r"^[\s\-–—:.]*")
