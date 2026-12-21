@@ -31,7 +31,7 @@ Where each fund is organized comes from records first, in the order of `schedule
 user's answer, Carta's incorporation address from the optional Query 9, the Form ADV's Schedule D Q2, the Form D filing, Carta's
 domicile country from the optional Query 10 when it is outside the US, then the name, currency and structure hint); `fund_domicile.py` reads them.
 The Form ADV comes from `--prior-read` (an `ok` read (last year's annual or an other-than-annual amendment) or a filing dated after the reporting date (`filing_use` `current_season`); `domicile-names`, `funds`, `intake` and `build` take it) or, in `build`, `--prior-filing-read`, and the Form D filing from `--form-d-read`. A fund whose records agree is settled and never asked about.
-`domicile-names` writes the funds no record has settled (the ones that look offshore first) to DIR/form_d_names.txt, the
+`domicile-names` writes the funds to look up in EDGAR to DIR/form_d_names.txt (every fund no record has settled, with or without ledger data, the ones that look offshore first, then every settled fund that has ledger data), the
 file `form_d_lookup.py search --funds` reads, and prints its path and count as JSON.
 `funds` prints the location evidence for corrections: what the records settled (`settled_count`, `settled_outside_us`,
 `settled_sources`, `adv_filing`), the funds whose sources disagree (`conflict_count`, one line each), the funds no record
@@ -99,7 +99,7 @@ The data file also carries `actions`: the one list of what to enter, verify, che
 guide's Actions tab shows (`actions.py` holds the rules). When Query 5 is saved its rows
 are kept as `funds_not_placed`, and each is an action; without it the list has no left-out funds.
 
-The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 per fund,
+The data file also carries `schedule_d_answers`: Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), the Form D file number and exemption (when EDGAR's Form D gives them), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 per fund,
 each Verify (a Carta value) or Manual (with the reason), and for an ERA Section 2.B private fund assets per currency.
 `schedule_d_answers.py` holds the rules and the wording. Whenever Query 7 was saved (for a registered adviser, with Query 8), the data file also keeps Query 7's rows as
 `pooled_positions`, which Q8(a) reads to tell funds from operating companies.
@@ -215,7 +215,7 @@ OPTIONAL_BATCH_QUERIES = WAREHOUSE_QUERIES
 MAX_ERROR_CHARS = 200
 SEC_LOOKUP_FILE = "sec_lookup.json"  # where `lookups` has `sec_adviser_lookup.py search --out` write its result
 FUND_NUMBERS_FILE = "fund_numbers.txt"  # every fund with the number `--outside-us` reads, written by `funds`
-FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds no record settled, for `form_d_lookup.py search`, written by `domicile-names` and `lookups`
+FORM_D_NAMES_FILE = "form_d_names.txt"  # the funds to look up in EDGAR (the unsettled ones first), for `form_d_lookup.py search`, written by `domicile-names` and `lookups`
 FORM_D_READ_FILE = "form_d_read.json"  # where `lookups` has `form_d_lookup.py search` write its result
 PRIOR_READ_FILE = "prior_read.json"  # where `lookups` (or SKILL.md, for a file the user shared) has `prior_filing.py read` write its result
 CACHE_ROOT = "~/.cache/carta-form-adv"  # one folder per firm and reporting date: `<firm-slug>-<digest>-YYYY-MM-DD`, the form the Form PF skill's lookup reads
@@ -680,6 +680,14 @@ def apply_fund_ids(funds: List[Dict[str, Any]], read: Optional[Dict[str, Any]]) 
             fund["fund_id_suggestion"] = found
 
 
+def apply_form_d_facts(funds: List[Dict[str, Any]], form_d: Optional[Dict[str, Any]]) -> None:
+    """Set `form_d_suggestion` on each fund whose own Form D entity gives a clear file number or exemption
+    (`fund_domicile.formd_facts`); `schedule_d_answers` turns it into the fund's Form D rows."""
+    for fund, found in zip(funds, fund_domicile.formd_facts(funds, form_d)):
+        if found:
+            fund["form_d_suggestion"] = found
+
+
 def _hint_fields(decision: Dict[str, Any]) -> Dict[str, Any]:
     """A fund nobody settled, as the suggestion: the hint's own answer, or for a conflict the first record's, never
     confirmed. A conflict whose records name no place the skill knows suggests outside the US. A conflict made only of
@@ -898,12 +906,16 @@ def _write_fund_numbers(args: argparse.Namespace, dom: "_Domicile") -> str:
 
 
 def _write_form_d_names(args: argparse.Namespace) -> Dict[str, Any]:
-    """Write the fund names no record has settled, hinted funds first, to DIR/form_d_names.txt, the file
-    `form_d_lookup.py search --funds` reads; return its path and count."""
+    """Write the fund names to look up in EDGAR to DIR/form_d_names.txt, the file `form_d_lookup.py search --funds` reads;
+    return its path and count. Every fund no record has settled is sent, with or without ledger data, the ones that look offshore
+    first, so the request cap and the time budget reach them first; every settled fund that has ledger data follows, because
+    its Form D file number and exemption are filled from the same search (a settled fund with no ledger data is not sent)."""
     funds, plan = _plan_inputs(args)
-    ranked = sorted((d["status"] != fund_domicile.HINT_ONLY, i) for i, d in enumerate(plan) if fund_domicile.needs_form_d(d))
+    unsettled = sorted((d["status"] != fund_domicile.HINT_ONLY, i) for i, d in enumerate(plan) if fund_domicile.needs_form_d(d))
+    rest = [i for i, f in enumerate(funds)
+            if any(f.get(k) not in (None, "") for k in data_checks.LEDGER_KEYS) and not fund_domicile.needs_form_d(plan[i])]
     names = []  # type: List[str]
-    for _, i in ranked:
+    for i in [i for _, i in unsettled] + rest:
         name = str(funds[i].get("fund_name") or "").strip()
         if name and name not in names:
             names.append(name)
@@ -950,8 +962,8 @@ def _lookup_exit(code: int, message: str) -> Dict[str, Any]:
 
 
 def lookups(args: argparse.Namespace) -> int:
-    """The fund names, the SEC adviser search, the read of the matched filing, the funds no record settled and their
-    Form D search, in one command. Each step is one attempt through the same `run` its own script uses, so every cap,
+    """The fund names, the SEC adviser search, the read of the matched filing, the list of funds to look up (the
+    funds no record settled, then the settled funds with ledger data) and their Form D search, in one command. Each step is one attempt through the same `run` its own script uses, so every cap,
     exit code and file is that script's; only the `--sec search` run of the SEC search gets one more run, after exit 1 and never after
     2 or 3 (the `--sec name` search is never run twice).
     It prints one JSON summary and exits 0 whatever a lookup did: a failed lookup is a field of the summary.
@@ -1403,6 +1415,7 @@ def build(args: argparse.Namespace) -> int:
     us_state_funds = apply_us_state(funds, args.us_state)
     apply_fund_types(funds, filing_read)
     apply_fund_ids(funds, filing_read)
+    apply_form_d_facts(funds, form_d)
     demographics = {}  # type: Dict[str, Dict[str, Any]]
     for row in loaded[2]:
         uuid = row.get("fund_uuid")

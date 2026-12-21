@@ -31,7 +31,7 @@ from form_adv_ledger_gate import no_ledger_data_message
 from build_form_adv_data import DOMICILE_USER
 from data_checks import is_era, no_nav_note
 from schedule_d_answers import (BEFORE_YOU_FILE, CLIENT_RESPONSIBILITY, FIELD_EXEMPTION, FIELD_FISCAL_YEAR_END, FIELD_FORM_D,
-                                FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW, FUND_ID_ROW,
+                                FIELD_FUND_ID, FIELD_LEGAL_NAME, FIELD_MIN_INVESTMENT, FIELD_OPEN_TO_NEW, ROW_FIELDS,
                                 FIELD_OTHER_ADVISERS, LP_RECORDS_LABEL, LP_RECORDS_NOTE, Q14_ROW, SUGGESTION_LABEL,
                                 UNCALLED_UNKNOWN_NOTE, domicile_confirmed, load_data_file, unconfirmed_domicile_funds)
 from schedule_d_answers import ANSWER_REVIEWED as answers_reviewed_label, FIRM_TOTALS_ORDER
@@ -970,10 +970,11 @@ def mark_saved(ws, row, col, data, fund, key):
     note.font = ITALIC
 
 
-def fund_id_answer(data, fund):
-    """The fund's private fund ID row of the Schedule D answers; None for a fund with no ID to check."""
+def fund_row_answer(data, fund, row_id):
+    """The fund's row `row_id` of the Schedule D answers (the private fund ID, the Form D file number or the exemption);
+    None for a fund with no value to check."""
     rows = ((data.get("schedule_d_answers") or {}).get("by_fund") or {}).get(fund.get("fund_uuid")) or []
-    return next((r for r in rows if r["id"] == FUND_ID_ROW), None)
+    return next((r for r in rows if r["id"] == row_id), None)
 
 
 def answer_shown(data, uuid, r):
@@ -988,8 +989,13 @@ def answer_shown(data, uuid, r):
     return r["display"], status, r["source_label"], r["note"], False
 
 
+def checked_value(checked, field):
+    """The value of a per-fund field the fund has an answer row for, None when it has none."""
+    return checked[field][0] if checked.get(field) else None
+
+
 def write_answers(ws, row, data, fund, refs=None):
-    """One fund's Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
+    """One fund's Schedule D 7.B.(1) Q1.(b) (the private fund ID, when Carta or last year's Form ADV gives one), the Form D file number and exemption (when EDGAR's Form D gives them), Q2, Q3, Q6, Q8, Q10 (when the filing's type differs), Q14, Q15, Q23 and Q26 rows, as schedule_d_answers.py wrote them.
     Returns the next free row; nothing is written when the data file has none for the fund. When Q14 is written as a
     number, its cell goes into `refs["q14"]` for the Firm Overview to link to."""
     block = data.get("schedule_d_answers") or {}
@@ -1211,12 +1217,14 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
 
         # Identification
         sect(ws, row, "Identification (Schedule D §7.B.(1))", 5); row += 1
-        id_row = fund_id_answer(data or {}, f)
-        fund_id = answer_shown(data or {}, f.get("fund_uuid"), id_row) if id_row else None
+        checked = {}
+        for row_id, field in ROW_FIELDS.items():
+            row_found = fund_row_answer(data or {}, f, row_id)
+            checked[field] = answer_shown(data or {}, f.get("fund_uuid"), row_found) if row_found else None
         # (label, value, filled from Carta, the card key of the value or None)
         for label, val, is_carta, card_key in [
             (FIELD_LEGAL_NAME,                                    f.get("fund_name"),                  True,  None),
-            (FIELD_FUND_ID,                                      fund_id[0] if fund_id else None, bool(fund_id), None),
+            (FIELD_FUND_ID,                                      checked_value(checked, FIELD_FUND_ID), bool(checked[FIELD_FUND_ID]), None),
             ("Fund type classification",                         f.get("fund_type_classification"),    True,  "fund_type_classification"),
             ("Investment strategy code (Carta)",                 f.get("investment_strategy_code"),    True,  "investment_strategy_code"),
             ("Legal structure",                                  f.get("legal_structure"),              True,  "legal_structure"),
@@ -1225,8 +1233,8 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
             ("Formation date",                                   parse_iso_date(f.get("formation_date")) or fmt_val(f.get("formation_date")), True, "formation_date"),
             (FIELD_FISCAL_YEAR_END,                               None,                                 False, None),
             (FIELD_OPEN_TO_NEW,                                   None,                                 False, None),
-            (FIELD_EXEMPTION,                                    None,                                 False, None),
-            (FIELD_FORM_D,                                       None,                                 False, None),
+            (FIELD_EXEMPTION,                                    checked_value(checked, FIELD_EXEMPTION), bool(checked[FIELD_EXEMPTION]), None),
+            (FIELD_FORM_D,                                       checked_value(checked, FIELD_FORM_D), bool(checked[FIELD_FORM_D]), None),
             (FIELD_MIN_INVESTMENT,                                None,                                 False, None),
             (FIELD_OTHER_ADVISERS,                                None,                                 False, None),
         ]:
@@ -1236,8 +1244,8 @@ def build_per_fund_detail(wb, funds, demos=None, era=False, method=GROSS_PLUS_UN
                 value_cell = ws.cell(row=row, column=2)
                 value_cell.number_format = DATE_FORMAT
                 value_cell.alignment = Alignment(horizontal="left")
-            if label == FIELD_FUND_ID and fund_id:
-                _, status, source, note, saved = fund_id
+            if checked.get(label):
+                _, status, source, note, saved = checked[label]
                 if saved:
                     ws.cell(row=row, column=2).fill = SAVED_FILL
                 text = ". ".join(dict.fromkeys([status, source])) + "."

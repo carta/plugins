@@ -4,7 +4,7 @@
 # ///
 """The Schedule D Section 7.B.(1) questions beyond Q11, Q13, Q16 and the rest of Q1, answered where Carta holds the data. Q10 has a
 row only for a fund whose Form ADV filing gives a type other than Carta's. Q1.(b) has a row only for a fund with a private
-fund ID to check.
+fund ID to check. A fund has a Form D file number row and an exemption row only for a value EDGAR's Form D gave clearly.
 
 Registered advisers and exempt reporting advisers (ERAs) both complete 7.B.(1) for every private fund, so the
 rows are the same for both. `attach` writes them into the data file as `schedule_d_answers`; the guide and the
@@ -19,11 +19,13 @@ Excel file prints `note`, the same text. Only the rows in `ROWS_WITH_NOTES` carr
 For an ERA the block also holds Section 2.B private fund assets, one total per fund currency.
 """
 import json
+import re
 from typing import Any, Dict, List, Optional
 
 from data_checks import is_era, looks_like_fund, money, share_pct
 import required_fields
 from own_funds import ROLE_HOLDS, merge_source, name_role_words
+from form_d_lookup import EXEMPTIONS
 from prior_filing import (FUND_ID, GROSS_ONLY, GROSS_PLUS_UNCALLED, Q14_NO_COMMITMENT, Q14_NO_INVESTOR,
                           currency_sort_key, format_amount, norm_currency, q10_type, q11_figures, q14_figure, to_number)
 
@@ -214,6 +216,8 @@ SECTION_2B_CONVERT = "Each currency's total is shown separately. Convert them yo
 
 # The labels of the rows Carta cannot answer.
 LABEL_FUND_ID = "Private fund ID number (1.(b))"
+LABEL_FORM_D = "file number (021-)"
+LABEL_EXEMPTION = "exemption, 3(c)(1) or 3(c)(7)"
 LABEL_Q2 = "State or country organized"
 LABEL_Q3 = "General partner or manager"
 LABEL_Q10 = "Type of private fund (Q10)"
@@ -234,7 +238,7 @@ FIELD_MIN_INVESTMENT = "Minimum investment amount"
 FIELD_EXEMPTION = "Fund exemption: 3(c)(1) or 3(c)(7)?"
 FIELD_FORM_D = "Form D file number (021- from SEC EDGAR)"
 # Every field a fund still needs typed into IARD that no answer row asks: (the field, where to find it). The Actions list
-# adds one row per fund and field, except `FIELD_FUND_ID` for a fund that has a private fund ID row (`FUND_ID_ROW`).
+# adds one row per fund and field, except a field the fund has an answer row for (`ROW_FIELDS`).
 PER_FUND_ENTRIES = [
     (FIELD_FUND_ID, "Generate in IARD portal"),
     (FIELD_LEGAL_NAME, "Fund formation documents"),
@@ -317,12 +321,22 @@ FUND_ID_ROW = "Q1.(b)"
 # is empty.
 ROWS_WITH_NOTES = ("Q6", "Q10", "Q8.(a)", Q14_ROW, FUND_ID_ROW)
 
+# The rows of the Form D facts (`fund["form_d_suggestion"]`, key by `FORM_D_KEYS`). A fund has one when EDGAR's Form D
+# for the fund gives a clear value; a fund without it has an Enter task for the field in the Actions list.
+FORM_D_FILE_NUMBER = re.compile(r"021-\d{5,6}")  # an SEC file number for a Form D issuer
+FORM_D_ROW = "Form D file number"
+EXEMPTION_ROW = "Exemption"
+FORM_D_KEYS = (("file_number", FORM_D_ROW, LABEL_FORM_D), ("exemption", EXEMPTION_ROW, LABEL_EXEMPTION))
+# The per-fund field in `PER_FUND_ENTRIES` that a fund's answer row takes the place of: the Actions list asks to verify the
+# row's value instead of entering the field.
+ROW_FIELDS = {FUND_ID_ROW: FIELD_FUND_ID, FORM_D_ROW: FIELD_FORM_D, EXEMPTION_ROW: FIELD_EXEMPTION}
 
 NOTE_FUND_ID_BY_NAME = "Matched by name, not by fund ID; check it is the same fund."
 
 
-def fund_id_suggestion(value: str, source: str, origin: str, name: str, by_name: bool) -> Dict[str, Any]:
-    """What a source says a fund's private fund ID is, as `fund["fund_id_suggestion"]`: `source` is one of the
+def source_suggestion(value: str, source: str, origin: str, name: str, by_name: bool) -> Dict[str, Any]:
+    """What a source says one fact about a fund is (its private fund ID in `fund["fund_id_suggestion"]`, its Form D file
+    number and exemption in `fund["form_d_suggestion"]`): `source` is one of the
     `SOURCE_*` tags (`SOURCE_ADV` for last year's Form ADV), `origin` names the filing or record it was read from, `name` is
     the fund's name in that source and `by_name` is True when the source's fund was matched by name, not by the fund's own ID."""
     return {"value": value, "source": source, "from": origin, "name": name, "by_name": by_name}
@@ -343,6 +357,21 @@ def _fund_id(fund: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                NOTE_FUND_ID_BY_NAME if found.get("by_name") else "", origin=str(found.get("from") or "").strip())
     row["source_name"] = str(found.get("name") or "").strip()  # the fund's name in the source, for the Actions row
     return row
+
+
+def _form_d_rows(fund: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The Form D file number and exemption rows for the values the fund's `form_d_suggestion` holds that are well formed
+    (a 021- file number, 3(c)(1) or 3(c)(7)); each is a Verify row from the fund's own Form D."""
+    found = fund.get("form_d_suggestion")
+    out = []  # type: List[Dict[str, Any]]
+    for key, row_id, label in FORM_D_KEYS:
+        item = found.get(key) if isinstance(found, dict) else None
+        value = str(item.get("value") or "").strip() if isinstance(item, dict) else ""
+        if value and (FORM_D_FILE_NUMBER.fullmatch(value) if key == "file_number" else value in EXEMPTIONS.values()):
+            row = _row("Form D", row_id, label, value, VERIFY, SOURCE_FORMD, "", origin=str(item.get("from") or "").strip())
+            row["source_name"] = str(item.get("name") or "").strip()  # the fund's name in EDGAR, for the Actions row
+            out.append(row)
+    return out
 
 
 def _q2(fund: Dict[str, Any]) -> Dict[str, Any]:
@@ -531,6 +560,7 @@ def fund_rows(fund: Dict[str, Any], demo: Dict[str, Any],
             _q8_a(fund, positions),
             q8b,
             *([q10] if q10 else []),
+            *_form_d_rows(fund),
             _row("Q14", Q14_ROW, LABEL_Q14, q14["display"], q14["status"], q14["source"], q14["note"],
                  placeholder=enter_from(FUND_DOCUMENTS), percent=q14["value"]),
             (_row("Q15", "Q15.(a)", label_q15_a, _pct(fof), VERIFY, SOURCE_DATA, "", percent=fof)

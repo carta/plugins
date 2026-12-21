@@ -37,7 +37,7 @@ TAG = "*"
 LEGEND = TAG + " = required"
 
 # Schedule D answer ids: every question 7.B.(1) asks that `schedule_d_answers.fund_rows` writes.
-_ANSWER_IDS = ("Q1.(b)", "Q2", "Q3", "Q6", "Q8.(a)", "Q8.(b)", "Q10", "Q14", "Q15.(a)", "Q15.(b)", "Q23", "Q26.(a)", "Q26.(b)", "Q26.(c)-(f)",
+_ANSWER_IDS = ("Q1.(b)", "Form D file number", "Exemption", "Q2", "Q3", "Q6", "Q8.(a)", "Q8.(b)", "Q10", "Q14", "Q15.(a)", "Q15.(b)", "Q23", "Q26.(a)", "Q26.(b)", "Q26.(c)-(f)",
                "Q26.(b)-(f)")
 REQUIREMENTS = {a: REQUIRED_UNVERIFIED for a in _ANSWER_IDS}  # type: Dict[str, str]
 REQUIREMENTS.update({

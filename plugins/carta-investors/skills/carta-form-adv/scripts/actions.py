@@ -9,8 +9,8 @@ the rows as they are, so the wording lives in the module that owns each source a
 other home. Rows come from, in the order they hold the filing back:
 
 * Enter: every answer box of `schedule_d_answers` that starts empty (a Manual row, Q2 when no record named its state or country, a Q8.(a)
-  Carta cannot answer), the per-fund fields no row asks (`schedule_d_answers.PER_FUND_ENTRIES`; a fund that has a private fund ID
-  row is asked to verify that ID instead of entering it) and the firm-level
+  Carta cannot answer), the per-fund fields no row asks (`schedule_d_answers.PER_FUND_ENTRIES`; a fund that has an answer row for one
+  of them, such as its private fund ID or Form D file number, is asked to verify that value instead of entering it) and the firm-level
   items IARD asks for (`FIRM_ENTRIES_*` below);
 * Choose and Confirm saved answers, after a build that read a saved answers file (`saved_answers.py`): a saved answer whose Carta
   value changed since it was saved, and each fund carrying answers from last year's file;
@@ -73,8 +73,13 @@ ENTER_SUGGESTION_TEXT = "{label}. {placeholder} ({suggestion})."
 ENTER_FIELD_TEXT = "{field}. Enter it in IARD; find it in: {source}."
 VERIFY_TEXT = "Check {label}: {shows} {display}."
 VERIFY_SUGGESTION_TEXT = "Check {label}: {display} ({suggestion})."
-# The private fund ID a source gives for the fund, named by the fund's name in that source.
-FUND_ID_VERIFY_TEXT = "Check the private fund ID: {shows} {display} for {name}."
+# The wording of a Verify row for a value a source suggested for the fund (`schedule_d_answers.source_suggestion`), by row id;
+# {name} is the fund's name in that source.
+SUGGESTION_VERIFY_TEXT = {
+    answers.FUND_ID_ROW: "Check the private fund ID: {shows} {display} for {name}.",
+    answers.FORM_D_ROW: "Check the Form D file number: EDGAR lists {display} for {name}.",
+    answers.EXEMPTION_ROW: "Check the exemption: EDGAR's Form D names {display}.",
+}
 # Who the value in a Verify row came from, said as the subject of "... shows <value>". A Form ADV value names its filing's
 # type and date instead (the row's `origin`).
 SHOWS_BY_SOURCE = {s: "%s %s" % (answers.SOURCE_LABELS[s], "show" if s == answers.SOURCE_WAREHOUSE_DOMICILE else "shows")
@@ -213,7 +218,7 @@ def _answer_rows(fund: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Tuple
             text = template.format(label=r["label"], display=r["display"], suggestion=answers.SUGGESTION_LABEL.lower(),
                                    shows=_shows(r))
             if r.get("source_name"):
-                text = FUND_ID_VERIFY_TEXT.format(shows=_shows(r), display=r["display"], name=r["source_name"])
+                text = SUGGESTION_VERIFY_TEXT[r["id"]].format(shows=_shows(r), display=r["display"], name=r["source_name"])
                 if r["note"]:
                     text += " " + r["note"]
             out.append((r["id"], _row("verify|%s|%s" % (uuid, r["id"]), GROUP_VERIFY, fund, item, text,
@@ -291,9 +296,9 @@ def _enter_and_verify(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
         uuid = fund.get("fund_uuid")
         for key, row in _answer_rows(fund, by_fund.get(uuid) or []):
             (keyed_enter if row["group"] == GROUP_ENTER else keyed_verify).append((key, row))
-        has_fund_id = any(r["id"] == answers.FUND_ID_ROW for r in by_fund.get(uuid) or [])
+        asked = {answers.ROW_FIELDS[r["id"]] for r in by_fund.get(uuid) or [] if r["id"] in answers.ROW_FIELDS}
         for n, (field, source) in enumerate(answers.PER_FUND_ENTRIES):
-            if field == answers.FIELD_FUND_ID and has_fund_id:  # the ID row is a Verify row, not an Enter row
+            if field in asked:  # the fund has an answer row for it: a Verify row, not an Enter row
                 continue
             keyed_enter.append(("field%d" % n, _row("enter|%s|field%d" % (uuid, n), GROUP_ENTER, fund, "Schedule D 7.B.(1)",
                                                     ENTER_FIELD_TEXT.format(field=field, source=source), _fund_where(fund),

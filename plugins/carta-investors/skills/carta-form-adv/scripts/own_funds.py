@@ -18,8 +18,11 @@ Signals, strongest first:
    funds once normalised (case, punctuation and legal suffixes ignored; a name that only adds
    "co-invest" or "offshore" is a different vehicle), and a fund name with "feeder", "blocker",
    "master" or "parallel" in it. A name never identifies the fund the position or record sits in.
-   An LP record found only by the amount of a linked position is a `hint` too. Names and amounts prove less
-   than a link, so they are marked unconfirmed until the user answers, and a name word alone never removes money.
+   An LP record found only by the amount of a linked position is a `hint` too, and so is an LP record whose NAV
+   is within `UNLINKED_AMOUNT_TOLERANCE` of a holding of another of the firm's funds, in the funds' shared reporting
+   currency, when no warehouse link ties the two (a name tie limits the search to that fund; see
+   `match_unlinked_by_amount`). Names and amounts prove less than a link, so they are marked unconfirmed until the
+   user answers, and a name word alone never removes money.
 
 `FUNDS.is_parallel_entity` marks a parallel vehicle (`data`). Carta holds no feeder or master field, so
 a role is never read from one.
@@ -35,7 +38,10 @@ What is taken out, at the grain the evidence has:
   NAV stays in Q16 as `Q16_RULE` says. The rest of the fund's investors stay. The name is compared exactly first;
   a name that matches no fund is compared again with a trailing class, series or unit label (see `_CLASS_SUFFIX`)
   dropped. When the warehouse links the position but no LP record carries the fund's name, the one record whose
-  NAV equals the position (within 1%) is taken as a hint;
+  NAV equals the position (within 1%) is taken as a hint. A holding no warehouse link ties to a fund (a name tie
+  limits the search to that fund) is matched to the one LP record in another fund of the firm whose NAV is within
+  `UNLINKED_AMOUNT_TOLERANCE` of it, from `UNLINKED_MIN_AMOUNT` up, when that record is the only one that fits and no
+  other holding fits it;
 * a name that could be either of two funds is never silently dropped: it is listed in `findings`, and so is a
   linked position whose investor record was not identified.
 
@@ -49,8 +55,13 @@ from form_adv_excel_live import RESIDENCY_COUNT_FIELDS, RESIDENCY_NAV_FIELDS, TY
 from prior_filing import format_amount, to_number
 from sec_adviser_lookup import LEGAL_FORMS, NON_US_LEGAL_FORMS, distinctive_name, normalize_fund
 
-# The share of a position the NAV of the matching LP record may differ by.
+# The share of a position the NAV of the matching LP record may differ by, when Carta links the position to the fund.
 AMOUNT_TOLERANCE = 0.01
+# When no Carta link shows a holding is in the other fund, the NAV of the matching LP record may differ from the
+# holding by at most this much, in units of the currency both funds report in.
+UNLINKED_AMOUNT_TOLERANCE = 1.0
+# Below this amount, in units of the shared reporting currency, no unlinked holding and record are matched by amount: a small round figure fits too many records.
+UNLINKED_MIN_AMOUNT = 1000.0
 SOURCE_DATA = "data"
 SOURCE_HINT = "hint"
 SOURCE_USER = "user"
@@ -207,19 +218,66 @@ def _links(funds_by_uuid: Dict[str, Dict[str, Any]], positions: List[Dict[str, A
     return links, circular, list(ambiguous.values()), circular_funds
 
 
-def _amount_match(records: List[Dict[str, Any]], value: float) -> Tuple[List[Dict[str, Any]], bool]:
-    """The one LP record whose NAV equals `value` within `AMOUNT_TOLERANCE`. The second value is True when more than
-    one record fits, so the answer is ambiguous and nothing is picked. Several records are never added together."""
-    fits = [r for r in records if abs(_num(r.get("lp_nav")) - value) <= value * AMOUNT_TOLERANCE]
+def _amount_fits(amount: float, value: float, allowed: float) -> bool:
+    """True when `amount` is within `allowed` of `value`; the difference is rounded so an exact gap is not lost to float error."""
+    return round(abs(amount - value), 6) <= allowed
+
+
+def _amount_match(records: List[Dict[str, Any]], value: float, allowed: float) -> Tuple[List[Dict[str, Any]], bool]:
+    """The one LP record whose NAV is within `allowed` (an amount, not a share) of `value`. The second value is True when
+    more than one record fits, so the answer is ambiguous and nothing is picked. Several records are never added together."""
+    fits = [r for r in records if _amount_fits(_num(r.get("lp_nav")), value, allowed)]
     return (fits, False) if len(fits) == 1 else ([], len(fits) > 1)
+
+
+def match_unlinked_by_amount(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: List[Dict[str, Any]],
+                             only_in: Optional[Dict[int, str]] = None):
+    """`(pairs, ambiguous)` for holdings that no Carta link ties to another fund of the firm: a holding of one fund
+    and the LP record of a different fund whose NAV is within `UNLINKED_AMOUNT_TOLERANCE` of it, in the currency both
+    funds report in. A pair needs both funds to report in the same currency, an amount of at least
+    `UNLINKED_MIN_AMOUNT`, and a record whose partner is not an individual. A holding fits the records of every other
+    fund, or of the one fund `only_in` names for it, and a record fits the holdings whose own records include it. A
+    pair is returned only when the record is the one record that fits the holding and the holding is the one holding
+    that fits the record. `pairs` is `[(position row, LP record)]`; `ambiguous` is `[(position row, "records" |
+    "positions")]` for a holding that fits more than one record, or whose one record fits more than one holding.
+    `only_in` maps a holding's index in `positions` to that fund. Reads its arguments only."""
+    code = {f.get("fund_uuid"): _code(f.get("reporting_currency")) for f in funds}
+    only_in = only_in or {}
+
+    def fits_here(row: Dict[str, Any], value_key: str) -> bool:
+        return (row.get("fund_uuid") in code and code[row.get("fund_uuid")] is not None
+                and _num(row.get(value_key)) >= UNLINKED_MIN_AMOUNT)
+
+    records = [r for r in lps if fits_here(r, "lp_nav") and r.get("entity_bucket") != "individual"]
+    fitting = {}  # type: Dict[int, List[int]]
+    for i, p in enumerate(positions):
+        if not fits_here(p, "position_value"):
+            continue
+        src = p.get("fund_uuid")
+        fitting[i] = [j for j, r in enumerate(records)
+                      if r.get("fund_uuid") != src and code[r["fund_uuid"]] == code[src]
+                      and only_in.get(i, r.get("fund_uuid")) == r.get("fund_uuid")
+                      and _amount_fits(_num(r.get("lp_nav")), _num(p.get("position_value")), UNLINKED_AMOUNT_TOLERANCE)]
+    pairs = []  # type: List[Tuple[Dict[str, Any], Dict[str, Any]]]
+    ambiguous = []  # type: List[Tuple[Dict[str, Any], str]]
+    for i, fits in fitting.items():
+        if len(fits) > 1:
+            ambiguous.append((positions[i], "records"))
+        elif fits:
+            if sum(fits[0] in other for other in fitting.values()) > 1:
+                ambiguous.append((positions[i], "positions"))
+            else:
+                pairs.append((positions[i], records[fits[0]]))
+    return pairs, ambiguous
 
 
 def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
            lps: List[Dict[str, Any]], include_hints: bool = True) -> Dict[str, Any]:
     """What the data says, before any answer from the user: one entry per fund that holds another fund of the firm
     or carries a name or parallel hint, and one per LP record that is one of the firm's own funds.
-    `include_hints=False` leaves name-only position links out of `funds`. `findings` lists what could not be settled:
-    a name that fits two funds, and a linked position whose investor record was not found."""
+    `include_hints=False` leaves name-only position links and amount matches out. `findings` lists what could not be
+    settled: a name that fits two funds, a linked position whose investor record was not found, and a holding that
+    fits more than one investor record by amount."""
     by_uuid = {f["fund_uuid"]: f for f in funds if f.get("fund_uuid")}
     index = _OwnFunds(funds)
     links, circular, ambiguous, circular_funds = _links(by_uuid, positions, index, include_hints)
@@ -282,6 +340,9 @@ def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
             if text:
                 findings.append({"kind": "linked_position", "fund_uuid": src, "held_fund_uuid": dst,
                                  "position_value": entry["value"], "text": text})
+    if include_hints:
+        _identify_unlinked(by_uuid, index, positions, [r for r in lps if (r.get("fund_uuid"), r.get("partner_id")) not in taken],
+                           covered, own_lps, findings)
     hints = {}  # type: Dict[str, List[str]]
     for uuid, fund in by_uuid.items():
         words = name_role_words(fund.get("fund_name"))
@@ -289,6 +350,44 @@ def detect(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]],
             hints[uuid] = words
     return {"funds": detected, "held_by": held_by, "lp_records": own_lps, "name_hints": hints,
             "circular": circular, "circular_funds": circular_funds, "findings": findings}
+
+
+def _identify_unlinked(by_uuid, index, positions, records, covered, own_lps, findings):
+    """Adds to `own_lps` the LP records `match_unlinked_by_amount` pairs with a holding no warehouse link ties to one
+    of the firm's funds, and to `findings` the holdings it could not settle. A holding is a fund's Query 7 rows added up
+    (Query 7 has one row per asset): per fund the issuer name ties to when it ties to one, so two spellings of one
+    fund's name are one holding, otherwise per issuer name. A holding a name ties to one fund looks for its record in
+    that fund alone; a holding whose name fits two funds is already a finding and is left out."""
+    totals, order, only_in_key = {}, [], {}  # type: Dict[Tuple[Any, Any], Dict[str, Any]], List[Tuple[Any, Any]], Dict[Tuple[Any, Any], str]
+    for row in positions:
+        src = row.get("fund_uuid")
+        if src not in by_uuid or _num(row.get("position_value")) <= 0 or row.get("invested_fund_uuid") in by_uuid:
+            continue
+        named = [u for u in index.candidates(row.get("issuer_name")) if u != src]
+        if len(named) > 1 or (named and (named[0], src) in covered):
+            continue
+        key = (src, ("fund", named[0]) if named else ("issuer", row.get("issuer_name")))
+        if key not in totals:
+            totals[key] = dict(row, position_value=0.0)
+            order.append(key)
+            if named:
+                only_in_key[key] = named[0]
+        totals[key]["position_value"] += _num(row.get("position_value"))
+    rows = [totals[key] for key in order]
+    only_in = {i: only_in_key[key] for i, key in enumerate(order) if key in only_in_key}
+    pairs, ambiguous = match_unlinked_by_amount(list(by_uuid.values()), rows, records, only_in)
+    for position, record in pairs:
+        src = position["fund_uuid"]
+        own_lps.append({**record, "matched_fund_uuid": src, "matched_fund_name": by_uuid[src].get("fund_name"),
+                        "match": "amount", "source": SOURCE_HINT})
+    seen = set()
+    for position, why in ambiguous:
+        key = (position["fund_uuid"], position.get("issuer_name"), position.get("position_value"), why)
+        if key not in seen:
+            seen.add(key)
+            findings.append({"kind": "unlinked_position", "fund_uuid": position["fund_uuid"],
+                             "position_value": _num(position.get("position_value")), "why": why,
+                             "text": _unlinked_text(by_uuid, position, why)})
 
 
 def unsettled_funds(found: Dict[str, Any]) -> Set[str]:
@@ -323,6 +422,9 @@ FINDING_ACTIONS = {
     "lp_record": "An LP record in this fund fits two of your funds: settle which fund it is from the fund documents.",
     "lp_record_currency": ("An LP record in this fund is named like one of your funds that reports in another currency, and no "
                            "Carta link shows it: check from the fund documents that it is that fund."),
+    "unlinked_position": ("An investor record in another of your funds has the same amount as a position this fund holds, "
+                          "but the match is not unique (several records, or several positions): settle from the fund "
+                          "documents which record is this position."),
     "linked_position": ("Carta links this fund's position to another of your funds, but no investor record there was "
                         "identified: find the record in the fund documents."),
 }
@@ -336,6 +438,17 @@ def _ambiguous_text(by_uuid: Dict[str, Dict[str, Any]], finding: Dict[str, Any])
                 "nothing was removed for it." % (where, finding["name"], names))
     return ("In %s the LP record %r fits both %s. Could not tell which of these two funds it is; it was left out as "
             "one of your own funds either way." % (where, finding["name"], names))
+
+
+def _unlinked_text(by_uuid: Dict[str, Dict[str, Any]], position: Dict[str, Any], why: str) -> str:
+    holder = by_uuid[position["fund_uuid"]]
+    what = "%s holds a position of %s (%r)" % (holder.get("fund_name") or "(no name)",
+                                              format_amount(_code(holder.get("reporting_currency")),
+                                                            _num(position.get("position_value"))), position.get("issuer_name"))
+    if why == "positions":
+        return ("%s, and the one investor record in your other funds with that amount fits more than one position, so "
+                "no record was matched to it." % what)
+    return ("%s: more than one investor record fits its amount in your other funds, so no record was matched to it." % what)
 
 
 def _currency_text(by_uuid: Dict[str, Dict[str, Any]], finding: Dict[str, Any]) -> str:
@@ -354,7 +467,7 @@ def _identify_record(by_uuid, src, dst, value, records):
            "investor record not identified" % (holder, format_amount(code, value), master, master)
     if code != _code(by_uuid[dst].get("reporting_currency")):
         return [], base + " (the two funds report in different currencies)."
-    matched, ambiguous = _amount_match(records, value)
+    matched, ambiguous = _amount_match(records, value, value * AMOUNT_TOLERANCE)
     if matched:
         return matched, ""
     return [], base + (" (more than one investor record fits its amount)." if ambiguous else ".")
@@ -418,7 +531,7 @@ def _subtract(row: Dict[str, Any], key: str, amount: float, digits: Optional[int
 
 def _basis_label(source: Optional[str], confirmed: bool, match: str = "name") -> Optional[str]:
     """How a finding is known, in the words both files print. `match` is how an LP record was found: by `name` or
-    by the `amount` of the linked position."""
+    by the `amount` of a position in the fund."""
     if source is None:
         return None
     word = "Amount match" if match == "amount" else "Name match"
@@ -804,7 +917,7 @@ def summary(funds: List[Dict[str, Any]], positions: List[Dict[str, Any]], lps: L
         (data_lines if d["source"] == SOURCE_DATA else hint_lines).append(
             "%d. %s: %s, through %s" % (number[uuid], name[uuid], kind, targets))
     for r in found["lp_records"]:
-        how = "matches the amount of a linked position" if r.get("match") == "amount" else "is one of your own funds"
+        how = "has the amount of a position one of your funds holds" if r.get("match") == "amount" else "is one of your own funds"
         line = "%d. %s: LP record %r %s" % (number[r["fund_uuid"]], name[r["fund_uuid"]], r.get("partner_name"), how)
         (data_lines if r["source"] == SOURCE_DATA else hint_lines).append(line)
     out = ["Own funds counted twice, applied from the warehouse link (no question):"]
