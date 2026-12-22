@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -115,7 +115,7 @@ Match the plan the admin names to a row by its name. When several rows match, as
 
 ## Step 2: collect the inputs
 
-1. Before a change to a plan, read the plan (Step 1), even when the admin gave every input. Before a new plan, read the share classes:
+1. Before a change to a plan, read the plan (Step 1), even when the admin gave every input. When that read gives `amendments: null`, stop here, as the rule *Only an admin changes plans* says: null means the user cannot change plans; an empty list is a draft plan, so go on. Before a new plan, read the share classes:
 
    ```
    read_tool({"name": "cap_table__list__share_classes",
@@ -127,7 +127,7 @@ Match the plan the admin names to a row by its name. When several rows match, as
 
 ## Step 3: preview
 
-Do not check Carta's date or pool rules yourself. Send the preview with the admin's values, with "today" as `meta.as_of` (see the rules above), and let Carta check them.
+Preview only when the plan read gave a list in `amendments` (or for a new plan). Do not check Carta's date or pool rules yourself. Send the preview with the admin's values, with "today" as `meta.as_of` (see the rules above), and let Carta check them.
 
 Call the preview of the action, with `company` and the inputs from Step 2 only. For example:
 

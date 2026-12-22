@@ -1,8 +1,6 @@
 # PIU-only fields
 
-Read this file only when `security_type = piu`, resolved in [SKILL.md § Resolve
-security_type](../SKILL.md#resolve-security_type). Vesting and acceleration are shared with the
-other two types and stay in [engine.md § Shared resolution
+For `security_type` `piu` only. Vesting and acceleration: [engine.md § Shared resolution
 helpers](engine.md#shared-resolution-helpers).
 
 A PIU is a **profits interest**: the holder shares only in value **above a threshold**.
@@ -46,9 +44,7 @@ holds a value before review, and a `None` or empty is a skill bug.
 }
 ```
 
-**`equity_plan_id` is never sent for a PIU.** Unlike an option grant, the plan is a *row*
-field (`option_plan`), not a set field — `CreateDraftSetView` takes only a name. Passing
-`equity_plan_id` on the first mutate is a copy-paste from the grant path.
+**`equity_plan_id` is never sent for a PIU**: the plan is the *row* field `option_plan`.
 
 ### Review-only fields (PIU) — never sent to the mutate
 
@@ -67,59 +63,39 @@ Stamp these onto every resolved row for the review surfaces to render:
 
 ### Unit-class reconciliation
 
-Use the `certificate_share_classes` section from the Phase 0.5 `issuance_init` payload.
-**Read it as the unit classes** — a PIU uses the same share-class endpoint and the same
-response shape as a certificate, so the section keeps that name (and with it its
-`cap_table:get:certificate_share_classes` — wire
-`cap_table__get__certificate_share_classes` — per-section fallback).
-
-Match a user-supplied class name case-insensitively; capture the **`prefix`**, which is
-what the payload carries. The unmatched-name and ambiguous-match handling is identical to
+**Read the `certificate_share_classes` section of `issuance_init` as the unit classes** (its
+fallback is `cap_table:get:certificate_share_classes`). Match and default as
 [certificate-fields.md § Share-class
-reconciliation](certificate-fields.md#share-class-reconciliation-certificate) — with two
-differences:
+reconciliation](certificate-fields.md#share-class-reconciliation-certificate) does, and capture
+the **`prefix`** — with two differences:
 
 - **Label it "Unit class" everywhere the user sees it**, never "Share class".
 - **Read `dividend` as for a certificate.** A date the user gives goes on the row only on a
   `"Non-cash"` unit class; never ask for one ([certificate-fields.md § Dividend accrual start
   date resolution](certificate-fields.md#dividend-accrual-start-date-resolution)).
 
-The default rule is the same one, and deliberately so: use the class only when there is one;
-with two or more, ask for `a unit class` and never pre-select. An explicitly named class is still honoured, row-level or via
-the prefix the prompt named, except where a percentage meets a class or plan class that is
-not `PERCENT` ([payload-reference.md § PBO quantity](payload-reference.md#pbo-quantity));
-carry one in **only when the prompt actually named one.**
-A defaulted class still leaves the plan empty.
+With two or more classes, ask for `a unit class`, recommend none and never pre-select. An
+explicitly named class is still honoured, row-level or via the prefix the prompt named, except
+where a percentage meets a class or plan class that is not `PERCENT`
+([payload-reference.md § PBO quantity](payload-reference.md#pbo-quantity)); carry one in **only
+when the prompt actually named one.** A defaulted class still leaves the plan empty.
 
 ### Equity-plan reconciliation — per row, optional, prefix-matched
 
-The one helper with no analogue anywhere else in this skill. Three rules, each load-bearing:
+1. **Empty is a real answer.** A PIU with no plan draws on the **unit class's own authorized
+   total**; one from a plan draws on the **plan's pool**.
+2. **Never default a plan**, also with exactly one plan: the default is **no plan**, and the
+   surface offers the list.
+3. **The plan's unit class must match the row's.** A chosen plan sets the unit class to its
+   `common_share_class_prefix` and locks it; a chosen class with no plan narrows the picker to that class's
+   plans. A plan row with no prefix falls back to a `common_share_class_name` only one class
+   carries; with neither, do not pre-validate and quote the server's message on rejection.
 
-1. **Empty is a real answer.** A PIU issued with no plan draws on the **unit class's own
-   authorized total**; one issued from a plan draws on the **plan's pool**. Which ceiling
-   carta-web checks is decided by this field alone.
-2. **Never default a plan.** Every other picker in this skill defaults when there is
-   exactly one option. Do **not** apply the option-grant rule *"one non-expired plan →
-   default silently"* here: attaching a pool to a PIU that was meant to come straight off
-   the unit class moves real numbers on a real cap table, and nothing downstream catches
-   it. The default is **no plan**; the surface offers the list.
-3. **The plan's unit class must match the row's.** `DraftOptionPlanFieldValidator` rejects
-   a mismatch with *"Equity plan share class must match the selected share class"*. Follow
-   the Drafts grid: a chosen plan sets the unit class to its `common_share_class_prefix`
-   and locks it; a chosen class with no plan narrows the picker to that class's plans.
-   A plan row with no prefix falls back to a `common_share_class_name` only one class
-   carries; with neither, do not pre-validate (SKILL.md hard rule 4) and surface the
-   server's message verbatim on rejection.
-
-`option_plan` carries the plan's **primary key as a string**, not its name, even though
-the underlying field is a `CharField`. Skip expired plans (`is_expired: true`) and never
+`option_plan` carries the plan's **primary key as a string**, not its name. Skip expired plans (`is_expired: true`) and never
 recompute `available_quantity`.
 
-> **A plan that vanishes from a reloaded draft was not the issuer's.** `save_drafts`
-> silently blanks an `option_plan` the corporation does not own
-> (`SaveDraftTaskRunnerV2._validate_option_plan_ownership`) rather than erroring. If
-> `load_drafts` comes back with the field empty after a save that set it, the plan
-> belonged to another corporation — say so rather than re-sending it.
+**A plan that vanishes from a reloaded draft was not the issuer's**: `save_drafts` silently
+blanks an `option_plan` another corporation owns. Say so; do not send it again.
 
 ### Threshold value and type
 
@@ -132,7 +108,7 @@ The last PIU's threshold was set on another day, so it is often stale.
 - When they give neither, read `issuance_init`'s `draft_set_init.lastThresholds`: one row per
   unit class, the newest issued PIU that has a threshold, newest first. Take the row whose
   `shareClassPrefix` is the row's unit class, else the first row.
-  - Its `thresholdValueType` fills the type, a `company_setup` source named for that PIU.
+  - Its `thresholdValueType` fills the type in the first save, a `company_setup` source named for that PIU; never a card item.
   - The value is a `needs_input` cell, asked in the unit of that type, so the number the user
     gives matches the type saved beside it. Its question gives the last value only as a hint:
     - `Overall`: *"Your last PIU used a <noun> of <currency> <value> for the whole company on
@@ -153,13 +129,6 @@ The last PIU's threshold was set on another day, so it is often stale.
 - `threshold_value_type` — exactly **`Unit`** or **`Overall`**. Say them as *Per unit* and
   *Total company value*, and explain them on first use with
   [engine.md § Voice & defaults](engine.md#voice--defaults)'s PIU threshold type sentence.
-
-> **Two contradictory vocabularies exist in carta-web.** The *field manifest*
-> (`eshares/issuables/field_manifest/field_metadata/certificate.py`) declares this field as
-> `FAIR_MARKET_VALUE` / `OTHER`. That is a different, CLI-facing surface. The drafts path
-> this skill uses accepts only `Unit` / `Overall` —
-> `DraftThresholdValueTypeFieldValidator` rejects anything else with *"X is not a valid
-> threshold value type"*. Never "reconcile" the skill to the manifest.
 
 **The issuer's own noun.** `issuance_init`'s `draft_set_init` section carries
 `thresholdNoun` — `"threshold"` by default, `"hurdle"` on the UK growth-shares preset.
@@ -182,10 +151,8 @@ counsel."* It is optional.
 
 ### Board approval
 
-**Optional, and there is no `needs_board_approval` field** — that field does not exist on
-`DraftPIU`, and sending it fails the whole mutate. There is also deliberately **no
-ordering rule** against the issue date (`DraftPIUApprovalDateFieldValidator`; LLC board
-processes differ from a C-corp's).
+**Optional, and there is no `needs_board_approval` field**: sending it fails the whole mutate.
+There is **no ordering rule** against the issue date.
 
 A board approval date the files or prompt give: send it as `YYYY-MM-DD` (accept `MM/DD/YYYY`
 input). With none, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
@@ -201,24 +168,17 @@ Two slots, `purchase_agreement_doc` ("Form of Grant Agreement") and
 `equity_incentive_plan_doc` ("Equity Incentive Plan"). Send `document_set_id` only; the
 server resolves both from it. Never emit the doc fields or `attachments_uuid`.
 
-Two conditional server rules, neither of them predictable from here — the corporation
-properties behind them are not readable through any MCP command, so the server is
-authoritative (SKILL.md hard rule 4):
-
-- the grant agreement is required when the issuer's properties demand one;
-- the equity incentive plan document is required **only for a plan-issued row**.
-
-That is why the [account-setup gate](engine.md#account-setup-gate-option-grant-and-piu)
-is soft for PIUs: a corp with no PIU document set may still be able to issue.
+The server decides from properties no read shows: the grant agreement is required when the
+issuer's properties demand one, and the plan document **only for a plan-issued row**. So the
+[account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) is soft for PIUs.
 
 ### Vesting
 
 Shared with the other two types — see [engine.md § Vesting
 resolution](engine.md#vesting-resolution). PIU takes the posture in its row of that table, and
 its `vesting_start_date` follows the rule in
-[other-types.md § Per-type values](other-types.md#per-type-values). The field manifest does not mark `vesting_template` required
-for a PIU, and the import template calls it *"Required, if applicable"*; the only
-server-side rule is that a vesting start date with no schedule fails. Warn on neither.
+[other-types.md § Per-type values](other-types.md#per-type-values). A vesting start date with no
+schedule fails; never warn about a PIU with no schedule.
 
 ### Corresponding interest
 
@@ -227,20 +187,13 @@ server-side rule is that a vesting start date with no schedule fails. Warn on ne
 or explicit request; read `has_corresponding_interest` (never a feature flag) only to interpret
 the read.
 
-**An absent key means UNKNOWN, not "no".** A trimmed or partial share-class read drops
-the field, so *"this class has no link"* and *"this read could not see links at all"*
-arrive as the same missing key. The read cannot tell them apart, and neither can you.
-Absence must never raise, and must never be reported as fact.
+**An absent key means UNKNOWN, not "no"**: a trimmed or partial read drops it.
 
 | What you see | What it means | What to do |
 |---|---|---|
 | `true` | The class carries the link | Don't ask; Carta turns it on on save (note in summary) |
 | `false` | The class has no link | Don't ask; say so only if asked |
 | **key absent** | **Unknown — a trimmed/partial read** | **Never assert "no link is configured"** |
-
-**Never state a configuration fact you inferred from an absent key.** Saying *"Carta shows
-no corresponding-interest link for this unit class"* on the strength of a missing field is
-an assertion the evidence does not support.
 
 **Which class is "the resolved unit class".** In order:
 
@@ -249,14 +202,6 @@ an assertion the evidence does not support.
 3. the sole class that can hold the quantity (for a percentage, the sole `PERCENT` class),
    when there is exactly one,
 4. otherwise nothing — several classes and none named leaves the field unselected.
-
-Step 3 is load-bearing: the skill carries no prefix in unless the prompt named
-a unit class, so for the ordinary request (*"issue a PIU to X for 112 units"*) the first two
-are empty.
-
-Step 4 is deliberate. The class sets the holder's liquidation preference, price and
-economics, so a default picked for them hides the decision the field exists to ask. When
-several classes exist the gate reads "unresolved" and the user chooses.
 
 **The link belongs to the unit class.** Any `save_drafts` or `prepare_drafts` sending a class
 fills `corresponding_interest` from it (linked → on, other → off) unless that save sends an
@@ -291,20 +236,15 @@ without that sentence, as `issue_result.detail` says it.
 
 #### An explicit request is never silently dropped
 
-When this message **asks for a corresponding interest** and the resolved class does not
-report `true`, the read is not the authority — the server is. Do not drop the request and
-issue anyway: that ships a one-sided grant, a PIU in the ManCo with no matching interest
-in the parent LLC, and nothing on screen says so.
-
-**Send `corresponding_interest: true` and let the server rule.**
-`DraftCorrespondingInterestValidator` accepts it or rejects it with a precise message
-(*"This unit class has no per-interest corresponding-interest link…"*), which is a fact,
-unlike anything inferrable from the read. Surface that message verbatim.
-A request from before a class change is no request here: [§ Corresponding interest](#corresponding-interest).
+A request from before a class change, also one this message recalls, is no request here: send
+nothing ([§ Corresponding interest](#corresponding-interest)). When the user **asks for a
+corresponding interest**, in this message or in an earlier one with no class change since, and the
+resolved class does not
+report `true`, do not drop the request. **Send `corresponding_interest: true` and let the
+server rule**; quote its message.
 
 The one case to resolve before issuing, not after: when the key is **absent** (unknown)
 and the user asked for the designation, **block the review** and say what you are blocked
 on — *"You asked for a corresponding interest; this cap table's share-class read does not
 report whether this unit class has one. Issue without it, or check the unit class in
-Carta first?"* Issuing silently is the one thing that is never acceptable, because the
-result is a grant that reads as complete and is not.
+Carta first?"* Never issue it silently.

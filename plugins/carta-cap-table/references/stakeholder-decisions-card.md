@@ -11,22 +11,25 @@ card: the one running has to know the other queue's rules to put a row on it saf
 ## When to draw it
 
 Once per run, after both queues are read and compared, in place of putting the picks to the admin
-one at a time in chat prose.
+one at a time in chat prose — and only when the queue read's `next_step` asks for this card.
+Carta names it there only where the company has the card and the host can draw it. A read whose
+`next_step` does not name it has no card: make no card call, and do not read the other queue for
+one.
 
-A card exists only when **the tool loaded and Carta accepted the call**. `view_remote_inline`
-loads in nearly every session, so its presence says only that a card could be drawn, never that
-this view exists or that the call went through.
+A card exists only when **the read named it, the tool loaded and Carta accepted the call**.
+`view_remote_inline` loads in nearly every session, so its presence says only that a card could be
+drawn, never that this view exists or that the call went through.
 
 If Carta refuses the call, or the admin says the card does not show, there is no card: put the
 picks one at a time as the skill's *Working through the picks* says, and leave the other queue's
-rows to its own skill. The same goes for a session where `view_remote_inline` never loaded.
+rows to its own skill. The same goes for a read that names no card and for a session where
+`view_remote_inline` never loaded.
 
 Anyone this file keeps off the card, or whose drop it leaves to the chat, belongs to their own
 queue's skill: on your own queue work them in the chat; on the other queue name them and hand
 the admin to that queue's skill — except a field both queues have pending, which *Who is the
-authority on a field* settles drop first. Name them in the summary, under its table and before
-the card call — one line each, with where they are settled, outside the table's five-person cap
-— since nothing but `next_step`'s lines follows the card.
+authority on a field* settles drop first. Name each of them once, after the card call, as *The
+reply* says — one line each, with where they are settled, outside the summary table's five-person cap.
 
 ## The call
 
@@ -57,11 +60,12 @@ per person per queue:
 
 | Key | What it is |
 |---|---|
-| `id` | Your own handle for the pick, unique in this card |
+| `id` | `<stakeholder_id>:<field>`: the person's id and the field the pick turns on, as the queue read names it (`102:tax_id`, `202:email`). For an address, `<stakeholder_id>:address`. Carta does not draw a question with an id of any other shape |
 | `who` | The person, by name |
 | `field` | Every open pick of theirs on this queue, in the admin's words: `Job title`, `Address`, `Email` |
 | `why` | One line on what the pick turns on, so the admin can answer without asking back |
 | `options` | What the admin can press, each `{"label", "note", "recommended", "queue", "rows"}` |
+| `input` | Only on a question with a profile address: `{"name": "effective_date", "kind": "date", "label": "Effective date", "help": "<one line>"}`. The card asks the admin for the day and sends it with that question's profile presses |
 
 An option's `label` is what the button says, `note` one line on what that option does, and
 `recommended` true on the one you would choose, at most one per question. Its `queue` and `rows`
@@ -81,9 +85,9 @@ and the address parts `address_1`, `city`, `state`, `country` and `zip`.
 change, and every field you did not take is discarded for good. So a profile row carries **all**
 of that person's pending fields — `{"stakeholder": "<id>", "fields": [<every pending field>]}` —
 and the address block never goes in `fields`: it goes as `reconcile_address: true` with an
-`effective_date`, or `address_overwrite: true` to replace the current address. That shape is
-for the rows you preview from the chat: no card option carries an `effective_date`, because an
-option is a fixed button and the admin cannot type a date into it.
+`effective_date`, or `address_overwrite: true` to replace the current address. On the card, a
+row with `reconcile_address: true` carries no `effective_date`: the question's `input` asks the
+admin for the day, and the card adds it to the press.
 
 The group press holds the people whose whole pending set this queue recommends accepting — names,
 dates of birth and tax IDs — and no one else.
@@ -94,13 +98,15 @@ Any of these is an open pick, never a row in the profile group press:
   nothing is sent.
 - **Every person the admin wants only some of**, because the rest is lost. The `why` names what a
   partial take would discard.
+- **Every person with a pending profile address block.** One question, id
+  `<stakeholder_id>:address`, with `input`. Its profile option carries
+  `reconcile_address: true` and every other pending field of that person.
 
 A person whose pending changes should be **dropped** rather than taken is not on the card at
 all, on either queue: the card cannot dismiss.
 
-A person with a pending profile address block is not on the card at all, on either queue: an
-address needs an effective date the card cannot ask for. A holder whose `has_valid_address` is
-false is one of them.
+A holder whose `has_valid_address` is false is not on the card at all, on either queue: Carta
+cannot take that address, and the card cannot drop it.
 
 A person with a field both queues have pending is not on the card at all, on either queue:
 settling it means dropping the value not taken, which *Who is the authority on a field* does in
@@ -134,7 +140,7 @@ Any of these is an open pick, never a row in the HR group press:
   reconcile screen instead.
 - **Every address block**, because any address write rewrites all five parts and the parts the HR
   system did not change are filled in from the stakeholder's current values. Offer it whole;
-  never offer one part of it.
+  never offer one part of it. Its id is `<stakeholder_id>:address`.
 - **Every pending row the press does not hold** — a date of birth, or a name the HR system has
   not corrected — because this queue does not recommend it.
 
@@ -158,7 +164,8 @@ no recommendation at all.
 
 Settle a field both queues have pending drop first: the value not taken leaves its queue before
 the other is taken. When that drop is on the other queue, take nothing of that person's on your
-own queue: name them in the summary and hand the admin to that queue's skill to drop it. The
+own queue: name them after the card call, as *The reply* says, and hand the admin to that
+queue's skill to drop it. The
 value kept is then an ordinary change the next run takes. Where the HR rows read
 `dismissible_per_field: false`, the drop is the Carta reconcile screen.
 
@@ -177,7 +184,11 @@ asked; don't press the point.
 
 ## The reply
 
-Make the `view_remote_inline` call first: say nothing between the summary and the card call. The
-result leads with Carta's own `next_step`: do its steps exactly, once, and where it quotes lines
-for the reply, say them word for word. After the card call, say only what `next_step` quotes. The
-card holds the people, the fields and the values; the reply does not repeat them.
+Write the summary, then make the `view_remote_inline` call: say nothing between the summary and
+the card call. Carta's card result has no words for the chat. After the card call, say that the
+picks are in the card above. Then write one line for each person this file keeps off the card, on
+either queue, also when a panel shows the rows: who, why the card cannot hold them, and where it
+is settled. For example: *Sam Rivera is not on the card: his new address did not pass validation,
+so Carta cannot take it. He must correct it on his profile, or all his pending profile changes can
+be dropped in the profile changes review.*
+The card holds the people, the fields and the values; the reply does not repeat them.

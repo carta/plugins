@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
 
 # Issue Securities
 
@@ -121,10 +121,11 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 ## Identify the Carta connector
 
 Use the Carta connector that exposes `read_tool` and `call_tool` under the same prefix.
-An authentication notice for a local `carta` server offering only `authenticate`
-describes that server alone. When a separate Carta connector is available, use it for issuance.
-[Engine step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call)
-loads the selected connector's tools.
+A host notice that a Carta server needs authentication (a system-reminder, or a local `carta`
+server offering only `authenticate`) decides nothing: say nothing about it. When a separate Carta
+connector is available, use it for issuance.
+[Engine step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call), the only
+connection check, loads the selected connector's tools.
 
 **A 5xx, a gateway error, or an HTML body** from a Carta call is transient — retry
 **exactly once**, then report a temporary problem. Never an auth verdict, and an HTML
@@ -147,18 +148,23 @@ The [selected connector](#identify-the-carta-connector)'s environment comes from
    environments first. For a UUID prefix or another name that gives no environment, run
    [engine.md Step 1](references/engine.md#step-1--load-every-tool-in-one-toolsearch-call)
    with that prefix and call its `get_current_user` alone, before `list_accounts` or any
-   read. Different environments → use the one the request names, else ask which, once; never
-   move to production silently. Same environment only → use the connector (a UUID or
+   read. Different environments → use the one the request names, else ask which, once: *"You
+   have Carta for \<env A\> and \<env B\>. Which should I use?"*; never move to production silently. Same environment only → use the connector (a UUID or
    `claude_ai_` prefix; either connector if two), not `carta`, `carta_<env>` or `plugin_…`:
    the apps load no data through those. Say nothing about this pick. A server switch reruns
    Step 1 with the new prefix and calls its `get_current_user` again, with `issuance_init`;
    that result's `base_url` is `BASE_URL`. Then the first match of rules 2–4 applies.
 2. **The request names no environment** → the picked one is intended. Continue; no check.
 3. **Your session names the picked server's environment** → compare; hard stop on a mismatch.
-4. **It doesn't** — a bare UUID prefix, no name line → compare the picked server's
-   `get_current_user` `environment`, or its `base_url` host when
+4. **It doesn't** — a bare UUID prefix, no name line → call the picked server's
+   `get_current_user` alone, before `list_accounts` or any read, and compare its `environment`, or its `base_url` host when
    `environment` reads `unknown`. Never guess and never continue on an unknown: the same
    company name in the wrong environment is a real company there.
+
+A mismatch stop says: *"Your Carta connection points at \<connected\>, and this request looks like
+it's about \<intended\>. Corporation ids don't match across environments, so I'd be reading — and
+then writing to — the wrong company. Confirm which environment you want, or connect that Carta
+server."*
 
 ## Ask where the details are
 
@@ -220,12 +226,7 @@ least as often as at `piu`. Read it as `piu` only alongside a real PIU signal �
 it's a fork → `AskUserQuestion`, never a silent pick.
 
 **Shares under an equity plan are an RSA, not a certificate.** Before the first `certificate`
-save, when the company has a live equity plan and a row has a plan signal (a vesting schedule, an
-Employee, Consultant or Advisor relationship, or a source that says "RSPA", "restricted stock" or
-"stock incentive plan"), ask about the rows with a signal, once, as
-[certificate-fields.md § Under an equity plan](references/certificate-fields.md#under-an-equity-plan) says.
-A document that says "RSPA", or "restricted stock" under a live plan, needs no question: those
-rows are an RSA.
+save, follow [certificate-fields.md § Under an equity plan](references/certificate-fields.md#under-an-equity-plan).
 
 **A bare "N \<securities\>" is a quantity, not a headcount.** *"100 option grants"*, nobody
 named, no plural-**person** language → one recipient getting 100; only people-language
@@ -235,8 +236,8 @@ named, no plural-**person** language → one recipient getting 100; only people-
 
 Where the issuance app shows, the admin issues from it; with no app, **you** preview, confirm
 and apply the issue with the **named** `cap_table__mutate__apply_plan` tool, so the host's own
-confirmation prompt fires, as [companion-surface.md § 8](references/companion-surface.md#8-issue)
-says. The issue sends the plan only, never `drafts` ([hard rule 6](#hard-rules)).
+confirmation prompt fires, as [companion-surface.md § 8](references/companion-surface.md#8-issue) says. The issue sends the
+plan only, never `drafts` ([hard rule 6](#hard-rules)).
 
 ## Say what is live after every write
 
@@ -305,7 +306,7 @@ Every run.
    isn't — it issues a plain unit certificate with no threshold value, a different security.
    **Never use the option grant flow for an RSU, a SAR or a CBU**, and never save one as an
    option grant: an RSU has no exercise price, a SAR has no FMV check and a CBU pays cash.
-8. **No raw ids or payload field names in customer-facing text — ever.** Not in headers,
+8. **No raw ids (a `set_label` such as `Options #412` is not one) or payload field names in customer-facing text — ever.** Not in headers,
    status lines, prompts, confirmations or errors. Never write "ID"
    (✅ *"looking up Jane"* / ❌ *"pulling stakeholder id 12345"*), and never render `(<number>)`
    after a name. Humanize payload keys before surfacing them, `banner_errors` included:

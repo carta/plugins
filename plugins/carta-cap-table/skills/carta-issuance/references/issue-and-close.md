@@ -4,10 +4,6 @@ The issue with no app, and every terminal message. Read this when
 [companion-surface.md § 8](companion-surface.md#the-review)'s *Elsewhere* previews and applies the
 issue, or at a close.
 
-`mcp__carta__` below is the same placeholder it is everywhere else — substitute the session's
-real Carta prefix ([engine.md Step
-2](engine.md#step-2--command-names-and-base_url)).
-
 ---
 
 ## The preview
@@ -24,7 +20,8 @@ confirm again.
 
 Add `"publish_board_consent": true` only on option grants, and only when the user asked Carta to
 create the board consent and send it to the board. Without it, grants that need board approval
-stay drafts until a board consent approves them, and the preview's `summary` says so.
+stay drafts until a board consent approves them, and the preview's `summary` says so. Preview and
+ask all the same.
 
 | Preview | Do |
 |---|---|
@@ -131,16 +128,8 @@ the read's `issue_result`, as What issued says: the apply and the job don't give
 security, and a guessed grant number is worse than none. The apply's `labels` name the draft set; never show them as security labels.
 
 **Don't read the securities back to confirm the issue.** A `succeeded` job *is* the
-confirmation, and there is no read that would add to it —
-the only per-security lookups are `cap_table__get__piu`, `cap_table__get__certificate` and
-`cap_table__get__option_grant`, each of which needs a label or id you don't have. They are
-**single-security** lookups: `corporation_id` **plus exactly one** of `label` or
-`security_id`, and neither (or both) is rejected with *"Provide exactly one of security_id or
-label"*. None of them is a lister, and there is no PIU lister at all — the only listers are
-`cap_table__list__certificates` and `cap_table__list__grants`, both `search=<holder name>`.
-So a read-back for a PIU has nowhere to go; report the job's own result instead. And never
-lift a command name out of a log or a tool-name dump: the name resolves, the arguments don't,
-and the failed call is the only thing the user sees for it.
+confirmation: report the job's own result. Never lift a command name out of a log or a
+tool-name dump.
 
 | Type | Row columns | Ledger `VIEW_URL_PATH` |
 |---|---|---|
@@ -157,16 +146,9 @@ and the failed call is the only thing the user sees for it.
 Link to the ledger at `<BASE_URL>/<VIEW_URL_PATH>`, where `BASE_URL` is the host recorded in
 [Step 2](engine.md#step-2--command-names-and-base_url) and `VIEW_URL_PATH` is the type's row above.
 Every close has this link, also when an issued row has its own `url`.
-**Never invent a different path** — `corporations/<corporation_id>/equity/options/` looks
-plausible and is not a real route. **Never hardcode a host either:** a demo or test issuance
-linked to `app.carta.com` sends the admin to a production company that doesn't hold the
-securities they just issued. There is no verified URL for a specific plan's detail page, so
-name the plan in plain text, not as a second link. Then close per [Closing](#closing).
-
-## Cleanup unexpected draft rows
-
-Extra or duplicate rows surfaced by `load_drafts` on resume:
-[resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
+**Never invent a different path, and never hardcode a host** such as `app.carta.com`: a demo
+or test issuance links into the environment it wrote to. Name a plan in plain text, not as a
+second link. Then close per [Closing](#closing).
 
 ---
 
@@ -188,9 +170,7 @@ certificates with vesting and the UK SH01 note ([certificate-fields.md § Tax
 notes](certificate-fields.md#tax-notes)), and the protective 83(b) note for PIUs
 ([piu-fields.md § Tax note](piu-fields.md#tax-note)). RSAs: [other-types.md](other-types.md).
 
-Every link above builds on `BASE_URL` — the `base_url` from `get_current_user`, recorded in
-[Step 2](engine.md#step-2--command-names-and-base_url) — so a demo, sandbox or
-test session links into the environment it actually wrote to.
+Every link above builds on `BASE_URL`.
 
 To **correct** or cancel an issued security afterward, that's
 `carta-manage-securities`.

@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
 
 # Manage securities
 
@@ -183,11 +183,12 @@ says. You pick no other value.
    Post a Carta link only from a `cap_table__get__*_link` result. Skip any other step that opens
    a Carta page in a browser or posts its link, also when `how_to_reply` says to share
    a page link. Never build a Carta URL.
-6. **No shell, no local files.** Never call Bash, and write no files. The one exception is the
-   file upload in
-   [transfer-buyback-exercise.md § Agreements](references/transfer-buyback-exercise.md#agreements)
-   for a transfer, an exercise or added documents, after the user gave the file. When the host saves a large
-   result to a file, read that file with `Read`. Take today's date from the bootstrap's `today`.
+6. **No shell, no local files.** Never call Bash, and write no files. The one exception is the file upload in
+   [transfer-buyback-exercise.md § Agreements](references/transfer-buyback-exercise.md#agreements) for a transfer, an exercise or
+   added documents, after the user gave the file. Read this skill's references with `Read`, never with a Bash `grep`, `sed` or
+   `cat`. When the host saves a large result to a file, read that file with `Read`. Take today's date from the bootstrap's
+   `today`. It is the date in the company's `time_zone`, so it can be one day before or after the date on your clock: use it as it
+   is, and never check it.
 7. **Never hand this skill to a background agent.** It needs the user at each approval.
 8. **Plain words.** No ids in the text. Show dates as `MM/DD/YYYY`. Show each amount with the
    currency Carta returns for its security, never a bare number, and never add amounts in
@@ -377,16 +378,15 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      in this round, before the preview. The field formats and rules are in
      [references/field-contract.md](references/field-contract.md); fields, reason, note, Rule 144 and the Change
      page in [references/change-flow.md](references/change-flow.md); files in [change-flow.md § Documents](references/change-flow.md#documents).
-   - **Cancel:** `security`, `cancel_date` (not in the future) and `cancel_reason`, and the
-     optional `cancel_amount` (the realized value: the cash the company got from the cancel, a
-     decimal string with no currency sign) and `notes`. Carta Web's cancel form asks for all four,
-     so when the user did not give the realized value or the notes, ask for each in the input
-     round, with a `None` option, before the first cancel preview. This holds when the user gave
-     every required input: a cancel goes to the preview only once the user has given or declined
-     both. When the questions would be more than 4, ask for the realized
-     value and the notes in one question. Required inputs (`cancel_date`, `cancel_reason`,
-     `return_shares`) come first. When the user gave no date, ask for `cancel_date` with the
-     bootstrap's `today` as the first option; never call Bash for the date.
+   - **Cancel:** `security`, `cancel_date` (not in the future) and `cancel_reason`, and the optional `cancel_amount` (the realized
+     value: the cash the company got from the cancel, a decimal string with no currency sign) and `notes`. Carta Web's cancel form
+     asks for all four, so when the user did not give the realized value or the notes, ask for each in the input round, before the
+     first cancel preview. Give each question two options, `None` and one that asks the user to type the value: `AskUserQuestion`
+     refuses a question with one option, and the user never sees it. This holds when the user gave every required input: a cancel
+     goes to the preview only once the user has given or declined both. When the questions would be more than 4, ask for the
+     realized value and the notes in one question. Required inputs (`cancel_date`, `cancel_reason`, `return_shares`) come first.
+     When the user gave no date, ask for `cancel_date` with the first option `Today (<the bootstrap's today>)`, and send the
+     bootstrap's `today` when the user picks or types today; never call Bash for the date.
      Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or
      PIU from an equity plan, ask whether the shares go back to the plan pool (`return_shares`).
      When the user says the security was recorded wrong (the wrong type, the wrong plan, or it

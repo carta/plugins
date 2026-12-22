@@ -1,8 +1,6 @@
 # Certificate-only fields
 
-Read this file only when `security_type = certificate`, resolved in [SKILL.md § Resolve
-security_type](../SKILL.md#resolve-security_type). Vesting and acceleration are shared with the
-other two types and stay in [engine.md § Shared resolution
+For `security_type` `certificate` only. Vesting and acceleration: [engine.md § Shared resolution
 helpers](engine.md#shared-resolution-helpers).
 
 ---
@@ -85,8 +83,7 @@ offers only them and recommends none; (3) the one legend with `default` true →
 `needs_input` cell: a `pick_one` card item after the save, never a question before it. Put the legend that step 2 or 3 picks, with its source, under **I assumed**
 (never only in *What I drafted*) ([companion-surface.md § 6](companion-surface.md#the-reply)). Stamp the chosen `id` as `legend_id`; **never send `legend` body** (the
 server resolves it). **Also stamp the chosen legend's full body text onto the row as
-`legend_body`** ([review-only field](#review-only-fields-certificate--never-sent-to-the-mutate)
-— never sent to the mutate): the review's "View legend" modal shows it, and without it opens empty.
+`legend_body`** ([review-only field](#review-only-fields-certificate--never-sent-to-the-mutate)).
 
 ---
 
@@ -183,7 +180,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "name": <stakeholder.name>,  # always
     "email": <stakeholder.email>,  # always
     "stakeholder_id": <stakeholder.id>,  # always — bypasses dup detection
-    "stakeholder_kind": <stakeholder.kind | "INDIVIDUAL">,  # always
+    "stakeholder_kind": <stakeholder.kind, else "ORGANIZATION" for an entity or a preferred class, else "INDIVIDUAL">,  # always
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
     "currency": <"USD", or outside the US companion-surface.md § 5>,  # always
     "prefix": <share_class.prefix>,  # always — NOT share_class
@@ -192,7 +189,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "board_approval_date": <user, YYYY-MM-DD>,  # always
     "issue_date": <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
     "rule_144_date": <user, else the issue date, as MM/DD/YYYY>,  # US restricted (CharField — MM/DD/YYYY only); § Price, holder type and Rule 144 date
-    "legend_id": <legend.id>,  # US — NEVER body
+    "legend_id": <legend.id, else omit and record a needs_input source>,  # US; § Legend resolution — NEVER body
     "exemption": <field_spec default_value, else from the class and relationship, or omit>,  # § Exemption
     "dividend_accrual_start_date": <user, else omit>,  # optional; only when share class has non-cash dividends
     "rule_144_difference_reason": <user, only when rule_144_date != issue_date>,
@@ -214,24 +211,17 @@ Stamp this onto every resolved row for the review surface to render:
 
 | Key | Value |
 |---|---|
-| `legend_body` | the resolved legend's full text ([Legend resolution](#legend-resolution-certificate)) — the review's "View legend" modal renders this verbatim; without it, the modal opens empty. `legend_id` is what's sent to the mutate; `legend_body` is what the user reads before attesting to it |
+| `legend_body` | the resolved legend's full text ([Legend resolution](#legend-resolution-certificate)): the review's "View legend" modal shows it word for word, and without it opens empty |
 
 ---
 
 ## Corresponding interest (capital interests)
 
 Only a **capital interest** takes one: a row whose class reports `quantity_semantics`
-`INVESTED_CAPITAL`. Any other certificate class is refused by the server. The rules for reading
-`has_corresponding_interest` and for an explicit request are those of a PIU, in
-[piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest): an absent key means
-unknown, never "no", and a request the user made is sent as `true` so the server rules on it.
+`INVESTED_CAPITAL`. Any other certificate class is refused by the server. Read
+`has_corresponding_interest`, fill and send the field, and handle a class change and an explicit
+request as [piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest) says.
 
-- Carta fills `corresponding_interest` from the class on saves sending one ([piu-fields.md §
-  Corresponding interest](piu-fields.md#corresponding-interest)); send it only for the user's
-  answer (`true` = yes/request, `false` = no). Never drop explicit requests
-  ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)); if a class change
-  reverses an answer, follow
-  [piu-fields.md § Corresponding interest](piu-fields.md#corresponding-interest).
 - The cash paid copies to the parent LLC, which then holds the same invested capital. Say so in
   *What I drafted*: *"Also issues the matching capital interest in the parent LLC, with the same
   cash paid."* Say the LLC's name in its place only when a read gave it. Give the signing order and

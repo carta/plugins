@@ -4,18 +4,11 @@ What to do when a save, a validation, the issue preview or the issue job comes b
 Read this when [companion-surface.md](companion-surface.md) or
 [issue-and-close.md](issue-and-close.md) sends you here — not on a clean success.
 
-These rules govern every branch below:
-
-- **Quote server messages word for word, then add the fix, as [hard rule
-  4](../SKILL.md#hard-rules) says.** Don't mirror or paraphrase its validation.
-- **Every re-call carries `draft_set_id` and each row's `draft_pk`** ([hard rule
-  3](../SKILL.md#hard-rules)). Omitting `draft_set_id` mints a second draft set; omitting
-  `draft_pk` inserts a new row instead of updating. `save_drafts` patches: a row of `draft_pk`
-  and the changed fields keeps the rest. Check the response's `cleared_fields` for anything a
-  save emptied.
-- **Send only the rows you changed.** Resending the others re-opens the divergence [hard rule
-  6](../SKILL.md#hard-rules) exists to close. Once the set is clean, and with no app, preview
-  the issue again ([issue-and-close.md § The preview](issue-and-close.md#the-preview)).
+[Hard rules 3, 4 and 6](../SKILL.md#hard-rules) govern every branch below: quote, then fix; every
+re-call carries `draft_set_id` and each row's `draft_pk`; send only the rows you changed.
+`save_drafts` patches: a row of `draft_pk` and the changed fields keeps the rest. Check the
+response's `cleared_fields` for anything a save emptied. Once the set is clean, and with no app,
+preview the issue again ([issue-and-close.md § The preview](issue-and-close.md#the-preview)).
 
 ---
 
@@ -185,7 +178,7 @@ says; its new read and preview decide.
 | Company error | Follow *Company errors* in `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md`. |
 | 403, `role_required` or access denied | Say the user's role on this company cannot draft or issue. Do not retry. On the issue preview or apply, use [§ 403](#403). |
 | "Nothing was saved" with `Unknown draft field` | For a type this run does not serve (see [§ Resolve `security_type`](../SKILL.md#resolve-security_type)), route to the Drafts UI. Else rename each field as the message says and save again with the same `draft_set_id`. |
-| "Draft set not found", or `not_found` on `draft_set_id` | Say its `message`. `details.draft_set_status` `issued`: ask if the user wants to see the securities or start a new set. `partially_issued` or `pending_board_approval`: send the user to the set's board consent in Carta, and start no new set for those holders. No `details`: the set is discarded or the id is wrong. With files at hand, do [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set) step 1 as for files with no set named, as its step 2 says: an open set that matches the files is the set, several are asked as its step 1 says, and with none, build a new set without asking whether to start one (only § 5's questions before the first save come before its save). With no files, call `cap_table:list:draft_sets` with `security_type` once and ask which set. Either way, the reply says the set is gone. |
+| "Draft set not found", or `not_found` on `draft_set_id` | Say its `message`. `details.draft_set_status` `issued`: read `cap_table:get:draft_set_companion` with its `draft_set_id`, say what is left from its `next_steps` ([companion-surface.md § 8](companion-surface.md#8-issue) *Each turn on this set*), then ask if the user wants to see the securities or start a new set. `partially_issued` or `pending_board_approval`: send the user to the set's board consent in Carta, and start no new set for those holders. No `details`: the set is discarded or the id is wrong. With files at hand, do [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set) step 1 as for files with no set named, as its step 2 says: an open set that matches the files is the set, several are asked as its step 1 says, and with none, build a new set without asking whether to start one (only § 5's questions before the first save come before its save). With no files, call `cap_table:list:draft_sets` with `security_type` once and ask which set. Either way, the reply says the set is gone. |
 | "requires security_type" | Send the run's `security_type` for this set and call again once. |
 | `unauthenticated` ("The Carta session is not valid") | The Carta sign-in of this chat ended. This is Carta's answer, not a connection check. Say: *"Your Carta session ended. Reconnect Carta (Settings → Connectors, or `/mcp` in Claude Code), then say 'continue'."* Make no other Carta call in this turn. After the user replies, make the same call once more, with the same `draft_set_id` and each `draft_pk` ([hard rule 3](../SKILL.md#hard-rules)): what is saved stays saved. |
 | Any other `invalid_argument`, `unknown_param` or `ambiguous` | Carta refused a value you sent, not the run. Fix what its `message`, `field` and `did_you_mean` name; ask the user with `AskUserQuestion` when only they know the value. Then make the same call once more, with the same `draft_set_id` and each `draft_pk` when it has them. Stay on this run. |

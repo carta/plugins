@@ -1,9 +1,7 @@
 # Payload reference
 
-Authoritative shape for the `drafts` payload on `save_drafts`. Read this before constructing any payload — no invented keys.
-Unknown keys fail with `Unknown draft field` or are dropped silently.
-
-This is the **final mutate** contract: the keys below are what goes on the wire.
+Authoritative shape for the `drafts` payload on `save_drafts`: the keys below are what goes on the
+wire. Unknown keys fail with `Unknown draft field` or are dropped silently.
 
 Contents: [Common fields](#common-fields-all-flows) ·
 [Certificate-only](#certificate-only-fields) · [Option-grant-only](#option-grant-only-fields) ·
@@ -20,7 +18,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `email` | always | valid email | |
 | `stakeholder_kind` | always | enum (uppercase) | `INDIVIDUAL` or `ORGANIZATION` — **case matters**. Never `NON-INDIVIDUAL`: the save drops it without an error and stores `INDIVIDUAL` |
 | `issue_date_relationship` | always | enum | See [Picklists](#picklists) |
-| `issue_date` | always, except a pending-board option grant | `YYYY-MM-DD` or `MM/DD/YYYY` | **Omit the key entirely when `needs_board_approval` is `true`.** `DraftOptionsIssueDateFieldValidator` rejects it: *"Issue date is not applicable for grants that are not board approved."* A grant takes its issue date from the board's approval, so there is none to send yet |
+| `issue_date` | always, except a pending-board option grant | `YYYY-MM-DD` or `MM/DD/YYYY` | **Omit the key entirely when `needs_board_approval` is `true`**: the server rejects it, as the grant takes its issue date from the board's approval |
 | `board_approval_date` | certs: always. Grants: when `needs_board_approval = false`. **PIU: optional** | `YYYY-MM-DD` or `MM/DD/YYYY` | Usually ≤ `issue_date`. Grants: omit entirely when pending — server rejects empty string. **PIU has no ordering rule against `issue_date` and no pending state** — omit the key to issue with no date on record. |
 | `currency` | always | ISO 4217 | `USD` for US; per-`so_type` autofills for grants; outside the US, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) |
 | `state_of_residency` | optional | 2-letter US state OR 3-letter ISO country | Server doesn't enforce. **Not collected by carta-issuance** |
@@ -28,7 +26,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `draft_pk` | retry | int | Pk of existing draft row — updates in place |
 | `stakeholder_id` | optional | int | Bypasses duplicate detection |
 | `delete` | optional | bool | With `draft_pk`, removes row on next save |
-| `fund_structure` | optional — paper corps only | bool (Yes/No), tri-state | "Part of fund structure" designation. **Never prompt for it** — accepted when the caller supplies it (parameter or sheet column), and otherwise only surfaced when `validate_drafts` demands it. `null` / `false` / `true` are distinct; send `false` as `false`, never omit it. See [fund-structure recovery](#recovering-a-fund-structure-block) |
+| `fund_structure` | optional — paper corps only | bool (Yes/No), tri-state | "Part of fund structure". `null` / `false` / `true` are distinct; send `false` as `false`, never omit it. See [fund-structure recovery](#recovering-a-fund-structure-block) |
 
 ## Certificate-only fields
 
@@ -36,7 +34,7 @@ Contents: [Common fields](#common-fields-all-flows) ·
 |---|---|---|---|
 | `prefix` | always | string (1–10 chars) | Share-class prefix. **NOT `share_class` / `shareClass` / `share_class_id`** |
 | `quantity` | always, except on an `INVESTED_CAPITAL` class | positive number | Read the class's `quantity_semantics` — see [PBO quantity](#pbo-quantity) |
-| `law_firm_price` | paid issuances | decimal | Up to 50 decimal places. `0` allowed for LLC corporations (rejected with *"Value must be greater than 0"* for non-LLC corps) |
+| `law_firm_price` | paid issuances | decimal | Up to 50 decimal places. `0` only for LLC corporations; other corps reject it with *"Value must be greater than 0"* |
 | `legend_id` | US issuers | int | **Never send `legend` body** |
 | `exemption` | when `field_spec` has it | enum | The `field_spec` `default_value` when it has one (`Non-U.S.` outside the US), else from the share class, then the holder's relationship — see [certificate-fields.md § Exemption](certificate-fields.md#exemption) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Free-form strings raise `ValueError` |
@@ -49,8 +47,8 @@ Contents: [Common fields](#common-fields-all-flows) ·
 | `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
 | `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
 | `acceleration_template` | optional | int | |
-| `dividend_accrual_start_date` | optional — share class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | Send it only when the user gives a date; left out, the certificate accrues from its issue date. Server rejects it on any other class (`"Cash"`, `"No dividend"`, or no value) |
-| `employment_related` | optional — UK issuers | bool (Yes/No) | UK HMRC "Other ERS" designation. Accepted, but **not collected by carta-issuance** — unlike Unapproved option grants, no certificate validation rule requires it, so this skill doesn't ask. Remains valid server-side for other callers |
+| `dividend_accrual_start_date` | optional — share class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | [certificate-fields.md § Dividend accrual start date resolution](certificate-fields.md#dividend-accrual-start-date-resolution) |
+| `employment_related` | optional — UK issuers | bool (Yes/No) | **Not collected by carta-issuance** |
 
 ### PBO quantity
 
@@ -97,9 +95,9 @@ issuance. Do not add percentages to unit counts.
 | `is_hmrc_notified` | EMI only, optional | bool | Cleared for other `so_type` |
 | `hmrc_notified` | EMI only, optional | `YYYY-MM-DD` or `MM/DD/YYYY` | Stored as `DateTimeField` on the draft model — server normalises both inputs |
 | `ato_notified` | Startup Concessions/Non-Concessional/ZEPO only, optional | bool | |
-| `employment_related` | **`Unapproved` — required** | bool (Yes/No) | UK HMRC "Other ERS" designation. `validate_drafts` rejects a blank one, so **collect it up front**. `No` is a valid answer; only unanswered fails. Not required for `EMI` / `CSOP` (own returns) — omit for every other `so_type`. See [so_type auto-fill rules](#so_type-auto-fill-rules) |
-| `grant_reason` | optional | enum | See [Picklists](#picklists) — schema-enforced, not free text. **Never infer it**; leave unset unless the user or file named one |
-| `employee_id`, `cost_center`, `job_title`, `salary` | optional | string / decimal | Pass-through — **not collected by carta-issuance** (design feedback dropped these from this skill's surfaces; they remain valid server-side for other callers) |
+| `employment_related` | **`Unapproved` — required** | bool (Yes/No) | UK HMRC "Other ERS" designation: [so_type auto-fill rules](#so_type-auto-fill-rules) |
+| `grant_reason` | optional | enum | [Picklists](#picklists) |
+| `employee_id`, `cost_center`, `job_title`, `salary` | optional | string / decimal | **Not collected by carta-issuance** |
 
 `equity_plan_id` lives on the draft **set**, not the row — pass on the first mutate only.
 
@@ -117,12 +115,12 @@ issuance. Do not add percentages to unit counts.
 | `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
 | `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
 | `acceleration_template` | optional | int | |
-| `corresponding_interest` | optional | bool | Matching interest in parent LLC. Carta fills from unit class on save; send only for user's answer (`true` yes/request, `false` no) — `DraftCorrespondingInterestValidator` is the authority, not the read ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)) |
+| `corresponding_interest` | optional | bool | Matching interest in parent LLC. Carta fills from unit class on save; send only for user's answer (`true` yes/request, `false` no) ([piu-fields.md](piu-fields.md#an-explicit-request-is-never-silently-dropped)) |
 | `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Digits only after coercion |
 | `cash_paid` | optional | decimal ≥ 0 | "Consideration price" — UK growth shares only |
 | `is_flexible_issue_date` | optional | bool | Only ever stamped `true` server-side, never `false` |
-| `employment_related` | optional | bool | Accepted, but **not collected by carta-issuance** — no PIU validation rule requires it, unlike an Unapproved grant |
-| `dividend_accrual_start_date` | optional — unit class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | As on a certificate: send it only when the user gives a date; left out, the PIU accrues from its issue date. Server rejects it on any other unit class ([certificate-fields.md § Dividend accrual start date resolution](certificate-fields.md#dividend-accrual-start-date-resolution)) |
+| `employment_related` | optional | bool | **Not collected by carta-issuance** |
+| `dividend_accrual_start_date` | optional — unit class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | As on a certificate |
 
 **Not on a PIU at all.** No `exercise_price`, `so_type`, `grant_expiration_date`,
 `law_firm_price`/price-per-share, `legend_id`/`legend`, `rule_144_date`,
@@ -141,8 +139,7 @@ Server-resolved, UI-only, or vestigial. Sending these raises `Unknown draft fiel
 
 ## Picklists
 
-**`stakeholder_kind`** (uppercase): `INDIVIDUAL` · `ORGANIZATION`. `NON-INDIVIDUAL` is the bulk stakeholder
-import's label, not a draft value: the save drops it and stores `INDIVIDUAL`.
+**`stakeholder_kind`** (uppercase): `INDIVIDUAL` · `ORGANIZATION`. Never `NON-INDIVIDUAL` (see the row above).
 
 **`issue_date_relationship`** (exact strings):
 
@@ -156,13 +153,8 @@ import's label, not a draft value: the save drops it and stores `INDIVIDUAL`.
 
 If user gives an unfamiliar value, ask them to pick from this list — never guess.
 
-**`exemption`** (federal). A row saved blank takes the draft model's default:
-`Section 4(a)(2)` for a certificate and a PIU (the shared `DraftIssuableMixin` default), `Rule
-701` for an option grant. So a certificate and a PIU send the `field_spec` `default_value` when
-it has one ([piu-fields.md § Exemption](piu-fields.md#exemption)), and a certificate whose
-`field_spec` requires one with no default takes the one its share class and holder's
-relationship give ([certificate-fields.md § Exemption](certificate-fields.md#exemption)). On a PIU the field is
-*unconditionally* required, unlike a certificate's.
+**`exemption`** (federal). A row saved blank takes `Section 4(a)(2)` on a certificate or a PIU,
+and `Rule 701` on an option grant. What to send: the rows above.
 
 - `Section 4(a)(2)`, `Section 4(a)(1-1/2)`, `Section 4(a)(7)`
 - `Rule 144`, `Rule 701`
@@ -170,7 +162,7 @@ relationship give ([certificate-fields.md § Exemption](certificate-fields.md#ex
 - `Reg S`, `Reg A (Tier 1)`, `Reg A (Tier 2)`, `Reg CF`
 - `Non-U.S.`, `Small Scale`, `Other`
 
-**`so_type`** (case-sensitive — from carta-frontend-platform `drafts-v2/src/DraftsV2/constants/soType.ts`):
+**`so_type`** (case-sensitive):
 
 | Region | Values |
 |---|---|
@@ -178,16 +170,16 @@ relationship give ([certificate-fields.md § Exemption](certificate-fields.md#ex
 | UK | `EMI`, `CSOP`, `Unapproved` |
 | AU | `Startup Concessions`, `Non-Concessional`, `ZEPO` |
 
-Frontend enum key for *Startup Concessions* is `ESS`; canonical persisted string is `Startup Concessions`. Always emit `Startup Concessions` regardless of user phrasing. *ESOP* is ambiguous — ask which of `Startup Concessions` / `Non-Concessional` / `ZEPO`.
+Always emit `Startup Concessions`, also for *ESS*. *ESOP* is ambiguous — ask which of `Startup Concessions` / `Non-Concessional` / `ZEPO`.
 
 **`threshold_value_type`** (PIU): `Unit` · `Overall`
-Ignore `FAIR_MARKET_VALUE` and `OTHER` from the CLI field manifest — `DraftThresholdValueTypeFieldValidator` rejects them.
+Never `FAIR_MARKET_VALUE` or `OTHER` (the field manifest's words): the drafts path rejects them.
 
 **`rule_144_difference_reason`** (only when `rule_144_date` ≠ `issue_date`):
 
 `has_determined_144_date` · `non_restricted_144` · `relevance_provision` · `affiliates` · `non_affiliates`
 
-**`grant_reason`** (schema-enforced, authoritative in `lib/issuance_fields.py`):
+**`grant_reason`** (schema-enforced, not free text):
 
 New Hire · Merit · Promotion · Refresh · Corporate transaction · Relationship change · Retention · Advisor · Consultant · Board · Performance bonus · Boxcar grant
 
@@ -208,7 +200,7 @@ RSU, SAR, CBU row:   grant_expiration_date = term_end
 
 ## so_type auto-fill rules
 
-Apply before review; tag `(autofill — <so_type> rule)`. Explicit user input overrides. US default when unset: `ISO` for `Employee`, `NSO` otherwise ([option-grant-fields.md § Grant type](option-grant-fields.md#grant-type)).
+Apply before review; each filled value gets its own [*I assumed* line](companion-surface.md#i-assumed-lines). Explicit user input overrides. US default when unset: `ISO` for `Employee`, `NSO` otherwise ([option-grant-fields.md § Grant type](option-grant-fields.md#grant-type)).
 
 | `so_type` | `currency` | `exemption` |
 |---|---|---|
@@ -225,11 +217,11 @@ Apply before review; tag `(autofill — <so_type> rule)`. Explicit user input ov
 
 **ATO field** — show `ato_notified` only when `so_type ∈ {Startup Concessions, Non-Concessional, ZEPO}`.
 
-**`employment_related`** — **collect up front when `so_type = Unapproved`**, never leave it to validation (Yes/No — *"was this grant acquired by reason of employment?"*; `No` is valid, blank fails `validate_drafts`). Omit for all other `so_type`s (including `EMI` and `CSOP`).
+**`employment_related`** — **collect up front when `so_type = Unapproved`**, never leave it to validation (Yes/No — *"was this grant acquired by reason of employment?"*; `No` is valid, blank fails `validate_drafts`). Omit for all other `so_type`s (including `EMI` and `CSOP`, which have their own returns).
 
 ## Recovering a fund-structure block
 
-Never prompt for `fund_structure` up front; accept it if supplied, otherwise wait for `validate_drafts` to return a `fundStructure` error (matching or linked to the firm's fund structure). Recover in place without restarting:
+Never prompt for `fund_structure` up front; accept it if supplied (parameter or sheet column), otherwise wait for `validate_drafts` to return a `fundStructure` error (matching or linked to the firm's fund structure). Recover in place without restarting:
 1. Surface the server's message **verbatim**, naming the row.
 2. Ask only for the blocked rows via `AskUserQuestion`.
 3. Re-save with `save_drafts` carrying `draft_set_id` and each row's `draft_pk`.
@@ -262,9 +254,5 @@ Mutates can time out on large batches (`validate_drafts` 90s, `save_drafts` 600s
 |---|---|
 | Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`) or creates new; pass `stakeholder_id` to bypass duplicate detection. |
 | Custom-label clash | Colliding `custom_label` is rejected; ask for a new label or clear it and re-save with `draft_pk`. |
-| Set name length | `draft_set_name` > 30 chars fails with 400; trim if volunteered longer. |
-| Unowned PIU `option_plan` | `save_drafts` silently blanks an `option_plan` owned by another corp; if blank on reload, say so instead of re-sending. |
-| Empty PIU `threshold_value` | Stored as `CharField` on draft but `DecimalField(default=0)` on issue, so an empty draft silently becomes `0`; keep it `always` in the pre-save assertion. |
-| Dividend accrual start date | Send it only when the user gives one and the share (or unit) class's `dividend` is `"Non-cash"`; never prompt for it. Any other class rejects it — surface verbatim, recover via `AskUserQuestion`. |
-| `law_firm_price = 0` | LLC corporations only; non-LLC corps reject `0` with *"Value must be greater than 0"*. |
+| Empty PIU `threshold_value` | An empty draft silently issues as `0`; keep it `always` in the pre-save assertion. |
 

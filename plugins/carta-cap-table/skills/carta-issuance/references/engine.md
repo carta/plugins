@@ -39,13 +39,11 @@ Two more reads, each at its own moment:
    missing `always` field or offer Carta's server tolerance as an option (a null `stakeholder_id`
    silently creates zero securities).
 5. **Never ask who the grantees are before the rest.** A missing recipient is one open input among
-   others, never a gating question.
-   - **A bare "N \<securities\>" is a quantity, not a headcount.** Without named people or
-     plural-person language (*"100 employees"*, *"grants for 100 new hires"*), build **one** row
-     with `quantity = N`.
-   - Real forks (not forbidden): rare ambiguous quantity-vs-headcount, or *"which file/sheet did you
-     mean?"* when [Phase 0.25](#phase-025--ingest-an-uploaded-file) finds 0 or multiple files/sheets.
-     Never ask *who* is in the file, and never ask in place of parsing a path the prompt already gave.
+   others, never a gating question. A bare "N \<securities\>" is a quantity
+   ([SKILL.md](../SKILL.md#resolve-security_type)). Real forks (not forbidden): rare ambiguous
+   quantity-vs-headcount, or *"which file/sheet did you mean?"* when
+   [Phase 0.25](#phase-025--ingest-an-uploaded-file) finds 0 or multiple files/sheets. Never ask
+   *who* is in the file, and never ask in place of parsing a path the prompt already gave.
 
 ---
 
@@ -63,7 +61,6 @@ Two more reads, each at its own moment:
   end of the line that names the term, and the line limit still holds. In chat, link that mention to
   the term's help article, as `[409A](<article>)` in a template or an example. A card's `body` gets
   no link. Outside the US, a 409A is the FMV: give the FMV sentence and no link.
-- **No raw ids or payload field names in customer-facing text — ever** ([SKILL.md hard rule 8](../SKILL.md#hard-rules)).
 
 | Term | Sentence | Help article |
 |---|---|---|
@@ -85,15 +82,9 @@ Two more reads, each at its own moment:
 
 ## Phase 0 — Preflight
 
-If the request states nothing to issue, ask [the source question](../SKILL.md#ask-where-the-details-are)
-before Step 1.
-
-Run these four steps in order before any user interaction or input gathering: one `ToolSearch`, one
-`list_accounts` (plus ≤ 3 disambiguation probes), one `issuance_init` (serving both account hard
-stops and Phase 0.5), and, in the same message as `issuance_init`, `get_current_user` (for
-`BASE_URL`) and `cap_table:get:company_profile` (for `country`). If a UUID/ambiguous prefix sits
-beside another server, call its `get_current_user` first alone. A server switch adds one `ToolSearch`
-and one `get_current_user` ([SKILL.md § The connected Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta)).
+Run Steps 1–4 in order before any user interaction. Send `get_current_user` (for `BASE_URL`) in
+the same message as `issuance_init`, unless SKILL.md already called it, with [companion-surface.md § 3](companion-surface.md#3-start)'s
+`company_profile` read.
 
 ### Step 1 — Load every tool in ONE ToolSearch call
 
@@ -115,50 +106,28 @@ Reads use `read_tool`, writes use `call_tool`, both taking `{"name": "<wire name
 (never `params`; replace `:` with `__`). Never call `set_context` (pass `corporation_id` directly).
 Substitute Step 1's prefix for `mcp__carta__` everywhere except SKILL.md frontmatter `allowed-tools`.
 
-| Prose form | Wire name |
-|---|---|
-| `cap_table:get:issuance_bootstrap` | `cap_table__get__issuance_bootstrap` |
-| `cap_table:get:issuance_init` | `cap_table__get__issuance_init` |
-| `cap_table:get:company_profile` | `cap_table__get__company_profile` |
-| `cap_table:get:issuable_field_manifest` | `cap_table__get__issuable_field_manifest` |
-| `cap_table:list:stakeholders` | `cap_table__list__stakeholders` |
-| `cap_table:list:equity_plans` | `cap_table__list__equity_plans` |
-| `cap_table:get:equity_plan` | `cap_table__get__equity_plan` |
-| `cap_table:get:certificate_share_classes` | `cap_table__get__certificate_share_classes` |
-| `cap_table:get:document_sets` | `cap_table__get__document_sets` |
-| `cap_table:list:legends` | `cap_table__list__legends` |
-| `cap_table:list:vesting_templates` | `cap_table__list__vesting_templates` |
-| `cap_table:get:vesting_template` | `cap_table__get__vesting_template` |
-| `cap_table:compute:create_vesting_template_preview` | `cap_table__compute__create_vesting_template_preview` |
-| `cap_table:list:acceleration_templates` | `cap_table__list__acceleration_templates` |
-| `cap_table:list:valuations` (`type: "409a"`, not `valuations_409a`; omit `type` for all sources, not `international_valuations`) | `cap_table__list__valuations` |
-| `cap_table:get:load_drafts` | `cap_table__get__load_drafts` |
-| `cap_table:list:draft_sets` (resume by name, type known) | `cap_table__list__draft_sets` |
-| `cap_table:list:drafts` (resume by name or id, type unknown) | `cap_table__list__drafts` |
-| `cap_table:list:ownership` (context math only; totals in `summary` as decimal strings) | `cap_table__list__ownership` |
-| `cap_table:mutate:save_drafts` | `cap_table__mutate__save_drafts` |
-| `cap_table:mutate:validate_drafts` | `cap_table__mutate__validate_drafts` |
-| `cap_table:compute:issue_draft_set_preview` | `cap_table__compute__issue_draft_set_preview` |
-| `cap_table:get:task` | `cap_table__get__task` |
-| `cap_table:mutate:resolve_duplicate_stakeholder` | `cap_table__mutate__resolve_duplicate_stakeholder` |
+Commands, in prose form:
+`cap_table:get:issuance_bootstrap`, `cap_table:get:issuance_init`, `cap_table:get:company_profile`,
+`cap_table:get:issuable_field_manifest`, `cap_table:list:stakeholders`, `cap_table:list:equity_plans`,
+`cap_table:get:equity_plan`, `cap_table:get:certificate_share_classes`, `cap_table:get:document_sets`,
+`cap_table:list:legends`, `cap_table:list:vesting_templates`, `cap_table:get:vesting_template`,
+`cap_table:compute:create_vesting_template_preview`, `cap_table:list:acceleration_templates`,
+`cap_table:list:valuations` (`type: "409a"`, not `valuations_409a`; omit `type` for all sources, not
+`international_valuations`), `cap_table:get:load_drafts`, `cap_table:list:draft_sets` (resume by
+name, type known), `cap_table:list:drafts` (resume by name or id, type unknown),
+`cap_table:list:ownership` (context math only; totals in `summary` as decimal strings),
+`cap_table:mutate:save_drafts`, `cap_table:mutate:validate_drafts`,
+`cap_table:compute:issue_draft_set_preview`, `cap_table:get:task`,
+`cap_table:mutate:resolve_duplicate_stakeholder`.
 
 There is no `cap_table:get:cap_table_summary` or `cap_table:get:draft_set_init`.
 
 **Record `BASE_URL`** from `get_current_user.base_url` on every run (build all Carta links from it;
 never derive from prefix or assume production; if absent, say the environment is unknown).
 
-#### The connected Carta must be the intended Carta — check before the first call
-
-Follow [SKILL.md § The connected Carta must be the intended Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta)
-using the Step 1 server's name or `get_current_user.environment` (or `base_url` host when `unknown`):
-- Servers for different environments, request names neither → hard stop: *"You have Carta for \<env A\> and \<env B\>. Which should I use?"*
-- Request names no environment → continue silently.
-- Request names/implies a different environment → hard stop before the first Carta call:
-  *"Your Carta connection points at \<connected\>, and this request looks like it's about \<intended\>. Corporation ids don't match across environments, so I'd be reading — and then writing to — the wrong company. Confirm which environment you want, or connect that Carta server."*
-
 #### When a call fails
 
-If Step 1 finds no usable connector, stop. Transient errors (5xx, gateway error, HTML body, timeout)
+Transient errors (5xx, gateway error, HTML body, timeout)
 get **one** retry ([SKILL.md § Identify the Carta connector](../SKILL.md#identify-the-carta-connector)),
 a hard cap. It counts **the failing operation, not the call**: if `save_drafts` fails twice, a
 follow-up issue preview against the same draft set is the third try at the same write. After a
@@ -176,7 +145,6 @@ If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unf
 
 As soon as you have `security_type` and `corporation_id`, run `cap_table:get:issuance_init` to check
 the account-level hard stops before any save (Phase 0.5 reuses the same response):
-- **No companion:** no `companion` in `issuance_init` → stop before any save (no `prepare_drafts`/`save_drafts`), say [SKILL.md](../SKILL.md#issue-securities)'s Drafts UI sentence, log `out_of_scope`.
 - **Option grant:** no live plan ([Blockers](#blockers--act-on-them-first))
 - **PIU:** `certificate_share_classes.count == 0` ([Account-setup gate](#account-setup-gate-option-grant-and-piu))
 
@@ -186,15 +154,10 @@ The other six types have their gates in [other-types.md](other-types.md).
 
 ## Phase 0.25 — Ingest an uploaded file
 
-**Skip unless the prompt references a file.** Supported: `.xlsx`/`.xlsm`/`.csv`/`.tsv` (deterministic)
-and `.pdf`/`.docx` (text extraction), parsed via local script (requires `Bash`); images need no
-script (*Image mode* in `issuance-import`).
-
-Follow [../issuance-import/SKILL.md](../issuance-import/SKILL.md) end to end, then return at
+**Skip unless the prompt references a file.** Follow
+[../issuance-import/SKILL.md](../issuance-import/SKILL.md) end to end, then return at
 [Phase 0.5](#phase-05--configure-the-issuance). The file replaces the prompt as the source of the
-rows; it does not add a path around any gate. **Never hand-read a workbook**, and hand-reading is not
-a fallback when the parser is unavailable. For multi-type
-sheets, issue each type as its own set; never reshape an RSU row into an option grant.
+rows; it does not add a path around any gate.
 
 ---
 
@@ -210,13 +173,10 @@ mcp__carta__read_tool({"name": "cap_table__get__issuance_init", "arguments": {
   "include_instructions": false}})
 ```
 
-- `include_instructions: false`: [companion-surface.md](companion-surface.md) is the run.
 - `stakeholder_names`: resolves named people (`id`, `full_name`, `email`,
   `event_relationship`, `kind`). Omit if nobody is named yet. Never pass two people in one `search=`.
 - `include_bootstrap: true`: returns `blockers`, `blockers_summary`, and `knowns_seed` (legal name,
   LLC flag, threshold noun, currency/candidates, active FMVs, `today_iso`, `jurisdiction_evidence.signals` — no verdict).
-- `issue_date`: pass `YYYY-MM-DD` only when user named a date other than today; omit for today and
-  check `grant_expiration.unchecked_no_issue_date` against `today_iso`.
 
 **Sections returned per type** (`valuations_409a`: `{count, current_409a, history}`;
 `international_valuations`: `{count, active, history}`):
@@ -227,15 +187,15 @@ mcp__carta__read_tool({"name": "cap_table__get__issuance_init", "arguments": {
 
 **Partial failure is non-fatal.** A failed section is `null` and listed in `errors`; call its fallback:
 
-| Failed section | Fallback command | Wire name |
-|---|---|---|
-| `valuations_409a` | `cap_table:list:valuations` (`type: "409a"`, only when `international_valuations` succeeded) | `cap_table__list__valuations` |
-| `international_valuations` | `cap_table:list:valuations` (no `type`) | `cap_table__list__valuations` |
-| `acceleration_templates` | `cap_table:list:acceleration_templates` | `cap_table__list__acceleration_templates` |
-| `option_plans` | `cap_table:list:equity_plans` | `cap_table__list__equity_plans` |
-| `stakeholders` | `cap_table:list:stakeholders` (`stakeholder` = `stakeholder_names`) | `cap_table__list__stakeholders` |
-| `vesting_templates`, `legends` | `cap_table:list:<section name>` | `cap_table__list__<section name>` |
-| `document_sets`, `certificate_share_classes` | `cap_table:get:<section name>` | `cap_table__get__<section name>` |
+| Failed section | Fallback command |
+|---|---|
+| `valuations_409a` alone | `cap_table:list:valuations` (`type: "409a"`) |
+| `international_valuations` and `valuations_409a` both | `cap_table:list:valuations`, no `type`, one call |
+| `acceleration_templates` | `cap_table:list:acceleration_templates` |
+| `option_plans` | `cap_table:list:equity_plans` |
+| `stakeholders` | `cap_table:list:stakeholders` (`stakeholder` = `stakeholder_names`) |
+| `vesting_templates`, `legends` | `cap_table:list:<section name>` |
+| `document_sets`, `certificate_share_classes` | `cap_table:get:<section name>` |
 
 Page `list:` fallbacks with `size: 100` and `after: next` while `has_next`. Field mappings: plan
 `reserved_quantity`/`share_class_id`/`share_class_name` → `size`/`common_share_class_id`/`common_share_class_name`;
@@ -319,10 +279,10 @@ Read `draft_set_init.isLLC` (nothing server-side rejects a PIU on a C-corp):
 ### 409A checks
 
 When `issuance_defaults.is_409a_required` is true, check once per set before the first save and put
-it in one line of *What I drafted* (for option grant/SAR, replacing "from the [409A](<article>) of <date>").
+its line below, if any, in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>", also for a given price).
 In chat, link the first 409A.
 - **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](#option-grant-resolve-the-fmv-and-the-jurisdiction).)
-- **RSU**: only a 409A on the grant date matters. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer (not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)) only if they say none.
+- **RSU**: only a 409A on the grant date matters; a live one gets no line. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer in the words of [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) (read it; not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
 
 With no `issuance_defaults` or `is_409a_required` false, say none of these.
 
@@ -342,8 +302,8 @@ CSOP, SHARE_PRICE):
 4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price.
 5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](#blockers--act-on-them-first).
 
-If `international_valuations` is `null` in `errors`, fall back to `valuations_409a` (`current_409a`,
-checking `is_expired`); if both failed, call `cap_table:list:valuations` without `type` (page with
+If `international_valuations` is `null`, fall back to `valuations_409a` (`current_409a`;
+`is_expired` true is step 4, with its `expiration_date`); if both failed, call `cap_table:list:valuations` without `type` (page with
 `after: next` while `has_next`; live rows have `status: "active"`; price is `price.amount` in
 `price.currency`; drop `price_type == "asc718"`; `source` = `support_reference_type`; match
 `share_class_name` or `other_share_class_names` to `common_share_class_name`).
@@ -387,16 +347,6 @@ step 1 / [certificate-fields.md](certificate-fields.md)). Never drop `email`, `i
 on an LLC**). Leave all other validation (price vs FMV, decimals, future dates, state codes,
 exemptions, prefix) to the server.
 
-### Share-class reconciliation (certificate)
-
-See [certificate-fields.md § Share-class reconciliation](certificate-fields.md#share-class-reconciliation-certificate).
-
-### Unit-class + equity-plan reconciliation (PIU)
-
-See [piu-fields.md § Resolution helpers](piu-fields.md#resolution-helpers-piu): unit class comes from
-`certificate_share_classes`, goes in `prefix`, and is **labelled "Unit class"**; equity plan is
-**per row, optional, and never defaulted** (never pass `equity_plan_id` on a PIU mutate).
-
 ### Option-plan reconciliation (option grant)
 
 From `issuance_init`'s `option_plans`: use the named plan, else the latest non-expired plan
@@ -404,12 +354,6 @@ From `issuance_init`'s `option_plans`: use the named plan, else the latest non-e
 → stop with Phase 0.5's [live-plan check](#blockers--act-on-them-first) message; never issue off an
 expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first mutate;
 stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
-
----
-
-## Resume an existing draft set
-
-See [resume-flow.md](resume-flow.md#resume-an-existing-draft-set).
 
 ---
 
@@ -422,10 +366,9 @@ never a question of its own, except the default schedule below.
 ### Vesting resolution
 
 From `vesting_templates`: one option per template (name + `summary_short` + `vesting_type`) →
-`vesting_template: <id>`; `"No vesting"` → leave unset. When files/image/prompt state vesting terms,
-read [new-vesting-schedule.md](new-vesting-schedule.md) before picking, also when a template seems
-to match or the terms leave out the length: it completes the terms, matches them, or creates the
-schedule that none matches. Stated terms never take `default_vesting_template`.
+`vesting_template: <id>`; `"No vesting"` → leave unset. Stated vesting terms and
+`default_vesting_template` follow [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
+step 1.
 
 | Flow | Default posture | "No vesting" |
 |---|---|---|
@@ -433,22 +376,12 @@ schedule that none matches. Stated terms never take `default_vesting_template`.
 | Option grant | `default_vesting_template`, else item in ask | Accepted, warn — atypical |
 | RSA, RSU, SAR, CBU | `default_vesting_template`, else item in ask | Normal |
 
-When `issuance_defaults.default_vesting_template` is set, that template is the pick when no file or
-the prompt gives a schedule, as [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
-step 1 says; it is not an item in the ask.
-
-When it is not set, an "item in ask" flow's schedule is a `needs_input` card item, even with one
+When `default_vesting_template` is not set, an "item in ask" flow's schedule is a `needs_input` card item, even with one
 template or a clean check: never pick or omit it.
 
 ### Acceleration resolution
 
 Only when vesting is set: `acceleration_templates` → `acceleration_template: <id>`; `"No acceleration"` → unset.
-
-### Type-specific helpers
-
-- **Certificate**: [Legend](certificate-fields.md#legend-resolution-certificate), [Dividend accrual start date](certificate-fields.md#dividend-accrual-start-date-resolution), [Rule 144 difference reason](certificate-fields.md#rule-144-difference-reason), [Corresponding interest](certificate-fields.md#corresponding-interest-capital-interests).
-- **Option grant**: [Exercise periods, document set, board approval](option-grant-fields.md#resolution-helpers-option-grant).
-- **PIU**: [Unit class, equity plan, threshold, document set, board approval, corresponding interest](piu-fields.md#resolution-helpers-piu) (**unit class is never ranked**; sole class defaults, ≥2 asks), Dividend accrual start date (as Certificate).
 
 ---
 
@@ -458,16 +391,6 @@ Every `always` slot must be non-null before saving (engine rule 4); review-only 
 - [certificate-fields.md § Certificate row](certificate-fields.md#certificate-row)
 - [option-grant-fields.md § Option-grant row](option-grant-fields.md#option-grant-row)
 - [piu-fields.md § PIU row](piu-fields.md#piu-row)
-
-## Pre-mutate checklist
-
-Before every mutate:
-- [ ] `security_type` passed on every call
-- [ ] `issue_date_relationship`, `email`, `stakeholder_kind`, `stakeholder_id` from `issuance_init` / `stakeholder=` lookup
-- [ ] **Cert:** `prefix`. **Grant:** option plan + `so_type` autofills (`currency`, `exemption`). **PIU:** `prefix`, `threshold_value` + `threshold_value_type`, equity plan resolved or deliberately empty
-- [ ] Every `always` field populated (engine rule 4)
-- [ ] **Apply only:** user confirmed latest preview's `summary` ([companion-surface.md § 8](companion-surface.md#the-review))
-- [ ] Retry: `draft_set_id` + each row's `draft_pk` ([SKILL.md hard rule 3](../SKILL.md#hard-rules))
 
 ---
 

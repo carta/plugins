@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
 
 # Company users and roles
 
@@ -158,7 +158,7 @@ Do one person at a time, steps 3 to 7, then the next person, in the order the us
 | `invalid_argument`: the email is "already in use", or the user "already has an active role" | Say this person is already a company user. When a row of the list has this email, offer a change; if not, say to manage the person in Carta. Do not preview the invite again. |
 | `invalid_argument`: the email "must be added through your identity provider" | Quote it. Say the company's IT administrator must add this person through the identity provider, and nothing changed. Do not preview again. |
 | `invalid_argument`: "already signed in", "Nothing changes." or "last legal administrator" | Quote it, say nothing changed, and stop. Do not preview again. |
-| `invalid_argument` on `access_level` | Quote it. When Carta says to remove the user instead, offer a removal; if not, ask for another access level. Preview again once, after the user answers. |
+| `invalid_argument` on `access_level` | Quote it word for word, in quotation marks, in your reply or in the question that follows. Do not put it in your own words. When Carta says to remove the user instead, offer a removal; if not, ask for another access level. Preview again once, after the user answers. |
 | `invalid_argument` | Quote it. On a preview, when the user's own value is wrong (an email typo, a placeholder email, a title, a name), ask for it and preview again once. On an apply, or when Carta says to do something else, do what Carta says and do not preview again. |
 | `summary_mismatch` | Call the apply tool again once, with the `summary` of the latest preview copied with no change. |
 | `plan_expired` or `plan_stale` | Preview again with the same inputs, then ask for approval of the new preview. |

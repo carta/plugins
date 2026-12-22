@@ -253,7 +253,9 @@ Call `read_tool` with `cap_table__compute__add_409a_valuation_preview`, `company
 - `source`: `outside_409a` for a report from another firm, `board_determined` for an FMV the board
   set, `other` for any other source. Never send `carta_409a`.
 - `provider` and `reason`, for an `outside_409a` only: map the firm and the user's words to the
-  values the preview's help lists, and send `other` for a firm that is not there. When the user did
+  values the preview's help lists, and send `other` for a firm that is not there. A firm that a
+  lawyer or an auditor recommended is the `reason` `lawyer_or_auditor_recommended`. Any words the
+  user gave about why they chose the firm are the reason: do not ask again. Only when the user did
   not say why the company did not use a Carta 409A, ask. A `reason` of `other` needs
   `reason_explanation`, at least 50 characters, in the user's words.
 - `effective_date`, and `expiration_date` only when the user gave one: Carta sets one year after,

@@ -1,8 +1,6 @@
 # Option-grant-only fields
 
-Read this file only when `security_type = option_grant`, resolved in [SKILL.md § Resolve
-security_type](../SKILL.md#resolve-security_type). Vesting and acceleration are shared with the
-other two types and stay in [engine.md § Shared resolution
+For `security_type` `option_grant` only. Vesting and acceleration: [engine.md § Shared resolution
 helpers](engine.md#shared-resolution-helpers).
 
 ---
@@ -58,7 +56,7 @@ Stamp these onto every resolved row for the review surfaces to render:
 |---|---|
 | `plan_name` | the resolved option plan's `name` ([Option-plan reconciliation](engine.md#option-plan-reconciliation-option-grant)) |
 | `document_set_label` | the resolved document set's `name` ([Document-set resolution](#resolution-helpers-option-grant)) |
-| `exercise_periods_text` | one line summarizing the plan's six count+period pairs, tagged `(inherited from <plan name>)` ([Exercise-periods resolution](#resolution-helpers-option-grant)) |
+| `exercise_periods_text` | the line of [Exercise-periods resolution](#resolution-helpers-option-grant) |
 
 ---
 
@@ -67,15 +65,11 @@ Stamp these onto every resolved row for the review surfaces to render:
 ### Exercise-periods resolution
 
 **Display only — never sent.** Render the plan's six count+period pairs as one line in the
-review, tagged `(inherited from <plan name>)`. Never emit the termination/exercise fields.
-Stamp this same line onto every row as `exercise_periods_text` ([Review-only
-fields](#review-only-fields-option-grant--never-sent-to-the-mutate)) so the review surfaces
-render it without recomputing it.
+review, tagged `(inherited from <plan name>)`, and stamp it onto every row as
+`exercise_periods_text`. Never emit the termination/exercise fields.
 
 ### Document-set resolution
 
-A fallback, like every [shared resolution helper](engine.md#shared-resolution-helpers) — it
-runs only when the collection surface didn't already resolve the field, on either adapter.
 **Don't re-issue `cap_table:get:document_sets` for data the
 [account-setup gate](engine.md#account-setup-gate-option-grant-and-piu) already holds.** None →
 stamp nothing, as the gate says.
@@ -83,11 +77,9 @@ stamp nothing, as the gate says.
 Use the `document_sets` list the gate validated — init's section, or the gate's fallback fetch
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag
 `(default — only template)`. Multiple → a `needs_input` cell, asked in the card after the save,
-that recommends the newest set (the highest `id`).
-**Never emit** `form_of_option_doc` / `form_of_exercise_doc` / `equity_incentive_plan_doc` /
-`attachments_uuid` — the server populates them from `document_set_id`. Also stamp the chosen
-set's `name` onto every row as `document_set_label` ([Review-only
-fields](#review-only-fields-option-grant--never-sent-to-the-mutate)).
+that recommends the newest set (the highest `id`). Never emit the document fields
+([payload-reference.md § Never emit](payload-reference.md#never-emit)). Stamp the chosen set's
+`name` onto every row as `document_set_label`.
 
 ### Board approval resolution
 
@@ -126,7 +118,7 @@ Render the review's Board approval cell as `Pending — needs board approval` wh
 
 ### Grant type
 
-`so_type` comes from the files or the prompt first. Else, at a US company: `ISO` for a row
+`so_type` comes from the files or the prompt first, also an ISO for a non-employee: save it, and its check error is a card item. Else, at a US company: `ISO` for a row
 whose `issue_date_relationship` is `Employee`, `NSO` for every other row, with its
 [*I assumed* line](companion-surface.md#i-assumed-lines). A row
 with no known relationship, and a grant outside the US, keeps the grant type that no file or
