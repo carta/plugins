@@ -159,18 +159,18 @@ issue, the issue date in long form (`Month D, YYYY`).
 
 | State | Template |
 |---|---|
-| Issued, certificate | *"N \<share class\> certificates issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta — link text *\<company\>'s securities ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>` — to see the new certificates."* |
-| Issued, grant (uniform) | *"N \<so_type\> option grants issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta — link text *\<company\>'s securities ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>` — to see the new grants, or find them under the \<plan name\> plan."* |
+| Issued, certificate | *"N \<share class\> certificates issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new certificates."* |
+| Issued, grant (uniform) | *"N \<so_type\> option grants issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new grants, or find them under the \<plan name\> plan."* |
 | Issued, grant (mixed) | as above, but *"N option grants (X ISOs, Y NSOs) issued on …"* |
-| Issued, PIU | *"N \<unit class\> profits interest units issued on \<company\> — \<issue date\>. Open \<company\>'s profits interest ledger in Carta — link text *\<company\>'s profits interest ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>` — to see the new units."* |
+| Issued, PIU | *"N \<unit class\> profits interest units issued on \<company\> — \<issue date\>. Open \<company\>'s profits interest ledger in Carta to see the new units."* |
+
+Link each ledger name: link text *\<company\>'s … ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>`.
 
 After the issued line, add the type's tax notes, one line each: the 83(b) note for a US early
 exercise grant ([option-grant-fields.md § Tax note](option-grant-fields.md#tax-note)), for
 certificates with vesting and the UK SH01 note ([certificate-fields.md § Tax
 notes](certificate-fields.md#tax-notes)), and the protective 83(b) note for PIUs
 ([piu-fields.md § Tax note](piu-fields.md#tax-note)). RSAs: [other-types.md](other-types.md).
-
-Every link above builds on `BASE_URL`.
 
 To **correct** or cancel an issued security afterward, that's
 `carta-manage-securities`.
@@ -193,3 +193,9 @@ After each save or issue, tell the user in plain words:
   in the app with the button [companion-surface.md § The review](companion-surface.md#the-review)
   names. With no app, say one line: `When you are ready, say "issue
   them".` The [confirmation gate](../SKILL.md#hard-rules) still applies.
+
+## Later turns
+
+`cap_table:list:securities` shows per-security status. To remind holders: preview
+`cap_table:compute:acceptance_reminders_preview` with issued security IDs, drop blocked IDs (say why),
+re-preview, then `cap_table:mutate:apply_plan` once confirmed.

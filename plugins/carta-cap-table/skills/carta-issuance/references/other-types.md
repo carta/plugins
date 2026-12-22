@@ -34,11 +34,11 @@ document set at \<BASE_URL\>/corporations/\<CORP_ID\>/templates/#js-document-set
 me." When they do, read `cap_table:get:document_sets` with `security_type` `rsa` again and save
 the pick.
 
-An RSU has no price: never ask for a 409A price. When Carta shows no 409A, say so in *What I
-drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. With no board approval date
+Ask no price for an RSU, and write no word on a live 409A (not even that it needs none). When Carta shows
+no 409A, say so in *What I drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. With no board approval date
 or signed agreement, send `needs_board_approval` true on each RSU row (also when `field_spec`
-does not list it): each row stays a draft until a board admin approves it in a board consent —
-state that in *What I drafted* and offer to draft a board consent. An RSU set that gets a Rule 701 disclosure issues from
+does not list it): each row stays a draft until a board admin approves it in a board consent
+([*I assumed*'s Board approval date row](companion-surface.md#i-assumed-lines) says when its line shows). An RSU set that gets a Rule 701 disclosure issues from
 the chat too; its next step is the issue result's `rule_701_disclosure`, as
 [companion-surface.md § What issued](companion-surface.md#what-issued) says.
 

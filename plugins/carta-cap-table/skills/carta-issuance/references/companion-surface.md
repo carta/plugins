@@ -14,10 +14,8 @@ With one, it and the fields on draft-set results are data this file acts on.
 | `companion.issuance_url` | `issuance_init` | Page URL (sent only with `companion.issuance_app`). Never open it |
 | `companion.issuance_app` | `issuance_init` | the page is [the issuance app](#the-issuance-app) |
 | `field_spec` | `issuance_init` (`include_bootstrap: true`) | `issuable_field_manifest` result: gaps ([§ 5](#5-build-the-draft-set)), choices ([§ 6](#6-ask-whats-missing-once)), optional columns ([§ 8](#optional-columns)) |
-| `revision` | draft set results | Revision shown on the page |
-| `companion_url` | `issuance_init`, `issuance_companion`, draft set results | Page URL; never open or post it |
 | `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
-| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2 (the card saves its own answers, and no turn follows its last Save). Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
+| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
 | `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
 | `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
@@ -39,8 +37,6 @@ calls before the first wait, and 3 more for each further type in the run. Source
 [§ 5](#5-build-the-draft-set) step 6.
 
 ## 2. Per-type values
-
-The steps below say "the type's" where these differ.
 
 | | `certificate` | `option_grant` | `piu` |
 |---|---|---|---|
@@ -95,8 +91,6 @@ host, run everything in chat.
 
 ## 5. Build the draft set
 
-**Before any save, `issuance_init` must have returned `companion`** ([§ 3](#3-start) step 3).
-
 **Check the company each document names** before any save using it (new set, existing set, multi-type,
 or later-turn document). Any document (file, email/attachment, cloud file, upload, or pasted text)
 naming the issuing company must match `knowns_seed.corporation_name` ignoring case, punctuation, and
@@ -145,10 +139,10 @@ Once each:
    save it as that document's source, its `quote` the words as written and a `note` saying where
    the year came from, with an [*I assumed* line](#i-assumed-lines).
    An `issue_date` no file or the prompt gives is never asked. On a row whose
-   `board_approval_date` the files or the prompt give, it is that date, with the source
+   `board_approval_date` the files or the prompt give, the `issue_date` is that date, with the source
    `{kind: "company_setup", label: "Board approval date"}`, or
    `{kind: "default_used", label: "Board approval date"}` when the set is built from documents,
-   with no `basis`. With no approval date it is
+   with no `basis`. With no approval date the `issue_date` is
    `knowns_seed.today_iso` (none on an option grant pending board approval), with the source
    `{kind: "company_setup", basis: "today"}`, or `{kind: "default_used", basis: "today"}` when
    the set is built from documents. A value engine.md § Phase 1 pushes back on,
@@ -249,7 +243,7 @@ Once each:
      - A message read from a connector (an email, a Slack message, a Google Doc) is
        `{name, file_kind: "message"}`, named by its subject (a Slack message: its channel and date,
        such as `#hiring, Nov 12`; a file: its title), and an image is `{name, file_kind: "image"}`:
-       never filed, and never named as not filed (the page opens only a PDF). Each value either
+       never filed, and never named as not filed. Each value either
        gives is a document source with page `1` and its exact words as the `quote`.
      - A set read from a mailbox or cloud storage sends `intake` on each call that records sources:
        `kind` `email` or `drive` (none for Slack), `label` where it came from (*"Ana Silva's
@@ -259,8 +253,8 @@ Once each:
      - `company_setup`: `{kind, label|basis, note}` — `issuance_init`/`field_spec` picks; `label: "Stakeholder record"` on matched holder's `name`/`email`/`stakeholderKind`/`issueDateRelationship` (never `stakeholder_id`); or cross-cell fills when not built from documents (e.g. `label: "Board approval date"`).
      - `default_used`: `{kind, label|basis, note}` — built from documents, none gives value, filled by Carta or another cell. For `default_used` or Carta-filled `company_setup`, send `basis` instead of `label` when applicable: `today`, `409a` (`basis_date`), `valuation` (`basis_date`, `basis_name`), `most_used`, `plan`, `company_default`, `note_block` (`basis_name`), `warrant_block` (`basis_name`); otherwise `label`.
      - `added_by_you`: user's chat words in `note` (≤ 200 chars, no extra chat text).
-     - `needs_input`: a missing value the set needs before it can issue (never a pending board
-       approval, unless `field_spec` requires its date), with `note` explaining why.
+     - `needs_input`: a missing value the set needs before it can issue (never
+       `needs_board_approval`; a pending row's `board_approval_date` only when `field_spec` requires it), with `note` explaining why.
 5. Put each one-holder file on its holder's draft: a filed file that names only one holder,
    signed or not (an offer letter, an advisor agreement, one holder's option agreement). The issue
    copies it into the security's Additional documents, which the company and the holder see. Never
@@ -295,7 +289,7 @@ Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
 1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title once step 2's rows hold the files' holders. One match → use it; several → one `AskUserQuestion` before loading any, each set told apart by the list's `draft_count` and `updated`; none → build a new set ([§ 5](#5-build-the-draft-set)) with the name the user gave as `draft_set_name` (30 characters at most), never load another set in its place, and ignore the rest of this section. On a `list:draft_sets` or `list:drafts` match or pick, when the result leads with `next_step`, do it once with that row's `app_set` to show the set in the issuance app (step 4 is done). Never send the user to the Drafts page to open it.
-2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, treat as step 1 with no set named without asking to start a new set (even if Carta's `fix` asks) and note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
+2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word in the text, before any question, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, treat as step 1 with no set named without asking to start a new set (even if Carta's `fix` asks) and note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
 3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of the next two steps.
 4. Show the page once on an app host (skip if step 1 did): `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
@@ -337,7 +331,7 @@ answers, the reply is these parts, in this order, and no other text:
    with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
    possible duplicate stakeholder, a file you could not read, no live valuation with the link
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
-   Then **I assumed**: that heading, then one line for each value this run filled on its own, also one *What I drafted* names, as
+   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row), also one *What I drafted* names, as
    `- <column label> <value> — <reason>`: one value a line, each with its reason. A value directly stated in a file, the prompt or an
    answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
    which the summary gives. A date filled from another date the prompt gave (such as a vesting
@@ -350,14 +344,15 @@ answers, the reply is these parts, in this order, and no other text:
    the value and its reason. A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
-   Then **Check before issuing**: that heading, then one line for each check warning and each value
-   you doubt, except on a value the user just gave in [§ 7](#7-answers), as
-   `- <holder> <column label>: <the check's message or your doubt> <the fix>` ("- Alexander Wagner
+   Then **Check before issuing**: that heading, then one line for each check warning (never an
+   error: it is an item; a 409A warning goes in *What I drafted*) and each value you doubt, except on a value the user just gave in [§ 7](#7-answers), as
+   `- <holder> <column label>: <the check's message or your doubt> <the fix>`, no other sentence ("- Alexander Wagner
    Email: ends in .comm in the consent too. Tell me the right one if it is a typo."). With none,
    leave out the heading.
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
    `on_issue`, its steps copied word for word (keep "each grant" and "1 holder" also for one named holder; no other rewording), in order: one step as
-   "When you issue: <step>"; several as "When you issue:" then a numbered list, one step per line.
+   "When you issue: <step>"; several as "When you issue:" then a numbered list, one step per line
+   (with no `on_issue`, no When you issue line).
    With several sets: a **When you issue** heading, then per set one line, `- <set_label>: <step>`,
    the label in full with its `#` number
    (`- Options #508: Lena Ortiz signs each grant, then 1 holder gets an email to accept.`, never
@@ -409,7 +404,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule` (when `default_rule` is set, always use its phrase and never "Carta's default"): `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval | `- Board approval pending — tell me the date if the board approved` (**omit** when an item asks the approval date: that item stands for this line) |
+| Board approval date | Only when a row has `needs_board_approval` true and no item asks the date (a `needs_input` cell), also when *What I drafted* names the consent: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
@@ -471,14 +466,13 @@ these parts, in this order, and no other text:
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
 3. While items are open, this line word for word: "N things still need you. Say when, and I'll
-   ask again." ("1 thing still needs you." for one). Nothing goes between or after its two sentences. Nothing else goes on this line: it names no item.
+   ask again." ("1 thing still needs you." for one), alone on its line.
    Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
 Outside § 8's review, the reply names no item, field, value or check message, except in its
 *Check before issuing* lines. After `Leave it for now`, the part 3 line is all it says of the
-open items: no "Still open" or "Still needed" list, no unanswered field name, no *I assumed* line for it and no
-request for a value.
+open items: no list, field name, *I assumed* line or request for a value.
 
 ### Asked again
 
@@ -492,7 +486,8 @@ Then:
 2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: the answer to a question that is not about the open items or the issue, [The reply](#the-reply) part 2 lines, and the [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote. Name no item, holder, field or value. No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
-Any other message (value, vesting, page) gets its answer and no card, naming/counting no open item (no "N things still need you"): the card stands. `Saved in the card` alone never triggers a card.
+Any other message (value, vesting, page) gets no card: reply as [§ 7](#7-answers) says for a turn
+with no new card. `Saved in the card` alone never triggers a card.
 
 After the turn's last save or check, read each set of the run again before you reply. For an unasked
 `open_inputs` entry, such as one a change in Carta made, answer the message as the paragraph above
@@ -524,8 +519,9 @@ When the card saved a document set, attach its one-holder files again as
 corresponding interest the user answered or asked for: read `load_drafts` and say what
 [Carta fills dependents](#7-answers) below says. Then read the sets and answer as
 [Asked again](#asked-again) says, with no *What I drafted*.
-While an input is open and no new card is drawn, the reply is the answer and the close, and no
-count, list or name of an open item: the card above still shows them.
+With an input open and no new card, the reply is only the answer to the user's words, each
+sentence the turn owes (such as corresponding interest, a change made in Carta) and the close: nothing else on the card, its saves, the check or what is open (the card above shows it), and
+never the [No card host](#no-card-host) lines.
 
 **Any other answer re-saves the set it is on**: an answer in the chat, or a card message that lists
 values the card did not save, one line per value with its row, column key and save key. Card items
@@ -566,13 +562,13 @@ no option), also when the user asked for it before the change, and re-send `true
 `stakeholder_id` (resolve rejected matches with `stakeholder_id: null`). On an option grant
 omitted by the consent, say it holds for board approval and offer an amended consent.
 
-Never start another draft set of this type; the app updates itself. End per [§ 12](#12-end-every-turn-that-wrote).
+End per [§ 12](#12-end-every-turn-that-wrote).
 
 ## 8. Issue
 
-Go to [The review](#the-review), then the close, the first time no input is open on a set (a
-pending board approval alone is not one; in the
-turn that built it with no item, or that saves the last answer to a card or question item) and in
+Go to [The review](#the-review), then the close, the first time no input is open on a set (in the
+turn that built it with no item, or that saves the last answer to a card or question item; a set
+held for board approval goes too) and in
 any later turn whose message asks to review or issue. Only the turn that built the set starts with part 1 of [The reply](#the-reply) (where the
 issuance app shows, The review's words are its part 2).
 
@@ -621,13 +617,13 @@ prefixed with `set_label` when multiple sets). Put the review in the Issue optio
 (`issue_summary` agreement, signatories, holders to email, and preview `summary` — never print the
 review as prose before the question). Once confirmed, call `apply_plan`, read `cap_table:get:task`,
 and on success read with `issue_id = task_id` ([issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan)).
-If not confirmed: on the build turn, give all of part 1 of [The reply](#the-reply), When you issue lines too, word for word; then
+If not confirmed: on the build turn, give all of part 1 of [The reply](#the-reply), its headings and When you issue lines too, word for word (the question's `preview` is not the reply); then
 each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), "The draft
 set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
 
 **Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
 (or `sentence`), numbered if multiple. Asked to issue pre-signed documents with no acceptance email:
-say plainly Carta can't. Only when asked.
+say: "Carta can't issue it without the request to accept." Only when asked.
 
 #### What issued
 
@@ -682,9 +678,7 @@ On a card host, render `view_remote_inline(name="cap_table:view:draft_set_card",
 While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
 only one line offering to show the updated cap table.
 
-On later turns, `cap_table:list:securities` shows per-security status. To remind holders: preview
-`cap_table:compute:acceptance_reminders_preview` with issued security IDs, drop blocked IDs (say why),
-re-preview, then `cap_table:mutate:apply_plan` once confirmed.
+Later turns: [issue-and-close.md § Later turns](issue-and-close.md#later-turns).
 
 ## 11. When a command is refused
 
@@ -714,8 +708,7 @@ word, and no text after it
 at a terminal state, close per [issue-and-close.md § Closing](issue-and-close.md#closing) or
 [other-types.md § Close](other-types.md#close).
 
-One close per turn; only a closing question (e.g. § 8) may follow. The § 6 card precedes text so
-the close stays last; `AskUserQuestion` returns in-turn before the close. If all writes failed, emit no close.
+One close per turn; only a closing question (e.g. § 8) may follow. If all writes failed, emit no close.
 
 No `wrap_up` action or button points at the card ("Answer in the card"): buttons only send chat text.
 

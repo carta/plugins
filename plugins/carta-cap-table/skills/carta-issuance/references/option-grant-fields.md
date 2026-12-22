@@ -104,10 +104,10 @@ and no `board_approval_date`. An option row also drops `issue_date`; an RSU row 
 With none: save the rows pending board approval, and ask nothing before the save:
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
-document or user word for it. *What I drafted* says the grants wait for board approval in
-Carta, and offers once to draft a board consent for them. When `field_spec` requires
+document or user word for it. When `field_spec` requires
 `board_approval_date` for a pending row, the date is a `needs_input` cell in the card; else
-*I assumed* has its [board approval line](companion-surface.md#i-assumed-lines).
+*I assumed* has its [board approval line](companion-surface.md#i-assumed-lines), which offers to
+draft a board consent.
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
 date as `board_approval_date` with an `added_by_you` source, the `issue_date` of

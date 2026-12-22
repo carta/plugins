@@ -34,7 +34,8 @@ by name.
    the cadence and the cliff from step 1 when the terms leave them out, where
    `<plugin_root>` is the root that [SKILL.md § Where everything else
    lives](../SKILL.md#where-everything-else-lives) names. Read it by that path; do not search for
-   it. The preview writes nothing.
+   it. Lengths add up to the whole: 24 months with a 3-month cliff is one
+   3-month tranche, then 21 monthly ones. The preview writes nothing.
 4. **Approval.** After the first save, before the card, ask one `AskUserQuestion`: **"Create
    this vesting schedule?"**, with the options
    **"Create it"** (first) and **"Not now"**. Put the preview's `summary` word for word and a

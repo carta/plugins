@@ -279,7 +279,7 @@ Read `draft_set_init.isLLC` (nothing server-side rejects a PIU on a C-corp):
 ### 409A checks
 
 When `issuance_defaults.is_409a_required` is true, check once per set before the first save and put
-its line below, if any, in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>", also for a given price).
+its line below, if any, word for word in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>", also for a given price).
 In chat, link the first 409A.
 - **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](#option-grant-resolve-the-fmv-and-the-jurisdiction).)
 - **RSU**: only a 409A on the grant date matters; a live one gets no line. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer in the words of [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) (read it; not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
