@@ -1,7 +1,7 @@
 # Edit fields and the Change page
 
 Read this for the **Edit fields** action ([SKILL.md § Actions](../SKILL.md#actions)), and for a
-cancel of a security recorded in error ([§ Recorded in error](#recorded-in-error)). Approval,
+cancel whose `Clerical error` reason Carta refuses ([§ Recorded in error](#recorded-in-error)). Approval,
 apply and the closing are in [SKILL.md § Flow](../SKILL.md#flow).
 
 ## The Change page
@@ -168,10 +168,6 @@ Different reasons are separate changes, per [SKILL.md § Several changes](../SKI
 
 ## Recorded in error
 
-When the user says a security was recorded wrong (the wrong type, the wrong plan, or it should not
-exist), cancel it with `cancel_reason` `Clerical error`, and say that this reason keeps the
-security's cash paid out of the company's total cash raised.
-
 When Carta refuses `Clerical error` for this security, **never pick another reason yourself**. Quote
 Carta's message, then say: *"Carta has no 'recorded in error' reason for this security yet."* Offer
 two ways, in one `AskUserQuestion`:
@@ -196,8 +192,6 @@ two ways, in one `AskUserQuestion`:
 
    `changes` is a list, and the field is `note`, not `notes`. When `sections.form` does not mark
    the cash paid field `eligible`, say so, and tell the user to set cash paid to 0 in Carta.
-
-Then the correct security is a new issue: send the user to `carta-issuance` for it.
 
 ## Documents
 

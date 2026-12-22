@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.8</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.9</carta-plugin>
 
 # Manage securities
 
@@ -388,13 +388,13 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      realized value and the notes in one question. Required inputs (`cancel_date`, `cancel_reason`, `return_shares`) come first.
      When the user gave no date, ask for `cancel_date` with the first option `Today (<the bootstrap's today>)`, and send the
      bootstrap's `today` when the user picks or types today; never call Bash for the date.
-     Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or
-     PIU from an equity plan, ask whether the shares go back to the plan pool (`return_shares`).
-     When the user says the security was recorded wrong (the wrong type, the wrong plan, or it
-     should not exist), the reason is `Clerical error`, and a refused reason is never swapped for
-     another: follow [change-flow.md § Recorded in error](references/change-flow.md#recorded-in-error).
-     The reasons are the bootstrap's `fields.cancel_reason` options, the list that the Carta cancel
-     form shows for the security. Offer and send no other reason. Before you ask for it, read
+     Send `relationship` when the reason is `Relationship change`. For a certificate, RSA or PIU from an equity plan, ask whether the shares go back
+     to the plan pool (`return_shares`). When the user says the security was recorded wrong (the wrong type, the wrong plan, or it should not exist),
+     send `Clerical error`. With the preview table (step 5), say that the company's total cash raised then excludes this security's cash paid. When
+     the type or the plan was wrong, also say there that the correct security is a new issue, made with `carta-issuance`. Never swap a refused reason
+     for another. Only when Carta refuses `Clerical error`, read all of `change-flow.md` with `Read` and follow its
+     [§ Recorded in error](references/change-flow.md#recorded-in-error). The reasons are the bootstrap's `fields.cancel_reason` options, the list that
+     the Carta cancel form shows for the security. Offer and send no other reason. Before you ask for it, read
      `${CLAUDE_PLUGIN_ROOT}/references/pick-from-carta-list.md` (the plugin's own `references/`,
      not this skill's; do not search for it) and ask as it says: each reason is its own option,
      labelled as Carta spells it; never merge reasons into one option or ask the user to type
