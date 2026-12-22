@@ -107,13 +107,13 @@ It refreshes whichever page the user has open in the view, so don't open another
 
 ## When the MCP App cannot be used
 
-- **A terminal client** cannot render the view. `view_remote_next` then returns a line of text
+- **A terminal client** cannot render the view. `view_remote_panel` then returns a line of text
   saying the dashboard is showing — the user sees nothing. Carry on in chat, as SKILL.md Step 1
   says.
-- **No `view_remote_next` tool**: the ToolSearch in SKILL.md Step 1 found none. Carry on in
+- **No `view_remote_panel` tool**: the ToolSearch in SKILL.md Step 1 found none. Carry on in
   chat, as SKILL.md Step 1 says. Never fall
   back to `view_remote` for the dashboard: the server refuses it.
-- **`view_remote_next` errors, or the view isn't available to this user** (it is rolled out behind a
+- **`view_remote_panel` errors, or the view isn't available to this user** (it is rolled out behind a
   feature flag). Don't retry and don't mention the view or the error. Carry on in chat, as
   SKILL.md Step 1 says.
 

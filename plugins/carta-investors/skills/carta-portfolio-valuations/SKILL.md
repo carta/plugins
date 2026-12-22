@@ -33,10 +33,10 @@ allowed-tools:
   - mcp__claude_ai_Carta__view_remote
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
   # The dashboard (references/dashboard-view.md) runs in the newer MCP App shell, which
-  # gives it its own app tools, so the server only opens it through view_remote_next.
-  - mcp__carta__view_remote_next
-  - mcp__claude_ai_Carta__view_remote_next
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_next
+  # gives it its own app tools, so the server only opens it through view_remote_panel.
+  - mcp__carta__view_remote_panel
+  - mcp__claude_ai_Carta__view_remote_panel
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
   # Claude Desktop's widget tools, which control an open MCP App. The host adds them only after
   # the turn that opened the dashboard, so Step 1 calls list_widget_tools on the next turn;
   # the dashboard's app tools (refresh_page and the others the view registers) go through
@@ -67,7 +67,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.116.6</carta-plugin>
+<carta-plugin>carta-investors:7.117.4</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -112,13 +112,13 @@ In that one message, send:
 
 - one `select:` search that loads the Carta tools Gate 1 and Step 1 call:
   `read_tool`, `list_contexts`, `list_accounts`, `set_context`,
-  `view_remote_next` (the dashboard's view tool) and `view_remote` (the other
+  `view_remote_panel` (the dashboard's view tool) and `view_remote` (the other
   views' tool). Take their full names from the Carta server listed in your
   deferred tools (the prefix differs by host), and skip any that are already
   loaded:
 
 ```
-ToolSearch({ query: "select:<carta>__read_tool,<carta>__list_contexts,<carta>__list_accounts,<carta>__set_context,<carta>__view_remote_next,<carta>__view_remote" })
+ToolSearch({ query: "select:<carta>__read_tool,<carta>__list_contexts,<carta>__list_accounts,<carta>__set_context,<carta>__view_remote_panel,<carta>__view_remote" })
 ```
 
 If every one of these is already loaded, skip the search.
@@ -1033,7 +1033,7 @@ On every invocation, as soon as the firm is settled (after the user picks
 one, when Step 1 asks) and before any table, recap or link, open it with:
 
 ```
-view_remote_next({"name": "portfolio_valuations:view:dashboard",
+view_remote_panel({"name": "portfolio_valuations:view:dashboard",
              "params": {"organizationId": <org_pk>}})
 ```
 
@@ -1047,7 +1047,7 @@ So in the user's next message after each time
 your first call is `mcp__claude-device__list_widget_tools()`**. Load it with
 `ToolSearch(query: "select:mcp__claude-device__list_widget_tools,mcp__claude-device__call_widget_tool,mcp__claude-device__set_widget_display_mode")`
 if it isn't loaded. Its result gives the dashboard's widget id (the widget
-`view_remote_next` opened) and the app tools that widget lists. Keep that id
+`view_remote_panel` opened) and the app tools that widget lists. Keep that id
 for the session, and reach the dashboard's app tools
 (`references/dashboard-view.md`) through `call_widget_tool` with it. Then
 carry on with the user's message. Make the call silently. If
@@ -1056,10 +1056,10 @@ tools), say nothing and carry on without the id (**Page navigation → App
 tools need the widget id**).
 
 Make the open call
-even when the request names a company or valuation. Use `view_remote_next`, not `view_remote`: the server refuses to
+even when the request names a company or valuation. Use `view_remote_panel`, not `view_remote`: the server refuses to
 open the dashboard through `view_remote`. The **Startup** message loaded
-`view_remote_next`; if it still isn't loaded, load it first with
-`ToolSearch(query: "select:mcp__carta__view_remote_next,mcp__claude_ai_Carta__view_remote_next,mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_next")`
+`view_remote_panel`; if it still isn't loaded, load it first with
+`ToolSearch(query: "select:mcp__carta__view_remote_panel,mcp__claude_ai_Carta__view_remote_panel,mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel")`
 and use whichever answers. When the MCP App opens, it is the way to the firm
 dashboard.
 

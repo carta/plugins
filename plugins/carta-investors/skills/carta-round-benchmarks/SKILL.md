@@ -27,7 +27,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.116.6</carta-plugin>
+<carta-plugin>carta-investors:7.117.4</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
