@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.115.3</carta-plugin>
+<carta-plugin>carta-investors:7.116.2</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -53,7 +53,7 @@ Call each command in this table through `call_tool` on whichever Carta MCP serve
 
 | Intent | Call |
 |---|---|
-| The firm's funds | `call_tool({"name": "fa__list__entities", "arguments": {"entity_types": "fund"}})`, plus `"search": "<fund_name>"` when the user named a fund |
+| The firm's funds and SPVs | `call_tool({"name": "fa__list__entities", "arguments": {"entity_types": "fund"}})` and `call_tool({"name": "fa__list__entities", "arguments": {"entity_types": "spv"}})`, merged; on each, plus `"search": "<fund_name>"` when the user named a fund. A list too large to return, or returned as a document link, follows `${CLAUDE_PLUGIN_ROOT}/references/list-firm-entities.md` (the plugin's own `references/`, not this skill's; do not search for it) |
 | Closing contacts | `call_tool({"name": "fa__list__closing_contacts", "arguments": {"fund_uuid": "<fund_uuid>", "detailed": true, "size": 10}})`, plus `"state": ["<state>"]` or `"search": "<email or investor name>"` when the user filters; every read keeps `"detailed": true`, filtered or repeated, because the LP-entered amount comes only with it |
 | Invite prospects | `call_tool({"name": "fa__mutate__invite_closing_contacts", "arguments": {"fund_uuid": "<fund_uuid>", "contact_ids": ["<public_id>"]}})` |
 | Invite to the data room | `call_tool({"name": "fa__mutate__invite_data_room_contacts", "arguments": {"fund_uuid": "<fund_uuid>", "contact_ids": ["<public_id>"]}})` |
@@ -72,7 +72,7 @@ Call `welcome` with `_instrumentation={"plugin": "carta-investors", "skills": ["
 
 ## Step 2: the fund
 
-1. List the funds with the table's first call.
+1. List the funds with the table's first row, both calls. SPVs run closings too, so here "fund" means either.
 2. A pasted Carta URL: the firm is already resolved, so read only the number after `/fund/` and match it to the `carta_id` field. Otherwise match by name. Several matches: `AskUserQuestion`. None: list up to five of the firm's funds and ask.
 3. Keep the fund's `uuid`, `name` and `currency`. Never default to USD or any currency; an amount is shown in the fund's own currency. With no currency on the record, show plain numbers.
 

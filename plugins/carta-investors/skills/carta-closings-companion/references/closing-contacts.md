@@ -34,7 +34,7 @@ Turn `status` into its state key first, ignoring case. fund-admin's labels are n
 | Invited | `invited` |
 | In progress | `in_progress` |
 | Pending investor signature | `signatures_required` |
-| Submitted | `submitted` |
+| Awaiting GP countersignature | `submitted` |
 | Countersigned | `counter_signed` |
 | KYC Required | `kyc_required` |
 | Archived | `archived` |
