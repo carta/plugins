@@ -15,19 +15,16 @@ when_to_use: >-
 allowed-tools:
   - mcp__carta__call_tool
   - mcp__carta__read_tool
-  - mcp__carta__search_tools
   - mcp__carta__list_contexts
   - mcp__carta__set_context
   - mcp__carta__list_accounts
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
-  - mcp__claude_ai_Carta__search_tools
   - mcp__claude_ai_Carta__list_contexts
   - mcp__claude_ai_Carta__set_context
   - mcp__claude_ai_Carta__list_accounts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
@@ -36,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.12</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -135,7 +132,7 @@ report is final. Then link `meta.web_url`, where the full report is.
 
 For the report you answered from, when the user wants its detail, files or errors (or after the
 total, to link the files). Per-award lines, a department split or the journal entry start at
-*Lines, department split and journal entry* below, with its `search_tools` call, not here:
+*Lines, department split and journal entry* below, with its own read, not here:
 
 ```
 read_tool({"name": "financial_reporting__get__report-review", "arguments": {"corporation_id": corporation_id, "scenario_id": scenario_id, "period_end": period_end}})
@@ -194,10 +191,10 @@ page), give no figure and estimate nothing. In this order:
 
 The expense read gives the total for each period only. For lines per award, a split by
 department or cost center, or the journal entry, use the report's contents when your tools
-have them: call `search_tools({"query": "expense report lines journal entry"})` once and look
-for `financial_reporting__list__expense-lines`. When it is not in the results, say these are in
-the report's Expense Details download (Step 4) and link it; without the link, give
-`meta.web_url`. Never build them yourself from grant data.
+have them: call the read below for what the user asked, once. Do not search for it first. When
+Carta refuses it, follow *A report read is refused* under Error Handling. When Carta does not
+know it, say these are in the report's Expense Details download (Step 4) and link it; without
+the link, give `meta.web_url`. Never build them yourself from grant data.
 
 Both reads take the row's `scenario_id` (from Step 2) and its `period_end`; `corporation_id` is
 `meta.company.id` from the expense read:

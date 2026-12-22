@@ -3,8 +3,9 @@ name: carta-portfolio-alerts
 description: >-
   Flag what needs attention at one company or across your portfolio, like expiring 409As,
   unfiled 83(b) elections, Rule 701 room or a red-flag scan. Finds items that are expiring
-  soon, maturing soon, running low, or otherwise at risk. Surfaces what needs attention
-  now, not what the data looks like in general.
+  soon, maturing soon, running low, near a trigger (such as SAFEs approaching their
+  valuation cap), or otherwise at risk. Surfaces what needs attention now, not what the
+  data looks like in general.
 when_to_use: >-
   Use when asked what needs attention today across the portfolio or the cap tables,
   for portfolio alerts, risks or a red-flag scan, to run a portfolio health check or
@@ -39,7 +40,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.11</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.12</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -70,7 +71,8 @@ For each company, these are the relevant checks:
 - `read_tool({"name": "cap_table__list__valuations", "arguments": {"type": "409a", "corporation_id": corporation_id}})` -- 409A expiry check
 - `read_tool({"name": "cap_table__list__ownership", "arguments": {"corporation_id": corporation_id, "size": 100}})` -- option pool check (the `results[]` rows with `kind` `"option_plan"`)
 - `read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id}})` -- note maturity check (summary includes `maturity.nearest_date`)
-- `read_tool({"name": "cap_table__list__safes", "arguments": {"corporation_id": corporation_id}})` -- SAFE exposure check
+- `read_tool({"name": "cap_table__list__safes", "arguments": {"corporation_id": corporation_id}})` -- SAFE exposure and valuation cap checks
+- `read_tool({"name": "cap_table__list__financings", "arguments": {"corporation_id": corporation_id, "size": 100}})` -- SAFE valuation cap check (the latest post-money)
 - `read_tool({"name": "cap_table__list__83b_elections", "arguments": {"company": corporation_id, "status": "not_filed"}})` -- 83(b) deadline check
 - `read_tool({"name": "cap_table__get__rule_701", "arguments": {"company": corporation_id}})` -- Rule 701 limit check (last 12 months)
 
@@ -84,6 +86,8 @@ If the user asks about a specific check only (e.g. "any expiring 409As?"), read 
 
 From 409A (rows newest first): `expiration_date`, `price` (`{amount, currency}`), `effective_date`, `status`. No rows means no 409A on file
 From cap table option plans: `available_ownership`, `name`
+From SAFEs: each row's `investor_name`, `investor_amount`, `valuation_cap`, `state`
+From financings: each row's `kind`, `name`, `closing_date`, `cash_raised` (a list of `{amount, currency}`), `post_money` (`{amount, currency}`, can be null)
 From convertible notes (summary): `maturity.nearest_date`, `maturity.total_outstanding_debt`, `by_status`, `by_type`
 From 83(b) elections: `summary.not_filed_open`, `summary.next_deadline`; each row's `holder_name`, `label`, `type`, `deadline`
 From Rule 701: `within_limit`, `from_date`, `to_date`; each test's `type`, `result`, `limit`, `used`, `remaining`
@@ -98,13 +102,14 @@ For a full-portfolio scan, call `list_accounts` to get all `corporation_pk` acco
 
 Issue ALL `read_tool` calls for ALL companies **in a single response** — do NOT loop company-by-company. Each `read_tool` call is independent and will execute concurrently.
 
-For example, with 5 companies and all 6 checks, issue all 30 `read_tool` calls at once:
+For example, with 5 companies and all 7 reads, issue all 35 `read_tool` calls at once:
 
 ```
 read_tool({"name": "cap_table__list__valuations", "arguments": {"type": "409a", "corporation_id": 1}})
 read_tool({"name": "cap_table__list__ownership", "arguments": {"corporation_id": 1, "size": 100}})
 read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": 1}})
 read_tool({"name": "cap_table__list__safes", "arguments": {"corporation_id": 1}})
+read_tool({"name": "cap_table__list__financings", "arguments": {"corporation_id": 1, "size": 100}})
 read_tool({"name": "cap_table__list__83b_elections", "arguments": {"company": 1, "status": "not_filed"}})
 read_tool({"name": "cap_table__get__rule_701", "arguments": {"company": 1}})
 read_tool({"name": "cap_table__list__valuations", "arguments": {"type": "409a", "corporation_id": 2}})
@@ -150,6 +155,12 @@ Use `maturity.nearest_date` and `maturity.total_outstanding_debt` from the conve
 
 Sum outstanding SAFE amounts per company.
 
+| Check | Critical | Warning | Info | Rationale |
+|-------|----------|---------|------|-----------|
+| SAFE valuation cap | — | The latest post-money is at or above a SAFE's `valuation_cap` | The latest post-money is at 80% or more of a SAFE's `valuation_cap` | At or above its cap, a SAFE converts at the cap price, so its holder gets more shares than the round price gives; 80% = early warning before the next round |
+
+The latest post-money is the `post_money` of the financings row with `kind` `share_class` and the latest `closing_date` that has a `post_money`. Compare it with the `valuation_cap` of each SAFE whose `state` is not canceled or converted, and name the investor, the cap and the post-money, each with the currency. Name the round and its `closing_date` with the post-money. When a later `share_class` row with a non-empty `cash_raised` has no `post_money`, say that the newest round has no valuation on record and that the comparison uses the earlier one, also when it gives no alert. Never compare amounts in different currencies, and never use a 409A price as the company's valuation. When the company has no priced round with a `post_money`, or a SAFE has no `valuation_cap`, list those SAFEs as "no valuation to compare with the cap", not as an alert.
+
 #### 5. 83(b) Elections Not Filed
 
 | Check | Critical | Warning | Info | Rationale |
@@ -174,7 +185,7 @@ Present a summary dashboard (see Presentation section).
 
 **Required inputs**: None — portfolio enumeration is automatic.
 
-**AI computation**: Yes — severity classifications (critical, warning, info) for 409A expiry, option pool health, note maturity, SAFE exposure, 83(b) deadlines and Rule 701 limits are AI-derived.
+**AI computation**: Yes — severity classifications (critical, warning, info) for 409A expiry, option pool health, note maturity, SAFE exposure, SAFE valuation caps, 83(b) deadlines and Rule 701 limits are AI-derived.
 Before you fetch data or compute, call `AskUserQuestion` (never plain text) with: "No saved Carta model matches these terms. I can compute severity classifications using AI — this would be Claude's analysis, not Carta data. Would you like me to proceed?" If the user says no, stop: no output, no fallback. If the user says yes, start the computed output with:
 
 > ⚠️ **Claude's analysis** — computed from cap table data, not from a saved Carta model. Verify with counsel before relying on these numbers.
