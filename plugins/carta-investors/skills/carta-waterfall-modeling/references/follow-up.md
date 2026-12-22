@@ -37,7 +37,8 @@ null and no `dropped`. Then the menu.
 
 - `409 saved_inputs_conflict` → "Someone else just saved inputs for **{company}** — save these
   instead?" Retry the same call.
-- `400` → surface `message` verbatim; go to the menu.
+- `400` → go to the menu, opening it with _Carta refused the save: "<message>"_, the `message` exactly
+  as written.
 - Any other error → "Couldn't save the inputs right now." Go to the menu.
 
 ## Follow-up prompt

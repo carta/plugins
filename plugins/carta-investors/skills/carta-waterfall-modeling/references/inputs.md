@@ -37,13 +37,15 @@ after every required input has a value and every optional is resolved.
 Everything else keeps its own `AskUserQuestion` call: each required `ENUM` and each optional (below).
 Never fold an `ENUM` or an optional into the combined message. An ENUM or optional the user already
 named in their message is taken as given and not asked again, unless the run refused it
-(`SKILL.md` §Step 5): then ask for it again and offer nothing from the refused value.
+(`SKILL.md` §Step 5): then ask for it again, opening the question with Carta's `message` quoted
+exactly, field names and fractions included, and offer nothing from the refused value.
 
 ## Order & method
 
 **Required `ENUM` inputs** (`required == true`, no `default`): prompt each one
 with its own `AskUserQuestion`. Always phrase the question as a short, full
-sentence from the option's `label` — never output a bare field name, and
+sentence from the option's `label` — never output a bare field name (a quoted
+Carta refusal `message` keeps its own), and
 don't restate the choices in the question (they're already the options).
 The widget accepts free-text input; use it for each required `ENUM` (the free-text
 inputs that are missing go into the combined message above, not into a widget of their own):
@@ -244,8 +246,8 @@ argument, `"start_entity_ids": "<chosen choices' values, comma-separated>"`. Its
 Step 3's whole options answer (everything `SKILL.md` §Step 3 caches from it) for the rest of the
 flow. Then say in one line where the run starts:
 _"This run starts at **{chosen labels}** and covers them and the companies their proceeds flow down to."_
-`400 invalid_start_entities` → its `message` verbatim, then ask in plain prose which companies the run
-should start from; the reply names the chosen starts. Any other error is handled as in Step 3.
+`400 invalid_start_entities` → ask in plain prose which companies the run should start from, opening
+with _Carta refused the run: "<message>"_, the `message` exactly as written; the reply names the chosen starts. Any other error is handled as in Step 3.
 
 Collect the rest from that answer, with one value per chosen start:
 

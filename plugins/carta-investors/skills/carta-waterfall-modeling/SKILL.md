@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.113.67</carta-plugin>
+<carta-plugin>carta-investors:7.115.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -202,7 +202,7 @@ retry the **same call**. These recur across steps — don't restate them per ste
 
 | Symptom | Cause | Tell the user |
 | --- | --- | --- |
-| `role_required` (or `403`) with `details.error` = `no_investment_reach` | The firm has no investment in this company | The error's `message` verbatim, never the error `code` or `details.error`, then offer a different portfolio company (back to Step 2). |
+| `role_required` (or `403`) with `details.error` = `no_investment_reach` | The firm has no investment in this company | Offer a different portfolio company (back to Step 2) in a question that opens with the error's `message`, exactly as written, never the error `code` or `details.error`. |
 | `role_required` (or `403`) with any other `details.error` | A specific permission is missing; `message` is curated and client-safe | `message` verbatim, never the error `code` or `details.error`. Then, word for word and in place of the error's `fix`: _"Ask a firm admin for access, or pick a different company."_ and stop. |
 | `role_required` (or `403`) with no `details.error` | Permission denied for this action | Your whole reply is this text, word for word: _"You don't have permission for this action. A firm admin can grant it; I can pick a different company meanwhile."_ Write nothing before or after it: no lead-in about the call or the error, no error `code`, no error `message`, no `fix`, and no other next step. Then stop. |
 | `not_found` (or `404`) with `details.error` = `target_not_found` | The target couldn't be found or reached | _"I couldn't find that company in your firm. Check the name, or pick another from your firm's list."_ Ignore `fix` and offer Step 2 again. (Not `target_not_configured_for_waterfall`, the no-model case.) |
@@ -470,11 +470,15 @@ first `get_command` call in Step 6 is what waits on completion.
 **Error handling** (this step):
 
 - `400 invalid_target_id` → stop and surface the message.
-- `400 invalid_start_entities` → surface `message` verbatim; when the run sent `START_ENTITIES`, ask
-  which companies the run starts from (`references/inputs.md` §`START_ENTITIES`), else ask for the
-  start entity values again (Step 4) and never add `START_ENTITIES`; then re-confirm.
+- `400 invalid_start_entities` → when the run sent `START_ENTITIES`, ask which companies the run
+  starts from (`references/inputs.md` §`START_ENTITIES`), else ask for the start entity values again
+  (Step 4) and never add `START_ENTITIES`; then re-confirm. The question opens with
+  _Carta refused the run: "<message>"_, the `message` exactly as written.
 - `400 invalid_performance_conditions` / `400 invalid_adjustments` / `400 invalid_participating_units` /
-  `400 invalid_cap_tables` / `400 invalid_assumptions` → surface `message` verbatim, re-collect that input (Step 4), and re-confirm.
+  `400 invalid_cap_tables` / `400 invalid_assumptions` → re-collect that input
+  (Step 4) and re-confirm. The question that re-collects it opens with
+  _Carta refused the run: "<message>"_, the `message` exactly as written, field names and fractions
+  included: a restatement in your own words does not surface it.
 - `502 waterfall_dispatch_failed` → "Couldn't kick off the waterfall — the request was rejected.
   Want me to try again?" Retry uses the same body.
 - `502 target_lookup_failed` when `target_kind` is `CORPORATION_DEAL_GROUP` → offer no retry yet. The
