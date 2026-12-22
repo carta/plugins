@@ -653,6 +653,11 @@ function sheetSegment(sName, idx) {
   if (totOps.length) {
     p += '; totals: ' + totOps.map(([ci, op]) => { const c = parseInt(ci); return colDisplayName(sh.columns[c], c) + ' ' + op; }).join(', ');
   }
+  // The decimal places report_processor set on a column, so the Excel export keeps them.
+  const placed = sh._colOrder.filter(ci => isVis(sh, ci) && sh.columns[ci].decimals != null);
+  if (placed.length) {
+    p += '; decimals: ' + placed.map(ci => colDisplayName(sh.columns[ci], ci) + ' ' + sh.columns[ci].decimals).join(', ');
+  }
   return p;
 }
 
@@ -713,19 +718,29 @@ function updateGlobalPromptBar() {
 }
 
 // ─── Export Excel (SpreadsheetML — no library needed) ─────────────────────────
-// One number format per currency symbol in use, quoted so Excel reads it as literal text; a money cell
-// with no currency in the data gets a plain format (never a dollar sign). Money and decimal keep up to
-// six decimals like the on-screen formatter; integer shows whole numbers. excel_exporter.py (_money_format, FORMAT_MAP) uses the same
-// patterns; change them together.
-function moneyFormat(sym) { return (sym ? '"' + sym.replace(/"/g, '""') + '"' : '') + '#,##0.00####'; }
+// The Excel number format of a number cell, mirroring excel_number_format in lib/report_display.py, which
+// excel_exporter.py uses; change them together. A percentage is a fraction shown as a percent with d places
+// (default 2); any other type shows exactly d places when the column sets them, else its default. Money starts
+// with its currency symbol, quoted so Excel reads it as literal text, and none when the data names no currency.
+const PERCENT_PLACES = 2;
+const DEFAULT_DIGITS = { money: '#,##0.00####', decimal: '#,##0.0#####', integer: '#,##0' };
+const places = d => d ? '.' + '0'.repeat(d) : '';
+function numberFormat(type, d, sym) {
+  if (type === 'percentage') return '0' + places(d == null ? PERCENT_PLACES : d) + '%';
+  const digits = d == null ? DEFAULT_DIGITS[type] : '#,##0' + places(d);
+  return type === 'money' && sym ? '"' + sym.replace(/"/g, '""') + '"' + digits : digits;
+}
 
 function excelXml(idx) {
   const sName  = sheetNames[idx]; const sh = data[sName]; const cols = sh.columns;
-  const moneyStyles = new Map();   // symbol -> style id
-  const moneyStyle = cur => {
-    const sym = cur ? (cur.symbol || cur.code || '') : '';
-    if (!moneyStyles.has(sym)) moneyStyles.set(sym, 'money' + moneyStyles.size);
-    return moneyStyles.get(sym);
+  // One style per number format in use: money styles are numbered by currency symbol, the others named by
+  // type and the column's decimal places (integer, integer2).
+  const numberStyles = new Map();   // number format -> style id
+  let moneyCount = 0;
+  const numberStyle = (type, d, cur) => {
+    const fmt = numberFormat(type, d, cur ? (cur.symbol || cur.code || '') : '');
+    if (!numberStyles.has(fmt)) numberStyles.set(fmt, type === 'money' ? 'money' + moneyCount++ : type + (d == null ? '' : d));
+    return numberStyles.get(fmt);
   };
   const visCis = sh._colOrder.filter(ci => isVis(sh, ci));
 
@@ -741,7 +756,10 @@ function excelXml(idx) {
       const raw   = rd[ci];
       const isNum = NUM_TYPES.has(col.type);
       const n     = isNum ? parseCell(raw) : null;
-      const sid   = isNum && isPercentText(raw) ? 'percentage' : col.type === 'money' ? moneyStyle(cellCurrency(sh, row, ci)) : isNum ? col.type : (isTotal ? 'total' : '');
+      // A percentage in a count or money column takes the percentage default, not that column's places.
+      const sid   = !isNum ? (isTotal ? 'total' : '')
+        : isPercentText(raw) ? numberStyle('percentage', col.type === 'percentage' ? col.decimals : undefined)
+        : numberStyle(col.type, col.decimals, col.type === 'money' ? cellCurrency(sh, row, ci) : null);
       const style = sid ? ` ss:StyleID="${sid}"` : '';
       // A number cell holds a real number; text that is not one (blank, "n/a") becomes an empty text cell
       if (n !== null) return `<Cell${style}><Data ss:Type="Number">${String(n)}</Data></Cell>`;
@@ -756,10 +774,7 @@ function excelXml(idx) {
   <Styles>
     <Style ss:ID="header"><Font ss:Bold="1"/><Interior ss:Color="#EAF0F8" ss:Pattern="Solid"/></Style>
     <Style ss:ID="total"><Font ss:Bold="1"/><Interior ss:Color="#F4F4F4" ss:Pattern="Solid"/></Style>
-    ${[...moneyStyles].map(([sym, id]) => `<Style ss:ID="${id}"><NumberFormat ss:Format="${esc(moneyFormat(sym))}"/></Style>`).join('\n    ')}
-    <Style ss:ID="integer"><NumberFormat ss:Format="#,##0"/></Style>
-    <Style ss:ID="decimal"><NumberFormat ss:Format="#,##0.0#####"/></Style>
-    <Style ss:ID="percentage"><NumberFormat ss:Format="0.00%"/></Style>
+    ${[...numberStyles].map(([fmt, id]) => `<Style ss:ID="${id}"><NumberFormat ss:Format="${esc(fmt)}"/></Style>`).join('\n    ')}
   </Styles>
   <Worksheet ss:Name="${esc(sName)}">
     <Table>

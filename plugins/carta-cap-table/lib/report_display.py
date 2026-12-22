@@ -1,6 +1,7 @@
 """How a report's sheets and columns are shown: the name a blank header gets, which columns are
 hidden by default, which sheets flag data quality, which columns take a set number of decimal
-places, and the tab name Excel accepts for a sheet.
+places and the Excel number format each number column takes, and the tab name Excel accepts for a
+sheet.
 
 Shared by report_processor.py, excel_exporter.py and build_template_definition.py, so a saved
 template holds what the screen and the workbook show. Stdlib only and Python 3.9-safe: the
@@ -32,6 +33,33 @@ def column_decimals(columns, decimals):
     numbers = {header: places for header, places in decimals.items() if types.get(header) in NUMBER_TYPES}
     others = [header for header in decimals if header not in numbers]
     return numbers, others
+
+
+# The places a percentage shows when its column sets none, as Carta's own custom report workbook.
+PERCENT_PLACES = 2
+# Money keeps sub-cent digits past its 2 places, so a $0.0001 price does not read $0.00; a decimal
+# column needs a digit after the point, so a whole value never reads "1.".
+_DEFAULT_DIGITS = {"money": "#,##0.00####", "decimal": "#,##0.0#####", "integer": "#,##0"}
+
+
+def excel_number_format(col_type, decimals=None, symbol=""):
+    """The Excel number format of a cell in a number column: a percentage is a fraction shown as a
+    percent with `decimals` places (default PERCENT_PLACES); any other type shows exactly `decimals`
+    places when set, grouped, else its default; money starts with its currency symbol, none when the
+    data names no currency. The cell keeps its number, so a sum over it still works.
+    Mirrored by numberFormat in skills/carta-reporting/assets/artifact_engine.html; change them together."""
+    if col_type == "percentage":
+        return f"0{_places(PERCENT_PLACES if decimals is None else decimals)}%"
+    digits = _DEFAULT_DIGITS[col_type] if decimals is None else f"#,##0{_places(decimals)}"
+    if col_type == "money" and symbol:
+        quoted = symbol.replace('"', '""')
+        return f'"{quoted}"{digits}'
+    return digits
+
+
+def _places(count):
+    """The decimal part of a number format with `count` digits after the point: none at all for 0."""
+    return "." + "0" * count if count else ""
 
 
 def normalize_columns(columns):

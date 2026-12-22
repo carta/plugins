@@ -28,7 +28,7 @@ for _root in Path(__file__).resolve().parents:
     if (_root / "lib" / "report_rows.py").is_file() and (_root / "lib" / "report_numbers.py").is_file():
         sys.path.insert(0, str(_root / "lib"))
         break
-from report_display import NUMBER_TYPES, excel_sheet_name  # noqa: E402
+from report_display import NUMBER_TYPES, excel_number_format, excel_sheet_name  # noqa: E402
 from report_numbers import is_percent_text, parse_fraction, parse_number  # noqa: E402
 from report_rows import is_section_list  # noqa: E402
 
@@ -42,26 +42,7 @@ HEADER_FG  = "2F3943"
 SUMMARY_BG = "E8F5E9"
 LOGO_PATH  = Path(__file__).parent.parent / "assets" / "Carta_Logo.png"
 
-_MONEY_DIGITS = "#,##0.00####"
-
-
-def _money_format(symbol: str) -> str:
-    """Excel number format for the given currency symbol; "" (no currency in the data) gives the
-    plain format with no symbol. artifact_engine.html moneyFormat mirrors this; change them together."""
-    if not symbol:
-        return _MONEY_DIGITS
-    return f'"{symbol}"{_MONEY_DIGITS}'
-
-
-# The digit patterns match artifact_engine.html (moneyFormat and the integer/decimal styles in
-# excelXml), which writes the same workbook formats from the report page; change them together.
-FORMAT_MAP = {
-    "money":      _money_format(""),  # the money style with no currency symbol
-    "percentage": "0.00%",
-    "integer":    "#,##0",
-    "date":       "mmm d, yyyy",
-    "decimal":    "#,##0.0#####",  # a required decimal digit, so a whole value never shows "1."
-}
+DATE_FORMAT = "mmm d, yyyy"
 
 # Date columns arrive from api-reporting-service JSON as ISO-8601 strings — every
 # date-styled column serializes via LocalDate.toString().
@@ -258,7 +239,7 @@ def _write_sheet(ws, columns, rows, title, as_of_date, generated_by, summary_met
                         else:
                             val = float(number)
                 elif col["type"] == "date" and isinstance(val, str) and val.strip():
-                    # Coerce interchange date strings to real datetimes so FORMAT_MAP["date"]
+                    # Coerce interchange date strings to real datetimes so DATE_FORMAT
                     # ("mmm d, yyyy") renders. Unparseable strings fall through unchanged.
                     parsed = _parse_date(val)
                     if parsed is not None:
@@ -268,8 +249,11 @@ def _write_sheet(ws, columns, rows, title, as_of_date, generated_by, summary_met
                 cell.fill = summary_fill
                 cell.font = summary_font
 
+            # The decimal places report_processor.py set on the column (its config's `decimals`).
+            places = col.get("decimals")
             if percent_cell:
-                cell.number_format = FORMAT_MAP["percentage"]
+                # A percentage in a count or money column shows the percentage default, not that column's places.
+                cell.number_format = excel_number_format("percentage", places if col["type"] == "percentage" else None)
             elif col["type"] == "money":
                 # A totals row carries the currency its amounts were added up in, like any row.
                 zero_idx = col_idx - 1
@@ -280,9 +264,11 @@ def _write_sheet(ws, columns, rows, title, as_of_date, generated_by, summary_met
                     sym = row_curr["symbol"]
                 else:
                     sym = base_symbol
-                cell.number_format = _money_format(sym)
-            elif col["type"] in FORMAT_MAP:
-                cell.number_format = FORMAT_MAP[col["type"]]
+                cell.number_format = excel_number_format("money", places, sym)
+            elif col["type"] in NUMBER_TYPES:
+                cell.number_format = excel_number_format(col["type"], places)
+            elif col["type"] == "date":
+                cell.number_format = DATE_FORMAT
 
     ws.freeze_panes = "A6"
     ws.sheet_view.selection[0].activeCell = "A6"

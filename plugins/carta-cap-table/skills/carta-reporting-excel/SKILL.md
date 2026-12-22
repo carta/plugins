@@ -23,7 +23,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.7</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.8</carta-plugin>
 
 # Excel Export
 
@@ -54,7 +54,7 @@ Reports:
   Vesting Schedule: user_report_pk 4812; corporation_id 7; source sheet: Vesting Schedule
 Columns:
   Equity Grants: columns: Grant ID, Award Type, Exercise Price; sorted by: Grant Date desc
-  Vesting Schedule: columns: Grant ID, Vest Date, Shares Vested; totals: Shares Vested sum
+  Vesting Schedule: columns: Grant ID, Vest Date, Shares Vested; totals: Shares Vested sum; decimals: Shares Vested 0
 ```
 
 Use the `Corporation:` line to confirm which company the export is for, and `As of:` as `as_of_date`. The optional `Environment:` line names the Carta environment that built the report; `carta-reporting` gate 0b has already used it to set `_carta_prefix`. Each `Reports:` line gives the report behind that sheet: use its `user_report_pk` and `corporation_id` for the cached file and download URL, and its `source sheet` as the sheet name in `report_processor.py` (a multi-corporation page names sheets `Corp — Sheet`, which matches no single report's own sheet). Sheets from different corporations come from different reports, so run steps 1-4 below once per `user_report_pk`, each with its own `--out` and `--output`. Each indented line under `Columns:` is one sheet tab. This is always **one Excel file per report (one per corporation)**, with one tab per sheet. Parse the sheet lines of one report and pass its sheets to `report_processor.py` in a single run using the per-sheet `sheets` dict format. No further questions needed.
@@ -68,6 +68,7 @@ Use the `Corporation:` line to confirm which company the export is for, and `As 
 | `columns: A, B, C` | `"columns": ["A", "B", "C"]` |
 | `sorted by: Col asc` | `"sort": [{"column": "Col", "direction": "asc"}]` |
 | `totals: Col sum, Col2 avg` | `"aggregations": {"type": "summary", "columns": {"Col": "sum", "Col2": "avg"}}` |
+| `decimals: Col 4, Col2 0` | `"decimals": {"Col": 4, "Col2": 0}` |
 
 **`totals:` must become `aggregations`** — this is the only way Excel formulas (`=SUM(...)`, `=AVERAGE(...)`) are generated. If `aggregations` is omitted, any total rows in the output are hardcoded API values, not live formulas.
 
@@ -175,6 +176,6 @@ UV_PYTHON_DOWNLOADS=never uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting-e
 | Subtitle | Cell B3, Arial 10pt, `#666666` — `"As of MMM d, yyyy • Generated with Claude AI by {user} at MMM d, yyyy h:mm:ss AM/PM TZ • Date format: MMM D, YYYY"` |
 | Header row | Row 5 with auto-filter; freeze panes at A6; data starts at row 6 |
 
-Column type → number format: `money` → the row's currency symbol quoted before `#,##0.00####`, set per cell by the exporter (no symbol when the data names none) · `percentage` → `0.00%` · `integer` → `#,##0` · `date` → `mmm d, yyyy` · `decimal` → `#,##0.0#####`
+Column type → number format: `money` → the row's currency symbol quoted before `#,##0.00####`, set per cell by the exporter (no symbol when the data names none) · `percentage` → `0.00%` · `integer` → `#,##0` · `date` → `mmm d, yyyy` · `decimal` → `#,##0.0#####`. A number column with `decimals` shows exactly that many places (`#,##0.000`, or `0.0000%` for a percentage), and its cells stay numbers.
 
 Column widths: string/date → **35**, number types → **18**.
