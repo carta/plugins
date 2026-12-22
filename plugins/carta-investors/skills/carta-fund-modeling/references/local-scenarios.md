@@ -2,21 +2,14 @@
 
 Before Fund Modeling moved into Carta, some users ran it as a local app on their own computer. Its scenarios were saved only in files on that computer, and Carta can't see them. This step offers, once, to copy the ones that never reached Carta into Fund Modeling as the user's own private scenarios. The files stay where they are.
 
-## When to run it
-
-Only in Claude Code (the terminal or the desktop app's Code tab), where you can read the user's files, and only once per conversation, right after Preflight 2 succeeds. Anywhere else, skip this step without mentioning it. If the user says no, don't offer again in this conversation.
-
 ## Find them
 
-1. Glob `~/.cache/fund-modeling/dashboards/*/snapshot.json`. No match: skip the step silently.
-2. Read each `snapshot.json` and keep the folders whose `source.firmUuid` equals the firm's uuid from Preflight 1. Other firms' folders are not this conversation's: leave them alone. No folder for this firm: skip silently.
-3. Read `portfolio.json` in each kept folder. Its `slices` list holds the scenarios. Leave out:
+1. Follow `${CLAUDE_PLUGIN_ROOT}/references/local-app-files.md` (the plugin's own `references/`, not this skill's; do not search for it): when to run this step, how to find the firm's folders and what to do with a file that won't read.
+2. Read `portfolio.json` in each kept folder. Its `slices` list holds the scenarios. Leave out:
    - the slice whose `id` is `baseline`: it is Carta's marks, not a scenario;
    - a slice with a `shared.uuid` and no `shared.dirty: true`: it was published and Fund Admin already has it;
    - a slice whose `local:<id>` already appears as `snapshot_basis.source_key` in the scenario list from Preflight 2: it was copied before.
-4. Nothing left: skip silently.
-
-A file that won't read or parse: skip that file, say in one line that one saved file couldn't be read, and carry on with the rest.
+3. Nothing left: skip silently.
 
 ## Ask once
 
