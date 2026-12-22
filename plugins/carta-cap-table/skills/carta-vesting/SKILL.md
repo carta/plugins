@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.12</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.13</carta-plugin>
 
 # Vesting
 
@@ -200,8 +200,12 @@ For every change, find the company as [§ Calls](#calls) says.
      `acceleration_date`. Leave out `effective_date` unless the user gives one. Send it only for
      an option grant, RSU, SAR or CBU, and never a date after today. Carta refuses to accelerate
      a performance award.
-   - **Performance condition:** `performance_condition` (a name or id from
-     `cap_table__list__performance_conditions`), `met` (true or false), and when met
+   - **Performance condition:** First read `cap_table__list__performance_conditions`, also
+     when the user names the condition: Carta takes the name only as the list gives it, and the
+     row gives the minimum and maximum payout. When the result has `next`, call again with
+     `after` set to it. When not exactly one row of the whole list matches the user's words, ask
+     which condition in one `AskUserQuestion`. Never guess. Send the row's `id` as `performance_condition`,
+     `met` (true or false), and when met
      `payout_multiplier` (`"1"` is 100%). When the condition's minimum and maximum payout are
      both 1, send `"1"`. Else ask. Send `evaluation_date` only when the user gives one. When a
      blocked preview asks for `repurchase_information`, show the amount of each row it names,
