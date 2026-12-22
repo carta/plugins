@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.6</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -135,7 +135,7 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
 - Vesting of one grant, valuations (409A, FMV), stock comp (ASC 718) expense, round history
   and issuance have their own skills. Load the matching skill. To edit, cancel, transfer or
   buy back an issued security, record an option or warrant exercise, change post-termination
-  exercise periods, approve or reject an exercise request, enter an RSA's payment details, or cancel a pending exercise, load carta-manage-securities: it shows a preview before any change. To change vesting, or
+  exercise periods, approve or reject an exercise request, enter an RSA's payment details, cancel a pending exercise, or attach a signed file to an issued security, load carta-manage-securities: it shows a preview before any change. To change vesting, or
   to read the vesting of a certificate, RSA or warrant or on another date, load carta-vesting.
   For board consents in Boardroom (see, create, change, send, remind, void, delete) and board
   members, load carta-boardroom. Adding a consent signed outside Carta to the document library

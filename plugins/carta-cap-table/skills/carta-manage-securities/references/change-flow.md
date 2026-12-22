@@ -152,6 +152,8 @@ emails"**. On "No emails", preview again with `send_email: false`. Then ask for 
 When you chose the reason, say why in one clause and send that clause as `reason_why` (140
 characters at most, e.g. `you said "fix"`). Leave `reason_why` out when the user picked the
 reason. When the words don't say, ask one `AskUserQuestion` with "Clerical error" and "Amendment".
+These are the only two reasons: "Other" is refused. Attaching files to a security is not a
+reason by itself, so for a document-only add ask the same question.
 
 **Rule 144.** A certificate whose new `rule_144_date` is not the effective `issue_date` also
 needs `rule_144_difference_reason`: offer that form field's `options`. Put that question in the

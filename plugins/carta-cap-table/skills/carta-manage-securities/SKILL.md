@@ -6,15 +6,16 @@ description: >-
   grant, SAFE, note, RSU, RSA, SAR, CBU, PIU or warrant; record an option or warrant exercise;
   change post-termination exercise periods; open, change or cancel an exercise window; approve
   or reject exercise requests; complete a linked PIU's pending request; enter an RSA's payment;
-  enter an outside 409A or board-set FMV; settle RSUs; cancel a pending exercise. Also shows
+  enter an outside 409A or board-set FMV; settle RSUs; cancel a pending exercise; attach signed
+  files to an issued security. Also shows
   securities in an app. For a departure (stop vesting, cancel unvested equity), use
   carta-terminate-stakeholder. Not for a holder who exercises their own options (admins record
   one here). For a one-line fact about a holder's grants, use carta-cap-table.
 when_to_use: >-
   Use when asked to change a security already on the cap table, often to match the signed
-  documents: "fix the dates to match the paperwork", "correct CS-12", "I need to fix something
-  on ES-12", "cancel ES-12", "transfer CS-12 to her trust", "buy back the founder's unvested
-  shares", "open an exercise window so Jane can exercise until 06/30/2027", "settle RSU-4"; or
+  documents: "fix the dates to match the paperwork", "I need to fix something on ES-12", "buy back
+  the founder's unvested shares", "attach the signed copy to ES-12", "open an exercise window so
+  Jane can exercise until 06/30/2027"; or
   to see them: "show ES-54", "open Jane Doe's option grants table". A grant whose holder is
   already terminated in Carta can get a new exercise period here. "I want to exercise my
   options", from a holder, is not this skill. Not for issuing new equity (carta-issuance), an
@@ -48,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.6</carta-plugin>
 
 # Manage securities
 
