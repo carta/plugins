@@ -1,8 +1,7 @@
 # The issuance run
 
-Every run follows this file for all nine types ([SKILL.md](../SKILL.md#the-run)) and [engine.md](engine.md).
-Carta's issuance page (Overview + per-set tabs: values, sources, check, **Review and issue**) is read-only —
-edits go via chat saves or Drafts. It shows only as [the issuance app](#the-issuance-app) beside the chat.
+Every run follows this file and [engine.md](engine.md) for all nine types ([SKILL.md](../SKILL.md#the-run)).
+Carta's issuance page (Overview + set tabs: values, sources, check, **Review and issue**) is read-only (edit via chat or Drafts) and shows only as [the issuance app](#the-issuance-app).
 Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
 
 ## What Carta returns
@@ -110,8 +109,9 @@ When the user names a saved draft set of this type, or gives files (rows pasted 
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
 again: follow that section in place of this one.
 
-**Before the first save, ask only these**: the company check above, a value engine.md § Phase 1
-pushes back on, a gate or warning engine.md § Phase 0.5 or the type's fields file asks before
+**Before the first save, ask only these**: the company check above, for one option grant
+conflicts in chat, guided answers or a spreadsheet, invalid inputs or ambiguous recipients
+(engine.md § Phase 1), other Phase 1 parsing questions, a gate or warning engine.md § Phase 0.5 or the type's fields file asks before
 the first save, the certificate plan question
 ([certificate-fields.md § Under an equity plan](certificate-fields.md#under-an-equity-plan)), the currency when no source gives it,
 and a note or warrant block ([other-types.md](other-types.md)). Put them in one
@@ -436,7 +436,7 @@ lines count them and name each set that misses a signatory.
 | another gap | by its `type`: an integer, a currency amount or a percentage is a `type_value` with `input` `number` (digits only, a percentage from 0 to 100, and the `body` names the currency of an amount); a date is `input` `date`; an email is `input` `email`; a boolean is a `pick_one` of `Yes` and `No`; an enum is a `pick_one` of its values; other text is `input` `text` |
 | a PIU's missing `threshold_value` | `type_value` with `input` `number`, never an option of the last PIU's value. Its `body` gives the last PIU's value and date only as a hint and asks the value on the issue date in the unit of the row's `threshold_value_type` (per unit for `Unit`, for the whole company for `Overall`), worded as [piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type) says |
 | a check error on a filled cell | `pick_one` on that cell with only the values you propose, no `Keep`; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
-| a name that can be several people | `which_person`, with `term`, the name as the documents give it, and options from the stakeholder search |
+| ambiguous name outside the single option grant in § 5 | `which_person`, with `term` as given and stakeholder search options |
 | two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it, also for a field the type's *Never recommend* row lists, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
 
 Recommend the option that the fill order of [§ 5](#5-build-the-draft-set) step 1 gives: a
@@ -451,9 +451,9 @@ item on that cell.
 
 ### No card host
 
-Only where the card host rule of [§ 1](#1-tools) sends the run to the chat. Build first: the
-first item question comes after [§ 5](#5-build-the-draft-set) saved the set and recorded its
-sources, never before the save. Then, in place of the card, one `AskUserQuestion` with the first 4 items
+Only where the card host rule of [§ 1](#1-tools) sends the run to chat. Ask § 5's pre-save
+questions before building. Build first: the first item question comes after
+[§ 5](#5-build-the-draft-set) saves the set and records sources. Use one `AskUserQuestion` for the first 4 items
 (never check warnings),
 one question each (up to 4 options each), and with more items, one more `AskUserQuestion` after
 its answers, also when the user left every answer open. Never ask one item per call, and never
@@ -492,9 +492,7 @@ Then:
 2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: the answer to a question that is not about the open items or the issue, [The reply](#the-reply) part 2 lines, and the [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote. Name no item, holder, field or value. No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
-A message about anything else (e.g. a value, vesting, or the page) gets its answer and no card,
-naming/counting no open item (no "N things still need you"): the card above stands.
-`Saved in the card` alone never triggers a card.
+Any other message (value, vesting, page) gets its answer and no card, naming/counting no open item (no "N things still need you"): the card stands. `Saved in the card` alone never triggers a card.
 
 After the turn's last save or check, read each set of the run again before you reply. For an unasked
 `open_inputs` entry, such as one a change in Carta made, answer the message as the paragraph above
@@ -510,6 +508,9 @@ the matches from `duplicates`, and resolve it as
 [mutate-recovery.md § Duplicate resolution](mutate-recovery.md#duplicate-resolution) says, on the
 same `draft_set_id`. Never pick for the user. A row not resolved is an open input, so § 8 waits
 for it.
+
+Skip re-asking when the admin already confirmed `new_person` for those matches: resolve with
+`stakeholder_id: null` and validate.
 
 ## 7. Answers
 
@@ -561,11 +562,11 @@ final reply (even after a declined review) that Carta turned corresponding inter
 class has no link, or on again because the class is linked. Ask nothing about it (no question and
 no option), also when the user asked for it before the change, and re-send `true`/`false` only if the user asks again after the change.
 
-`new_person` on `which_person`: save `name` and `email`, no `stakeholder_id`. On an option grant,
-if the board consent doesn't approve the pick, say it will be held for board approval and offer to
-draft an amended consent.
+`new_person` on `which_person`: distinct email required; save `name` and `email`, no
+`stakeholder_id` (resolve rejected matches with `stakeholder_id: null`). On an option grant
+omitted by the consent, say it holds for board approval and offer an amended consent.
 
-Never start a second draft set of this type; the app updates itself. End per [§ 12](#12-end-every-turn-that-wrote).
+Never start another draft set of this type; the app updates itself. End per [§ 12](#12-end-every-turn-that-wrote).
 
 ## 8. Issue
 
@@ -687,9 +688,9 @@ re-preview, then `cap_table:mutate:apply_plan` once confirmed.
 
 ## 11. When a command is refused
 
-Carry on silently: `draft_set_sources` refused twice → skip sources (on an app host after a new
-`draft_set_id`, render `view_remote_panel` with `sets`); unfiled file → omit `file_id`;
-no `view_remote_inline` → ask in chat; view refused with `"Use <tool>(...)"` → load and call it once.
+Carry on silently: `draft_set_sources` refused twice → skip sources (after a new `draft_set_id` on
+an app host, render `view_remote_panel` with `sets`); unfiled file → omit `file_id`;
+no `view_remote_inline` → ask in chat; `"Use <tool>(...)"` refusal → load and call once.
 Retry refused `draft_set_sources` once, and each `dropped` cell once under `problem`'s key. After a
 refused/lost first rows call, send remaining cells (shared too) in each row's `fields`, never `shared.fields` again.
 
@@ -713,9 +714,8 @@ word, and no text after it
 at a terminal state, close per [issue-and-close.md § Closing](issue-and-close.md#closing) or
 [other-types.md § Close](other-types.md#close).
 
-One close per turn regardless of write count; only a closing question (e.g. § 8) may follow it.
-The § 6 card precedes text so the close stays last; `AskUserQuestion` returns in-turn so the close
-follows your next text. If all writes failed, emit no close or address.
+One close per turn; only a closing question (e.g. § 8) may follow. The § 6 card precedes text so
+the close stays last; `AskUserQuestion` returns in-turn before the close. If all writes failed, emit no close.
 
 No `wrap_up` action or button points at the card ("Answer in the card"): buttons only send chat text.
 
@@ -739,5 +739,4 @@ questions in chat with file, page, and quote.
 
 ## Words
 
-Until issued it is a **draft set**, never an issuance. After, say Issued or Held for board
-approval.
+Before issue, it's a **draft set**, never an issuance; after, Issued or Held for board approval.

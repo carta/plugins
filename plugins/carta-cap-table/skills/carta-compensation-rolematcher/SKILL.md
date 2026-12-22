@@ -21,7 +21,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.7</carta-plugin>
 
 # CTC RoleMatcher
 

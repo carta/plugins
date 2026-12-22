@@ -6,10 +6,9 @@
 #   "python-docx>=1.1.0",
 # ]
 # ///
-"""Parse an uploaded spreadsheet (.xlsx/.xlsm/.csv/.tsv) or document (.pdf/.docx)
-into carta-issuance `knowns.rows`, `_import_records.json`, or `_import_text.txt`.
-Unresolved names stay blank with an `import_notes` entry (no fuzzy matching);
-unmapped columns and skipped rows go in `_import_report.json`.
+"""Parse spreadsheets, documents or chat facts for one option grant.
+Compare grant inputs across sources. Report conflicting values, skipped rows
+and unmapped columns in _import_report.json, separate from draft rows.
 Exit 0 on success, 2 on unusable/ambiguous input.
 """
 from __future__ import annotations
@@ -19,7 +18,10 @@ import csv
 import json
 import re
 import sys
+import unicodedata
+from collections.abc import Iterator
 from datetime import date, datetime
+from itertools import groupby
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -162,6 +164,10 @@ _syn("grant_expiration_date", "Expiration Date", "Grant Expiration Date",
 _syn("_equity_plan", "Equity Plan Name", "Equity Plan", "Plan", "Plan Name",
      "Option Plan", "Equity Plan For RSAs")
 
+# Snapshot the shared and option columns before registering other security types.
+_syn("_currency", "Currency")
+GRANT_INPUT_FIELDS = frozenset(COLUMN_SYNONYMS.values())
+
 # certificate
 _syn("share_class_prefix", "Share Class", "Class", "Security Class",
      "Share Class Name", "Unit Class", "Unit Class Name")
@@ -183,7 +189,6 @@ _syn("threshold_value_type", "Threshold Value Type", "Threshold Type",
 _syn("is_flexible_issue_date", "Flexible Issue Date")
 
 # Headers that identify the flow but carry no payload field of their own.
-_syn("_currency", "Currency")
 _syn("_principal", "Principal", "Principal Amount")
 _syn("_warrant_block", "Warrant Block")
 _syn("_base_price", "Base Price", "SAR Base Price")
@@ -307,6 +312,7 @@ class Parsed:
         self.plan_name = plan_name
         self.equity_plan_id = equity_plan_id
         self.batch_errors = batch_errors or []
+        self.proposal: dict[str, Any] | None = None
 
 
 # ── Reading ──
@@ -411,13 +417,15 @@ def coerce_date(value: Any) -> Optional[str]:
     return None
 
 
+CURRENCY_SYMBOLS = "$£€"
+
+
 def coerce_number(value: Any) -> Optional[str]:
     """Return bare numeric string or None; refuses ambiguous double-negatives like (-100)."""
     raw = _text(value)
     if not raw:
         return None
-    cleaned = raw.replace(",", "").replace("$", "").replace("£", "").replace("€", "")
-    cleaned = cleaned.replace("%", "").strip()
+    cleaned = raw.translate(str.maketrans("", "", ",%" + CURRENCY_SYMBOLS)).strip()
     negative = cleaned.startswith("(") and cleaned.endswith(")")
     if negative:
         cleaned = cleaned[1:-1].strip()
@@ -588,6 +596,9 @@ def build_row(record: Dict[str, Any], security_type: str) -> Dict[str, Any]:
     return row
 
 
+_OMIT_FALSE = ("early_exercise", "auto_exercise_at_vest", "is_hmrc_notified", "ato_notified")
+
+
 def _build_grant_fields(record: Dict[str, Any], row: Dict[str, Any]) -> None:
     _set_choice(record, row, "option_type", OPTION_TYPES,
                 "not an option type this skill issues — pick one")
@@ -595,7 +606,7 @@ def _build_grant_fields(record: Dict[str, Any], row: Dict[str, Any]) -> None:
                  "couldn't read this exercise price — enter it here")
     _set_choice(record, row, "grant_reason", GRANT_REASON_CHOICES,
                 "not one of Carta's grant reasons — pick one")
-    for field in ("early_exercise", "auto_exercise_at_vest", "is_hmrc_notified", "ato_notified"):
+    for field in _OMIT_FALSE:
         _set_bool(record, row, field, keep_false=False)
     _set_bool(record, row, "employment_related", keep_false=True)
 
@@ -648,12 +659,161 @@ _FIELD_BUILDERS = {
 
 # ── Parsing ──
 
-def _records(sheet: Sheet, mapping: Dict[int, str], header_idx: int) -> List[Dict[str, Any]]:
+def _read_grant_input(path: Path) -> list[dict[str, Any]]:
+    try:
+        facts = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ParseError(f"Can't read grant input: {exc}") from exc
+    if not isinstance(facts, list) or not facts:
+        raise ParseError("Expected a nonempty list of grant facts.")
+    for fact in facts:
+        if (
+            not isinstance(fact, dict)
+            or fact.keys() - {"field", "value", "source", "correction", "new_person"}
+            or not all(isinstance(fact.get(k), str) and fact[k].strip() for k in ("field", "source", "value"))
+            or fact["field"] not in GRANT_INPUT_FIELDS
+            or not isinstance(fact.get("correction", False), bool)
+            or not isinstance(fact.get("new_person", False), bool)
+            or (fact.get("new_person") and (fact["field"] != "email" or not fact.get("correction")))
+        ):
+            raise ParseError("Each grant fact needs a recognized field, text value and source. "
+                             "Use boolean flags and confirm a new person only on an email correction.")
+    return facts
+
+
+def _grant_value(field: str, raw: str) -> str | None:
+    if field in ("quantity", "exercise_price"):
+        # Comma decimals and percentages would silently change the amount.
+        number = r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|\.[0-9]+"
+        prefix = rf"[{re.escape(CURRENCY_SYMBOLS)}]?\s*" if field == "exercise_price" else ""
+        if not re.fullmatch(prefix + "(?:" + number + ")", raw):
+            return None
+        value = coerce_number(raw)
+        if value is None:
+            return None
+        whole, _, fraction = value.partition(".")
+        return (whole.lstrip("0") or "0") + ("." + fraction.rstrip("0")).rstrip(".")
+    # Compare false explicitly even when the draft omits the flag.
+    if field in _OMIT_FALSE:
+        flag = coerce_bool(raw)
+        return str(flag) if flag is not None else None
+    single = build_row({field: raw}, "option_grant")
+    if single.get("import_notes") or (field == "hmrc_notified" and not single):
+        return None
+    value = single.get(field, raw)
+    return str(value)
+
+
+def _name_key(value: Any) -> str:
+    visible = "".join(c for c in _text(value) if unicodedata.category(c) != "Cf")
+    text = unicodedata.normalize("NFC", visible.casefold())
+    # Two apostrophes are classed as letters; vowel signs and other combining marks distinguish names.
+    words = "".join(
+        " " if c in "\u02bb\u02bc" or unicodedata.category(c).startswith(("P", "Sk")) else c
+        for c in text
+    )
+    return " ".join(words.split())
+
+
+def _grant_key(field: str, value: str) -> str:
+    if field in ("name", "_equity_plan", "vesting_template_id", "document_set_id", "acceleration_template"):
+        return _name_key(value)
+    return " ".join(value.split()).casefold()
+
+
+def _propose_grant(
+    parsed: Parsed, sheet: list[dict[str, Any]], facts: Sequence[dict[str, Any]] = ()
+) -> None:
+    """Each sheet row or reply owns its recipient details, regardless of field order."""
+    active: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    owner = ""
+    answers = [sheet]
+    answers.extend(list(g) for _, g in groupby(facts, key=lambda item: item["source"]))
+    for answer in answers:
+        names = {_name_key(f["value"]) for f in answer if f["field"] == "name"}
+        if names:
+            owner = next(iter(names)) if len(names) == 1 else ""
+        replaced = {f["field"] for f in answer if f.get("correction")}
+        if "name" in replaced and "name" in active:
+            for key in ("email", "relationship", "stakeholder_kind"):
+                active[key] = [pair for pair in active.get(key, []) if owner and pair[0] == owner]
+        for field in replaced:
+            active.pop(field, None)
+        for fact in answer:
+            active.setdefault(fact["field"], []).append((owner, fact))
+
+    inputs_by_field = {k: [f["value"].strip() for _, f in pairs] for k, pairs in active.items() if pairs}
+    decisions = {}
+    record = {}
+    for field, inputs in inputs_by_field.items():
+        values = [_grant_value(field, raw) for raw in inputs]
+        if None in values:
+            decisions[field] = "invalid"
+        elif len({_grant_key(field, v) for v in values}) != 1 or (
+            field == "exercise_price" and len({v[0] for v in inputs if v[0] in CURRENCY_SYMBOLS}) > 1
+        ):
+            decisions[field] = "conflict"
+        else:
+            record[field] = values[0]
+
+    if "name" in decisions:
+        record.pop("email", None)
+    if "_currency" in decisions:
+        record.pop("exercise_price", None)
+    parsed.plan_name = record.pop("_equity_plan", None)
+    row = build_row(record, "option_grant")
+    for field, decision in decisions.items():
+        _note(row, field, " / ".join(inputs_by_field[field]),
+              "confirm the value" if decision == "invalid" else "sources disagree — choose a value")
+    for field in ("name", "email", "quantity", "option_type", "exercise_price"):
+        if field not in row:
+            decisions.setdefault(field, "missing")
+    row["row_key"] = "r0"
+    parsed.rows = [row]
+    parsed.proposal = {"evidence": [*sheet, *facts], "decisions": decisions}
+    if row.get("email") and any(f.get("correction") for _, f in active["email"]):
+        parsed.proposal["email_corrected"] = True
+        if any(f.get("new_person") for _, f in active["email"]):
+            parsed.proposal["new_person_confirmed"] = True
+
+
+def _grant_recipient(
+    row: dict[str, Any], roster: list[dict[str, Any]], partial: bool, proposal: dict[str, Any]
+) -> dict[str, Any] | None:
+    """A roster hint cannot settle a disagreement about the recipient."""
+    decisions = proposal["decisions"]
+    if decisions.get("email") in {"conflict", "invalid"}:
+        return None
+    matches = list(_matches(roster, row["name"], ("full_name", "name")))
+    email = row.get("email")
+    if not partial and email and proposal.get("email_corrected"):
+        same = [m for m in matches if _text(m.get("email")).casefold() == email.casefold()]
+        if proposal.get("new_person_confirmed"):
+            if not same:
+                proposal["new_person"] = True
+                return None
+            decisions["recipient"] = "which_person"
+            row.pop("email", None)
+            _note(row, "email", email, "a new person needs a different email from existing namesakes")
+            return None
+        matches = same or matches
+    match = matches[0] if len(matches) == 1 else None
+    if partial or len(matches) > 1 or (
+        match and email and match.get("email") and email.casefold() != _text(match["email"]).casefold()
+    ):
+        decisions["recipient"] = "which_person"
+        row.pop("email", None)
+        _note(row, "email", email, "confirm which person should receive the grant")
+        return None
+    return match
+
+
+def _records(sheet: Sheet, mapping: dict[int, str], header_idx: int) -> list[tuple[int, dict[str, Any]]]:
     out = []
-    for row in sheet.rows[header_idx + 1:]:
+    for line, row in enumerate(sheet.rows[header_idx + 1:], header_idx + 2):
         record = {field: (row[i] if i < len(row) else None) for i, field in mapping.items()}
         if any(_text(v) for v in record.values()):
-            out.append(record)
+            out.append((line, record))
     return out
 
 
@@ -726,7 +886,8 @@ def _sheet_types(
     """(the sheet's security_type, every type its `Type` cells name, the type
     its headers and name decide)."""
     by_sheet = _detect_from_headers_and_name(mapping.values(), sheet.name)
-    row_types = _types_in_rows(_records(sheet, mapping, header_idx), by_sheet)
+    records = _records(sheet, mapping, header_idx)
+    row_types = _types_in_rows((record for _, record in records), by_sheet)
     detected = _detect_security_type(mapping.values(), sheet.name, row_types)
     return detected, row_types, by_sheet
 
@@ -881,8 +1042,8 @@ def parse_file(
     other_types: Dict[str, int] = {}
     plan_names: List[str] = []
 
-    for offset, record in enumerate(_records(target, mapping, header_idx)):
-        line = header_idx + 2 + offset  # 1-based sheet row
+    first_line = None
+    for line, record in _records(target, mapping, header_idx):
         if _skip_other_type(
             record, security_type, sheet_type, by_sheet, line, skipped, other_types
         ):
@@ -900,6 +1061,8 @@ def parse_file(
             continue
         row["row_key"] = "r{}".format(len(rows))
         rows.append(row)
+        if len(rows) == 1:
+            first_line = line
         plan = _text(record.get("_equity_plan"))
         if plan and plan not in plan_names:
             plan_names.append(plan)
@@ -920,7 +1083,7 @@ def parse_file(
             )
         )
 
-    return Parsed(
+    parsed = Parsed(
         security_type,
         rows,
         source_file=str(path),
@@ -931,6 +1094,27 @@ def parse_file(
         batch_errors=batch_errors,
         other_types=other_types,
     )
+    if security_type == "option_grant" and len(rows) == 1 and first_line is not None:
+        evidence = []
+        unsupported = dict.fromkeys(
+            h for h in unmapped if COLUMN_SYNONYMS.get(_norm(h)) not in GRANT_INPUT_FIELDS
+        )
+        for column, (header, cell) in enumerate(
+            zip(target.rows[header_idx], target.rows[first_line - 1]), 1
+        ):
+            if not _text(cell) or not _text(header):
+                continue
+            field = COLUMN_SYNONYMS.get(_norm(header))
+            if field not in GRANT_INPUT_FIELDS:
+                unsupported[_text(header)] = None
+                continue
+            evidence.append({
+                "field": field, "value": cell if isinstance(cell, str) else _text(cell),
+                "source": f"{path.name}/{target.name}!R{first_line}C{column}",
+            })
+        parsed.unmapped_columns = list(unsupported)
+        _propose_grant(parsed, evidence)
+    return parsed
 
 
 def _parse_records(
@@ -1013,18 +1197,20 @@ def _results(raw: Any) -> List[Dict[str, Any]]:
     return [r for r in raw if isinstance(r, dict)]
 
 
+def _matches(
+    records: list[dict[str, Any]], value: str, keys: Sequence[str]
+) -> Iterator[dict[str, Any]]:
+    target = _name_key(value)
+    if target:
+        for record in records:
+            if any(_name_key(record.get(key)) == target for key in keys):
+                yield record
+
+
 def _lookup(
-    records: List[Dict[str, Any]], value: str, keys: Sequence[str]
-) -> Optional[Dict[str, Any]]:
-    """Exact (normalized) match on any of `keys`. Deliberately not fuzzy."""
-    target = _norm(value)
-    if not target:
-        return None
-    for record in records:
-        for key in keys:
-            if _norm(record.get(key)) == target:
-                return record
-    return None
+    records: list[dict[str, Any]], value: str, keys: Sequence[str]
+) -> dict[str, Any] | None:
+    return next(_matches(records, value, keys), None)
 
 
 _RESOLVERS = (
@@ -1047,16 +1233,23 @@ _PIU_RESOLVERS = _RESOLVERS + (
 def resolve(parsed: Parsed, reference: Dict[str, Any]) -> Parsed:
     """Turn the staged free-text names into ids, in place.
 
-    A name that doesn't match exactly stays unset and gets an import_note, so
-    the surface that collects the terms asks for it and shows what the file said. There
-    is no fuzzy fallback by design — see the module docstring.
+    Unmatched templates stay unset with an import note showing the original label.
     """
     sections = {
         name: _results(reference.get(name))
         for name in ("vesting_templates", "acceleration_templates", "document_sets",
-                     "legends", "share_classes", "option_plans", "stakeholders")
+                     "legends", "share_classes", "option_plans")
     }
-    roster = sections["stakeholders"]
+    section = _unwrap(reference.get("stakeholders"))
+    people = section
+    total = None
+    if isinstance(section, dict):
+        people = section.get("stakeholders", section.get("results"))
+        total = section.get("total", section.get("count"))
+    roster = _results(people)
+    partial = isinstance(total, int) and total > len(roster)
+    if parsed.proposal and parsed.proposal.get("email_corrected") and not isinstance(people, list):
+        partial = True
 
     resolvers = _PIU_RESOLVERS if parsed.security_type == "piu" else _RESOLVERS
     for row in parsed.rows:
@@ -1093,16 +1286,23 @@ def resolve(parsed: Parsed, reference: Dict[str, Any]) -> Parsed:
 
         name = row.get("name")
         if name:
-            match = _lookup(roster, name, ("full_name", "name"))
+            if parsed.proposal is not None:
+                match = _grant_recipient(row, roster, partial, parsed.proposal)
+            else:
+                match = _lookup(roster, name, ("full_name", "name"))
             if match:
-                # The cap-table record wins over the sheet for these three; Phase
-                # 1 re-resolves authoritatively, this just pre-fills the row.
-                if match.get("email"):
-                    _resolved(row, "email", match["email"])
-                if match.get("kind"):
-                    _resolved(row, "stakeholder_kind", match["kind"])
-                if match.get("event_relationship"):
-                    _resolved(row, "relationship", match["event_relationship"])
+                for key, field in (("email", "email"), ("kind", "stakeholder_kind"),
+                                   ("event_relationship", "relationship")):
+                    if not match.get(key):
+                        continue
+                    if parsed.proposal is not None:
+                        decisions = parsed.proposal["decisions"]
+                        if decisions.get(field) == "conflict":
+                            continue
+                        decisions.pop(field, None)
+                        sources = parsed.proposal.setdefault("resolved_from", {})
+                        sources[field] = f"stakeholders/{match.get('id', 'match')}"
+                    _resolved(row, field, match[key])
 
     if parsed.security_type == "option_grant" and parsed.plan_name:
         plan = _lookup(sections["option_plans"], parsed.plan_name, ("name",))
@@ -1113,8 +1313,7 @@ def resolve(parsed: Parsed, reference: Dict[str, Any]) -> Parsed:
             )
         elif plan.get("is_expired"):
             parsed.batch_errors.append(
-                "The equity plan {!r} named in this file is expired — pick another "
-                "plan when prompted.".format(parsed.plan_name)
+                f"The equity plan {parsed.plan_name!r} is expired — pick another plan when prompted."
             )
         else:
             parsed.equity_plan_id = str(plan.get("id"))
@@ -1183,7 +1382,8 @@ def build_report(parsed: Parsed) -> Dict[str, Any]:
             "other_types": dict(parsed.other_types),
         }
     return {
-        "mode": "spreadsheet",
+        "mode": "spreadsheet" if parsed.sheet else "grant_input",
+        **({"proposal": parsed.proposal} if parsed.proposal is not None else {}),
         "source_file": parsed.source_file,
         "sheet": parsed.sheet,
         "security_type": parsed.security_type,
@@ -1213,9 +1413,10 @@ def _write(out_dir: Path, name: str, payload: Any) -> Path:
 
 def main(argv: Optional[List[str]] = None) -> int:
     p = argparse.ArgumentParser(
-        description="Parse an uploaded spreadsheet/document into carta-issuance draft rows."
+        description="Parse a file or one option grant's facts into carta-issuance draft rows."
     )
-    p.add_argument("--file", required=True, type=Path)
+    p.add_argument("--file", type=Path)
+    p.add_argument("--grant-input", type=Path, help="One option grant's sourced facts as JSON")
     p.add_argument("--sheet", help="Sheet to import when the workbook has several")
     p.add_argument("--security-type", choices=sorted(SECURITY_TYPE_LABELS),
                    help="Read only the rows of this type, for a sheet of several types")
@@ -1224,13 +1425,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--out-dir", required=True, type=Path)
     args = p.parse_args(argv)
 
-    path: Path = args.file
-    if not path.is_file():
+    path = args.file
+    if not path and not args.grant_input:
+        p.error("supply --file or --grant-input")
+    if path and not path.is_file():
         print("ERROR: no file at {}".format(path), file=sys.stderr)
         return 2
 
-    suffix = path.suffix.lower()
+    suffix = path.suffix.lower() if path else ""
     try:
+        if args.grant_input and (
+            suffix in DOCUMENT_SUFFIXES or (args.sheet and not path)
+            or args.security_type not in (None, "option_grant")
+        ):
+            raise ParseError("Grant facts apply only to one option grant.")
         if suffix in DOCUMENT_SUFFIXES:
             text = extract_text(path)
             if not text.strip():
@@ -1255,7 +1463,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("IMPORT_REPORT={}".format(report_path))
             return 0
 
-        parsed = parse_file(path, args.sheet, args.security_type)
+        if path:
+            parsed = parse_file(path, args.sheet, args.security_type)
+        else:
+            parsed = Parsed("option_grant", [], source_file=str(args.grant_input), sheet=None)
+        if args.grant_input:
+            if path and (parsed.proposal is None or parsed.skipped_rows):
+                raise ParseError("Grant facts require a sheet with one option grant and no skipped rows.")
+            evidence = parsed.proposal["evidence"] if parsed.proposal else []
+            _propose_grant(parsed, evidence, _read_grant_input(args.grant_input))
         if parsed.security_type in RECORD_TYPES:
             records_path = _write(args.out_dir, "_import_records.json",
                                   build_import_records(parsed))

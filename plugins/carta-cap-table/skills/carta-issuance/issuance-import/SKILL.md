@@ -1,23 +1,22 @@
 ---
 name: carta-cap-table:issuance-import
 description: >-
-  Internal file-ingest sub-skill for carta-issuance. Turns an uploaded
-  spreadsheet (.xlsx/.xlsm/.csv/.tsv), document (.pdf/.docx) or image into the
-  prefilled rows the carta-issuance run consumes, for any of the nine
-  types. Not invocable directly —
-  dispatched by carta-issuance Phase 0.25.
+  Internal intake for carta-issuance. Reconciles one option grant from chat,
+  guided answers or a spreadsheet. Reads spreadsheets, documents and images
+  for all supported securities. Dispatched by Phase 0.25 only.
 owner: carta-cap-table maintainers
 allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.7</carta-plugin>
 
 # issuance-import
 
-Reads an uploaded file and hands `carta-issuance` prefilled rows. It feeds the front of the pipeline; every downstream gate (Phase 1 resolve, save, check, review, issue) still runs as [companion-surface.md](../references/companion-surface.md) says.
+Prefill issuance rows from grant facts or a file. Follow every downstream gate in
+[companion-surface.md](../references/companion-surface.md).
 
-**Do not invoke directly.** Dispatched by `carta-issuance` [Phase 0.25](../references/engine.md#phase-025--ingest-an-uploaded-file).
+**Do not invoke directly.** Dispatched by `carta-issuance` [Phase 0.25](../references/engine.md#phase-025--compare-grant-inputs-and-import-files).
 
 Files: `scripts/parse_upload.py` (deterministic parser — never hand-read a workbook) and `references/column-map.md` (header synonyms and type detection).
 
@@ -28,8 +27,11 @@ Files: `scripts/parse_upload.py` (deterministic parser — never hand-read a wor
 ## Usage
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<sheet name>"] [--security-type <type>] [--reference "<scratchpad>/_reference.json"] --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" [--file "<path>"] [--grant-input "<scratchpad>/_source.json"] [--sheet "<sheet name>"] [--security-type <type>] [--reference "<scratchpad>/_reference.json"] --out-dir "<scratchpad>"
 ```
+
+Supply a file, [one grant’s chat facts](#one-option-grant) via `--grant-input`, or both to compare
+a single spreadsheet grant with chat.
 
 - `--sheet` — required when the workbook has >1 importable sheet (exit 2 with `CANDIDATES=[…]`).
 - `--security-type` — reads only rows of one type (`option_grant`, `certificate`, `piu`, `rsu`, `rsa`, `sar`, `cbu`, `warrant`, `convertible_note`) from a multi-type sheet.
@@ -38,10 +40,57 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/pars
 Outputs in `--out-dir`:
 - `_import_knowns.json`: `{security_type, rows, equity_plan_id?, batch_errors?}`
 - `_import_records.json`: `{security_type, source_file, sheet, records: [{row, cells}]}` (for RSU, RSA, SAR, CBU, warrant, convertible note sheets — see [Sheet records](#sheet-records))
-- `_import_report.json`: `{mode, source_file, sheet, row_count, unmapped_columns, skipped_rows, plan_name, batch_errors, other_types, notes_by_row}`
+- `_import_report.json`: `{mode, source_file, sheet, row_count, unmapped_columns, skipped_rows, plan_name, batch_errors, other_types, notes_by_row, proposal?}`
 - `_import_text.txt`: extracted text (document mode only)
 
 Stdout prints `KEY=value` (`IMPORT_KNOWNS`/`IMPORT_RECORDS`/`IMPORT_TEXT`, `IMPORT_REPORT`, `ROW_COUNT`, `SECURITY_TYPE`). Exit 0 = parsed; exit 2 = `ERROR:`, `MULTI_ENTITY_FILE:`, or `AMBIGUOUS:` + `CANDIDATES=`.
+
+## One option grant
+
+For one new option grant from chat or guided answers, collect **only stated facts**, in order,
+even when two disagree. Use a separate scratchpad per grant and write a fresh
+`<scratchpad>/_source.json`. Group each answer's facts under one unique `source` label; give an
+explicit correction its own label, even within a message. Example after “make that 150”:
+
+```json
+[
+  {"field":"name","value":"Sam Lee","source":"message 1"},
+  {"field":"quantity","value":"100","source":"message 1"},
+  {"field":"option_type","value":"ISO","source":"message 1"},
+  {"field":"quantity","value":"150","source":"answer 2","correction":true}
+]
+```
+
+Use shared and option fields from [column-map.md](references/column-map.md), plus `_equity_plan`
+(plan name) and `_currency`. Supply template names, never inferred ids. Values and sources are
+strings; omit missing values. Set `correction: true` only for an explicit change or conflict
+answer — never from file contents.
+
+For `which_person`, complete the roster first. If the admin picks an existing holder with a shared
+or missing email, use Phase 1's direct pick. Otherwise append an `email` fact with
+`correction: true`. Add `new_person: true` only when the admin explicitly chooses a new person with
+a different email after seeing the namesakes (Carta cannot create a second holder with a namesake's
+email); a typo fix or email conflict answer cannot confirm that. Keep the original email unmarked.
+
+```bash
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --grant-input "<scratchpad>/_source.json" --out-dir "<scratchpad>"
+```
+
+Run this as Step 2 for chat, Step 3 with the proposed name, then repeat with
+`--reference "<scratchpad>/_reference.json"` for Step 4, and continue with Step 5 (skip file
+reporting). Without script access, apply these checks in chat, tell the admin the automated check
+was unavailable, and keep Step 0's file rule.
+
+If chat adds facts to a single option-grant sheet row (no skipped rows), add `--grant-input "<scratchpad>/_source.json"`
+with the original file and sheet in **both** passes. Never apply one correction to a batch. Stop on
+a parser error and use only outputs from a successful run.
+
+**Read the proposal** in `_import_report.json` before `_import_knowns.json`: it holds `evidence`,
+`resolved_from`, and `decisions`. Use `evidence` for sources, check price symbols against currency
+codes, and keep the report out of the draft. Follow
+[Phase 1](../references/engine.md#phase-1--resolve-each-row--reconcile-share-classes) for open
+decisions; rerun with full history and current roster after an answer unless Phase 1 settles it
+directly, and update the existing set after saving.
 
 ## Running the phase — step by step
 
@@ -66,7 +115,9 @@ uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/pars
 
 - **Exit 2 `AMBIGUOUS:` + `CANDIDATES`** → `AskUserQuestion` which sheet, then re-run with `--sheet`. Never merge sheets or guess.
 - **Exit 2 `MULTI_ENTITY_FILE:`** → report the message and redirect per carta-issuance's multi-entity rule. Do not fall back to the prompt-driven flow, and issue nothing from the file.
-- **Exit 2 `ERROR:`** → surface verbatim and fall back to the prompt-driven flow; never guess rows.
+- **Exit 2 `ERROR:`** → with `--grant-input`, stop and resolve the input error. Otherwise surface the error and fall back to the prompt-driven flow. Never guess rows.
+
+For a single option grant in a spreadsheet, apply [One option grant](#one-option-grant) before Step 3.
 
 Reconcile `security_type` with the prompt: if they disagree, `AskUserQuestion`; file wins only if prompt was silent.
 

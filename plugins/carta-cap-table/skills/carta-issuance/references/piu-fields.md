@@ -18,7 +18,7 @@ holds a value before review, and a `None` or empty is a skill bug.
 {
     "name":                    <stakeholder.name>,                # always
     "email":                   <stakeholder.email>,               # always
-    "stakeholder_id":          <stakeholder.id>,                  # always
+    "stakeholder_id":          <stakeholder.id>,                  # always for an existing holder; omit for a new person
     "stakeholder_kind":        <stakeholder.kind | "INDIVIDUAL">, # always
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
     "prefix":                  <unit_class.prefix>,               # always — NOT share_class

@@ -64,7 +64,8 @@ Note: Carta's PIU template help row is off by one from `Threshold equity value` 
 
 ## Headers recognized with no payload field
 
-- `Currency` — informational; payload `currency` comes from Phase 0.5 / `so_type` autofill.
+- `Currency` — Phase 0.5 / `so_type` autofill supplies payload `currency`. For one option grant,
+  conflicting currencies across sources leave the exercise price unset and block saving.
 - `Principal` · `Principal Amount` (`convertible_note`), `Warrant Block` (`warrant`), `Base Price` · `SAR Base Price` (`sar`) — type signals only; read from `_import_records.json`. `Purchase Amount` and `Investment Amount` are not on this list: certificate and grant sheets carry them too, so they stay unmapped and reported.
 
 ## Value picklists

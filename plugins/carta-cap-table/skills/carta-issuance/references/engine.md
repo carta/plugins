@@ -1,8 +1,7 @@
 # The issuance engine — the rules the run builds on
 
-Read this with [companion-surface.md](companion-surface.md) at the start of every run. That file
-is the run; this one holds preflight, file import, reference data and gates, row resolution, and
-payload rules.
+Start every run with [companion-surface.md](companion-surface.md) and this guide to preflight,
+grant input comparison, file import, reference data, gates, row resolution and payload rules.
 
 **A run with no issuance app is not a degraded run.** Never report it as unavailable, offer to start
 a dev server, or say it is blocked on a CLI, tool, or connection.
@@ -36,13 +35,13 @@ Two more reads, each at its own moment:
    ([Row templates](#row-templates)) is non-null. If missing, recover **before** saving: (a) row
    template default; (b) re-run `list:stakeholders` and re-stamp
    `issue_date_relationship`/`email`/`stakeholder_kind`; (c) `AskUserQuestion`. Never save past a
-   missing `always` field or offer Carta's server tolerance as an option (a null `stakeholder_id`
-   silently creates zero securities).
-5. **Never ask who the grantees are before the rest.** A missing recipient is one open input among
-   others, never a gating question. A bare "N \<securities\>" is a quantity
+   missing `always` field. For an existing holder, require `stakeholder_id`. For a confirmed
+   new person omit it per [§ 7](companion-surface.md#7-answers).
+5. **A missing recipient** is one open input among others. Resolve an ambiguous recipient
+   for one option grant before saving per Phase 1. A bare "N \<securities\>" is a quantity
    ([SKILL.md](../SKILL.md#resolve-security_type)). Real forks (not forbidden): rare ambiguous
    quantity-vs-headcount, or *"which file/sheet did you mean?"* when
-   [Phase 0.25](#phase-025--ingest-an-uploaded-file) finds 0 or multiple files/sheets. Never ask
+   [Phase 0.25](#phase-025--compare-grant-inputs-and-import-files) finds 0 or multiple files/sheets. Never ask
    *who* is in the file, and never ask in place of parsing a path the prompt already gave.
 
 ---
@@ -152,12 +151,13 @@ The other six types have their gates in [other-types.md](other-types.md).
 
 ---
 
-## Phase 0.25 — Ingest an uploaded file
+## Phase 0.25 — Compare grant inputs and import files
 
-**Skip unless the prompt references a file.** Follow
-[../issuance-import/SKILL.md](../issuance-import/SKILL.md) end to end, then return at
-[Phase 0.5](#phase-05--configure-the-issuance). The file replaces the prompt as the source of the
-rows; it does not add a path around any gate.
+For one new option grant from chat or guided answers, follow
+[One option grant](../issuance-import/SKILL.md#one-option-grant). For files, follow
+[the import steps](../issuance-import/SKILL.md#running-the-phase--step-by-step), including
+the same proposal checks on a single spreadsheet option grant.
+Continue at [Phase 0.5](#phase-05--configure-the-issuance).
 
 ---
 
@@ -326,23 +326,46 @@ Set batch `currency` from the same source; per-`so_type` autofill ([payload-refe
 Working set = rows from files/prompt (do not re-ask given fields). Read
 [payload-reference.md](payload-reference.md) first if not yet read.
 
-Match each row's name case-insensitively against `issuance_init`'s `stakeholders` section:
-- **One match** → reuse `email`, `event_relationship`, `kind`, `id` (stamp `stakeholder_id`). No MCP call.
+**One option grant** — before defaults or saving, check the [proposal](../issuance-import/SKILL.md#one-option-grant).
+Conflicts (chat, guided answers or spreadsheet), invalid inputs and ambiguous recipients block saving
+on every host, including without a script. Leave disputed fields unset, show sources, and ask which
+value to use. Missing values follow normal fill rules; two-document disagreements stay a post-save
+`documents_disagree` item ([§ 6](companion-surface.md#6-ask-whats-missing-once)).
+
+For `which_person`, finish an incomplete lookup first (write all results and matching `total` to
+`_reference.json`'s `stakeholders` and rerun). With a complete roster, ask the admin to choose an
+existing holder or a new person:
+- If the chosen existing holder shares an email with a namesake or lacks an email, stamp its
+  `stakeholder_id` and details directly without rerunning (get any missing email before saving).
+- Otherwise record the [answer](../issuance-import/SKILL.md#one-option-grant) and rerun. For
+  `new_person`, a new person needs a distinct email from every namesake (Carta matches an identical
+  name and email to the existing holder); save name and email without `stakeholder_id`
+  ([§ 7](companion-surface.md#7-answers)). If validation flags only the rejected namesakes as
+  possible duplicates, resolve that draft with `stakeholder_id: null` per
+  [Duplicate resolution](mutate-recovery.md#duplicate-resolution) without asking again, then
+  validate; if the call is refused, tell the admin and don't issue. For an existing holder, use
+  `stakeholder_id` and details from `resolved_from.email`.
+
+Skip further name matching once settled.
+
+For other names, match against `issuance_init`'s `stakeholders` ignoring case and punctuation:
+- **One match** → for one option grant with a different email, follow the recipient rule above instead.
+  Otherwise reuse `email`, `event_relationship`, `kind`, `id` (stamp `stakeholder_id`). No MCP call.
 - **No match** → batch all misses in **one** `cap_table__list__stakeholders` call with `stakeholder=`
   (never `search=` for multiple names, and never a per-name loop). On `not_found` (names new
-  stakeholders), re-call once with remaining names. `ambiguous` → `which_person` item. Never ask for
+  stakeholders), re-call once with remaining names. `ambiguous` → follow **Multiple matches** below. Never ask for
   an email already on the cap table. **A zero-result `search` with more than one name is a malformed
   query, not an absent person**: never conclude the people are new from one; re-issue it as
   `stakeholder=`, else you duplicate stakeholders.
-- **Multiple matches** → `which_person` item ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)).
+- **Multiple matches** → ask before saving one option grant as above. For batches and other types, use a `which_person` item ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)).
 
 For existing stakeholders, the cap-table record always wins on `issue_date_relationship` and
 `stakeholder_kind`. For new stakeholders, use file/prompt `relationship` and `stakeholder_kind`
 (defaulting to `INDIVIDUAL`, or `ORGANIZATION` per [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
-step 1 / [certificate-fields.md](certificate-fields.md)). Never drop `email`, `issue_date_relationship`,
-`stakeholder_kind`, or `stakeholder_id` (engine rule 4).
+step 1 / [certificate-fields.md](certificate-fields.md)). Keep `email`, `issue_date_relationship`,
+`stakeholder_kind` and, for existing holders, `stakeholder_id` (engine rule 4).
 
-**Push back on parsing only** — empty required field, unparseable quantity/date (ask `YYYY-MM-DD` or
+**Other pre-save parsing questions** — empty required field, unparseable quantity/date (ask `YYYY-MM-DD` or
 `MM/DD/YYYY`), broken email shape, or `0`/blank required price (except **ZEPO** and **certificate/RSA
 on an LLC**). Leave all other validation (price vs FMV, decimals, future dates, state codes,
 exemptions, prefix) to the server.

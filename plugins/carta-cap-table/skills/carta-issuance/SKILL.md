@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.7</carta-plugin>
 
 # Issue Securities
 
@@ -326,5 +326,5 @@ In their `uv run` commands, swap the root variable for the path above; keep one 
 - `references/mutate-recovery.md` — on a server rejection a re-call can't clear.
 - `references/resume-flow.md` — *"resume draft set 472"*, for any of the nine types.
 - `references/new-vesting-schedule.md` — vesting terms from a file, an image or the prompt: match them, or create the schedule that no template matches.
-- `issuance-import/SKILL.md` — the prompt points at a spreadsheet, CSV, award document or image. On
+- `issuance-import/SKILL.md` — one new option grant from chat or guided answers, or any spreadsheet, CSV, award document or image. On
   every host, before any draft is saved. It owns parsing; **never hand-read a workbook**.

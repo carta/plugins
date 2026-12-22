@@ -179,7 +179,7 @@ holds a value before review, and a `None` or empty is a skill bug.
 {
     "name": <stakeholder.name>,  # always
     "email": <stakeholder.email>,  # always
-    "stakeholder_id": <stakeholder.id>,  # always — bypasses dup detection
+    "stakeholder_id": <stakeholder.id>,  # always for an existing holder; omit for a new person
     "stakeholder_kind": <stakeholder.kind, else "ORGANIZATION" for an entity or a preferred class, else "INDIVIDUAL">,  # always
     "issue_date_relationship": <stakeholder.event_relationship>,  # always
     "currency": <"USD", or outside the US companion-surface.md § 5>,  # always
