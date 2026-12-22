@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.10</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.11</carta-plugin>
 
 # Vesting
 
@@ -73,8 +73,8 @@ condition, and for a change the action. Ask only for what is missing.
 
 **AI computation**: No. Carta computes vesting. Never work out a vested quantity, a tranche
 or an acceleration from the terms text. The only sums you make are a share of the unvested
-quantity for an acceleration, the quantities of a custom schedule from the user's percents
-([§ Change](#change) step 3), and the percents of a new schedule
+quantity for an acceleration, the quantity left after the kept tranches of a custom schedule and
+its quantities from the user's percents ([§ Change](#change) step 3), and the percents of a new schedule
 ([templates.md](references/templates.md#vesting-schedule)). Show each sum.
 
 ## Hard rules
@@ -170,6 +170,20 @@ For every change, find the company as [§ Calls](#calls) says.
      `{vest_date, quantity}`. The quantities add up to the security's quantity. When the user gives
      percents, round each quantity down to whole units, put the rest on the last tranche, and show
      the sum. Optional `schedule_name`.
+     When the security already has vested tranches, `tranches` replaces the whole schedule, so
+     build it from the step 1 read: copy every tranche with `vested: true` (its `vest_date` and
+     `quantity` as Carta returned them), then add the new tranches for the rest. Change a vested
+     tranche only when the user explicitly asks to change history. The new tranches carry only
+     the quantity that is left (the security's quantity minus the kept tranches), taken from
+     Carta's numbers and never invented. Show that subtraction. A tranche with
+     `vested: false` and a `performance_condition` waits for that condition, whatever its
+     `vest_date`: do not copy it, name the condition, and say that the custom tranches do not
+     carry it. When the user's percents or quantities cover
+     the whole security, or nothing is left after the kept tranches, and the user did not
+     explicitly ask to change history, ask in one `AskUserQuestion` before the preview: keep the
+     vested tranches and spread only the rest, or replace the whole schedule. With nothing left,
+     offer only the replacement or no change. All quantities still add up to the security's
+     quantity.
    - **Remove vesting:** `change: "remove"`.
    - For a schedule change, send `vesting_template` only with `template`, and `tranches` only
      with `custom`. Ask if Carta must send an email to the holder, and send `notify_holder`. With
@@ -200,7 +214,9 @@ For every change, find the company as [§ Calls](#calls) says.
    for word, every `side_effects` label, and for a schedule change or an acceleration a table
    `| Tranche | Before | After |` from the preview's `tranches` (date and quantity). Show at most
    12 rows: the tranches that change first, then one row "N more". Name each side effect that
-   cannot be undone, such as an email to a holder. Never put the table in the question or in
+   cannot be undone, such as an email to a holder. For a custom schedule, say which vested
+   tranches stay (by date) and which tranches are replaced. Name each performance condition that
+   the custom tranches do not carry. Never put the table in the question or in
    text before it: the host shows text between tool calls only as a one-line summary.
 6. **Approval.** Ask one `AskUserQuestion`: **"Apply this change?"**, options **"Apply"**
    (first, with the step 5 text in its `preview`) and **"Not now"**. On "Not now", apply
