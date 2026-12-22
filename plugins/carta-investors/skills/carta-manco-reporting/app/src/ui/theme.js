@@ -16,7 +16,6 @@
 //     never used for "active" state. This is the single most common mistake when
 //     reskinning a Carta surface — see the Canonical Theme Contract.
 export const INK = "var(--ink)"; // primary text (Ink brand-black, #1A1A1A)
-export const NAVY = "var(--navy)"; // wordmark (also brand-black)
 export const PAPER = "var(--paper)"; // page canvas (white)
 export const SIDE = "var(--side)"; // rail / framed surface
 export const LINE = "var(--line)"; // hairline stroke (Ink border-subtle / gray-40, #DEDFDF)
@@ -47,7 +46,6 @@ export const MICRO = "var(--micro)"; // quiet label grey (Ink text-disabled / gr
 // default, not a mandate. RADIUS below drives cards/panels; bump per-component radii
 // (e.g. in Btn) independently if the app wants the subtle 4px on controls.
 export const RADIUS = 0; // card/panel/table radius — flat
-export const SHADOW = "var(--shadow)"; // flat by default (no static shadow)
 export const SHADOW_HOVER = "var(--shadow-hover)"; // subtle elevation — HOVER ONLY (see .card:hover below)
 export const EASE = "cubic-bezier(.2,.6,.2,1)";
 export const EASE_OUT = "cubic-bezier(.2,.7,.2,1)";

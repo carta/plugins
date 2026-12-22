@@ -199,39 +199,6 @@ export function defaultBreakout(data, available, budget) {
   return budget ? budgetBreakout(budget, opts, data) : null;
 }
 
-/** Child rows for one budget line, broken out by `dimension`. Actuals only:
- *  prorating an account-level budget puts a variance on each child that the
- *  firm never budgeted.
- */
-export function breakoutRows(entries, row, dimension, period) {
-  if (!dimension) return [];
-  const codes = new Set(row?.gl_codes || []);
-  if (!codes.size) return [];
-  const first = period?.first_month ?? 1;
-  const last = period?.last_month ?? 12;
-
-  const sums = new Map();
-  let unlabelled = 0;
-  for (const e of entries || []) {
-    if (!codes.has(e.acct_type)) continue;
-    if (typeof e.mo === "number" && (e.mo < first || e.mo > last)) continue;
-    const amount = e.amount || 0;
-    const value = dimensionValue(e, dimension);
-    if (!value) { unlabelled += amount; continue; }
-    sums.set(value, (sums.get(value) || 0) + amount);
-  }
-
-  const out = [...sums.entries()]
-    .map(([label, actual]) => ({ label, actual }))
-    .sort((a, b) => Math.abs(b.actual) - Math.abs(a.actual));
-
-  // Spend on this account that carries no value for the chosen breakout.
-  // Dropping it would leave the children short of the row they sit under,
-  // which reads as the parent being wrong rather than the breakout partial.
-  if (unlabelled) out.push({ label: UNLABELLED, actual: unlabelled, unlabelled: true });
-  return withUnlabelled(out, c => c.actual);
-}
-
 // Whether the breakout names sub-accounts under their GL account.
 const nestsSubs = b => b?.source === "account" && !!b.withSub;
 

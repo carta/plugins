@@ -15,10 +15,9 @@ short line that you are moving the hub beside the chat to the page, then load
 a few seconds, so no second panel tab opens. It moves only the user's own panel and changes
 nothing in Carta. Only when ToolSearch finds no such tool, call `call_tool` on the same server with
 `{"name": "companion_hub__mutate__navigate", "arguments": <the same params>}` instead. Then answer
-from the reads and print the offer's `companion_url` as a plain link (*Open Meetly's page*): the
-skill cannot see whether the user closed the hub since, and the link is their way to the page if
-they did. When the move answers that the command is unknown or refused, or the user says the hub
-is closed, open the panel from the offer as above.
+from the reads and print no link to the page: the hub shows it, and a link would send the user out
+to a browser beside the app. When the move answers that the command is unknown or refused, or the
+user says the hub is closed, open the panel from the offer as above.
 
 If this turn's `view_remote_panel` opens the panel, say in one line that the page is beside the
 chat and answer from the reads. Print no link to the page: the panel already shows it, and a link would take the user out to a
@@ -29,4 +28,6 @@ see the panel yourself: never also open the browser pane for that page. Once the
 this chat, a later page the hub moves to is not opened or navigated in the browser pane either:
 moving the hub is the whole action.
 
-If the panel does not open, follow `open-companion-page.md` with the same read's `companion_url`.
+If the panel does not open and the hub has not opened in this chat, follow
+`open-companion-page.md` with the same read's `companion_url`. Once the hub has opened in this
+chat, print that `companion_url` alone, as a link, and never open the browser pane.

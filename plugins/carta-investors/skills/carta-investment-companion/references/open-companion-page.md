@@ -14,8 +14,11 @@ more often when told to, step by step, than when it is left to decide.
   cause, and answer in chat. Never build or guess a URL in its place.
 
 **Always print the link** on this path, as a plain anchor (*Open Meetly's page*), whether or not
-the pane opens, so the user can open it themselves. A page the hub panel opened in
-this turn (`open-hub-panel.md`) gets no link; a moved hub still gets its link.
+the pane opens, so the user can open it themselves. A page the hub panel opened or
+moved to in this turn (`open-hub-panel.md`) gets no link.
+
+**Once the hub panel has opened in this chat** (`open-hub-panel.md`), skip the steps below: print
+the link alone and never open the browser pane.
 
 1. **Load the browser tools** in the skill's first tool block: `ToolSearch` with the `select:`
    list the skill gives. Claude Desktop names them `mcp__Claude_Browser__…` in the Code tab and
