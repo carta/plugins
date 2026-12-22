@@ -152,6 +152,10 @@ Apply `SKILL.md` §Formatting rules.
 
 ## Sensitivity tables (a batch, per `results.niagara_results.md` §Sensitivity analysis)
 
+In chat, `sensitivity_tables.py` prints these tables (`results.niagara_results.md` §Sensitivity analysis,
+steps 2–3): do not build them yourself, and render them by hand only when the script fails. In Excel,
+write them from this spec, as `excel-output.md` §"Sensitivity" tab says.
+
 One pair of tables per entity in `ordered`, under the same `### {display name}` subheader rule as the
 Allocations table. One column per run, ascending by `EQUITY_VALUE`, headed by that value as currency;
 a value a run did not return renders `—`.

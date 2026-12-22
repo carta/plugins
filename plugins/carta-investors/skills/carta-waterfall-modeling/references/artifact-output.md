@@ -138,7 +138,7 @@ Reached from the results doc's §Sensitivity analysis, after every run's page is
 the config that step wrote, on one line, exactly as written:
 
 ```
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" --config "<outputs-directory>/sensitivity-<slug>.json" --out "<outputs-directory>/sensitivity-<slug>.html"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" --config "<outputs-directory>/sensitivity-<slug>-<execution_id>.json" --out "<outputs-directory>/sensitivity-<slug>-<execution_id>.html"
 ```
 
 ```

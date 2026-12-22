@@ -407,8 +407,11 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
 1. **Breakpoint holders** — fetch every breakpoint of the highest run per §Breakpoint drill (same
    gate; that run's `execution_id`, `grouping: "BY_HOLDER"`), reusing any already fetched. Set
    `breakpoints[i].allocations` on that run's cached tiers to the accumulated rows, verbatim.
-2. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>.json` (`<outputs-directory>` and `<slug>` as
-   in `artifact-output.md` §Build), exactly in this shape:
+2. **Config** — `Write` one JSON object to `<outputs-directory>/sensitivity-<slug>-<execution_id>.json` (`<outputs-directory>` and `<slug>` as
+   in `artifact-output.md` §Build; `<execution_id>` is the highest run's, so each batch has its own file). When `Write`
+   refuses it because a file of that name exists and was not read, `Read`
+   that file, then `Write` your config to the same path: an old file holds another run's data. Run the script only after
+   your `Write` succeeds, and never write the config with a shell command. Use exactly this shape:
 
    ```
    {
@@ -438,7 +441,7 @@ done. It adds to each run's output — never replaces it. Tables per `rendering.
    page. Otherwise run, on one line, exactly as written, and print its output as is:
 
    ```
-   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" --config "<outputs-directory>/sensitivity-<slug>.json"
+   uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/scripts/sensitivity_tables.py" --config "<outputs-directory>/sensitivity-<slug>-<execution_id>.json"
    ```
 
    Then print the highest run's breakpoint holders per `rendering.niagara_results.md` §Breakpoint
