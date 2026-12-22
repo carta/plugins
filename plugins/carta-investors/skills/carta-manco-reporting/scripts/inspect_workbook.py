@@ -262,7 +262,7 @@ def shape_is_settled(shape, why):
     """Whether a classification is evidence, or a guess worth confirming.
 
     Read by the skill to decide between stating the shape and asking about
-    it. Kept beside `_classify` so the two cannot drift: a new branch is
+    it. Kept beside the classifiers so they cannot drift: a new branch is
     unsettled until it is named here deliberately.
     """
     if not shape:
@@ -333,24 +333,6 @@ def _detect_ratio_mapping(ws) -> tuple[str | None, str | None]:
                     "a GL-code column repeating per department/context, "
                     "paired with descriptive text columns")
     return None, None
-
-
-def _classify(ws) -> tuple[str | None, str]:
-    """Guess which adapter suits a sheet, from its header block alone.
-    A "coa-mapping" guess is not a valid --shape; main() flags that below.
-
-    This is the no-firm-data path (no `--accounts` given) — `main()` tries
-    `_detect_content_mapping` first when it has data to read column values
-    against, and only falls back to this for a sheet content detection
-    didn't claim.
-    """
-    shape, why = _classify_budget_shape(ws)
-    if shape:
-        return shape, why
-    shape, why = _detect_ratio_mapping(ws)
-    if shape:
-        return shape, why
-    return None, "no recognizable budget or mapping header block"
 
 
 def find_by_sheets(directory: Path, required: list[str], limit: int = 5) -> list[dict]:
