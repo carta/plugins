@@ -23,6 +23,8 @@ required params (Step 3) or filter IDs — it is not part of the always-loaded S
 #   reporting__compute__report_template_check read_tool corporation_id, definition, template_id (optional)
 #   reporting__list__report_templates read_tool  corporation_id
 #   reporting__get__report_template read_tool    corporation_id, template_id
+#   reporting__mutate__report_template_columns call_tool corporation_id, template_id, columns,
+#                                               parent_version (optional)
 #   reporting__create__report_template_run call_tool corporation_id, template_id, as_of_date (optional)
 #   reporting__get__report_template_run read_tool    corporation_id, template_id, run_id
 
@@ -200,7 +202,7 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   Totals go in a sheet's `summary`, never `aggregations`.
   #   { schema_version: 1, default_name, source: { report_type, params },
   #     sheets: [{ name, from: { match: "exact" | "prefix" | "suffix", value, merge? },
-  #                columns: [{ key, decimals? }], filters: [{ key, op, value }], sort: [{ key, direction }] }] }
+  #                columns: [{ key, decimals?, header? }], filters: [{ key, op, value }], sort: [{ key, direction }] }] }
   #   `decimals` (0-6) sets the decimal places a number column (decimal, integer, money, percentage) shows;
   #   leave it out for Carta's default. Carta refuses it on any other column, a custom field included.
   #   `params` are the report's own settings, as the report was created with them (a cap table's `reports`,
@@ -274,6 +276,17 @@ read_tool({"name": "reporting__list__report_templates", "arguments": { corporati
 
 read_tool({"name": "reporting__get__report_template", "arguments": { corporation_id, template_id }})
   → { id, display_name, report_type, visibility, origin, current_version: { version, schema_version, created, definition } }
+
+call_tool({"name": "reporting__mutate__report_template_columns", "arguments": { corporation_id, template_id, columns, parent_version }})
+  → { id, display_name, report_type, visibility, show_on_cap_table, version, message }
+  # Changes decimal places or headers on columns of a saved custom report and saves the next version, leaving everything
+  # else as it was. Use it, not a resave of the whole definition (references/change-column-settings.md).
+  # columns — [{ key, sheet?, decimals?, header? }]: key as current_version.definition lists it; sheet, the sheet's name,
+  #   only when the custom report has more than one sheet; decimals 0-6 on a number column, header 1-60
+  #   characters, or null to clear either. Only a sheet's `columns` take a change, never a summary's values.
+  # parent_version — the current_version.version you read; when someone saved a newer one since, nothing is saved.
+  # message "Nothing new was saved…" — the columns already had those settings.
+  # Needs the write permission: scope_required is handled as for reporting__create__report.
 
 call_tool({"name": "reporting__create__report_template_run", "arguments": { corporation_id, template_id, as_of_date }})
   → { id, template_id, version, as_of_date, status: "queued", ... }

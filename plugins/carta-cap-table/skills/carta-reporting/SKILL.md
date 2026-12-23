@@ -61,7 +61,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.2</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
 
 # Custom Reports
 
@@ -98,7 +98,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - "Run a report for each stakeholder with fully diluted ownership above 5%, showing their individual securities and any exercises this year"
 - "Generate a report of employees with unvested RSUs with a final vesting date past 2027, and include their current fully diluted ownership"
 - "Help me build a cap table report — I'm not sure what's available"
-- "Save this as a custom report" or "Save this as a template" (after a report is shown; see "Save as a custom report")
+- "Save this as a custom report" or "Save this as a template" (after a report is shown; see "Save as a custom report"); "show ownership with 4 decimals in my Grants report" or "call the shares column Units" on a saved custom report (at any time: find the company as step 1 says, then follow `${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting/references/change-column-settings.md` and skip steps 2–6)
 - "What can I export from the cap table?"
 - "Compare my option grant spreadsheet with Carta" (see Reconciliation below)
 - "Show me the direct and indirect holders of [company]" or "total ownership by holder, including through holding entities" (see Total and indirect ownership below)
@@ -568,7 +568,7 @@ Run each script only in the one-line form shown below, as its own command: write
 
 ## Save as a custom report
 
-A report built here can be kept in Carta as a custom report: one report's sheets, columns, filters, sort and totals by group, with no as-of date, so it can be run again from Run Reports at a new date. This step is only for a report the user has seen in full.
+A report built here can be kept in Carta as a custom report: one report's sheets, columns, filters, sort and totals by group, with no as-of date, so it can be run again from Run Reports at a new date. This step is only for a report the user has seen in full. To change only the decimal places or headers of columns on a custom report already saved, `Read` `${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting/references/change-column-settings.md` (this skill's own `references/`; do not search for it) and follow it: never read, edit and resave the whole definition for that.
 
 A custom report holds **one report type**. It keeps totals laid out as a `summary_table` (sums and counts by one or two columns, a pivot, subtotals, a Total row and column, shares of the total or of a group), exactly as the answer showed them. It keeps the share class columns of a cap table's Detailed and Intermediate Cap Table, when the company has share class columns turned on. It cannot keep rows from two report types lined up, formulas, a Total row under the detail rows (`summary`), averages, minimums or maximums (`group_by`), totals of amounts in more than one currency, groups shown under a renamed value, groups of money in a currency other than US dollars (Carta labels them in dollars), a column per plan, warrant or currency, a column per share class on any other sheet, a report period or one stakeholder, plan or organization the report needs on every run, a date window such as "the last 12 months" (a date filter keeps the exact date it had), or anything that did not come from the report itself. Step 2 tells the user what the saved custom report would and would not keep, and waits for their choice: never save something different from what the user saw without saying so.
 
