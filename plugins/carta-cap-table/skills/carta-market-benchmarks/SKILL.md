@@ -37,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.13</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.14</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -71,7 +71,9 @@ For each company, the relevant commands are:
 - `read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id}})` -- SAFE/note terms (summary includes min/max/average price_cap, avg_discount, by_type)
 - `read_tool({"name": "cap_table__list__financings", "arguments": {"size": 100, "corporation_id": corporation_id}})` -- round sizes (one row per share class or note block, latest `closing_date` first)
 
-The convertible-notes call defaults to `detail=summary`, and the other two return aggregates — no individual records are needed.
+The convertible-notes call defaults to `detail=summary`, and the other two return aggregates. The only per-instrument read is the cap-currency read below, paged, only for a company whose summary does not say its cap currencies:
+
+- `read_tool({"name": "cap_table__get__convertible_notes", "arguments": {"corporation_id": corporation_id, "detail": "full"}})` -- one row per SAFE or note in `instruments[]`, each cap with its own currency
 
 > **Parallel execution**: `read_tool` is read-only, so Claude Code runs parallel calls concurrently. Issue ALL calls for ALL companies in a single response — do NOT loop company-by-company. See Workflow Step 2.
 
@@ -85,9 +87,15 @@ From cap table (option pool), numbers as decimal strings:
 From convertible notes (summary):
 - `min_price_cap`, `max_price_cap`: lowest and highest valuation cap
 - `median_price_cap`: **despite its name, this is the average (mean) cap**, not the median. It averages every instrument the company holds, whatever its status. Call it the company's average cap.
+- `price_cap_currencies`: the distinct currencies the company's caps are stated in, and `price_cap_currencies_match`: `true` when there is at most one. When `price_cap_currencies_match` is `false`, the min, average and max mix currencies and mean nothing. When both fields are absent, the cap currency is unknown.
 - `avg_discount`: average discount rate
 - `by_type`: instrument counts keyed by type (`SAFE`, `Convertible Note`, `Convertible Equity`, `ASA`)
 - `total_dollar_amount`: total invested across all instruments
+
+From convertible notes (`detail=full`, `instruments[]`, one row per SAFE or note), read only for the cap currency:
+- `price_cap`: the instrument's cap, null when it has none
+- `valuation_cap_currency`: the currency its cap is stated in; `currency`: the currency of the amount invested
+- `has_next`: `true` when more rows follow; `next`: the `page` and `page_size` of the next call
 
 From financing history (`results[]`, one row per share class or note block):
 - `kind`: `share_class` (a priced round) or `note_block` (SAFEs or notes)
@@ -125,18 +133,22 @@ Then from the results:
 
 **SAFE / convertible note terms** (summary):
 - Use each company's `median_price_cap` as its **average** cap, and `min_price_cap` / `max_price_cap` for the range
+- When a company's summary has neither `price_cap_currencies` nor `price_cap_currencies_match`, its cap currency is unknown: never assume the company's currency. Issue the `detail: "full"` read for every such company in one response, in parallel, as in Step 2's first batch. While a company's response has `has_next`, call it again with the `page` and `page_size` from `next`. From all its rows with a `price_cap`, take the distinct cap currencies (each row's `valuation_cap_currency`, else its `currency`). One distinct currency is that company's cap currency; more than one is treated as `price_cap_currencies_match` `false`
+- Leave out of the cap benchmark every company whose `price_cap_currencies_match` is `false`, and say how many companies you left out because their caps are stated in more than one currency; show none of their cap figures
+- A company's cap currency is the one entry of `price_cap_currencies`, else the one currency of its capped rows
 - Use `avg_discount` for discount benchmarks
 - Use `by_type` to count instruments by type per company
 
 **Financing history**:
 - Last priced round = the `share_class` row with the latest `closing_date` whose `cash_raised` is not empty
-- Its size = that row's `cash_raised` amount. Benchmark round sizes within one currency only (the most common one across the portfolio), and name the companies left out because they raised in another currency — never add or compare amounts across currencies
+- Its size = that row's `cash_raised` amount
 
 ### Step 3 — Compute Summary Statistics
 
 For each metric, compute across companies that have data:
 - **Median**, **min**, **max**
 - Skip companies with no data for a given metric (don't count as zero)
+- Benchmark each money metric (SAFE caps, round sizes) within one currency only, the most common one across the portfolio, and name the companies left out because their figures are in another currency — never convert an amount, and never add or compare amounts across currencies
 
 Metrics:
 - Option pool % (fully diluted)
@@ -170,6 +182,8 @@ Before you fetch data or compute, call `AskUserQuestion` (never plain text) with
 
 **Sort order**: By metric name (Option Pool, SAFE Caps, Round Sizes).
 
+**Currency**: EUR in the example stands for the currency each benchmark is computed in. Read it from the data, and name it in each money table.
+
 **Portfolio Benchmarks (N companies)**
 
 **Option Pool Size (% Fully Diluted)**
@@ -182,15 +196,15 @@ Before you fetch data or compute, call `AskUserQuestion` (never plain text) with
 **SAFE Valuation Caps**
 | Metric | Value |
 |--------|-------|
-| Median of company average caps | $8,000,000 |
-| Range  | $3M – $25M |
+| Median of company average caps | EUR 8,000,000 |
+| Range  | EUR 3M – EUR 25M |
 | Companies with SAFEs or notes | 9 |
 
 **Last Priced Round Size**
 | Metric | Value |
 |--------|-------|
-| Median | $5,000,000 |
-| Range  | $500K – $30M |
+| Median | EUR 5,000,000 |
+| Range  | EUR 500K – EUR 30M |
 | Companies with priced rounds | 10 |
 
 ## Error Handling
@@ -200,7 +214,7 @@ Before you fetch data or compute, call `AskUserQuestion` (never plain text) with
 | A call fails for one company (403, `role_required` or any other error) | Count that company as "no data" for that metric and carry on. Do not retry it, and do not look for another tool to fill the gap. List the skipped companies in the caveats. |
 | 403, `role_required` or access denied on every company | Say the user's role can't see cap table data for these companies. Stop. |
 | `list_accounts` returns one company | Say a portfolio benchmark needs more than one company. Show that company's own values only. |
-| Response too large | Do not send `detail: "full"` or `raw`. The default summary has every field this skill uses. |
+| Response too large | Do not send `detail: "full"` or `raw`, except the paged cap-currency reads for a company whose summary does not say its cap currencies. The default summary has every other field this skill uses. |
 | The user asks for Carta-wide market data, peer companies, or fund returns by vintage | Say this skill compares only the user's own portfolio companies, and offer that. For pay, use carta-compensation-benchmarks. Never present portfolio numbers as market data. |
 
 ## Caveats
