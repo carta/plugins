@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.16</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.2</carta-plugin>
 
 # Issue Securities
 
@@ -175,7 +175,9 @@ server."*
 **A request that states nothing to issue** — no person, quantity or term, no file and no
 pointer to one (*"help me issue options in Carta"*, *"can I issue grant awards?"*) — starts
 here, on every host: read [references/source-question.md](references/source-question.md)
-and ask its one question before anything else. Anything stated starts the run at once.
+and ask its one question before anything else. Anything stated starts the run at once, also with
+a question beside it, such as which optional details exist: the run's reply answers it
+([§ Optional columns](references/companion-surface.md#optional-columns)).
 
 **A request that names where the details are** — an email, a Drive file or a Slack message
 (*"issue Ana's options from her offer email"*) — reads that source first, as

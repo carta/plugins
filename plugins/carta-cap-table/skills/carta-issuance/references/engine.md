@@ -9,9 +9,8 @@ a dev server, or say it is blocked on a CLI, tool, or connection.
 Two more reads, each at its own moment:
 - **[payload-reference.md](payload-reference.md)** — authoritative field contract; read **before
   [Phase 1](#phase-1--resolve-each-row--reconcile-share-classes)**.
-- **One type-specific file once `security_type` resolves** — [option-grant-fields.md](option-grant-fields.md),
-  [certificate-fields.md](certificate-fields.md), [piu-fields.md](piu-fields.md), or
-  [other-types.md](other-types.md).
+- **The type's fields file once `security_type` resolves**
+  ([companion-surface.md § 2](companion-surface.md#2-per-type-values)).
 
 ---
 
@@ -19,8 +18,8 @@ Two more reads, each at its own moment:
 
 [SKILL.md § Hard rules](../SKILL.md#hard-rules) binds on every run, plus these five:
 
-1. **The field contract lives in [payload-reference.md](payload-reference.md).** Read it before
-   constructing any payload. No invented keys.
+1. **The field contract lives in [payload-reference.md](payload-reference.md)** and the type's
+   fields file. Read them before constructing any payload. No invented keys.
 2. **Templates only — no custom payloads** for legends, acceleration, or exercise periods: say
    [SKILL.md § Out of scope](../SKILL.md#issue-securities)'s Drafts UI sentence. Stop and do not
    save unless asked. Unmatched vesting terms are not a stop: create the schedule per
@@ -144,7 +143,7 @@ If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unf
 
 As soon as you have `security_type` and `corporation_id`, run `cap_table:get:issuance_init` to check
 the account-level hard stops before any save (Phase 0.5 reuses the same response):
-- **Option grant:** no live plan ([Blockers](#blockers--act-on-them-first))
+- **Option grant:** no live plan ([option-grant-fields.md § No live plan](option-grant-fields.md#no-live-plan))
 - **PIU:** `certificate_share_classes.count == 0` ([Account-setup gate](#account-setup-gate-option-grant-and-piu))
 
 The other six types have their gates in [other-types.md](other-types.md).
@@ -217,20 +216,13 @@ skipped for `certificate`:
 | `security_type` | Section | On `count == 0` |
 |---|---|---|
 | `option_grant` | `document_sets` | **No template** — save on, as below |
-| `piu` | `certificate_share_classes` | **Hard stop** (`prefix` is `always`) |
+| `piu` | `certificate_share_classes` | **Hard stop** (`prefix` is `always`): [piu-fields.md](piu-fields.md#account-setup-gate-piu) |
 | `piu` | `document_sets` | **Soft** — omit question and note in one line; `validate_drafts` decides ([SKILL.md hard rule 4](../SKILL.md#hard-rules)) |
-
-Hard stop, before saving anything (no unit class: see [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it)):
-
-> *"Your corporation doesn't have any unit classes set up yet. Create one in the Carta app, then come back."*
 
 **No template** (option grant, or RSU or SAR with `document_sets` `count` 0) is not a stop. Render
 the app, save the rows with no `document_set_id` and file the sources: Carta's check shows the
 missing agreements on the Documents cell, and holds the issue. Then say the `document_set` line of
 [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it).
-
-Soft one-liner:
-> *"This company has no profits-interest document templates. Carta will reject the issuance if your company requires a grant agreement — set one up in the Carta app if it does."*
 
 A missing/`null`/malformed section is a **failed fetch**, not `count: 0`: run its fallback command
 and gate on that count (if the fallback fails too, report its error verbatim and stop as a fetch
@@ -253,71 +245,23 @@ failure). Two rules follow:
 | `option_plan.none_selectable` | `hard_stop` | No live plan (none or all expired). A live plan with 0 shares left does not fire it (see below) |
 | `grant_expiration.before_issue_date` | `hard_stop` | Plan-derived expiry < issue date |
 | `grant_expiration.unchecked_no_issue_date` | `informational` | No `issue_date` passed; compare each plan's derived expiry against `knowns_seed.today_iso` (expiry < today = `before_issue_date` hard stop) |
-| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US, no `history`: stop and save nothing; ask no exercise price and offer no 409A; reply with `BASE_URL/corporations/<CORP_ID>/valuations/international/`. Non-US with `history`: FMV step 4 |
+| `valuation.no_active_fmv` | `needs_decision` | No live valuation. [US company](option-grant-fields.md#option-grant-resolve-the-fmv-and-the-jurisdiction): 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US, no `history`: stop and save nothing; ask no exercise price and offer no 409A; reply with `BASE_URL/corporations/<CORP_ID>/valuations/international/`. Non-US with `history`: FMV step 4 |
 | `valuation.multiple_active_same_class` | `needs_decision` | HMRC AMV and UMV both live — admin picks; leave exercise price unanswered until they do |
-| `jurisdiction.unresolved_conflict` | `needs_decision` | Competing signals and **no verdict** — present evidence to admin; **do not** run the precedence ladder below |
-
-**Option grants: no live plan is a `hard_stop`.** `option_plan.none_selectable` catches no plan and
-expired plans. For no plan or an expired plan (named, with its date), stop with its message and end
-it as [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says:
-
-> *"\<Company\>'s only [equity plan](<article>), \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an option grant without a live plan — adopt a new one or extend that one in the Carta app, then come back."*
+| `jurisdiction.unresolved_conflict` | `needs_decision` | Competing signals and **no verdict** — present evidence to admin; **do not** run the precedence ladder of [option-grant-fields.md](option-grant-fields.md#option-grant-resolve-the-fmv-and-the-jurisdiction) |
 
 **A live plan with no/too few shares left is not a stop.** Save drafts on it, note in one line that
 the set issues once the pool has room, and offer [the pool increase](mutate-recovery.md#fix-it-in-this-chat).
 If `blockers` is absent, check `option_plans` for `is_expired == false` manually and stop on zero.
-
-### PIU: check issuer eligibility
-
-Read `draft_set_init.isLLC` (nothing server-side rejects a PIU on a C-corp):
-- `true` → continue.
-- `false` → warn once via `AskUserQuestion` before the first save: *"\<Company\> isn't set up as an
-  LLC or partnership on Carta, and profits interests are normally issued by one. Continue anyway, or
-  switch to certificates?"*
-- absent/`null` → treat as unknown; continue without warning.
 
 ### 409A checks
 
 When `issuance_defaults.is_409a_required` is true, check once per set before the first save and put
 its line below, if any, word for word in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>", also for a given price).
 In chat, link the first 409A.
-- **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](#option-grant-resolve-the-fmv-and-the-jurisdiction).)
-- **RSU**: only a 409A on the grant date matters; a live one gets no line. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer in the words of [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) (read it; not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
+- **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](option-grant-fields.md#option-grant-resolve-the-fmv-and-the-jurisdiction).)
+- **RSU**: [other-types.md § RSU 409A check](other-types.md#rsu-409a-check).
 
 With no `issuance_defaults` or `is_409a_required` false, say none of these.
-
-### Option grant: resolve the FMV and the jurisdiction
-
-**Skipped for `certificate` and `piu`.** Both are batch-level; resolve once.
-A **US company** has resolved jurisdiction `US`, `company_profile.country` `USA` or none, and no EMI,
-CSOP, or share-price signal.
-
-Prefer `international_valuations.active` (already filtered to live valuations; covers 409A, EMI,
-CSOP, SHARE_PRICE):
-1. **Narrow to the chosen option plan's common share class** (`common_share_class_name`), dropping
-   preferred-class FMVs.
-2. **One row survives** → exercise-price default; name `support_reference_type` (`409A`/`EMI`/`CSOP`/`SHARE_PRICE`; the `*_VALUATION_REPORT` wire forms mean the same thing).
-3. **Two or more survive on the same class** (e.g. HMRC AMV + UMV) → **do not pick**; put both to
-   the admin as one item.
-4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price, with no 409A in any option or offer.
-5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](#blockers--act-on-them-first).
-
-If `international_valuations` is `null`, fall back to `valuations_409a` (`current_409a`;
-`is_expired` true is step 4, with its `expiration_date`); if both failed, call `cap_table:list:valuations` without `type` (page with
-`after: next` while `has_next`; live rows have `status: "active"`; price is `price.amount` in
-`price.currency`; drop `price_type == "asc718"`; `source` = `support_reference_type`; match
-`share_class_name` or `other_share_class_names` to `common_share_class_name`).
-
-**Jurisdiction** (gates which 3 `so_type`s to offer — never offer all 9 across US/UK/AU): prefer
-`jurisdiction_evidence.signals`; otherwise:
-
-1. the active valuation's `currency` (`GBP` → UK, `AUD` → AU, `USD` → US);
-2. `option_plans[].scheme_type == "EMI"` → UK;
-3. `EMI`/`CSOP` `support_reference_type` in valuations → UK;
-4. the company's `country` from [companion-surface.md § 3](companion-surface.md#3-start)'s `cap_table:get:company_profile` read: `GBR` → UK, `AUS` → AU;
-5. otherwise `US` (state this assumption in the reply).
-
-Set batch `currency` from the same source; per-`so_type` autofill ([payload-reference.md](payload-reference.md#so_type-auto-fill-rules)) governs final `currency`/`exemption`.
 
 ---
 
@@ -326,30 +270,10 @@ Set batch `currency` from the same source; per-`so_type` autofill ([payload-refe
 Working set = rows from files/prompt (do not re-ask given fields). Read
 [payload-reference.md](payload-reference.md) first if not yet read.
 
-**One option grant** — before defaults or saving, check the [proposal](../issuance-import/SKILL.md#one-option-grant).
-Conflicts (chat, guided answers or spreadsheet), invalid inputs and ambiguous recipients block saving
-on every host, including without a script. Leave disputed fields unset, show sources, and ask which
-value to use. Missing values follow normal fill rules; two-document disagreements stay a post-save
-`documents_disagree` item ([§ 6](companion-surface.md#6-ask-whats-missing-once)).
-
-For `which_person`, finish an incomplete lookup first (write all results and matching `total` to
-`_reference.json`'s `stakeholders` and rerun). With a complete roster, ask the admin to choose an
-existing holder or a new person:
-- If the chosen existing holder shares an email with a namesake or lacks an email, stamp its
-  `stakeholder_id` and details directly without rerunning (get any missing email before saving).
-- Otherwise record the [answer](../issuance-import/SKILL.md#one-option-grant) and rerun. For
-  `new_person`, a new person needs a distinct email from every namesake (Carta matches an identical
-  name and email to the existing holder); save name and email without `stakeholder_id`
-  ([§ 7](companion-surface.md#7-answers)). If validation flags only the rejected namesakes as
-  possible duplicates, resolve that draft with `stakeholder_id: null` per
-  [Duplicate resolution](mutate-recovery.md#duplicate-resolution) without asking again, then
-  validate; if the call is refused, tell the admin and don't issue. For an existing holder, use
-  `stakeholder_id` and details from `resolved_from.email`.
-
-Skip further name matching once settled.
+**One option grant**: [option-grant-fields.md § One option grant](option-grant-fields.md#one-option-grant) first.
 
 For other names, match against `issuance_init`'s `stakeholders` ignoring case and punctuation:
-- **One match** → for one option grant with a different email, follow the recipient rule above instead.
+- **One match** → for one option grant with a different email, follow its recipient rule there instead.
   Otherwise reuse `email`, `event_relationship`, `kind`, `id` (stamp `stakeholder_id`). No MCP call.
 - **No match** → batch all misses in **one** `cap_table__list__stakeholders` call with `stakeholder=`
   (never `search=` for multiple names, and never a per-name loop). On `not_found` (names new
@@ -374,7 +298,7 @@ exemptions, prefix) to the server.
 
 From `issuance_init`'s `option_plans`: use the named plan, else the latest non-expired plan
 (`is_expired: false`, highest `id`) with shares left (else the latest non-expired). Zero non-expired
-→ stop with Phase 0.5's [live-plan check](#blockers--act-on-them-first) message; never issue off an
+→ stop with the [live-plan check](option-grant-fields.md#no-live-plan) message; never issue off an
 expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first mutate;
 stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
 

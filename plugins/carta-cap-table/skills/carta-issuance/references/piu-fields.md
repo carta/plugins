@@ -9,6 +9,78 @@ exercise price, no price per share. It also has no legend and no Rule 144 date.
 
 ---
 
+## Per-type values
+
+| | `piu` |
+|---|---|
+| Account gate | PIU rows of same gate; `prefix` = unit class; set `option_plan` only if named; never send `equity_plan_id` |
+| `company_setup` picks | unit class, plan, vesting template, acceleration, document set |
+| Summary adds | threshold, plan/unit-class room, corresponding interest ([§ What to say](#what-to-say-about-a-corresponding-interest)) |
+| `set_label` | `PIUs #<draft_set_id>` |
+| `cap_table:list:securities` `type` | `piu` |
+| Library `document_type` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
+| Never recommend | unit class, plan, threshold value |
+
+---
+
+## Account-setup gate (PIU)
+
+Hard stop, before saving anything (no unit class: see [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it)):
+
+> *"Your corporation doesn't have any unit classes set up yet. Create one in the Carta app, then come back."*
+
+Soft one-liner:
+> *"This company has no profits-interest document templates. Carta will reject the issuance if your company requires a grant agreement — set one up in the Carta app if it does."*
+
+---
+
+## PIU: check issuer eligibility
+
+Read `draft_set_init.isLLC` (nothing server-side rejects a PIU on a C-corp):
+- `true` → continue.
+- `false` → warn once via `AskUserQuestion` before the first save: *"\<Company\> isn't set up as an
+  LLC or partnership on Carta, and profits interests are normally issued by one. Continue anyway, or
+  switch to certificates?"*
+- absent/`null` → treat as unknown; continue without warning.
+
+---
+
+## Payload fields
+
+| Field | Required | Type / format | Notes |
+|---|---|---|---|
+| `prefix` | always | string (1–10 chars) | The **unit class** prefix. **NOT `share_class` / `share_class_id`** |
+| `quantity` | always, except on an `INVESTED_CAPITAL` class | positive number | Read the class's `quantity_semantics` — see [PBO quantity](payload-reference.md#pbo-quantity) |
+| `threshold_value` | always | decimal ≥ 0, ≤ 12 dp | The value the unit shares above. The user gives it; the last PIU's is only a hint ([§ Threshold value and type](#threshold-value-and-type)) — a `0` is valid and must survive |
+| `threshold_value_type` | always | enum | `Unit` or `Overall` only — see [Picklists](#picklists-piu) |
+| `exemption` | always | enum | Unconditionally required, unlike a certificate's. The `field_spec` `default_value`: `Rule 701`, or `Non-U.S.` outside the US ([§ Exemption](#exemption)) |
+| `option_plan` | **optional** | plan pk **as a string** | Empty issues off the unit class's own authorized total; set issues off the plan's pool. The plan's share class must match `prefix`. See [§ Equity-plan reconciliation](#equity-plan-reconciliation--per-row-optional-prefix-matched) |
+| `document_set_id` | conditional | int | Server fills `purchase_agreement_doc` + `equity_incentive_plan_doc` from it. Required only when the issuer's properties demand the documents |
+| `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
+| `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
+| `acceleration_template` | optional | int | |
+| `corresponding_interest` | optional | bool | Matching interest in parent LLC. Carta fills from unit class on save; send only for user's answer (`true` yes/request, `false` no) ([§ An explicit request](#an-explicit-request-is-never-silently-dropped)) |
+| `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Digits only after coercion |
+| `cash_paid` | optional | decimal ≥ 0 | "Consideration price" — UK growth shares only |
+| `is_flexible_issue_date` | optional | bool | Only ever stamped `true` server-side, never `false` |
+| `employment_related` | optional | bool | **Not collected by carta-issuance** |
+| `dividend_accrual_start_date` | optional — unit class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | As on a certificate |
+
+**Not on a PIU at all.** No `exercise_price`, `so_type`, `grant_expiration_date`,
+`law_firm_price`/price-per-share, `legend_id`/`legend`, `rule_144_date`,
+`rule_144_difference_reason`.
+
+### Picklists (PIU)
+
+**`threshold_value_type`** (PIU): `Unit` · `Overall`
+Never `FAIR_MARKET_VALUE` or `OTHER` (the field manifest's words): the drafts path rejects them.
+
+| Gotcha | Detail |
+|---|---|
+| Empty PIU `threshold_value` | An empty draft silently issues as `0`; keep it `always` in the pre-save assertion. |
+
+---
+
 ## PIU row
 
 Fill literally, under [engine.md § Row templates](engine.md#row-templates)'s rule: every slot
@@ -16,31 +88,31 @@ holds a value before review, and a `None` or empty is a skill bug.
 
 ```python
 {
-    "name":                    <stakeholder.name>,                # always
-    "email":                   <stakeholder.email>,               # always
-    "stakeholder_id":          <stakeholder.id>,                  # always for an existing holder; omit for a new person
-    "stakeholder_kind":        <stakeholder.kind | "INDIVIDUAL">, # always
-    "issue_date_relationship": <stakeholder.event_relationship>,  # always
-    "prefix":                  <unit_class.prefix>,               # always — NOT share_class
-    "quantity":                <user>,                            # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
-    "currency":                <"USD", or outside the US companion-surface.md § 5>,  # always
-    "threshold_value":         <user>,                            # always — never the last PIU's; see § Threshold value and type
-    "threshold_value_type":    "Unit" | "Overall",                # always — user, else the last PIU's
-    "issue_date":              <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>,  # always
-    "exemption":               <field_spec default_value>,        # always — Rule 701, or Non-U.S. outside the US; see § Exemption
-    "option_plan":             <plan.id as str or OMIT>,          # optional — omit = off the unit class
-    "board_approval_date":     <user, YYYY-MM-DD, or omit>,       # optional — no pending state
-    "document_set_id":         <doc_set.id or omit>,              # see Document set below
-    "vesting_template":        <template.id or omit>,             # default_vesting_template, else opt-in
-    "vesting_start_date":      <MM/DD/YYYY>,                      # only with a non-milestone template (CharField); see § Vesting
-    "acceleration_template":   <template.id or omit>,             # optional — only once vesting is set
-    "corresponding_interest":  <true, false or omit>,             # only the user's own answer
-    "prefix_number":           <digits or omit>,                  # optional — server auto-numbers
-    "cash_paid":               <user or omit>,                    # optional — UK growth shares only
-    "dividend_accrual_start_date": <user, else omit>,           # optional; only when the unit class has non-cash dividends
-    "is_flexible_issue_date":  <bool or omit>,                    # optional
-    "notes":                   <user or omit>,                    # optional
-    "draft_pk":                <previous_save.draft_pk or omit>,  # retry only
+    "name": <stakeholder.name>, # always
+    "email": <stakeholder.email>, # always
+    "stakeholder_id": <stakeholder.id>, # always for an existing holder; omit for a new person
+    "stakeholder_kind": <stakeholder.kind | "INDIVIDUAL">, # always
+    "issue_date_relationship": <stakeholder.event_relationship>, # always
+    "prefix": <unit_class.prefix>, # always — NOT share_class
+    "quantity": <user>, # a percentage on a PERCENT class; omitted on INVESTED_CAPITAL (payload-reference.md § PBO quantity)
+    "currency": <"USD", or outside the US companion-surface.md § 5>, # always
+    "threshold_value": <user>, # always — never the last PIU's; see § Threshold value and type
+    "threshold_value_type": "Unit" | "Overall", # always — user, else the last PIU's
+    "issue_date": <file/user, else board_approval_date, else knowns_seed.today_iso, YYYY-MM-DD>, # always
+    "exemption": <field_spec default_value>, # always — Rule 701, or Non-U.S. outside the US; see § Exemption
+    "option_plan": <plan.id as str or OMIT>, # optional — omit = off the unit class
+    "board_approval_date": <user, YYYY-MM-DD, or omit>, # optional — no pending state
+    "document_set_id": <doc_set.id or omit>, # see Document set below
+    "vesting_template": <template.id or omit>, # default_vesting_template, else opt-in
+    "vesting_start_date": <MM/DD/YYYY>, # only with a non-milestone template (CharField); see § Vesting
+    "acceleration_template": <template.id or omit>, # optional — only once vesting is set
+    "corresponding_interest": <true, false or omit>, # only the user's own answer
+    "prefix_number": <digits or omit>, # optional — server auto-numbers
+    "cash_paid": <user or omit>, # optional — UK growth shares only
+    "dividend_accrual_start_date": <user, else omit>, # optional; only when the unit class has non-cash dividends
+    "is_flexible_issue_date": <bool or omit>, # optional
+    "notes": <user or omit>, # optional
+    "draft_pk": <previous_save.draft_pk or omit>, # retry only
 }
 ```
 
@@ -119,9 +191,7 @@ The last PIU's threshold was set on another day, so it is often stale.
       can be taxable."*
 
     The noun is `thresholdNoun`; the currency is the row's `currency` (leave it out when the row
-    has none). Never offer the last value as an option to keep: on the card the item is a
-    `type_value` with no `options`. On the companion page,
-    the card's threshold item asks it ([companion-surface.md § The card](companion-surface.md#the-card)).
+    has none). Never offer the last value as an option to keep: on the card the item is a `type_value` with `input` `number` and no `options`, its `body` worded as above.
 - No row, or no `lastThresholds`: ask the value and the type, as for any required field.
 
 - `threshold_value` — a decimal, `>= 0`, at most 12 decimal places. A genuine `0` is
@@ -248,3 +318,11 @@ and the user asked for the designation, **block the review** and say what you ar
 on — *"You asked for a corresponding interest; this cap table's share-class read does not
 report whether this unit class has one. Issue without it, or check the unit class in
 Carta first?"* Never issue it silently.
+
+---
+
+## Close
+
+| State | Template |
+|---|---|
+| Issued, PIU | *"N \<unit class\> profits interest units issued on \<company\> — \<issue date\>. Open \<company\>'s profits interest ledger in Carta to see the new units."* |

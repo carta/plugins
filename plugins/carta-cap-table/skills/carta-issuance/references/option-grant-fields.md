@@ -5,6 +5,91 @@ helpers](engine.md#shared-resolution-helpers).
 
 ---
 
+## Per-type values
+
+| | `option_grant` |
+|---|---|
+| Account gate | stop if no live option plan ([§ No live plan](#no-live-plan)) |
+| `company_setup` picks | 409A, plan, vesting template, document set |
+| Summary adds | exercise price + 409A, pool room |
+| `set_label` | `Options #<draft_set_id>` |
+| `cap_table:list:securities` `type` | `option` |
+| Library `document_type` | `Option Agreement`, `Board Consent`, `Equity Plan` |
+| Never recommend | share class, valuation-based price |
+
+---
+
+## No live plan
+
+**Option grants: no live plan is a `hard_stop`.** `option_plan.none_selectable` catches no plan and
+expired plans. For no plan or an expired plan (named, with its date), stop with its message and end
+it as [Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says:
+
+> *"\<Company\>'s only [equity plan](<article>), \<name\>, expired on \<MM/DD/YYYY\>. Carta can't issue an option grant without a live plan — adopt a new one or extend that one in the Carta app, then come back."*
+
+---
+
+## Option grant: resolve the FMV and the jurisdiction
+
+**Skipped for `certificate` and `piu`.** Both are batch-level; resolve once.
+A **US company** has resolved jurisdiction `US`, `company_profile.country` `USA` or none, and no EMI,
+CSOP, or share-price signal.
+
+Prefer `international_valuations.active` (already filtered to live valuations; covers 409A, EMI,
+CSOP, SHARE_PRICE):
+1. **Narrow to the chosen option plan's common share class** (`common_share_class_name`), dropping
+   preferred-class FMVs.
+2. **One row survives** → exercise-price default; name `support_reference_type` (`409A`/`EMI`/`CSOP`/`SHARE_PRICE`; the `*_VALUATION_REPORT` wire forms mean the same thing).
+3. **Two or more survive on the same class** (e.g. HMRC AMV + UMV) → **do not pick**; put both to
+   the admin as one item.
+4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price as a typed value (in a question, only the options `I'll type it` and `Leave it for now`), with no 409A and no expired price in any option or offer.
+5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](engine.md#blockers--act-on-them-first).
+
+If `international_valuations` is `null`, fall back to `valuations_409a` (`current_409a`;
+`is_expired` true is step 4, with its `expiration_date`); if both failed, call `cap_table:list:valuations` without `type` (page with
+`after: next` while `has_next`; live rows have `status: "active"`; price is `price.amount` in
+`price.currency`; drop `price_type == "asc718"`; `source` = `support_reference_type`; match
+`share_class_name` or `other_share_class_names` to `common_share_class_name`).
+
+**Jurisdiction** (gates which 3 `so_type`s to offer — never offer all 9 across US/UK/AU): prefer
+`jurisdiction_evidence.signals`; otherwise:
+
+1. the active valuation's `currency` (`GBP` → UK, `AUD` → AU, `USD` → US);
+2. `option_plans[].scheme_type == "EMI"` → UK;
+3. `EMI`/`CSOP` `support_reference_type` in valuations → UK;
+4. the company's `country` from [companion-surface.md § 3](companion-surface.md#3-start)'s `cap_table:get:company_profile` read: `GBR` → UK, `AUS` → AU;
+5. otherwise `US` (state this assumption in the reply).
+
+Set batch `currency` from the same source; per-`so_type` autofill ([§ so_type auto-fill rules](#so_type-auto-fill-rules)) governs final `currency`/`exemption`.
+
+---
+
+## One option grant
+
+**One option grant** — before defaults or saving, check the [proposal](../issuance-import/SKILL.md#one-option-grant).
+Conflicts (chat, guided answers or spreadsheet), invalid inputs and ambiguous recipients block saving
+on every host, including without a script. Leave disputed fields unset, show sources, and ask which
+value to use. Missing values follow normal fill rules; two-document disagreements stay a post-save
+`documents_disagree` item ([§ 6](companion-surface.md#6-ask-whats-missing-once)).
+
+For `which_person`, finish an incomplete lookup first (write all results and matching `total` to
+`_reference.json`'s `stakeholders` and rerun). With a complete roster, ask the admin to choose an
+existing holder or a new person:
+- If the chosen existing holder shares an email with a namesake or lacks an email, stamp its
+  `stakeholder_id` and details directly without rerunning (get any missing email before saving).
+- Otherwise record the [answer](../issuance-import/SKILL.md#one-option-grant) and rerun. For
+  `new_person`, a new person needs a distinct email from every namesake (Carta matches an identical
+  name and email to the existing holder); save name and email without `stakeholder_id`
+  ([§ 7](companion-surface.md#7-answers)). If validation flags only the rejected namesakes as
+  possible duplicates, resolve that draft with `stakeholder_id: null` per
+  [Duplicate resolution](mutate-recovery.md#duplicate-resolution) without asking again, then
+  validate; if the call is refused, tell the admin and don't issue. For an existing holder, use
+  `stakeholder_id` and details from `resolved_from.email`.
+
+Skip further name matching once settled.
+
+---
+
 ## Option-grant row
 
 Fill literally, under [engine.md § Row templates](engine.md#row-templates)'s rule: every slot
@@ -60,6 +145,81 @@ Stamp these onto every resolved row for the review surfaces to render:
 
 ---
 
+## Payload fields
+
+| Field | Required | Type / format | Notes |
+|---|---|---|---|
+| `so_type` | always | enum (case-sensitive) | US, none given: `ISO` for an Employee, `NSO` otherwise ([§ Grant type](#grant-type)) |
+| `quantity` | always | positive integer | |
+| `exercise_price` | always except ZEPO | decimal | **ZEPO: hard-set `"0"`**. ISO warns if `< FMV` |
+| `needs_board_approval` | always | bool | `true` = grant is pending board approval (omit `board_approval_date`). `false` = grant already approved (collect `board_approval_date`). Resolved via Board approval resolution. |
+| `vesting_template` | always | int | Required server-side |
+| `vesting_start_date` | non-milestone template | `MM/DD/YYYY` only (CharField) | Milestone defaults server-side |
+| `acceleration_template` | optional | int | |
+| `grant_expiration_date` | always | `MM/DD/YYYY` only (`CharField`) | Default is the **plan's** term — see [Grant expiration](payload-reference.md#grant-expiration-follows-the-plan). Required for ISO. ISO `YYYY-MM-DD` is rejected with `Date is invalid` — see [Date format quirks](payload-reference.md#date-format-quirks) |
+| `exemption` | US issuers | enum | Autofilled by `so_type` — but **omit on US grants**; the server defaults to `Rule 701`. See [so_type auto-fill rules](#so_type-auto-fill-rules) |
+| `state_exemption` | US, optional | string | Free-form; don't default. **Not collected by carta-issuance** |
+| `document_set_id` | always, once the company has one | int | |
+| `custom_label` | optional | string | Server auto-generates `ES-{n}`. Unique per corp |
+| `early_exercise` | optional | bool | **Rejected for ZEPO** |
+| `auto_exercise_at_vest` | optional | bool | |
+| `is_flexible_issue_date` | optional | bool | |
+| `is_hmrc_notified` | EMI only, optional | bool | Cleared for other `so_type` |
+| `hmrc_notified` | EMI only, optional | `YYYY-MM-DD` or `MM/DD/YYYY` | Stored as `DateTimeField` on the draft model — server normalises both inputs |
+| `ato_notified` | Startup Concessions/Non-Concessional/ZEPO only, optional | bool | |
+| `employment_related` | **`Unapproved` — required** | bool (Yes/No) | UK HMRC "Other ERS" designation: [so_type auto-fill rules](#so_type-auto-fill-rules) |
+| `grant_reason` | optional | enum | [Picklists](#picklists-option-grant) |
+| `employee_id`, `cost_center`, `job_title`, `salary` | optional | string / decimal | **Not collected by carta-issuance** |
+
+### Never emit (option grant)
+
+- **Option grants**: `exercise_periods`; all termination/exercise count+period pairs (`voluntary_termination_count`/`_period`, `involuntary_termination_count`/`_period`, `involuntary_termination_cause_count`/`_period`, `death_exercise_count`/`_period`, `disability_exercise_count`/`_period`, `retirement_exercise_count`/`_period`); `document_set`; `form_of_option_doc`, `form_of_exercise_doc`, `equity_incentive_plan_doc`, `attachments_uuid`.
+
+### Picklists (option grant)
+
+**`so_type`** (case-sensitive):
+
+| Region | Values |
+|---|---|
+| US | `ISO`, `NSO`, `INTL` |
+| UK | `EMI`, `CSOP`, `Unapproved` |
+| AU | `Startup Concessions`, `Non-Concessional`, `ZEPO` |
+
+Always emit `Startup Concessions`, also for *ESS*. *ESOP* is ambiguous — ask which of `Startup Concessions` / `Non-Concessional` / `ZEPO`.
+
+**`grant_reason`** (schema-enforced, not free text):
+
+New Hire · Merit · Promotion · Refresh · Corporate transaction · Relationship change · Retention · Advisor · Consultant · Board · Performance bonus · Boxcar grant
+
+**Leave `grant_reason` unset unless the user or file explicitly named one.** Never infer it from surrounding phrasing (e.g., *"grants for our new hires"*).
+
+| Gotcha | Detail |
+|---|---|
+| Custom-label clash | Colliding `custom_label` is rejected; ask for a new label or clear it and re-save with `draft_pk`. |
+
+## so_type auto-fill rules
+
+Apply before review; each filled value gets its own [*I assumed* line](companion-surface.md#i-assumed-lines). Explicit user input overrides. US default when unset: `ISO` for `Employee`, `NSO` otherwise ([§ Grant type](#grant-type)).
+
+| `so_type` | `currency` | `exemption` |
+|---|---|---|
+| `ISO`, `NSO`, `INTL` | `USD`; outside the US, [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) | (omit — server defaults to `Rule 701`) |
+| `EMI`, `CSOP` | `GBP` | `Non-U.S.` |
+| `Unapproved` | `GBP` | (pass through corp default) |
+| `Startup Concessions`, `Non-Concessional`, `ZEPO` | `AUD` | `Small Scale` |
+
+**US grants** — omit `exemption` unless explicitly given (never stamp `Section 4(a)(2)` — server defaults to `Rule 701`).
+
+**ZEPO** — `exercise_price = "0"` (hard-set); `early_exercise = false`.
+
+**HMRC fields** — show `is_hmrc_notified` / `hmrc_notified` only when `so_type = EMI`. Cleared otherwise.
+
+**ATO field** — show `ato_notified` only when `so_type ∈ {Startup Concessions, Non-Concessional, ZEPO}`.
+
+**`employment_related`** — **collect up front when `so_type = Unapproved`**, never leave it to validation (Yes/No — *"was this grant acquired by reason of employment?"*; `No` is valid, blank fails `validate_drafts`). Omit for all other `so_type`s (including `EMI` and `CSOP`, which have their own returns).
+
+---
+
 ## Resolution helpers (option grant)
 
 ### Exercise-periods resolution
@@ -78,7 +238,7 @@ Use the `document_sets` list the gate validated — init's section, or the gate'
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag
 `(default — only template)`. Multiple → a `needs_input` cell, asked in the card after the save,
 that recommends the newest set (the highest `id`). Never emit the document fields
-([payload-reference.md § Never emit](payload-reference.md#never-emit)). Stamp the chosen set's
+([§ Never emit](#never-emit-option-grant)). Stamp the chosen set's
 `name` onto every row as `document_set_label`.
 
 ### Board approval resolution
@@ -105,8 +265,8 @@ With none: save the rows pending board approval, and ask nothing before the save
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
 document or user word for it. When `field_spec` requires
-`board_approval_date` for a pending row, the date is a `needs_input` item (card or question) with no *I assumed* line; else
-*I assumed* has its [board approval line](companion-surface.md#i-assumed-lines), which offers to
+`board_approval_date` for a pending row, the date is a `needs_input` item (card or question).
+*I assumed* follows its [Board approval date line](companion-surface.md#i-assumed-lines), which offers to
 draft a board consent.
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
@@ -115,6 +275,13 @@ date as `board_approval_date` with an `added_by_you` source, the `issue_date` of
 `vesting_start_date` of [§ Vesting start date](#vesting-start-date).
 
 Render the review's Board approval cell as `Pending — needs board approval` when `true`.
+
+### The preview
+
+Add `"publish_board_consent": true` only on option grants, and only when the user asked Carta to
+create the board consent and send it to the board. Without it, grants that need board approval
+stay drafts until a board consent approves them, and the preview's `summary` says so. Preview and
+ask all the same.
 
 ### Grant type
 
@@ -139,3 +306,12 @@ row waiting for the board gets no start date from this rule.
 A US grant with `early_exercise` true: say in one line of *What I drafted* and again after the
 issue, *"If <holder> exercises early, they may file an [83(b) election](<article>) with the IRS within 30 days
 after the exercise. The holder files it, not Carta. Ask your counsel."* It is optional.
+
+---
+
+## Close
+
+| State | Template |
+|---|---|
+| Issued, grant (uniform) | *"N \<so_type\> option grants issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new grants, or find them under the \<plan name\> plan."* |
+| Issued, grant (mixed) | as above, but *"N option grants (X ISOs, Y NSOs) issued on …"* |

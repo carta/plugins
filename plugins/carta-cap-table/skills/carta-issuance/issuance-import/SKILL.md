@@ -9,7 +9,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.16</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.2</carta-plugin>
 
 # issuance-import
 
@@ -155,7 +155,7 @@ Build rows per [Document mode](#document-mode-pdf--docx), then continue from Ste
 
 ## Spreadsheet mode
 
-Header row scanned across first 6 rows (needs ≥3 recognized headers; row 1 in Carta's template is prose). Security type detection and value picklists follow [column-map.md § Security types](references/column-map.md#security-types) and [payload-reference.md § Picklists](../references/payload-reference.md#picklists). Rows of other types are skipped and counted in `other_types` (never coerced). Multiple equity plans in one sheet produce a `batch_errors` entry.
+Header row scanned across first 6 rows (needs ≥3 recognized headers; row 1 in Carta's template is prose). Security type detection and value picklists follow [column-map.md § Security types](references/column-map.md#security-types) and [payload-reference.md § Picklists](../references/payload-reference.md#picklists) (with the type's fields file). Rows of other types are skipped and counted in `other_types` (never coerced). Multiple equity plans in one sheet produce a `batch_errors` entry.
 
 ## Sheet records
 

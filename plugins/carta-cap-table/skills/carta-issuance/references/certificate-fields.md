@@ -5,6 +5,20 @@ helpers](engine.md#shared-resolution-helpers).
 
 ---
 
+## Per-type values
+
+| | `certificate` |
+|---|---|
+| Account gate | none |
+| `company_setup` picks | share class, legend, vesting template |
+| Summary adds | price + source, share class room, capital-interest corresponding interest ([§ Corresponding interest](#corresponding-interest-capital-interests)) |
+| `set_label` | `Certificates #<draft_set_id>` |
+| `cap_table:list:securities` `type` | `certificate` |
+| Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` |
+| Never recommend | preferred share class, valuation-based price |
+
+---
+
 ## Under an equity plan
 
 A holder who signed a plan's restricted stock purchase agreement holds an RSA under that plan, not
@@ -45,8 +59,6 @@ Use `certificate_share_classes` from Phase 0.5 `issuance_init` (fallback `cap_ta
 Fields: `id`, `name`, `prefix`, `authorized`, `outstanding`, `available` (server-computed — **never recompute**, includes warrants + option pool), `is_common`, `closing_date`, `original_issue_price`, `par_value`, and `dividend` (`"Non-cash"`/`"Cash"`/`"No dividend"`/`null`). Match names case-insensitively; capture `prefix` and `dividend` ([Dividend accrual start date resolution](#dividend-accrual-start-date-resolution)). For unmatched names, show one table (User-supplied / Suggested match / Confidence) and ask **once**: `"Accept suggested mappings"` / `"Map manually"` / `"Skip unmatched rows"`.
 
 **No class named or implied → use the class only when the corp has one** (for a percentage quantity, one `PERCENT` class; [payload-reference.md § PBO quantity](payload-reference.md#pbo-quantity)). With two or more, ask (omit `prefix` so it stays unselected); recommend only the newest common class (`is_common` true) by `closing_date` with `detail` `Newest common class` — never a preferred class, response order, or without `closing_date`.
-
-**PIUs follow the same rule with no recommendation** ([piu-fields.md § Unit-class reconciliation](piu-fields.md#unit-class-reconciliation)).
 
 ---
 
@@ -170,6 +182,30 @@ allotment."*
 
 ---
 
+## Payload fields
+
+| Field | Required | Type / format | Notes |
+|---|---|---|---|
+| `prefix` | always | string (1–10 chars) | Share-class prefix. **NOT `share_class` / `shareClass` / `share_class_id`** |
+| `quantity` | always, except on an `INVESTED_CAPITAL` class | positive number | Read the class's `quantity_semantics` — see [PBO quantity](payload-reference.md#pbo-quantity) |
+| `law_firm_price` | paid issuances | decimal | Up to 50 decimal places. `0` only for LLC corporations; other corps reject it with *"Value must be greater than 0"* |
+| `legend_id` | US issuers | int | **Never send `legend` body** |
+| `exemption` | when `field_spec` has it | enum | The `field_spec` `default_value` when it has one (`Non-U.S.` outside the US), else from the share class, then the holder's relationship — see [§ Exemption](#exemption) |
+| `prefix_number` | optional | int or `<letters>-<digits>` | Server auto-numbers if omitted. Free-form strings raise `ValueError` |
+| `cash_paid` | optional | decimal ≥ 0 | |
+| `corresponding_interest` | optional, capital interests only | bool | Matching capital interest in parent LLC. Carta fills from class on save; send only for user's answer (`true` yes/request, `false` no) ([§ Corresponding interest](#corresponding-interest-capital-interests)) |
+| `debt_canceled` | optional | decimal ≥ 0 | |
+| `convertible_note` | optional | string ≤ 256 | Pk or label — no server FK validation. **Not collected by carta-issuance** |
+| `rule_144_date` | US restricted | `MM/DD/YYYY` only (CharField) | Optional at save; enforced at issue |
+| `rule_144_difference_reason` | if `rule_144_date` ≠ `issue_date` | enum | [§ Rule 144 difference reason](#rule-144-difference-reason) |
+| `vesting_template` | `default_vesting_template`, else opt-in | int | Posture: [engine.md § Vesting resolution](engine.md#vesting-resolution) |
+| `vesting_start_date` | if `vesting_template` set | `MM/DD/YYYY` only (CharField) | |
+| `acceleration_template` | optional | int | |
+| `dividend_accrual_start_date` | optional — share class has non-cash dividends | `YYYY-MM-DD` or `MM/DD/YYYY` | [§ Dividend accrual start date resolution](#dividend-accrual-start-date-resolution) |
+| `employment_related` | optional — UK issuers | bool (Yes/No) | **Not collected by carta-issuance** |
+
+---
+
 ## Certificate row
 
 Fill literally, under [engine.md § Row templates](engine.md#row-templates)'s rule: every slot
@@ -230,3 +266,10 @@ request as [piu-fields.md § Corresponding interest](piu-fields.md#corresponding
 - The holder there is the managing entity, and it signs and accepts as the holder of a PIU does.
   The server reports any permission or setup problem at the parent LLC; show it verbatim.
 
+---
+
+## Close
+
+| State | Template |
+|---|---|
+| Issued, certificate | *"N \<share class\> certificates issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new certificates."* |

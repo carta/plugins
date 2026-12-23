@@ -16,12 +16,7 @@ mcp__carta__read_tool({"name": "cap_table__compute__issue_draft_set_preview", "a
 
 Send `"version"` from your last `cap_table:get:draft_set_companion` read: copy it, and leave it
 out only when the read has none. A save after the preview makes the plan stale: preview and
-confirm again.
-
-Add `"publish_board_consent": true` only on option grants, and only when the user asked Carta to
-create the board consent and send it to the board. Without it, grants that need board approval
-stay drafts until a board consent approves them, and the preview's `summary` says so. Preview and
-ask all the same.
+confirm again. Option grants: [option-grant-fields.md § The preview](option-grant-fields.md#the-preview).
 
 | Preview | Do |
 |---|---|
@@ -81,7 +76,7 @@ Keep `draft_set_id` and each `draft_pk` for any later save (SKILL.md hard rule 3
 ### On success
 
 Read `cap_table:get:draft_set_companion` one time with `issue_id`, the job's `task_id`. Start
-with that read's [What issued](companion-surface.md#what-issued), then go on as below.
+with that read's [What issued](#what-issued), then go on as below.
 
 Then **What happens next**, a numbered list. Items 1 and 2 come from the read's `next_steps`,
 what is still to do as Carta has it after the issue. When `next_steps` is null (an older Carta),
@@ -89,7 +84,7 @@ they come from the `issue_summary` you kept at the review
 ([§ Say what confirming does](#say-what-confirming-does)), never from the read after the issue.
 With neither, write no list and name no gap, such as a signatory you could not read: say only
 who Carta notified, as the issue result says, then link the ledger.
-With `issue_result.rule_701_disclosure` ([What issued](companion-surface.md#what-issued)),
+With `issue_result.rule_701_disclosure` ([What issued](#what-issued)),
 items 1 and 2 happen only after the disclosure, and item 4 offers a signatory reminder only for after the disclosure.
 
 1. **Who signs:** with `next_steps`, when its `waiting_for_corresponding_interests` is above 0,
@@ -112,7 +107,7 @@ items 1 and 2 happen only after the disclosure, and item 4 offers a signatory re
    board consent, not issued: say so, and say Carta sent the consent to the board only when you
    sent `publish_board_consent: true`.
 4. **Reminder and ledger:** offer to remind the signatories who have not signed, following
-   [companion-surface.md § 10](companion-surface.md#10-follow-through); with `next_steps`, only
+   [§ Follow-through](#follow-through); with `next_steps`, only
    when its `signatory_names` is not empty. Link the ledger, as below.
 
 With `next_steps` and its `waiting_for_corresponding_interests`, `awaiting_signature` and
@@ -157,12 +152,7 @@ second link. Then close per [Closing](#closing).
 At a terminal state, lead with a one-line domain summary — company, count, type, and for an
 issue, the issue date in long form (`Month D, YYYY`).
 
-| State | Template |
-|---|---|
-| Issued, certificate | *"N \<share class\> certificates issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new certificates."* |
-| Issued, grant (uniform) | *"N \<so_type\> option grants issued on \<company\> — \<issue date\>. Open \<company\>'s securities ledger in Carta to see the new grants, or find them under the \<plan name\> plan."* |
-| Issued, grant (mixed) | as above, but *"N option grants (X ISOs, Y NSOs) issued on …"* |
-| Issued, PIU | *"N \<unit class\> profits interest units issued on \<company\> — \<issue date\>. Open \<company\>'s profits interest ledger in Carta to see the new units."* |
+The template is in the type's fields file, § Close (other-types.md for the six others).
 
 Link each ledger name: link text *\<company\>'s … ledger*, href `\<BASE_URL\>/\<VIEW_URL_PATH\>`.
 
@@ -193,6 +183,32 @@ After each save or issue, tell the user in plain words:
   in the app with the button [companion-surface.md § The review](companion-surface.md#the-review)
   names. With no app, say one line: `When you are ready, say "issue
   them".` The [confirmation gate](../SKILL.md#hard-rules) still applies.
+
+## What issued
+
+From `issue_result`: quote its `detail` word for word ("Issued 1 option grant."), then each `issued` row's `label` and `holder_name`.
+`board_approval` for `held` rows: `create_consent` (create consent), `view_consent` (view consent),
+`ask_board_admin` (only a board admin can create it). `rule_701_disclosure`: nothing goes out to sign
+or accept until an admin sends or skips it. Where the app shows, it displays each step; elsewhere link
+its `url`. Without `issue_result`, state `status` only.
+
+## Follow-through
+
+Close as the skill does and say where files went: *"the N source files are in Issuance documents"*
+(adding *"and corporate documents"* if any was filed as `Document`). For each set with a one-holder
+file whose last `draft_set_attachments` ran after any `document_set_id` save and any `edited_in_drafts`
+Documents change: add *"Each holder's own document is on their grant."* (all rows) or
+*"<holders>'s own document is on their grant."* (subset); otherwise omit.
+
+On a card host, render `view_remote_inline(name="cap_table:view:draft_set_card", corporation_id=..., card="suggestions")` with 2–3 `items` (`{id, title}`) below (else one line naming them). A tap is only a chat message; act on it:
+- **Remind <signer> to sign** (when [§ On success](#on-success) step 4 offers it): preview `cap_table:compute:signatory_reminder_preview` with `company`, `security_type` and `draft_set_id` (send its `thread_id` on any rework), show the `summary` and each email side effect for approval, then call `cap_table__mutate__apply_plan` with `company`, `plan_id` and the unchanged `summary`. On `status: applied` (`labels` holds the reminded signatory names): "Sent <labels> a reminder in Carta." On `plan_stale` or `plan_expired`: preview again and ask again. With no apply tool: send nothing and say so. On a blocked preview, quote each failed check's `message` and ask no approval.
+- **Show the updated cap table**: `cap_table_chart(corporation_id)`.
+- **Draft emails**: one draft per new holder via email draft tool (never send; if none, write in chat).
+
+While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
+only one line offering to show the updated cap table.
+
+Later turns: [§ Later turns](#later-turns).
 
 ## Later turns
 

@@ -70,7 +70,7 @@ Note: Carta's PIU template help row is off by one from `Threshold equity value` 
 
 ## Value picklists
 
-Exact normalized match only (no fuzzy matching); see [payload-reference.md § Picklists](../../references/payload-reference.md#picklists) for full lists. Booleans: true = `yes/y/true/t/1/x/checked`; false = `no/n/false/f/0`/blank. `stakeholder_kind`: `INDIVIDUAL` (individual/person/natural person) or `ORGANIZATION` (non individual/entity/organization/company/corporation/trust/llc).
+Exact normalized match only (no fuzzy matching); see [payload-reference.md § Picklists](../../references/payload-reference.md#picklists) and the type's fields file for full lists. Booleans: true = `yes/y/true/t/1/x/checked`; false = `no/n/false/f/0`/blank. `stakeholder_kind`: `INDIVIDUAL` (individual/person/natural person) or `ORGANIZATION` (non individual/entity/organization/company/corporation/trust/llc).
 
 ## Security types
 

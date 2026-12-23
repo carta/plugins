@@ -15,9 +15,6 @@ Convertible notes and SAFEs, RSAs, warrants, RSUs, SARs and CBUs go through the 
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
 | Never recommend | a valuation cap, a discount, an interest rate or a maturity no file gives | a purchase price | a share class, a prefix or an exercise price no file gives | a tax filing status | a base price that no file or 409A gives | a plan, a share class, a base value or threshold |
 
-A value a board consent approves overrides this table's *Never recommend* row, as
-[companion-surface.md § The card](companion-surface.md#the-card) says.
-
 An RSA row's `status` is `committed` while the holder has not paid, with no `issue_date`; else
 `issued`. Its payment columns follow [certificate-fields.md § Payment](certificate-fields.md#payment)'s
 common-class rule: asked only when the user asks to record how the holder paid. For a US
@@ -35,11 +32,11 @@ me." When they do, read `cap_table:get:document_sets` with `security_type` `rsa`
 the pick.
 
 Ask no price for an RSU, and write no word on a live 409A (not even that it needs none). When Carta shows
-no 409A, say so in *What I drafted*, as [engine.md § 409A checks](engine.md#409a-checks) says. With no board approval date
+no 409A, say so in *What I drafted*, as [§ RSU 409A check](#rsu-409a-check) says. With no board approval date
 or signed agreement, send `needs_board_approval` true on each RSU row (also when `field_spec`
-does not list it), and, when no item asks the date, give *I assumed*'s [Board approval date line](companion-surface.md#i-assumed-lines) word for word. An RSU set that gets a Rule 701 disclosure issues from
+does not list it), and follow *I assumed*'s [Board approval date line](companion-surface.md#i-assumed-lines). An RSU set that gets a Rule 701 disclosure issues from
 the chat too; its next step is the issue result's `rule_701_disclosure`, as
-[companion-surface.md § What issued](companion-surface.md#what-issued) says.
+[issue-and-close.md § What issued](issue-and-close.md#what-issued) says.
 
 A signed RSU award agreement approves the grant as
 [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
@@ -110,6 +107,10 @@ A CBU is a unit of value paid in cash, not a share. Each row takes a `base_value
 count. Never ask for an exercise price, a 409A or an option pool for a CBU, and never send
 `equity_plan_id` (its plan is `option_plan`).
 
+## RSU 409A check
+
+[engine.md § 409A checks](engine.md#409a-checks) applies. Only a 409A on the grant date matters; a live one gets no line. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer in the words of [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) (read it; not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
+
 ## No block yet
 
 A note or warrant set needs its block before the run's § 5 saves it. When the type's account gate
@@ -155,9 +156,8 @@ sends you here:
 ## Close
 
 [issue-and-close.md](issue-and-close.md)'s confirm rule, *What happens next* list and per-type
-table (row columns and ledger path) cover these six types too. Its § Closing names a template for
-certificates, option grants and PIUs only. For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar`
-and `cbu`, use this in its place, with the nouns of the type's `set_label`:
+table (row columns and ledger path) cover these six types too. Its § Closing uses this template for
+`convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, with the nouns of the type's `set_label`:
 
 - **Issued**: *"N \<securities\> issued on \<company\> — \<issue date\>. Open \<company\>'s
   securities ledger in Carta — link text *\<company\>'s securities ledger*, href

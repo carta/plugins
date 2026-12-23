@@ -37,15 +37,11 @@ calls before the first wait, and 3 more for each further type in the run. Source
 
 ## 2. Per-type values
 
-| | `certificate` | `option_grant` | `piu` |
-|---|---|---|---|
-| Account gate | none | stop if no live option plan ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)) | PIU rows of same gate; `prefix` = unit class; set `option_plan` only if named; never send `equity_plan_id` |
-| `company_setup` picks | share class, legend, vesting template | 409A, plan, vesting template, document set | unit class, plan, vesting template, acceleration, document set |
-| Summary adds | price + source, share class room, capital-interest corresponding interest ([certificate-fields.md](certificate-fields.md#corresponding-interest-capital-interests)) | exercise price + 409A, pool room | threshold, plan/unit-class room, corresponding interest ([piu-fields.md](piu-fields.md#what-to-say-about-a-corresponding-interest)) |
-| `set_label` | `Certificates #<draft_set_id>` | `Options #<draft_set_id>` | `PIUs #<draft_set_id>` |
-| `cap_table:list:securities` `type` | `certificate` | `option` | `piu` |
-| Library `document_type` | `Stock Purchase Agreement`, `Board Consent`, `Equity Agreement` | `Option Agreement`, `Board Consent`, `Equity Plan` | `PIU Award Agreement`, `Board Consent`, `Equity Plan` |
-| Never recommend (+ jurisdiction/exemption, which person, which company) | preferred share class, valuation-based price | share class, valuation-based price | unit class, plan, threshold value |
+Read the type's fields file: [certificate-fields.md](certificate-fields.md),
+[option-grant-fields.md](option-grant-fields.md), [piu-fields.md](piu-fields.md) or
+[other-types.md](other-types.md). Its § Per-type values gives the type's account gate,
+`company_setup` picks, summary, `set_label`, `cap_table:list:securities` `type`, Library
+`document_type` and *Never recommend* row. Never recommend a jurisdiction, an exemption, which person or which company either.
 
 A value a board consent approves overrides the *Never recommend* row: a `documents_disagree`
 item recommends it for every field ([the card](#the-card)).
@@ -58,13 +54,12 @@ letter, an advisor agreement or a grant list, is filed as `Document`.
 later card and reply: never the generic name (`CBUs`) — do not repeat what the user typed, and do
 not add it in brackets** ("phantom equities", never "phantom equities (CBUs)"). It
 overrides `set_label`: capitalized `plural` + ` #<draft_set_id>` (`Profits interests #412`). Never
-define the type by another name; when `is_custom` is true, don't define it. Without `type_name`, use the table above.
+define the type by another name; when `is_custom` is true, don't define it. Without `type_name`, use the type's `set_label`.
 
-For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`, also read
-[other-types.md](other-types.md): its columns add to this table, its
+For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`,
+[other-types.md](other-types.md)'s
 § No block yet comes before [§ 5](#5-build-the-draft-set) saves a note or warrant set, and its
-§ Close replaces the per-type Closing template of
-[issue-and-close.md](issue-and-close.md).
+§ Close gives their Closing template ([issue-and-close.md](issue-and-close.md#closing)).
 
 ## 3. Start
 
@@ -158,10 +153,6 @@ Once each:
    when they leave out its length, cliff or cadence: resolve them as
    [new-vesting-schedule.md](new-vesting-schedule.md) says, also when a template seems to match,
    never with this default.
-   A PIU's `threshold_value` that no file or the prompt gives is a `needs_input` cell, a
-   [§ 6](#6-ask-whats-missing-once) item as [the card](#the-card)'s threshold row says; with
-   neither value nor type given, the type comes from `draft_set_init.lastThresholds`
-   ([piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type)).
    No other field is a gap, except one the type's own reference names (a debt note's maturity
    date): with no given value, leave it out and Carta's default stands (an option grant:
    [option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)).
@@ -191,8 +182,6 @@ Once each:
      another currency?", `USD` and `Another currency` as options, neither recommended; on
      `Another currency`, ask which currency in one more question and use the code given (such
      as `CAD`). The answer is the `currency` of every such row, with an `added_by_you` source.
-   - `exemption` on a certificate: its `default_value` when it has one, as for a PIU; when
-     `required` with no `default_value`, from each row's share class and holder's relationship, as [certificate-fields.md § Exemption](certificate-fields.md#exemption) says.
    - Each field, not `hidden`, with no `default_value` and no given value, whose
      `conditionalRules` `when` reads a `needs_input` cell, such as `vesting_start_date`
      (`vesting_template`) and `rule_144_difference_reason` (`rule_144_date`): a
@@ -323,14 +312,16 @@ answers, the reply is these parts, in this order, and no other text:
    values they gave, each with its page ("Read 9 values from Option agreement – Ana.pdf, each
    with its page"), the holders matched ("2 existing, 5 new"), what you drafted (use `type_name`
    when the read gives one, in every sentence: "1,000 phantom equities", never "1,000 phantom
-   equities (CBUs)", even when the user wrote CBUs; and for a SAR at an LLC the UAR name [other-types.md](other-types.md)
-   gives — "8,000 UARs" — with no other name for the type, even in brackets
+   equities (CBUs)", even when the user wrote CBUs
    ([§ 2](#2-per-type-values)), and no naming explanation) and the board
    consent that covers it ("no [board consent](<article>) covers it yet" when none does), the type's summary
    items. A value read from a document is never asked only to confirm it: it is on the page
    with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
-   possible duplicate stakeholder, a file you could not read, no live valuation with the link
+   possible duplicate stakeholder, a file you could not read, a file Carta refused or did not
+   file ([§ 10](#10-follow-through)), no live valuation with the link
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
+   When the request also asked a question, such as which optional columns exist, answer it in one
+   line here.
    Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row), also one *What I drafted* names, as
    `- <column label> <value> — <reason>`: one value a line, each with its reason. A value directly stated in a file, the prompt or an
    answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
@@ -404,7 +395,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule` (when `default_rule` is set, always use its phrase and never "Carta's default"): `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval date | Only when a row has `needs_board_approval` true and no item (card or question) asks its date, also when *What I drafted* names the consent. Word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
+| Board approval date | Only when a row has `needs_board_approval` true and no item (card or question, answered or left open) asks its date, also when *What I drafted* names the consent. Word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
@@ -429,7 +420,6 @@ lines count them and name each set that misses a signatory.
 | a gap with `field_spec` `values` | `pick_one`, options from its `values` and `enum_labels`, the recommended one first |
 | a gap with a `source` | `pick_one`, options from its `issuance_init` section, by `id` and `name` |
 | another gap | by its `type`: an integer, a currency amount or a percentage is a `type_value` with `input` `number` (digits only, a percentage from 0 to 100, and the `body` names the currency of an amount); a date is `input` `date`; an email is `input` `email`; a boolean is a `pick_one` of `Yes` and `No`; an enum is a `pick_one` of its values; other text is `input` `text` |
-| a PIU's missing `threshold_value` | `type_value` with `input` `number`, never an option of the last PIU's value. Its `body` gives the last PIU's value and date only as a hint and asks the value on the issue date in the unit of the row's `threshold_value_type` (per unit for `Unit`, for the whole company for `Overall`), worded as [piu-fields.md § Threshold value and type](piu-fields.md#threshold-value-and-type) says |
 | a check error on a filled cell | `pick_one` on that cell with only the values you propose, no `Keep`; the `body` gives the check's message, then one sentence with the fix ([hard rule 4](../SKILL.md#hard-rules)) |
 | ambiguous name outside the single option grant in § 5 | `which_person`, with `term` as given and stakeholder search options |
 | two documents disagree | `documents_disagree`, with `documents` `[{name, page, value}]`, each `value` as `save_drafts` takes it for that column, and one option per value, labelled with the value. When a board consent gives one, recommend it, also for a field the type's *Never recommend* row lists, labelled `<value> · board consent` with `detail` `Board consent p.N approves it`, and label each other `<value> · needs new approval` |
@@ -462,17 +452,19 @@ nothing for that item, and it stays open. Write no text before the first questio
 these parts, in this order, and no other text:
 
 1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
-   steps of [The reply](#the-reply). *I assumed* has no line for a cell a question asked.
+   steps of [The reply](#the-reply). *I assumed* has no line for a cell a question asked, also
+   when the answer left it open (then no Board approval date line).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
-3. While items are open, this line word for word, and no other word on them (no list, name or
-   reason, also after `Leave it for now`): "N things still need you. Say when, and I'll
-   ask again." ("1 thing still needs you." for one), alone on its line.
-   Else § 8.
+3. While items are open, this line word for word, alone on its line: "N things still need you.
+   Say when, and I'll ask again." ("1 thing still needs you." for one). Add no word on the items
+   to it or to any other line (no colon, list, name or reason, also after `Leave it for now`):
+   the next questions show them. Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
 Outside § 8's review, the reply names no item, field, value or check message, except in its
-*Check before issuing* lines.
+*Check before issuing* lines and in the one-line answer to a question the request asked, which
+names no open item.
 
 ### Asked again
 
@@ -575,7 +567,7 @@ issuance app shows, The review's words are its part 2).
 ### Optional columns
 
 An **optional column** is a `field_spec` field with `required: false`, not `hidden`, no
-`default_value`, and not marked *not collected by carta-issuance* in [payload-reference.md](payload-reference.md).
+`default_value`, and not marked *not collected by carta-issuance* in [payload-reference.md](payload-reference.md) or the type's fields file.
 For an RSA, common-class certificate set, or preferred row naming a conversion, the four payment
 columns are one optional column: "How the holder paid".
 
@@ -606,9 +598,9 @@ the type. Never make up a button name.
 
 **After telling them to issue in the app**, call `cap_table:get:draft_set_companion(wait_for_issue=true)`
 once:
-- `issue_state: "done"`: say [What issued](#what-issued), then **What happens next** ([issue-and-close.md § On success](issue-and-close.md#on-success)) from `next_steps` (or prior `issue_summary`), then [§ 10](#10-follow-through).
+- `issue_state: "done"`: read [issue-and-close.md](issue-and-close.md), say its [What issued](issue-and-close.md#what-issued), then **What happens next** ([§ On success](issue-and-close.md#on-success)) from `next_steps` (or prior `issue_summary`), then [§ Follow-through](issue-and-close.md#follow-through).
 - `failed`: say the app shows why. `running`: say the app is still issuing.
-- `null`: if `status` is `issued`/`partially_issued`/`pending_board_approval`, close with § 10; else say it's not issued yet.
+- `null`: if `status` is `issued`/`partially_issued`/`pending_board_approval`, close with [§ Follow-through](issue-and-close.md#follow-through); else say it's not issued yet.
 
 **Elsewhere**, Read [issue-and-close.md](issue-and-close.md), read `cap_table:get:draft_set_companion`, then preview with its `version` ([§ The preview](issue-and-close.md#the-preview)).
 Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) applies, ask one
@@ -624,14 +616,6 @@ set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-eve
 **Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
 (or `sentence`), numbered if multiple. Asked to issue pre-signed documents with no acceptance email:
 say: "Carta can't issue it without the request to accept." Only when asked.
-
-#### What issued
-
-From `issue_result`: quote its `detail` word for word ("Issued 1 option grant."), then each `issued` row's `label` and `holder_name`.
-`board_approval` for `held` rows: `create_consent` (create consent), `view_consent` (view consent),
-`ask_board_admin` (only a board admin can create it). `rule_701_disclosure`: nothing goes out to sign
-or accept until an admin sends or skips it. Where the app shows, it displays each step; elsewhere link
-its `url`. Without `issue_result`, state `status` only.
 
 **Each turn on this set**, before writing or reporting status, read `cap_table:get:draft_set_companion`:
 - `issued`/`partially_issued`: state remaining steps from `next_steps` ([What happens next](issue-and-close.md#on-success) items 1–2 or both-zero line) and close.
@@ -662,23 +646,10 @@ With no app host, confirm and issue one set at a time, each with its own revisio
 
 ## 10. Follow-through
 
-Close as the skill does and say where files went: *"the N source files are in Issuance documents"*
-(adding *"and corporate documents"* if any was filed as `Document`). For each set with a one-holder
-file whose last `draft_set_attachments` ran after any `document_set_id` save and any `edited_in_drafts`
-Documents change: add *"Each holder's own document is on their grant."* (all rows) or
-*"<holders>'s own document is on their grant."* (subset); otherwise omit. Name any refused one-holder
-file (ask user to add it in Carta) and any unfiled file with its reason (`upload_url`'s `post_blocked`
-or `not_filed`, asking user to upload to Issuance documents).
-
-On a card host, render `view_remote_inline(name="cap_table:view:draft_set_card", corporation_id=..., card="suggestions")` with 2–3 `items` (`{id, title}`) below (else one line naming them). A tap is only a chat message; act on it:
-- **Remind <signer> to sign** (when [issue-and-close.md § On success](issue-and-close.md#on-success) step 4 offers it): preview `cap_table:compute:signatory_reminder_preview` with `company`, `security_type` and `draft_set_id` (send its `thread_id` on any rework), show the `summary` and each email side effect for approval, then call `cap_table__mutate__apply_plan` with `company`, `plan_id` and the unchanged `summary`. On `status: applied` (`labels` holds the reminded signatory names): "Sent <labels> a reminder in Carta." On `plan_stale` or `plan_expired`: preview again and ask again. With no apply tool: send nothing and say so. On a blocked preview, quote each failed check's `message` and ask no approval.
-- **Show the updated cap table**: `cap_table_chart(corporation_id)`.
-- **Draft emails**: one draft per new holder via email draft tool (never send; if none, write in chat).
-
-While the issue result has `rule_701_disclosure` ([§ What issued](#what-issued)), offer no card:
-only one line offering to show the updated cap table.
-
-Later turns: [issue-and-close.md § Later turns](issue-and-close.md#later-turns).
+In any turn, name each refused one-holder file (ask the user to add it in Carta) and each unfiled
+file with its reason (`upload_url`'s `post_blocked` or `not_filed`; ask the user to upload it to
+Issuance documents). After an issue, read
+[issue-and-close.md § Follow-through](issue-and-close.md#follow-through).
 
 ## 11. When a command is refused
 

@@ -7,7 +7,7 @@
 long-comment-ok: names the contract these constants exist to hold.
 `skills/carta-issuance/issuance-import/scripts/parse_upload.py` keeps its own copy
 of the picklists, and the field references (`payload-reference.md`,
-`option-grant-fields.md`, `certificate-fields.md`) restate the picklists and the
+`option-grant-fields.md`, `certificate-fields.md`, `piu-fields.md`) restate the picklists and the
 gates; `tests/carta-cap-table/test_issuance_import_picklists.py` pins each one to
 this file. A wrong `*_SO_TYPES` set misreports a grant to a tax authority
 rather than failing visibly, so each membership is stated once here.
@@ -36,7 +36,7 @@ RELATIONSHIP_CHOICES = [
     "Other",
 ]
 
-# so_types that unlock a conditional field group (payload-reference.md): EMI grants show
+# so_types that unlock a conditional field group (option-grant-fields.md): EMI grants show
 # HMRC-notified fields, the 3 AU types show the ATO-notified field. Every other so_type
 # shows neither — these fields don't exist server-side for them.
 HMRC_SO_TYPES = {"EMI"}
@@ -50,7 +50,7 @@ EMPLOYMENT_RELATED_SO_TYPES = {"Unapproved"}
 # INDIVIDUAL, so an entity sent as NON-INDIVIDUAL is issued as a person.
 STAKEHOLDER_KIND_CHOICES = [("INDIVIDUAL", "Individual"), ("ORGANIZATION", "Non-individual")]
 
-# `rule_144_difference_reason` picklist (payload-reference.md). Required whenever
+# `rule_144_difference_reason` picklist (certificate-fields.md). Required whenever
 # the Rule 144 date differs from the issue date.
 RULE_144_REASON_CHOICES = [
     ("has_determined_144_date", "Has determined 144 date"),
