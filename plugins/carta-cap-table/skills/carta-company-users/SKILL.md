@@ -10,9 +10,9 @@ when_to_use: >-
   admin", "invite our new CFO as an editor", "give our auditor view-only access", "add our
   lawyer to Carta", "make Priya an admin", "make John a limited admin of the Common share
   class" (this skill says where Carta does it), "change Lee's title on our Carta account", "John left, remove his Carta
-  access", "resend Maria's invite to our Carta account". Not for a stakeholder's Carta invite to
-  accept their securities (the stakeholder ledger's Resend invite) or its reminder, or terminating
-  someone's equity. For board members, use carta-boardroom.
+  access", "resend Maria's invite to our Carta account". Not for an invite or email that asks a
+  stakeholder to accept an option grant, certificate or other security (the stakeholder
+  ledger's Resend invite) or its reminder, or terminating someone's equity. For board members, use carta-boardroom.
 owner: carta-cap-table maintainers
 model: inherit
 allowed-tools:
@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.15</carta-plugin>
 
 # Company users and roles
 

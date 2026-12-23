@@ -33,7 +33,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.15</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -155,9 +155,10 @@ Error Handling), follow that row.
 This is the only rule for a period no report covers. When no row covers it (after reading every
 page), give no figure and estimate nothing. In this order:
 
-1. Read the company's scenarios and pick the one its existing reports come from (the scenario
-   of the rows you read); if that is unclear, ask which one. If the read is refused (see *A
-   report read is refused* under Error Handling), no run can be offered: follow that row.
+1. Read the company's scenarios first, always: before you ask which scenario, offer a run or say
+   no run can produce the period. Then pick the scenario its existing reports come from (the
+   scenario of the rows you read); if that is unclear, ask which one. If the read is refused (see
+   *A report read is refused* under Error Handling), no run can be offered: follow that row.
 
    ```
    read_tool({"name": "financial_reporting__list__scenarios", "arguments": {"corporation_id": corporation_id}})

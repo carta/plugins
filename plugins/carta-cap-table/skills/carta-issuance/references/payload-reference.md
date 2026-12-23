@@ -195,8 +195,8 @@ option grant:        grant_expiration_date = min(term_end, plan.expiration_date)
 RSU, SAR, CBU row:   grant_expiration_date = term_end
 ```
 
-- `minus_one_day` defaults **true** when absent or `null`. Tag the review `(default — plan term)` either way, so the computed date is visible and correctable.
-- **Option grants only:** cap at `plan.expiration_date` when present, tagging `(capped — plan expires <date>)` instead; if `expiration_years` is absent, fall back to 10 years and say so. RSU, SAR, and CBU rows get no cap and no 10-year fallback.
+- `minus_one_day` defaults **true** when absent or `null`.
+- **Option grants only:** cap at `plan.expiration_date` when present; if `expiration_years` is absent, fall back to 10 years and say so. RSU, SAR, and CBU rows get no cap and no 10-year fallback.
 
 ## so_type auto-fill rules
 

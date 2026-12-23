@@ -16,7 +16,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.15</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -142,7 +142,7 @@ The glossary is Corp-primary, but the definitions apply equally to LLCs — only
 **How to apply:**
 
 1. **Before searching**: if the user's query contains LLC terms, substitute them to the Corp form in the query string only (e.g. `"capital contributed per unit class"` → `"cash raised per share class"`, then search for the field name `cash raised`).
-2. **Before rendering**: substitute Corp → LLC in the final answer text (the **Definition** column and your surrounding sentences). Field names in the **Field** column stay as-is (they reflect report labels).
+2. **Before rendering**: substitute Corp → LLC in the final answer text (the **Definition** column and your surrounding sentences). Field, report and tab names stay as-is (they are the labels the user sees in Carta). Apart from those names, no Corp word from the table stays in the answer: not in a quote, a parenthesis or a "the glossary says" aside.
 3. **Do not add a footer note or disclaimer about the substitution.** The rendered answer should read naturally in LLC terms. The one exception: if the user's query term differs substantially from the field name in the **Field** column, a short parenthetical in the "where it appears" line is useful — e.g. `(labeled "Cash Raised" in the underlying field)`. Keep this inline; no separate "Note:" block.
 
 If the user's query contains LLC terminology that doesn't appear in the substitution table, stop and ask — do not guess a mapping.

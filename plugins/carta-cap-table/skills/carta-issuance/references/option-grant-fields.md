@@ -27,7 +27,7 @@ holds a value before review, and a `None` or empty is a skill bug.
     "vesting_template": <template.id | null>, # always — null only after explicit "No vesting"
     "vesting_start_date": <holder's documents start date, else issue_date, MM/DD/YYYY>, # non-milestone (CharField) — § Vesting start date
     # A pending grant has no issue date: the server refuses one before the board approves.
-    "grant_expiration_date": <plan term from issue_date, capped at plan expiration, MM/DD/YYYY>, # always — CharField (MM/DD/YYYY only)
+    "grant_expiration_date": <plan term from issue_date, never after the option_plans entry's expiration_date, MM/DD/YYYY>, # always — CharField (MM/DD/YYYY only)
     "exemption": <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
     "document_set_id": <doc_set.id>, # always; omit when the company has none
     "acceleration_template": <template.id or omit>, # optional — only with vesting
@@ -105,7 +105,7 @@ With none: save the rows pending board approval, and ask nothing before the save
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
 document or user word for it. When `field_spec` requires
-`board_approval_date` for a pending row, the date is a `needs_input` cell in the card; else
+`board_approval_date` for a pending row, the date is a `needs_input` item (card or question) with no *I assumed* line; else
 *I assumed* has its [board approval line](companion-surface.md#i-assumed-lines), which offers to
 draft a board consent.
 

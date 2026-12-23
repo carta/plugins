@@ -6,9 +6,10 @@ description: >-
   home", "deploy cap table home", "set up cap table home", or asks to build, rebuild,
   deploy or set up Carta Home for a named company or corporation — and to open an
   existing one: "open cap table home", "where's my cap table home", or to open or find
-  Carta Home for a named company. For a fund firm's Carta Home (SOI, fund performance,
-  LP reporting), use carta-investors' carta-home-build instead; for a CRM home of
-  pipeline, deals and contacts, use carta-crm's carta-crm-home-build.
+  Carta Home for a named company. A Carta Home request that says nothing of a company or a
+  cap table ("rebuild carta home", "build the Carta Home artifact") and a fund firm's Carta Home
+  (SOI, fund performance, LP reporting) are carta-investors' carta-home-build; for a CRM
+  home of pipeline, deals and contacts, use carta-crm's carta-crm-home-build.
 model: sonnet
 allowed-tools:
   # The two Step 0 gates live in the plugin's own references/ directory.
@@ -36,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.137.14</carta-plugin>
+<carta-plugin>carta-cap-table:6.137.15</carta-plugin>
 
 # Carta Home (cap table) — Build / Redeploy / Open
 
