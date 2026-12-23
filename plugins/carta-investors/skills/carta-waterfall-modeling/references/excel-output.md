@@ -396,10 +396,11 @@ The **Carta-standard** layout (empty / Carta's own tab):
   to the **Waterfall** tab — `<citation:Waterfall!A1>`."_) — no inline tables, no
   BLUF lead, and **no analytical wrap-up** (no "top of the stack", no MOIC/IRR
   commentary, no ranking — that prose is what makes the model skip the menu).
-  Then **immediately call `AskUserQuestion`** for the Follow-up prompt per
-  [`references/follow-up.md`](follow-up.md) — its **excel** option set
-  (already omits "Show breakpoints", since they're on the Waterfall tab). Never
-  ask in prose.
+  Then call `AskUserQuestion` for the Follow-up prompt with the **excel** option set
+  of [`references/follow-up.md`](follow-up.md) (it already omits "Show breakpoints",
+  since they're on the Waterfall tab). If you have not read `follow-up.md` in this run,
+  read it first, by path from this `references/` folder (do not search for it): its labels
+  and its order are the menu, so never make up a menu. Never ask in prose.
 
 ## "Sensitivity" tab
 
