@@ -433,39 +433,43 @@ export default function DashboardView({ snapshot, accountsData, drilldown, dark,
         )}
       </div>
 
-      <Section>
-        <FeeIncome
-          feeSchedule={feeSchedule}
-          selectedFunds={selectedFunds}
-          showProjections={showProjections}
-          onSelect={onFeeIncomeSelect}
-          title="Management Fee Income by Fund"
-          sub={`Management fee income the company booked against each fund. Closed years are full years; ${ytdShort} is booked to date plus what the fee schedule still expects.`}
-          headerControl={
-            <div data-export-exclude style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <FundSelector
-                funds={feeSchedule.funds}
-                selected={selectedFunds}
-                onChange={setSelectedFunds}
-              />
-              {(feeSchedule.projectedLabels?.length > 0) && (
-                <button
-                  style={{
-                    ...sans, display: "inline-flex", alignItems: "center", gap: 6,
-                    padding: "6px 12px", fontSize: FS.body, fontWeight: 500,
-                    color: showProjections ? PAPER : INK,
-                    background: showProjections ? INK : PAPER,
-                    border: `1px solid ${INK}`, borderRadius: 4, cursor: "pointer",
-                  }}
-                  onClick={() => { trackClick("MancoReporting.Dashboard.ToggleProjections"); setShowProjections((v) => !v); }}
-                >
-                  {showProjections ? "Hide projections" : "Show projections"}
-                </button>
-              )}
-            </div>
-          }
-        />
-      </Section>
+      {feeSchedule && (
+        <Section note={snapshot.unavailable?.includes("feeSchedule")
+          ? "The fee schedule couldn't be loaded from Carta, so expected and projected fees are missing. Try again in a few minutes."
+          : null}>
+          <FeeIncome
+            feeSchedule={feeSchedule}
+            selectedFunds={selectedFunds}
+            showProjections={showProjections}
+            onSelect={onFeeIncomeSelect}
+            title="Management Fee Income by Fund"
+            sub={`Management fee income the company booked against each fund. Closed years are full years; ${ytdShort} is booked to date plus what the fee schedule still expects.`}
+            headerControl={
+              <div data-export-exclude style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <FundSelector
+                  funds={feeSchedule.funds}
+                  selected={selectedFunds}
+                  onChange={setSelectedFunds}
+                />
+                {(feeSchedule.projectedLabels?.length > 0) && (
+                  <button
+                    style={{
+                      ...sans, display: "inline-flex", alignItems: "center", gap: 6,
+                      padding: "6px 12px", fontSize: FS.body, fontWeight: 500,
+                      color: showProjections ? PAPER : INK,
+                      background: showProjections ? INK : PAPER,
+                      border: `1px solid ${INK}`, borderRadius: 4, cursor: "pointer",
+                    }}
+                    onClick={() => { trackClick("MancoReporting.Dashboard.ToggleProjections"); setShowProjections((v) => !v); }}
+                  >
+                    {showProjections ? "Hide projections" : "Show projections"}
+                  </button>
+                )}
+              </div>
+            }
+          />
+        </Section>
+      )}
 
       {/* With an ingested workbook, rank the firm's own budget categories by
           variance. Without one there is nothing to vary from, so the GL-keyed

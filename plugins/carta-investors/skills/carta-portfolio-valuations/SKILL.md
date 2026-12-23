@@ -67,7 +67,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.117.17</carta-plugin>
+<carta-plugin>carta-investors:7.117.18</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -798,6 +798,16 @@ breakdown", "fund holdings value", "fund level breakdown", or equivalent.
 On match, jump to **Fund Holdings (cross-flow capability)** below. Never
 answer it with `get:allocation`, which returns per-share-class allocation
 output, not the fund-level split.
+
+### Global interrupt: build a pro-forma cap table (any point in the flow)
+
+When the user asks to build a pro-forma cap table, or a cap table for a
+company that isn't on Carta, don't route to Step 2.5, even with one company
+named. After Step 1, read `references/deep-link.md` **Pro-forma cap table**
+and give that company's link. Take its row from `list:portfolio_dashboard`,
+fetching it if it isn't in context (Step 3.2's calls only: don't render the
+table, and don't stop when every company is non-Carta). If no company was
+named, ask which one.
 
 | The user's request… | Enter |
 |---|---|
@@ -1542,6 +1552,8 @@ Each page response shape:
   `hasCorpCapTableAccess`, `isLlc`,
   `llcIssuerId` (present only for LLC targets — the issuer id used as
   the cap-table `issuerId`),
+  `issuerEntityLinkId` (present only for a company with no cap table that
+  is not an LLC — keys its pro-forma cap table link),
   `latestValuation` (nullable — fields: `date`, `status`, `approaches`,
   `companyValue`, `holdingsValue`),
   `newFinancingRound` (nullable — fields: `shareClassName`, `cashRaised`,

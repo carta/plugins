@@ -85,7 +85,6 @@ from .vocab import is_comment_header
 # carry the sub-header one row higher than these values assume.
 _DEPT_ROW = 5      # dept super-header
 _SUBHEADER_ROW = 7  # Actual / Budget / Variance / % / Comments row
-_FIRST_DATA_ROW = 8
 _HEADER_SCAN_ROWS = 15           # how far down to look for the super-header row
 _SUBHEADER_OFFSETS = (1, 2, 3)  # rows below a candidate super-header to check
 

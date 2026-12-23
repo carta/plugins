@@ -30,8 +30,9 @@ this valuation in Carta to …", is a direct request for the page: open it
 (SKILL.md **Page navigation → Which page to open**) instead of offering.
 
 The only Carta links this skill gives are the pages below: the cap table
-access request page, the firm investments dashboard and the investment
-overview. Each is outside the valuations dashboard.
+access request page, the firm investments dashboard, the pro-forma cap
+table pages and the investment overview. Each is outside the valuations
+dashboard.
 
 ### The ids the MCP App takes
 
@@ -91,9 +92,11 @@ Render it per **Step 3** above:
 
 ## Firm investments dashboard
 
-The firm's investment list. Used for companies with no cap table on Carta —
-they can't be valued until they have one, so this is where to send the user
-to build a pro-forma cap table.
+The firm's investments page in Carta. Give it when the user asks for the
+list of the firm's investment companies or the investments page, and as the
+fallback in **Pro-forma cap table** below. A request to see their portfolio
+("show my portfolio", "back to the dashboard") opens the firm dashboard
+instead (SKILL.md **Page navigation → Which page to open**).
 
 ```
 {BASE_URL}/investors/firm/{ownerId}/portfolio/investments/?date={YYYY-MM-DD}&group=ungrouped
@@ -104,6 +107,49 @@ to build a pro-forma cap table.
 Render it per **Step 3** above:
 
 [Open investments]({BASE_URL}/investors/firm/1/portfolio/investments/?date=2026-09-10&group=ungrouped)
+
+## Pro-forma cap table
+
+Where the user builds a pro-forma cap table for a portfolio company. Give
+this link only when the user asks to build a pro-forma cap table, or to
+build a cap table for a company that is not on Carta. Pick the page from
+the company's row in `list:portfolio_dashboard`:
+
+| Company | Page |
+|---|---|
+| No cap table (`hasCorpCapTable == false`, `isLlc == false`) | issuer entity link capitalization, keyed by `issuerEntityLinkId` |
+| C-corp with a cap table (`hasCorpCapTable == true`) | the investment's cap table, keyed by `corporationId` |
+| LLC (`isLlc == true`) | the LLC's cap table, keyed by `llcIssuerId` |
+
+No cap table:
+
+```
+{BASE_URL}/investors/firm/{ownerId}/portfolio/issuer-entity-link/{issuerEntityLinkId}/capitalization
+```
+
+C-corp with a cap table:
+
+```
+{BASE_URL}/investors/firm/{ownerId}/portfolio/investment/{corporationId}/capitalization/cap-table/
+```
+
+LLC:
+
+```
+{BASE_URL}/investors/firm/{ownerId}/portfolio/llc/{llcIssuerId}/cap-table
+```
+
+A company with no cap table and no `issuerEntityLinkId` on its row has no
+page of its own to link. Give the **Firm investments dashboard** link
+instead, where the user picks the company.
+
+Render it per **Step 3** above, labelled **Build pro-forma cap table**:
+
+[Build pro-forma cap table]({BASE_URL}/investors/firm/1/portfolio/issuer-entity-link/0b6f3c2e-5d1a-4e8b-9c7f-2a4d6e8f1b3c/capitalization)
+
+[Build pro-forma cap table]({BASE_URL}/investors/firm/1/portfolio/investment/7/capitalization/cap-table/)
+
+[Build pro-forma cap table]({BASE_URL}/investors/firm/1/portfolio/llc/c3d27e81-1098-4735-a4cf-7b52d4506361/cap-table)
 
 ## Investment overview (fix a failed valuation)
 

@@ -22,14 +22,6 @@ import { prefsKeyFor } from "./budgetPrefs.js";
 import useAccountToolbar from "./useAccountToolbar.js";
 import { trackClick } from "../analytics.js";
 
-// The three sub-columns every budget table in this app shows. No source
-// marks: both columns are Carta's, unlike the workbook views.
-export const ACCOUNT_SUB_COLS = [
-  { label: "Actual" },
-  { label: "Budget" },
-  { label: "Var $" },
-];
-
 /** Whether Carta gave this budget a month-by-month split worth showing.
  *
  *  A budget stated as one annual figure still has a `monthly` array, with
