@@ -39,6 +39,10 @@ export const TIME_FIELDS = {
   kind:    { label: "Type",    source: "reporting_tag", category: "Type",
              get: e => e.kind === "income" ? "Income" : "Expense" },
 };
+// Type sits among the time fields but is not a period.
+const isPeriodField = (f) => f !== "kind" && !!TIME_FIELDS[f];
+export const periodFiltersOf = (filters) =>
+  Object.fromEntries(Object.entries(filters || {}).filter(([f]) => isPeriodField(f)));
 
 // Droppable only into Values. Budget/Variance aren't summed from entries —
 // they're resolved per-row from the source budget (see budgetInfoFor).
@@ -200,7 +204,11 @@ function compareCols(a, b, colFields, fields) {
   return 0;
 }
 
-export function buildReportGrid(entries, fields, savedZones, filterSelections) {
+// `unspent` (unspentAccounts) adds an empty row for a budgeted GL account, or source line,
+// that has no entries, when rows are led by one of those and `lookup` has a budget it can show.
+// When the filters leave only such rows, the period columns are those of `ledger` that pass
+// the period filters.
+export function buildReportGrid(entries, fields, savedZones, filterSelections, unspent = [], lookup = null, ledger = []) {
   // A saved zone may name a field this firm's data no longer carries (a since-removed tag).
   const keep = (list) => list.filter(f => fields[f]);
   const zones = { ...savedZones, rows: keep(savedZones.rows), columns: keep(savedZones.columns), filters: keep(savedZones.filters) };
@@ -209,24 +217,46 @@ export function buildReportGrid(entries, fields, savedZones, filterSelections) {
   const actualGetter = fields.actual.get;
   if (rowFields.length === 0) return { tree: [], cols: [], colLabels: new Map() };
 
-  const filtered = applyCut(entries, fields,
-    { filters: Object.fromEntries(zones.filters.map(f => [f, filterSelections[f]])) });
+  const chosen = Object.fromEntries(zones.filters.map(f => [f, filterSelections[f]]));
+  const filtered = applyCut(entries, fields, { filters: chosen });
 
   const colLabels = new Map();
-  const colSet = new Set();
-  for (const e of filtered) {
-    const colKey = colKeyOf(e, fields, colFields);
-    if (!colLabels.has(colKey)) {
-      colLabels.set(colKey, colFields.length
-        ? colFields.map(f => (fields[f].display || fields[f].get)(e)).join(SEP) : "Total");
+  const colsOf = (list) => {
+    for (const e of list) {
+      const colKey = colKeyOf(e, fields, colFields);
+      if (!colLabels.has(colKey)) {
+        colLabels.set(colKey, colFields.length
+          ? colFields.map(f => (fields[f].display || fields[f].get)(e)).join(SEP) : "Total");
+      }
     }
-    colSet.add(colKey);
-  }
-  const cols = [...colSet];
-  cols.sort((a, b) => compareCols(a, b, colFields, fields));
+    return [...colLabels.keys()].sort((a, b) => compareCols(a, b, colFields, fields));
+  };
+  let cols = colsOf(filtered);
 
   const tree = buildRowTree(filtered, fields, rowFields, actualGetter, null, [], 0) || [];
   attachColData(tree, fields, colFields, actualGetter);
+  const top = rowFields[0];
+  if (top === "account" || top === "line") {
+    // A budget is phased over one month, quarter or year column: no other layout can show it.
+    const periodAxis = !colFields.length
+      || (colFields.length === 1 && isPeriodField(colFields[0]));
+    const axis = cols.length || !periodAxis ? cols
+      : colsOf(applyCut(ledger, fields, { filters: periodFiltersOf(chosen) }));
+    const showsBudget = (budget) => !!budget && periodAxis
+      && (!axis.length || axis.some(c => budgetAmountFor(budget, c, colFields[0], lookup.year) != null));
+    for (const u of unspent) {
+      const value = fields[top].get(u);
+      const budget = top === "account" ? lookup?.map.get(u.acct_type) : lookup?.byLine.get(value);
+      if (!showsBudget(budget) || tree.some(n => n.value === value)) continue;
+      tree.push({ key: rowKey(null, top, value), field: top, value, depth: 0, entries: [], gl: u.acct_type,
+                  scopes: [{ field: top, value }], absTotal: 0, children: null, data: new Map() });
+    }
+    if (tree.length) cols = axis;
+    if (!colFields.length && !cols.length && tree.length) {
+      cols = [TOTAL_KEY];
+      colLabels.set(TOTAL_KEY, "Total");
+    }
+  }
 
   return { tree, cols, colLabels };
 }
@@ -301,12 +331,52 @@ export function buildBudgetLookup(snapshot, budgetId) {
 export const scopeEntries = (entries, lookup) =>
   (lookup?.scoped ? entries.filter(e => lookup.covered.has(e.acct_type)) : entries);
 
+const codedName = (line, gl) => `${line} (GL ${gl})`;
+
+// The accounts the source budgets that have no entry under `cut`, shaped like entries so
+// the cut's account and line filters and hidden rows apply to them too. `ledger` names them.
+// Empty for a cut inside an account, which leaves no budget to compare (isBudgetComparable).
+export function unspentAccounts(entries, fields, lookup, cut, ledger, savedNames = {}) {
+  if (!lookup || !isBudgetComparable(cut)) return [];
+  const spent = new Set(applyCut(entries, fields, cut).map(e => e.acct_type));
+  const names = new Map(ledger.map(e => [e.acct_type, e.account]));
+  const budgeted = (f) => !!f && (!!f.annual || f.monthly.some(Boolean));
+  // An account the ledger never names borrows its line's label, told apart by its code when
+  // another account already goes by that. Named before the cut, so no filter renames one; a
+  // saved report, whose budget holds fewer lines, keeps a saved code while the line's label holds.
+  const taken = new Set(names.values());
+  for (const [gl, line] of lookup.lineOfGl) {
+    if (names.has(gl)) continue;
+    const coded = codedName(line, gl);
+    names.set(gl, savedNames[gl] === coded || taken.has(line) ? coded : line);
+    taken.add(line);
+  }
+  const unspent = [...lookup.lineOfGl]
+    .filter(([gl, line]) => !spent.has(gl) && budgeted(lookup.map.get(gl) || lookup.byLine.get(line)))
+    .map(([gl]) => ({ acct_type: gl, account: names.get(gl), kind: accountPolarity(gl) }));
+  // There is no entry to date, so only a filter on a period is skipped.
+  const filters = Object.fromEntries(Object.entries(cut.filters || {})
+    .filter(([f]) => !isPeriodField(f)));
+  return applyCut(unspent, fields, { ...cut, filters });
+}
+
+// The names a save keeps: one told apart by its code can lose the code once the cut drops the
+// other line. Only an account with its own budget row, or one filtered to, is matched by name,
+// and a saved view has a size limit.
+export function accountNamesToSave(unspent, lookup, cut) {
+  const chosen = new Set(cut.filters?.account);
+  return Object.fromEntries(unspent
+    .filter(u => u.account === codedName(lookup.lineOfGl.get(u.acct_type), u.acct_type)
+      && (lookup.map.has(u.acct_type) || chosen.has(u.account)))
+    .map(u => [u.acct_type, u.account]));
+}
+
 // A new report lays out its source as that source's own page does: by its lines for a
 // line-item budget that leaves any line to group by, by GL account otherwise.
 export const defaultRowsFor = (lookup) => (lookup?.scoped && lookup.lineOfGl.size ? ["line"] : ["account"]);
 
 // A row's GL code: every entry under a GL account row shares it.
-export const glOf = (node) => node.entries[0]?.acct_type ?? 0;
+export const glOf = (node) => node.entries[0]?.acct_type ?? node.gl ?? 0;
 
 // Budget only carries a month-phased shape for its own year, so a slice only resolves when
 // the column axis is none/month/quarter/year and the column is a period of `year`: anything else
@@ -345,7 +415,7 @@ export function budgetInfoFor(node, colKey, { lookup, colFieldKey, visibleCols }
   if (!lookup) return null;
   const whole = node.field === "account" ? ["kind", "line"] : ["kind"];
   if (node.scopes.slice(0, -1).some(s => !whole.includes(s.field))) return null;
-  const entry = node.field === "account" ? lookup.map.get(node.entries[0]?.acct_type)
+  const entry = node.field === "account" ? lookup.map.get(glOf(node))
               : node.field === "line" ? lookup.byLine.get(node.value) : null;
   if (!entry) return null;
   const polarity = accountPolarity(glOf(node));
@@ -394,7 +464,8 @@ export function totalCells(nodes, colKey, values, polarity, actualOf, budgetOf) 
 // "income" or "expense" when every top-level row is on that side; a total mixing both has
 // no single polarity.
 export function footerPolarityOf(topRows) {
-  const sides = new Set(topRows.flatMap(n => n.entries.map(e => accountPolarity(e.acct_type))));
+  const sides = new Set(topRows.flatMap(n =>
+    (n.entries.length ? n.entries.map(e => e.acct_type) : [glOf(n)]).map(accountPolarity)));
   return sides.size === 1 ? [...sides][0] : null;
 }
 

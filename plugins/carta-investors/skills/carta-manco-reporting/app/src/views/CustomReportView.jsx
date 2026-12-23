@@ -19,7 +19,7 @@ import {
   VALUE_FIELDS, ROW_TOTAL_KEY, TOTAL_KEY, buildFields, buildBudgetLookup, buildReportGrid, applyCut,
   cutOf, selectedValues, summarize, sortedTree, flattenTree, defaultRowsFor, glOf, budgetInfoFor, actualFor,
   valueCell, totalCells, footerPolarityOf, sectionsOf, isBudgetComparable, entriesForCol, drilldownScopes, scopeEntries,
-  compareFieldValues,
+  compareFieldValues, unspentAccounts, accountNamesToSave, periodFiltersOf,
 } from "./customReport/pivot.js";
 
 const REPORT_EXPORT_ID = "manco-export-custom-report";
@@ -177,13 +177,18 @@ export default function CustomReportView({
   const shownEntries = useMemo(
     () => applyCut(entries, fields, cutOf({ ...zones, filters: [] }, {}, hiddenRows)),
     [entries, fields, zones, hiddenRows]);
-  const { tree, cols, colLabels } = useMemo(
-    () => buildReportGrid(shownEntries, fields, zones, filterSelections),
-    [shownEntries, fields, zones, filterSelections]
-  );
-
   const usesBudget = zones.values.includes("budget") || zones.values.includes("variance");
   const colFieldKey = zones.columns[0] || null;
+  // A budgeted account nothing was spent on still has a row, where its budget can show.
+  // An edit keeps the report's own saved names, even if its source has since lost a line.
+  const savedNames = { ...allBudgets.find(b => b.id === lookupId)?.view?.pivot?.accountNames, ...savedReport?.accountNames };
+  const unspentFor = (cut) => unspentAccounts(entries, fields, budgetLookup, cut, allEntries, savedNames);
+  const { tree, cols, colLabels } = useMemo(
+    () => buildReportGrid(shownEntries, fields, zones, filterSelections,
+      usesBudget ? unspentFor(cutOf(zones, filterSelections, hiddenRows)) : [], budgetLookup,
+      applyCut(allEntries, fields, { filters: periodFiltersOf((mode === "report" ? savedCut : sourceCut)?.filters) })),
+    [shownEntries, fields, zones, filterSelections]
+  );
 
   // Rows led by GL account read as an income statement, as Budget vs Actuals' own table
   // does: Income, then Operating Expenses, each in GL code order with its own total.
@@ -271,8 +276,13 @@ export default function CustomReportView({
   // budget lines.
   async function persist(name) {
     const cut = cutOf(zones, filterSelections, hiddenRows);
-    const glCodes = [...new Set(applyCut(entries, fields, cut).map(e => e.acct_type).filter(Number.isInteger))];
-    const body = { name, pivot: { zones, filterSelections, hiddenCols: [...hiddenCols], cut }, gl_codes: glCodes };
+    const unspent = unspentFor(cut);
+    const kept = [...applyCut(entries, fields, cut), ...unspent];
+    const glCodes = [...new Set(kept.map(e => e.acct_type).filter(Number.isInteger))];
+    const accountNames = accountNamesToSave(unspent, budgetLookup, cut);
+    const pivot = { zones, filterSelections, hiddenCols: [...hiddenCols], cut,
+                    ...(Object.keys(accountNames).length ? { accountNames } : null) };
+    const body = { name, pivot, gl_codes: glCodes };
     // actSaved: a save whose page didn't refresh still counts as saved, so it isn't sent twice.
     if (savedReport) return actSaved(reportsApi, savedReport.id, REPORT_ACTIONS.EDIT, { ...body, from: budgetId });
     return actSaved(reportsApi, budgetId, REPORT_ACTIONS.DERIVE, body);
@@ -320,8 +330,11 @@ export default function CustomReportView({
   }
 
   // Distinct values a filter field takes, for its value checklist, in the breakout columns' order.
-  const filterOptions = (fieldKey) =>
-    [...new Set(entries.map(fields[fieldKey].get))].sort((a, b) => compareFieldValues(fields[fieldKey], a, b));
+  const filterOptions = (fieldKey) => {
+    const unspent = fieldKey === "account" || fieldKey === "line" ? unspentFor({}) : [];
+    return [...new Set([...entries, ...unspent].map(fields[fieldKey].get))]
+      .sort((a, b) => compareFieldValues(fields[fieldKey], a, b));
+  };
 
   const titleText = savedReport ? savedReport.label : "New custom report";
   const sourceOptions = [

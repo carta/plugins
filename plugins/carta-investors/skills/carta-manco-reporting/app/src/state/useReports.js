@@ -151,7 +151,7 @@ export default function useReports({ onChanged } = {}) {
     if (res.status === 409) throw new ReportError("Another sharing action is still running — try again in a moment.", "busy");
     if (!res.ok) {
       const data = await readJson(res);
-      throw new ReportError(data?.error || "Couldn't start that.", "invalid");
+      throw new ReportError(data?.message || "Couldn't start that.", data?.error || "invalid");
     }
     const job = (await readJson(res))?.job;
     if (!job) throw new ReportError("Couldn't start that.", "invalid");
