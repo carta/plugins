@@ -19,6 +19,8 @@ required params (Step 3) or filter IDs — it is not part of the always-loaded S
 #   reporting__search__report_types read_tool   corporation_id, query, json_export_supported (optional)
 #   reporting__create__report_template call_tool corporation_id, name, definition, visibility (optional),
 #                                               show_on_cap_table (optional)
+#   reporting__get__report_template_columns read_tool corporation_id, report_type, sheet (optional)
+#   reporting__compute__report_template_check read_tool corporation_id, definition, template_id (optional)
 #   reporting__list__report_templates read_tool  corporation_id
 #   reporting__get__report_template read_tool    corporation_id, template_id
 #   reporting__create__report_template_run call_tool corporation_id, template_id, as_of_date (optional)
@@ -184,7 +186,7 @@ read_tool({"name": "reporting__get__download_url", "arguments": { user_report_pk
 
 # Custom reports (the tools say "report template") — keep a report in Carta to run again at a new as-of date.
 # Offered only when reporting__list__report_templates succeeds for the company ("Save as a custom report" and step 2b in SKILL.md).
-# Every one of the five answers "Custom reports aren't enabled for this company." when they are off: do not retry.
+# Every one of them answers "Custom reports aren't enabled for this company." when they are off: do not retry.
 
 call_tool({"name": "reporting__create__report_template", "arguments": { corporation_id, name, definition, visibility }})
   → { id, display_name, report_type, visibility, show_on_cap_table, version, message }
@@ -248,6 +250,23 @@ call_tool({"name": "reporting__create__report_template", "arguments": { corporat
   #   "A custom report with that name already exists" — ask for another name. A retried save answers the same,
   #     so after any save that may have gone through, list the custom reports before saving again.
   # Needs the write permission: scope_required is handled as for reporting__create__report.
+
+read_tool({"name": "reporting__get__report_template_columns", "arguments": { corporation_id, report_type, sheet }})
+  → { report_type, label, params, filter_ops, max_decimals,
+      sheets: [{ sheet, requires?, columns: [{ key, header, type, decimals, has_values? }] }] }
+  # The sheets and columns a custom report of report_type can name, and nothing else. `key` is what the
+  # definition names a column by; `header` is the header the report shows. `decimals: true` means the column
+  # takes `decimals` (0 to max_decimals); false means Carta refuses it there. The company's own columns are
+  # listed under the keys a save stores: custom_property:<id>, share_class:<id>.<field>,
+  # stakeholder_property:<id>. `sheet` (optional, a sheet name exactly as listed) keeps one sheet. Read it once
+  # per report type and keep it; a report type it does not list can't be saved (not_found).
+
+read_tool({"name": "reporting__compute__report_template_check", "arguments": { corporation_id, definition, template_id }})
+  → { valid, errors: [{ path, code, reason }] }
+  # Saves nothing. Checks the definition as a save would and lists every problem at once, not only the first.
+  # template_id (optional) checks it as the next version of that custom report, which keeps its report type.
+  # Name, visibility and show_on_cap_table are not checked: the save checks those.
+  # "…the user can't run this report here" — their access does not cover this report type.
 
 read_tool({"name": "reporting__list__report_templates", "arguments": { corporation_id }})
   → { templates: [{ id, display_name, report_type, origin, visibility, created_by, current_version,
