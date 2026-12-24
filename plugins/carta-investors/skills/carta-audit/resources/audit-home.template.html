@@ -297,12 +297,14 @@ function shortDate(iso) {
   return d && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 }
 
-// ── "What's new" record, kept in this browser per fund and year ──
+// ── "What's new" record, kept per fund and year ──
 // Shared with Audit Home pages fa-audit builds; renaming it resets every viewer's what's-new record.
+// In the MCP App shell, window.__cartaAuditStorage backs state on Carta's side; live artifacts use localStorage.
 const RECORD_PREFIX = "fa-audit-home:v1:";
+const _store = () => window.__cartaAuditStorage || localStorage;
 function readRecord(f, y) {
   try {
-    const rec = JSON.parse(localStorage.getItem(RECORD_PREFIX + fundKey(f, y)) || "null");
+    const rec = JSON.parse(_store().getItem(RECORD_PREFIX + fundKey(f, y)) || "null");
     return rec && typeof rec.documents === "object" && rec.documents ? rec : null;
   } catch (_) { return null; }
 }
@@ -313,7 +315,7 @@ function saveRecord(f, y, docs, unlisted = []) {
   if (before) Object.entries(before.documents).forEach(([id, d]) => { if (unlisted.includes(d.area)) documents[id] = d; });
   docs.forEach(d => { documents[d.id] = { name: d.name, area: d.area, state: d.state, lifecycle: d.lifecycle }; });
   const rec = { checkedAt: new Date().toISOString(), documents };
-  try { localStorage.setItem(RECORD_PREFIX + fundKey(f, y), JSON.stringify(rec)); } catch (_) {}
+  try { _store().setItem(RECORD_PREFIX + fundKey(f, y), JSON.stringify(rec)); } catch (_) {}
   return rec;
 }
 function diffAgainst(rec, docs, unlisted = []) {
@@ -751,9 +753,11 @@ async function runExport(f, y, slug) {
 }
 
 // ── Download across funds, in chat ──
-// A page can't post into the chat, so it shows a prompt for the viewer to copy and paste there. "All my
-// funds" makes the download skill's picker pre-tick every fund, so the viewer can untick some.
+// A live page can't post into the chat, so it shows a prompt for the viewer to copy and paste there.
+// In the MCP App panel, window.__cartaAuditSendToChat posts the prompt directly (falling back to copy).
+// "All my funds" makes the download skill's picker pre-tick every fund, so the viewer can untick some.
 const crossFundRequest = y => `Download audit documents for all my funds, audit year ${y}`;
+const canSendToChat = () => typeof window.__cartaAuditSendToChat === "function";
 function copyText(text) {
   const fallback = () => {
     try {
@@ -773,11 +777,21 @@ const CHECK_ICON = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" 
 // Runs whenever the year changes, so the prompt never names a year the selector no longer shows.
 function renderCrossFund() {
   $("crossFundText").textContent = crossFundRequest(state.year);
-  $("copyCrossFund").innerHTML = `${COPY_ICON}Copy prompt`;
+  $("copyCrossFund").innerHTML = canSendToChat() ? `Start in chat` : `${COPY_ICON}Copy prompt`;
   $("handoff").classList.add("hidden");
 }
 async function handOffCrossFund() {
-  const copied = await copyText(crossFundRequest(state.year));
+  const prompt = crossFundRequest(state.year);
+  if (canSendToChat()) {
+    let sent = false;
+    try { sent = !!(await window.__cartaAuditSendToChat(prompt)); } catch (_) { sent = false; }
+    if (sent) {
+      $("copyCrossFund").innerHTML = `${CHECK_ICON}Sent to chat`;
+      $("handoff").classList.add("hidden");
+      return;
+    }
+  }
+  const copied = await copyText(prompt);
   if (copied) $("copyCrossFund").innerHTML = `${CHECK_ICON}Copied`;
   // Only a failed copy needs a note; a successful one is shown by the button's "Copied".
   $("handoff").innerHTML = `Your browser blocked copying. Select the prompt above, copy it, then paste it into chat and press Enter.`;
@@ -795,12 +809,15 @@ const TOUR_STEPS = [
   { id: "newCard", title: "What's new",
     desc: "Documents added, changed or removed since you last checked. Press Mark as checked to start again from today." },
   { id: "crossFund", title: "Download",
-    desc: "Open a fund to download any area as a zip, or all areas at once. To download across several funds, copy this prompt and paste it into chat." },
+    get desc() {
+      return "Open a fund to download any area as a zip, or all areas at once. To download across several funds, "
+        + (canSendToChat() ? "press Start in chat." : "copy this prompt and paste it into chat.");
+    } },
 ];
 let _tourOpen = false, _tourIdx = 0, _tourSteps = [], _tourReturnFocus = null;
 // A browser that can't read the key can't save it either, so it counts as seen rather than
 // showing the tour on every visit.
-function tourSeen() { try { return !!localStorage.getItem(TOUR_KEY); } catch (_) { return true; } }
+function tourSeen() { try { return !!_store().getItem(TOUR_KEY); } catch (_) { return true; } }
 // A step is skipped when its target isn't on screen, e.g. while a fund is open.
 function tourWanted(step) {
   const el = $(step.id);
@@ -852,7 +869,7 @@ function tourNext() {
 function tourEnd() {
   _tourOpen = false;
   // A failed save must not trap the viewer behind the overlay; the tour just offers itself again.
-  try { localStorage.setItem(TOUR_KEY, "1"); } catch (_) {}
+  try { _store().setItem(TOUR_KEY, "1"); } catch (_) {}
   ["tourOverlay", "tourSpot", "tourCard"].forEach(id => $(id).classList.add("hidden"));
   const back = _tourReturnFocus; _tourReturnFocus = null;
   if (back && back !== document.body && back.isConnected && back.focus) back.focus({ preventScroll: true });

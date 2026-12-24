@@ -22,6 +22,7 @@ allowed-tools:
   - mcp__carta__skill_checkpoint
   - mcp__carta__open_workhub
   - mcp__carta__search_tools
+  - mcp__carta__view_static_panel
   - mcp__claude_ai_Carta__call_tool
   - mcp__claude_ai_Carta__read_tool
   - mcp__claude_ai_Carta__welcome
@@ -31,6 +32,7 @@ allowed-tools:
   - mcp__claude_ai_Carta__skill_checkpoint
   - mcp__claude_ai_Carta__open_workhub
   - mcp__claude_ai_Carta__search_tools
+  - mcp__claude_ai_Carta__view_static_panel
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__welcome
@@ -40,6 +42,7 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__open_workhub
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_static_panel
   - AskUserQuestion
   - Read
   - Write(/${CLAUDE_PLUGIN_DATA}/manifests/**)
@@ -76,7 +79,7 @@ trigger-phrases:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.1</carta-plugin>
+<carta-plugin>carta-investors:7.121.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -114,14 +117,18 @@ task's next-step choices are worded in plain language for that reason.
 
 ## Without a Bash tool (claude.ai chat)
 
-Check this before reading a task file. Upload and Audit Home both need Bash, and claude.ai
-chat has none and can't read this skill's files, so these two branches live here rather
-than in their task files. They come before the "If this plugin's files can't be found" note.
+Check this before reading a task file. Upload and building Audit Home both need Bash, and
+claude.ai chat has none and can't read this skill's files, so these two branches live here
+rather than in their task files. They come before the "If this plugin's files can't be found" note.
 
 - **Upload:** the files can't leave the caller's computer from here. Follow "Before an
   upload", then "Upload on the audit screen" below.
-- **Audit Home:** say "Your Carta Audit Home can't be built in claude.ai chat. Open Claude
-  Code or Cowork and ask me again." Then stop.
+- **Audit Home:** try opening the side panel first with
+  `mcp__<SERVER>__view_static_panel({"name": "fa:view:audit_home", "params": {}})` (load it
+  with `ToolSearch` if deferred; no active firm needed). If the result carries an app payload
+  (not just text and not an error), tell the caller in two plain lines that their Carta Audit
+  Home is open beside the chat and stop. Otherwise say "Your Carta Audit Home can't be built
+  in claude.ai chat. Open Claude Code or Cowork and ask me again." and stop.
 - **Any other task:** read its file as usual.
 
 ## Before an upload
