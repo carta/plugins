@@ -65,7 +65,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.119.0</carta-plugin>
+<carta-plugin>carta-investors:7.120.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool. If it's still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -97,6 +97,8 @@ a command below does it.
 | `fa:get:companion-focus` | Which entity's companion page is open beside the chat | none; needs an active firm | 1 |
 | `fa:list:credit-txn` | One page of an entity's card transactions | `fund_uuid`, `page`, `page_size` | 2 |
 | `fa:list:credit-txn-account-option` | The accounts in an entity's chart whose name matches the GP's words | `fund_uuid`, `search` | 6 |
+| `fa:list:credit-txn-other-entity-account-option` | Accounts other entities of the firm use that this entity hasn't turned on | `fund_uuid`, `search` | 6 |
+| `fa:mutate:enable-credit-txn-account` | Turns one of those accounts on for an entity. Firm administrators only | `fund_uuid`, `account_type` | 6 |
 | `fa:list:reporting-tag-category` | The firm's reporting tag categories, each with its tags and their ids; empty when the firm uses none | `firm_uuid` | 6 |
 | `fa:mutate:stage-credit-txn-recommendation` | Stages a split on one or more transactions | `fund_uuid`, `recommendations` | 6 |
 | `fa:delete:credit-txn-recommendation` | Discards staged splits | `fund_uuid`, `credit_txn_uuids` | 7 |
@@ -585,12 +587,13 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
      - No exact match → every matching account name and every matching sub-account name is
        its own candidate instead (an account whose own name partially matches and that
        also has a partially matching sub-account is **two** candidates, not one).
+     - A GP who asks for accounts from other entities, or for one this entity doesn't have, gets
+       "Another entity's account" below, whatever this search returned.
      - From the candidates found above: exactly one → use it. Two to four → ask with
        `AskUserQuestion`, one option per candidate, labeled with its name and account
        number; cap at four options, and with more candidates, tell the GP how many
        accounts match and ask for more specific wording or the account number, then search
-       again, rather than listing them all. Zero → tell the GP nothing in the fund's chart
-       matches that wording and ask what to use instead.
+       again, rather than listing them all. Zero → follow "Another entity's account" below.
      - Whichever candidate is used, its `account_type` is the line's `account_type`; if it
        was a sub-account, that sub-account's `formatted_number` is also the line's
        `sub_account_code`. **Never guess an account_type from the wording alone.**
@@ -626,20 +629,32 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
      the primary `fund_uuid`. Before staging the split (3 below), call
      `fa:list:credit-txn-account-option` again with that related fund's `fund_uuid` (the
      `uuid` on its row, found by the step 1 entity-lookup rule) and the
-     same wording or account number, to confirm the account exists there too. It doesn't →
+     same wording, to confirm the account exists there too. `search` matches names only, so
+     when the GP gave a number instead, call `fa:list:credit-txn-other-entity-account-option`
+     for that fund without `search`: a result with that `account_type` means the fund lacks
+     it, and none means carry on. It doesn't have it →
      the fund stays in the split; a missing account never rules a fund out. Tell the GP the
-     fund is there and can take its share, but needs an account from its own chart. Search
-     that fund's chart with the same wording, then a few category words from the vendor or
-     memo (as for a null `accounting_category` above). The line books only on that fund
-     (the card's entity books just the Due From), so suggest from that fund's chart alone —
+     fund is there and can take its share, but needs an account from its own chart or one
+     turned on for it. Search that fund's chart with the same wording (none when the GP gave a
+     number), then a few category words from the vendor or memo (as for a null
+     `accounting_category` above). The line books only on that fund
+     (the card's entity books just the Due From), so suggest for that fund alone —
      never filtered by the card entity's chart or any other fund's. Each fund's line can
      take a different account. Ask once per fund and missing account (a fund on two lines
-     with different accounts can lack only one of them), with
-     `AskUserQuestion`: the two or three best matches, each with its name and account
-     number, plus leaving the fund out. The pick goes only on that fund's lines that carry
-     the missing account. Never silently substitute an account. Skipping this
-     check still fails, just later: the stage call in 4 enforces it per fund and refuses the
-     whole batch with "Account type ... not enabled for this fund".
+     with different accounts can lack only one of them), with `AskUserQuestion` and at most
+     four options: leaving the fund out, plus up to three best matches. Draw those matches
+     from that fund's chart and, only when the GP named the account (not one defaulted from
+     `accounting_category`), from `fa:list:credit-txn-other-entity-account-option`, called for
+     that fund as "Another entity's account" 1 says (with the same wording, or filtered by
+     `account_type` when the GP gave a number): rank every account the two return together and
+     keep the best three, whichever list each came from. Label one from the fund's chart with its
+     name and account number, and one from the other-entity lookup
+     "Turn on <name> (<account_type>)", described as in "Another entity's account" 3. On a
+     turn-on pick, follow "Another entity's account" 4 and 5 with that fund's `fund_uuid`.
+     The pick goes only on that fund's lines that carry the missing account. Never silently
+     substitute an account. Skipping this check still fails, just later: the stage call in 4
+     enforces it per fund and refuses the whole batch with "Account type ... not enabled for
+     this fund".
    - **The GP names a reporting tag** ("tag it Marketing", "Department: Sales"): call
      `fa:list:reporting-tag-category` for the firm (the active firm's `firm_uuid`). Reuse the
      answer only while the chosen firm stays the same; look it up again after the firm
@@ -688,8 +703,10 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
 
    All or nothing across every transaction in the call — one bad line refuses the whole
    request. A `related_entity_not_accessible` refusal means a line named a fund outside this
-   firm; a conflict means the transaction is already booked and can't be re-staged. Report
-   the refusal and its fix; never retry with a different fund to work around it.
+   firm; a conflict means the transaction is already booked and can't be re-staged. "Account
+   type ... not enabled for this fund" on an account the GP named → "Another entity's
+   account". Report any other refusal and its fix; never retry with a different fund to work
+   around it.
 5. Staging is not booking: nothing has posted to the ledger yet. Never guess at whether a
    later write will succeed (an account "existing in both funds' charts" says nothing about
    whether booking will be refused) — let the booking call in step 8 speak for itself.
@@ -714,6 +731,55 @@ resolves each piece's account (the pro-rata section's own 2 covers how).
      discard it later.
    - **"Discard it"** — go straight into step 7.2 (skip 7.1's own confirmation: this
      question already was one).
+
+### Another entity's account
+
+By default a line takes only an account its entity already has. Look at other entities' accounts
+only when the search in 6.1 found none, the GP asks to see them or names an account this entity
+doesn't have, or staging refused their account as not enabled. Never for a lookup of
+`accounting_category`: there, tell the GP nothing matches and ask what to use.
+
+1. Call it for the entity that books the line, with the GP's wording as `search` (omit `search`
+   when they asked to browse). When the GP gave a number rather than a name, omit `search` and
+   take only the result whose `account_type` equals that number; no such result → 2.
+
+   ```
+   call_tool
+     name: "fa:list:credit-txn-other-entity-account-option"
+     arguments: {"fund_uuid": "<fund_uuid>", "search": "<the GP's wording>"}
+     _instrumentation_v2: {"surface": "code-desktop"}
+   ```
+
+2. No results → say no account matching that wording is on this entity or available from
+   another, and ask what to use instead. `search` matches account names only, so if the GP may
+   have named a sub-account, ask for its parent account's name and search once more.
+3. With results, ask with `AskUserQuestion`, at most four options: up to three accounts, each
+   labeled "Turn on <name> (<account_type>)" and described as not yet active on this entity and
+   active on the `active_on_entities` names (say how many in all when `active_on_entity_count`
+   is higher than the names listed), plus "Use a different account". An account whose name
+   equals the GP's wording (case-insensitive) is the only one to offer, whatever else matched.
+   Otherwise, with more than three results, list their names and account numbers in the reply
+   (the first 20, saying how many in all), ask which one they mean, then ask this question
+   about that one. Turning an account on changes the
+   entity's chart of accounts, so never do it without this yes; the GP saying "book" is not one.
+4. On the GP's yes:
+
+   ```
+   call_tool
+     name: "fa:mutate:enable-credit-txn-account"
+     arguments: {"fund_uuid": "<fund_uuid>", "account_type": <account_type from 1>}
+     _instrumentation_v2: {"surface": "code-desktop"}
+   ```
+
+   This write is gated `CONFIRM`: a first call may come back `NOT RUN` with a question and a
+   `_gate` to send back. Ask that question word for word with `AskUserQuestion`, then call
+   again with the same arguments plus the `_gate` it names. Never answer it yourself.
+
+   A refusal means the account was not turned on: tell the GP the reason given (only a firm
+   administrator can turn one on) and ask what to use instead. Don't try another account for
+   them.
+5. Tell the GP the account is now on for that entity, then carry on with step 6's split. For its
+   sub-accounts, search `fa:list:credit-txn-account-option` again.
 
 ## 7. Discard a staged split
 
