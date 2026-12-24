@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
 
 # Manage securities
 
@@ -140,7 +140,7 @@ is an `option_grant`. A prefix is only a first guess, not a type the user named:
 (PIU, CBU) and `CBU-` (PIU, certificate). When the type came only from a prefix and the bootstrap answers
 `not_found`, ask once which type it is, with the types listed for that prefix, then call the
 bootstrap again with that type. For a prefix with no other types listed (`CN-`, `SAFE-`, `RSU-`,
-`PIU-`), or when the user named the type, quote the `not_found` and stop.
+`PIU-`), or when the user named the type, quote the `not_found` and stop: never offer the type its `did_you_mean` names.
 When neither a type word nor one of these prefixes gives the type (for example `CC-5`, or only a
 holder), ask once with `AskUserQuestion`. Never guess. For "units", offer `certificate` (an LLC's
 common or preferred units), `piu`, `cbu` and `rsu`. Send only the type the user picks, also after a
@@ -232,7 +232,7 @@ and `arguments`.
 | Job | `read_tool` | `cap_table__get__task` |
 
 The company: follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own
-`references/`, not this skill's; read it by that path, do not search for it). The first read
+`references/`, not this skill's; read it by that path, do not search for it). Its § Reads applies, never the `list_accounts` of its § Writes: the approval names the company Carta found. The first read
 (the bootstrap, the exercise requests, the pending requests, the windows or a securities read) sends the id or name the user gave
 as `company`, or no `company`. Each later read, preview and apply sends that read's
 `meta.company.id`; the approval question names `meta.company.name`, or the company `label` the

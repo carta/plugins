@@ -38,7 +38,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
 
 # Vesting
 
@@ -249,9 +249,9 @@ Quote Carta's `message` word for word in each case ([Hard rule 3](#hard-rules)).
 | 403, `role_required` or access denied | Say that the user's role on this company cannot see or make this change. Do not retry. |
 | `scope_required` | Ask the user to grant access as its `fix` says. Call again only after they confirm. |
 | `out_of_scope` | Say that the user's access does not reach this security. Stop. |
-| `not_found` on a label or holder | Ask in one `AskUserQuestion` for the label or name as Carta shows it, with the options "Type the label" and "Type the holder's name". Do not ask in text. Never pick a security by guess. |
+| `not_found` on a label or holder (`field` is `securities`, `holder` or `search`, with the label or name the user gave) | Ask in one `AskUserQuestion` for the label or name as Carta shows it, with the options "Type the label" and "Type the holder's name". Do not ask in text. Never pick a security by guess. |
 | `ambiguous` on a label | The label matches more than one security, such as an option grant and an RSU. Ask which one in one `AskUserQuestion`, with the type and label of each `did_you_mean` row. Then read again with its id and `type`. |
-| `not_found` on `security` | Read the id again with `cap_table__list__vesting`. Never guess an id. |
+| `not_found` on `security` (an id from an earlier read) | Read the id again with `cap_table__list__vesting`. Never guess an id. |
 | `not_found` or `ambiguous` on `vesting_template` or `performance_condition` | Read the list of schedules or conditions and ask which one. |
 | `invalid_argument` on `security` | Quote it. Do not preview again. |
 | Other `invalid_argument`, or `unknown_param` | Do what its `fix` says. Ask the user only for a value that only the user knows, such as a date or a quantity. Then preview again one time. |

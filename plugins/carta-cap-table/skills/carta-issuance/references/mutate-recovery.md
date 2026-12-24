@@ -100,7 +100,7 @@ adds one.
 
 ## Fix it in this chat
 
-These blockers have a fix Carta can make in this chat, and an RSU set with no 409A, or an expired one, has the first. Offer it once, in one line, and do the fix
+These blockers have a fix Carta can make in this chat. Offer it once, in one line, and do the fix
 only when the user says yes:
 
 | Blocker | Offer | Preview |

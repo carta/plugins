@@ -1,7 +1,7 @@
 # Resume a draft set
 
-Read this when the user asks to resume a saved draft set, by id or name, of any of the nine
-types, or when the files list fewer rows than a loaded draft set holds. The resumed set enters
+Read this when the user asks to resume a saved draft set, by id or name, of any type, or
+when the files list fewer rows than a loaded draft set holds. The resumed set enters
 [the run](companion-surface.md) like a set this run saved.
 
 ---
@@ -19,11 +19,12 @@ A set already issued (`load_drafts` `not_found` with `draft_set_status` `issued`
    `issuance_init` with the set's `security_type`, and the type's account gate.
 2. **Pick the set up** as
    [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set)
-   says: find it, load it, read it, show the page once and ask once (a set that is gone:
-   [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set), step 2).
+   says: find it, load it, read it, show the page once and ask once (a set that is gone: its
+   step 2; with files and no match, build it as § 5 there says, and never ask whether to).
 
-The rows are already on the server, so unless the user edits them, the issue reads them by
-`draft_set_id`, with no `drafts` payload ([hard rule 6](../SKILL.md#hard-rules)).
+The rows are already on the server: the issue reads them by `draft_set_id`, with no `drafts`
+payload ([hard rule 6](../SKILL.md#hard-rules)). Save, check and source an edit in the request
+as [§ 7](companion-surface.md#7-answers) says.
 
 ## Cleanup unexpected draft rows
 

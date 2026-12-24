@@ -14,7 +14,7 @@ Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
 | `companion.issuance_app` | `issuance_init` | the page is [the issuance app](#the-issuance-app) |
 | `field_spec` | `issuance_init` (`include_bootstrap: true`) | `issuable_field_manifest` result: gaps ([§ 5](#5-build-the-draft-set)), choices ([§ 6](#6-ask-whats-missing-once)), optional columns ([§ 8](#optional-columns)) |
 | `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
-| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat (record sources, render app, or note app already shows set). Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
+| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat. Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
 | `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
 | `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
@@ -27,7 +27,7 @@ A tool in your tools is loaded, whatever a `ToolSearch` returns: Carta loads `vi
 named it: if none did, first load the unnamed host tools in one `ToolSearch`.
 
 - **App host**: `issuance_init` returned `companion.issuance_app`. This host renders apps: never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
-- **Card host**: every host (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if `view_remote_inline` is not loaded after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show.
+- **Card host**: every host (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if `view_remote_inline` is not loaded after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show. A `next_step`'s "Ask in the chat only when …" adds no case.
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
@@ -310,9 +310,8 @@ answers, the reply is these parts, in this order, and no other text:
 1. **What I drafted**: that heading, then 4 short lines or fewer: the files read (no line when
    none was) and how many
    values they gave, each with its page ("Read 9 values from Option agreement – Ana.pdf, each
-   with its page"), the holders matched ("2 existing, 5 new"), what you drafted (use `type_name`
-   when the read gives one, in every sentence: "1,000 phantom equities", never "1,000 phantom
-   equities (CBUs)", even when the user wrote CBUs
+   with its page"), the holders matched ("2 existing, 5 new"), what you drafted (the read's `type_name`
+   in every sentence, never the user's word, not even in brackets
    ([§ 2](#2-per-type-values)), and no naming explanation) and the board
    consent that covers it ("no [board consent](<article>) covers it yet" when none does), the type's summary
    items. A value read from a document is never asked only to confirm it: it is on the page
@@ -322,7 +321,7 @@ answers, the reply is these parts, in this order, and no other text:
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    When the request also asked a question, such as which optional columns exist, answer it in one
    line here.
-   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row), also one *What I drafted* names, as
+   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row when no item asks it), also one *What I drafted* names, as
    `- <column label> <value> — <reason>`: one value a line, each with its reason. A value directly stated in a file, the prompt or an
    answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
    which the summary gives. A date filled from another date the prompt gave (such as a vesting
@@ -395,7 +394,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 | Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule` (when `default_rule` is set, always use its phrase and never "Carta's default"): `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval date | Only when a row has `needs_board_approval` true and no item (card or question, answered or left open) asks its date, also when *What I drafted* names the consent. Word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
+| Board approval date | Never when an item (card or question, answered or left open) asks its date. Else when a row has `needs_board_approval` true, also when *What I drafted* names the consent. Word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
@@ -453,18 +452,18 @@ these parts, in this order, and no other text:
 
 1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
    steps of [The reply](#the-reply). *I assumed* has no line for a cell a question asked, also
-   when the answer left it open (then no Board approval date line).
+   when the answer left it open (so never `- Board approval date pending — …`).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out.
 3. While items are open, this line word for word, alone on its line: "N things still need you.
    Say when, and I'll ask again." ("1 thing still needs you." for one). Add no word on the items
-   to it or to any other line (no colon, list, name or reason, also after `Leave it for now`):
-   the next questions show them. Else § 8.
+   to it or to any other line (never "3 things still need you: the grant reason, …"; no list,
+   name or reason, also after `Leave it for now`): the next questions show them. Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
 Outside § 8's review, the reply names no item, field, value or check message, except in its
-*Check before issuing* lines and in the one-line answer to a question the request asked, which
-names no open item.
+*Check before issuing* lines and in the one-line answer to a question the request asked:
+neither names an open item.
 
 ### Asked again
 
@@ -608,7 +607,7 @@ Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) appl
 prefixed with `set_label` when multiple sets). Put the review in the Issue option's `preview`
 (`issue_summary` agreement, signatories, holders to email, and preview `summary` — never print the
 review as prose before the question). Once confirmed, call `apply_plan`, read `cap_table:get:task`,
-and on success read with `issue_id = task_id` ([issue-and-close.md § Apply the plan](issue-and-close.md#apply-the-plan)).
+and on success read `cap_table:get:draft_set_companion` with `issue_id` = `task_id`, then quote its `issue_result.detail` word for word ([What issued](issue-and-close.md#what-issued)).
 If not confirmed: on the build turn, give all of part 1 of [The reply](#the-reply), its headings and When you issue lines too, word for word (the question's `preview` is not the reply); then
 each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), "The draft
 set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.

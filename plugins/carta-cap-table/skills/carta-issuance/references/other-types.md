@@ -109,7 +109,7 @@ count. Never ask for an exercise price, a 409A or an option pool for a CBU, and 
 
 ## RSU 409A check
 
-[engine.md § 409A checks](engine.md#409a-checks) applies. Only a 409A on the grant date matters; a live one gets no line. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired and make the 409A offer in the words of [mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat) (read it; not an item). `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
+[engine.md § 409A checks](engine.md#409a-checks) applies. Only a 409A on the grant date matters. Expired 409A (`latest_409a` non-null, save check says *"There is no fair market value on file for share class …"*): say the [409A](<article>) of <effective_date> expired, then make [the offer](mutate-recovery.md#fix-it-in-this-chat), not an item, in its words: *"Enter the company's 409A valuation here? To order a new one from Carta, go to 409A Valuations at \<BASE_URL\>/corporations/\<CORP_ID\>/409A/."* `latest_409a` null: say you can't find a [409A](<article>) in Carta for <grant date>, and that an RSU needs one on its grant date, and ask if the company has one — make that offer only if they say none.
 
 ## No block yet
 

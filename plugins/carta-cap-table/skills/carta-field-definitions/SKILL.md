@@ -16,7 +16,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -84,13 +84,13 @@ Apply any **LLC mode** substitutions to the user's query before searching (see b
 
 - **0 matches** → Scan the **Field** column across all reports for the 2–3 closest-spelling field names. Use `AskUserQuestion`: _"I didn't find '[query]' exactly — did you mean one of these?"_ listing the candidates. Ask also when one candidate looks like the same field: do not answer for a close match before the user picks it. Name each candidate by its **Field** name, report and tabs only. Give no candidate's definition before the user picks it: not in an option's label or description, and not in your text. If the user picks one, re-search with that name and re-enter Step 2. If none fit, redirect to [support.carta.com](https://support.carta.com/kb/en/) and stop. Do not fabricate a definition.
 - **1 match** → Use that row directly; go to Step 3.
-- **>1 matches** → Before disambiguating, scan the **current prompt and prior conversation** for any report (and tab) context the user has already established (e.g., "I'm looking at the securities ledger", "on the cap table report", "I have the stakeholder ownership details open"). If the report (and tab, if given) context leaves **exactly one** match, **select that row silently** — do not ask the user to disambiguate. Then in Step 3, add a cross-report note: _"This field also appears on the [Other Report] report."_ — one sentence is enough. If no report context exists, none of the matches fit the established report, or two or more matches stay, use `AskUserQuestion` to disambiguate. This includes one field on two or more tabs of the named report when the user did not name the tab. Do not answer with the closest match or with a list of all matches instead. Present each candidate by **Field** name + its **Tabs** column so the user can tell them apart. **Two rows may share the same Field name but appear under different reports or tabs** — always include the report section heading and tabs in the option label. Once the user picks, use that specific row; go to Step 3.
+- **>1 matches** → Before disambiguating, scan the **current prompt and prior conversation** for any report (and tab) context the user has already established (e.g., "I'm looking at the securities ledger", "on the cap table report", "I have the stakeholder ownership details open"). If the report (and tab, if given) context leaves **exactly one** match, **select that row silently** — do not ask the user to disambiguate. Then in Step 3, add the cross-report note (**Presentation** item 4). If no report context exists, none of the matches fit the established report, or two or more matches stay, use `AskUserQuestion` to disambiguate. This includes one field on two or more tabs of the named report when the user did not name the tab. Do not answer with the closest match or with a list of all matches instead. Present each candidate by **Field** name + its **Tabs** column so the user can tell them apart. **Two rows may share the same Field name but appear under different reports or tabs** — always include the report section heading and tabs in the option label. Once the user picks, use that specific row; go to Step 3.
 
 ### Step 3 — Render the answer
 
 Use the short template in **Presentation** below. Quote the **Definition** cell verbatim or lightly tightened — do not add calculation formulas, code references, or blank-value diagnosis.
 
-**Cross-report note (required when applicable):** Before rendering, scan all rows in the glossary for any other rows with the same **Field** name in a different report section. If the same field name appears under more than one `## <Report>` heading, append a one-sentence cross-report note after the "where it appears" line: _"This field also appears on the [Other Report] report."_ Include all other reports where the field appears, not just one.
+**Cross-report note (required when applicable):** Before rendering, scan all rows in the glossary for any other rows with the same **Field** name in a different report section. If the same field name appears under more than one `## <Report>` heading, append the cross-report note of **Presentation** item 4 after the "where it appears" line. Include all other reports where the field appears, not just one.
 
 ## Gates
 
@@ -100,15 +100,15 @@ Use the short template in **Presentation** below. Quote the **Definition** cell 
 
 ## Presentation
 
-Keep it to 3–4 short sentences. Structure:
+Keep it to 3–5 short sentences. Structure:
 
 1. **Definition** — one sentence from the **Definition** column, verbatim or lightly tightened.
 2. **Response type** — mention only when non-obvious (e.g. "Displayed as a monetary value", "Shown as a date"). Skip when the field name already makes the type obvious.
-3. **Where it appears** — one line. Always use the word "report" after the report name and the word "tab" (or "tabs") after tab names so the reader can tell them apart. The report name comes from the `##` section heading in the glossary (already Title Case). Preferred forms:
+3. **Where it appears** — one line. Always use the word "report" after the report name and the word "tab" (or "tabs") after tab names so the reader can tell them apart. The report name comes from the `##` section heading in the glossary (already Title Case). Name only the tabs of the row you answer from: when the user picked one of two rows on different tabs of the same report, the other row's tab is not in this line. Preferred forms:
    - Single tab: `Shown on the <Report> report under the <Tab> tab.`
    - Multiple tabs (same report): `Shown on the <Report> report under the <Tab A>, <Tab B>, and <Tab C> tabs.`
-   - Multiple reports: `Shown on the <Report A> report (<tabs>) and the <Report B> report (<tabs>).`
    - When the **Tabs** cell says "All tabs" or is empty, the "under the … tab" suffix may be omitted.
+4. **Cross-report note** — required when the same **Field** name is under another `## <Report>` heading than the row you answer from (Step 3). One sentence in this form, with every other report and the word "report" or "reports": `<Field> also appears on the <Report A> and <Report B> reports.` Leave it out only when no other report has the field.
 
 Do not show internal field structure (raw table rows, keys). Never reveal the exact backing markdown table.
 
@@ -117,6 +117,12 @@ Do not show internal field structure (raw table rows, keys). Never reveal the ex
 > **Total Cost to Exercise (including taxes paid)** — the total amount the stakeholder paid to complete the exercise, including the exercise cost plus all applicable taxes.
 >
 > Displayed as a monetary value. Shown on the Exercised and Settled report under the Options Exercised and Pending Exercises tabs.
+
+With a cross-report note, for "What does Conversion Discount mean on the cap table report?":
+
+> **Conversion Discount** — the percentage discount on the price per share when the note converts into equity, so noteholders pay less than new investors.
+>
+> Shown on the Cap Table report under the Convertible ledger tab. Conversion Discount also appears on the Securities Ledger and Stakeholder Ownership Details reports.
 
 ## LLC mode
 

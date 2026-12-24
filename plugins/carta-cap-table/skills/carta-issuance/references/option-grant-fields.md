@@ -265,9 +265,9 @@ With none: save the rows pending board approval, and ask nothing before the save
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
 document or user word for it. When `field_spec` requires
-`board_approval_date` for a pending row, the date is a `needs_input` item (card or question).
-*I assumed* follows its [Board approval date line](companion-surface.md#i-assumed-lines), which offers to
-draft a board consent.
+`board_approval_date` for a pending row, the date is a `needs_input` item (card or question),
+and *I assumed* has no Board approval date line, also when the item stays open. Else it has
+[that line](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
 date as `board_approval_date` with an `added_by_you` source, the `issue_date` of

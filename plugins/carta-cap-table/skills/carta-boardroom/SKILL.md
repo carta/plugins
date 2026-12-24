@@ -32,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
 
 # Boardroom
 

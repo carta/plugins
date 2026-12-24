@@ -40,7 +40,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.3</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -68,7 +68,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 
 ## Prerequisites
 
-Do not call `list_accounts` or ask which company before the first read: Carta finds the company. Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `corporation_id` (Carta uses the user's only company). On an error, and for later calls, follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it). Its reads are cap table reads: reuse `meta.company.id` on later calls.
+Do not call `list_accounts` or ask which company before the first read: Carta finds the company. Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `corporation_id` (Carta uses the user's only company). On an error, and for later calls, follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it). Its reads are cap table reads: reuse `meta.company.id` on later calls. On `ambiguous`, or `not_found` with companies in `did_you_mean`, ask with `AskUserQuestion` as its § Company errors says, never in plain text.
 
 ## Data Retrieval
 
