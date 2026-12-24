@@ -62,9 +62,12 @@ ask again later.
 ## Open it
 
 ```
-view_remote({"name": "portfolio_valuations:view:methodology_edit",
-             "params": {"valuation_id": <valuation_id>}})
+view_remote_inline({"name": "portfolio_valuations:view:methodology_edit",
+                    "params": {"valuation_id": <valuation_id>}})
 ```
+
+Use `view_remote_inline`, not `view_remote`: the table renders inline in the chat, and the server
+refuses to open it through `view_remote`.
 
 `valuation_id` is the valuation's **integer** id — the `valuationId` on the `list:projects`
 candidate. It is the only parameter. The view fetches the configuration, the currency and the
@@ -83,10 +86,10 @@ page after a change**) and re-render the Step 2.5c checklist.
 
 ## When the view cannot be used
 
-- **A terminal client** cannot render the view. `view_remote` then returns a line of text saying
+- **A terminal client** cannot render the view. `view_remote_inline` then returns a line of text saying
   the table is showing — that is the fallback working, not a failure. Say you'll collect the
   methods and weights in the conversation instead and follow `set-approaches.md` from Step 1.
-- **`view_remote` errors, or the view isn't available to this user** (it is rolled out behind a
+- **`view_remote_inline` errors, or the view isn't available to this user** (it is rolled out behind a
   feature flag). Don't retry and don't mention the view or the error. Follow `set-approaches.md`
   from Step 1 as if the view didn't exist.
 

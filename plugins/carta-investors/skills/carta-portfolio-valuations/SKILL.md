@@ -26,12 +26,16 @@ allowed-tools:
   - mcp__claude_ai_Carta__read_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__read_tool
-  # MCP App views: the Methods table (references/dive-in/methodology-edit-view.md), the
-  # financials view (references/dive-in/edit-financials-view.md) and the bulk picker
-  # (references/bulk/bulk-runner-view.md) open with view_remote.
+  # MCP App views: the financials view (references/dive-in/edit-financials-view.md) and the
+  # bulk picker (references/bulk/bulk-runner-view.md) open with view_remote.
   - mcp__carta__view_remote
   - mcp__claude_ai_Carta__view_remote
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
+  # The Methods table (references/dive-in/methodology-edit-view.md) renders inline in the chat,
+  # so the server only opens it through view_remote_inline.
+  - mcp__carta__view_remote_inline
+  - mcp__claude_ai_Carta__view_remote_inline
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_inline
   # The dashboard (references/dashboard-view.md) runs in the newer MCP App shell, which
   # gives it its own app tools, so the server only opens it through view_remote_panel.
   - mcp__carta__view_remote_panel
@@ -67,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.0</carta-plugin>
+<carta-plugin>carta-investors:7.121.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -112,13 +116,13 @@ In that one message, send:
 
 - one `select:` search that loads the Carta tools Gate 1 and Step 1 call:
   `read_tool`, `list_contexts`, `list_accounts`, `set_context`,
-  `view_remote_panel` (the dashboard's view tool) and `view_remote` (the other
-  views' tool). Take their full names from the Carta server listed in your
-  deferred tools (the prefix differs by host), and skip any that are already
-  loaded:
+  `view_remote_panel` (the dashboard's view tool), `view_remote_inline` (the
+  Methods table's) and `view_remote` (the other views' tool). Take their full
+  names from the Carta server listed in your deferred tools (the prefix differs
+  by host), and skip any that are already loaded:
 
 ```
-ToolSearch({ query: "select:<carta>__read_tool,<carta>__list_contexts,<carta>__list_accounts,<carta>__set_context,<carta>__view_remote_panel,<carta>__view_remote" })
+ToolSearch({ query: "select:<carta>__read_tool,<carta>__list_contexts,<carta>__list_accounts,<carta>__set_context,<carta>__view_remote_panel,<carta>__view_remote_inline,<carta>__view_remote" })
 ```
 
 If every one of these is already loaded, skip the search.
