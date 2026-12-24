@@ -6,7 +6,7 @@ plain message instead of a server error, and on pull, so a malformed report is
 refused rather than rendered with wrong numbers.
 
 The hosted Worker runs no Python, so server/reportPayload.js ports validate(),
-check_name(), check_snapshot_basis() and compact() for it. Both sides read every limit,
+check_name() and compact() for it. Both sides read every limit,
 enum member and key name from payload_contract.json, beside this file. The hosted Worker
 picks up an edit to it only when it is redeployed (DEPLOY.md); a behavioral edit (not
 just a shape one) still needs the matching code change on the other side.

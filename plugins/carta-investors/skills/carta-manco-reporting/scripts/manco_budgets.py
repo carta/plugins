@@ -43,12 +43,17 @@ def read_budgets(raw_dir, as_of_year, as_of_month):
             p = raw_dir / f"budget-{i:02d}.json"
         if not p.exists():
             continue
-        try:
-            data = json.loads(p.read_text())
-        except Exception:
-            continue
         # fa:list:budgets returns {"budgets": [{account_id, account_name, account_type, amount, start_date}, ...], "count": N}
-        for row in (data.get("budgets") or []):
+        try:
+            rows = json.loads(p.read_text())["budgets"]
+        except (ValueError, KeyError, TypeError):
+            rows = None
+        if not isinstance(rows, list):
+            # Skipping the month would understate the budget with nothing on the page to say so.
+            raise SystemExit(
+                f"error: {p} holds no budgets list, so that month's budget is unknown. "
+                "Delete the file, fetch that month again and re-run the build.")
+        for row in rows:
             # Mapped like Query A's account column (data-fetch.md), so the
             # spend chart finds the budget under the name the actuals carry.
             name = (row.get("account_name") or "").replace("|", "/")

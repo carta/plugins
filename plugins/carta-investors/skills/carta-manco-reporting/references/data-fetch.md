@@ -535,6 +535,11 @@ wait
 One line per stem `needs_fetch` named, with the budget line repeated for each
 month fetched.
 
+An `error:` line from any save means that file was not written, even though
+`wait` succeeds. Issue that call again and save it before building. The one
+exception is Query F's compilation error, which never blocks the build: continue
+without `management-fee-schedules.txt`.
+
 **The needles must single out one call.** Each is matched as a plain
 substring of the request, all of them must match the same call, and the most
 recent match wins. One needle is rarely enough: `ACCOUNT_TYPE >= 5000` reads

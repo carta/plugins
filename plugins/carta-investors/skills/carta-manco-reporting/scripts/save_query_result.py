@@ -135,12 +135,13 @@ def session_file(session_id: str, cwd: str) -> Path:
 
 
 def _tool_calls(log: str):
-    """(tool_use_id → (name, request)) and (tool_use_id → result text).
+    """(tool_use_id → (name, request)), (tool_use_id → result text) and the
+    ids of the calls that failed.
 
     Correlating on tool_use_id is what makes a needle exact: it matches the
     request that was sent, not text that happens to appear in a response.
     """
-    requests, results = {}, {}
+    requests, results, failed = {}, {}, set()
     for line in log.splitlines():
         try:
             entry = json.loads(line)
@@ -162,7 +163,9 @@ def _tool_calls(log: str):
                 else:
                     text = body if isinstance(body, str) else ""
                 results[block.get("tool_use_id")] = text
-    return requests, results
+                if block.get("is_error"):
+                    failed.add(block.get("tool_use_id"))
+    return requests, results, failed
 
 
 def from_session(needles, session_id: str, cwd: str, any_tool: bool = False) -> str:
@@ -177,7 +180,7 @@ def from_session(needles, session_id: str, cwd: str, any_tool: bool = False) -> 
     log = session_file(session_id, cwd)
     if not log.exists():
         raise SystemExit(f"error: no session log at {log}")
-    requests, results = _tool_calls(log.read_text())
+    requests, results, failed = _tool_calls(log.read_text())
     hits = [tid for tid, (name, req) in requests.items()
             if all(n in req for n in needles) and tid in results
             and (any_tool or name.startswith("mcp__"))]
@@ -195,11 +198,15 @@ def from_session(needles, session_id: str, cwd: str, any_tool: bool = False) -> 
               file=sys.stderr)
     text = results[hits[-1]]
     spill = _SPILL_RE.search(text)
-    if spill:
-        # Oversized results never reach the log — the harness leaves a
-        # pointer to the file holding them.
-        return Path(spill.group(1).rstrip(".")).read_text()
-    return text
+    # Oversized results never reach the log — the harness leaves a pointer to
+    # the file holding them, and can flag that pointer as an error.
+    spilled = Path(spill.group(1).rstrip(".")) if spill else None
+    if hits[-1] in failed and not (spilled and spilled.exists()):
+        # No fallback to an older success: that would pass off old figures as this fetch.
+        raise SystemExit(
+            f"error: the call that sent {shown} failed — nothing written. Issue it "
+            f"again, then save it. Carta said: {text.strip()[:300]}")
+    return spilled.read_text() if spilled else text
 
 
 def short_page_warning(text: str, dest_name: str):
