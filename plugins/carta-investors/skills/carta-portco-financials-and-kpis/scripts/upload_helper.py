@@ -116,7 +116,7 @@ S3_HOST_RE = re.compile(r"^(?:[a-z0-9.-]+\.)?s3[.-](?:[a-z0-9-]+\.)?amazonaws\.c
 # Must match the **Supported formats** list in references/upload.md Step 2a, which
 # the batch router's SUPPORTED_EXTENSIONS also mirrors.
 ALLOWED_SUFFIXES = frozenset(
-    {".pdf", ".xlsx", ".xlsm", ".xls", ".csv", ".doc", ".dot", ".docx"}
+    {".pdf", ".xlsx", ".xlsm", ".xls", ".csv", ".doc", ".dot", ".docx", ".pptx"}
 )
 
 # Seconds allowed per byte-rate floor: the socket timeout bounds the whole body,

@@ -362,8 +362,8 @@ Exit status 0 means the file is there; anything else means it is not. If any fil
 not exist, stop and name the missing files by file name. Ask the user to attach them again
 (in Claude Code, to check the path).
 
-**Supported formats: `.pdf`, `.xlsx`, `.xlsm`, `.xls`, `.csv`, `.doc`, `.dot`, `.docx`** — peers,
-not a ranking. A workbook is as good an input as a PDF: Carta reads the workbook itself,
+**Supported formats: `.pdf`, `.xlsx`, `.xlsm`, `.xls`, `.csv`, `.doc`, `.dot`, `.docx`, `.pptx`** —
+peers, not a ranking. A workbook is as good an input as a PDF: Carta reads the workbook itself,
 and whatever conversion happens on the way is Carta's business, not the user's. So:
 
 - Never say or imply that extraction prefers, is tuned for, or does better with PDFs.
@@ -467,7 +467,7 @@ character that is not an ASCII letter or digit from each token and lower-case it
   - one token is `deck`, `board` or `bod`;
   - one token is a holder word — `shareholder(s)`, `stockholder(s)`, `investor(s)`,
     `lp(s)` — and another is `update` or `letter`, anywhere in the stem.
-- **Possible deck** — a `.pdf`, `.doc`, `.dot` or `.docx` whose tokens are not `DECK`,
+- **Possible deck** — a `.pdf`, `.doc`, `.dot`, `.docx` or `.pptx` whose tokens are not `DECK`,
   include `update`, `newsletter`, `presentation` or `slides`, and include no `financial`,
   `financials` or `statements`. Typed `FIN` unless the user ticks it in the Step 2c deck
   question (below).
@@ -490,7 +490,7 @@ character that is not an ASCII letter or digit from each token and lower-case it
   reads "Financial Document".
 - Everything else → `FIN`
 
-A PDF or Word file is never `KPI`: the KPI extractor reads spreadsheets, so `acme-kpis.pdf`
+A PDF, Word or PowerPoint file is never `KPI`: the KPI extractor reads spreadsheets, so `acme-kpis.pdf`
 stays `FIN`. A workbook carrying both statements and KPIs is `FIN` too
 (`acme-financials-and-kpis.xlsx`), because the KPI extractor drops statement line items
 and typing it `KPI` would lose the statements.
