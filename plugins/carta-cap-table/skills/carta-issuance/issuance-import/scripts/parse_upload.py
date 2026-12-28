@@ -18,6 +18,7 @@ import csv
 import json
 import re
 import sys
+import tempfile
 import unicodedata
 from collections.abc import Iterator
 from datetime import date, datetime
@@ -1422,7 +1423,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                    help="Read only the rows of this type, for a sheet of several types")
     p.add_argument("--reference", type=Path,
                    help="JSON of raw MCP reference sections (the issuance_init payload)")
-    p.add_argument("--out-dir", required=True, type=Path)
+    p.add_argument("--out-dir", type=Path)
     args = p.parse_args(argv)
 
     path = args.file
@@ -1431,6 +1432,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if path and not path.is_file():
         print("ERROR: no file at {}".format(path), file=sys.stderr)
         return 2
+
+    args.out_dir = args.out_dir or Path(tempfile.mkdtemp(prefix="carta-import-"))
 
     suffix = path.suffix.lower() if path else ""
     try:

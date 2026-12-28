@@ -9,7 +9,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.4</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.5</carta-plugin>
 
 # issuance-import
 
@@ -27,7 +27,7 @@ Files: `scripts/parse_upload.py` (deterministic parser — never hand-read a wor
 ## Usage
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" [--file "<path>"] [--grant-input "<scratchpad>/_source.json"] [--sheet "<sheet name>"] [--security-type <type>] [--reference "<scratchpad>/_reference.json"] --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" [--file "<path>"] [--grant-input "<scratchpad>/_source.json"] [--sheet "<sheet name>"] [--security-type <type>] [--reference "<scratchpad>/_reference.json"]
 ```
 
 Supply a file, [one grant’s chat facts](#one-option-grant) via `--grant-input`, or both to compare
@@ -37,7 +37,7 @@ a single spreadsheet grant with chat.
 - `--security-type` — reads only rows of one type (`option_grant`, `certificate`, `piu`, `rsu`, `rsa`, `sar`, `cbu`, `warrant`, `convertible_note`) from a multi-type sheet.
 - `--reference` — `issuance_init` payload JSON; pass in Step 4 so names resolve to ids.
 
-Outputs in `--out-dir`:
+Outputs, in a new folder per run at the printed paths:
 - `_import_knowns.json`: `{security_type, rows, equity_plan_id?, batch_errors?}`
 - `_import_records.json`: `{security_type, source_file, sheet, records: [{row, cells}]}` (for RSU, RSA, SAR, CBU, warrant, convertible note sheets — see [Sheet records](#sheet-records))
 - `_import_report.json`: `{mode, source_file, sheet, row_count, unmapped_columns, skipped_rows, plan_name, batch_errors, other_types, notes_by_row, proposal?}`
@@ -73,7 +73,7 @@ a different email after seeing the namesakes (Carta cannot create a second holde
 email); a typo fix or email conflict answer cannot confirm that. Keep the original email unmarked.
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --grant-input "<scratchpad>/_source.json" --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --grant-input "<scratchpad>/_source.json"
 ```
 
 Run this as Step 2 for chat, Step 3 with the proposed name, then repeat with
@@ -110,7 +110,7 @@ Use the path from the prompt. Only if none was given, list likely dirs (`ls -t ~
 ### Step 2 — Parse (without `--reference`)
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>"
 ```
 
 - **Exit 2 `AMBIGUOUS:` + `CANDIDATES`** → `AskUserQuestion` which sheet, then re-run with `--sheet`. Never merge sheets or guess.
@@ -132,7 +132,7 @@ Run [Phase 0.5](../references/engine.md#phase-05--configure-the-issuance)'s `iss
 ### Step 4 — Re-run the parser with `--reference`
 
 ```bash
-uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<sheet name>"] [--security-type <type>] --reference "<scratchpad>/_reference.json" --out-dir "<scratchpad>"
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-issuance/issuance-import/scripts/parse_upload.py" --file "<path>" [--sheet "<sheet name>"] [--security-type <type>] --reference "<scratchpad>/_reference.json"
 ```
 
 Write the `issuance_init` payload to `_reference.json` first. Unmatched names stay unset with an `import_notes` entry; never add fuzzy matching by hand.

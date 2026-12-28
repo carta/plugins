@@ -155,9 +155,9 @@ reason. When the words don't say, ask one `AskUserQuestion` with "Clerical error
 These are the only two reasons: "Other" is refused. Attaching files to a security is not a
 reason by itself, so for a document-only add ask the same question.
 
-**Rule 144.** A certificate whose new `rule_144_date` is not the effective `issue_date` also
-needs `rule_144_difference_reason`: offer that form field's `options`. Put that question in the
-**same** `AskUserQuestion` call as the reason: 2 questions, 1 turn.
+**Rule 144.** `rule_144_date` changes like any other date, also when it is not the `issue_date`.
+An edit has no field for why the two dates differ: ask only for the reason above, never why they
+differ.
 
 **Note.** When the user gave none, write one sentence from their words and show it.
 

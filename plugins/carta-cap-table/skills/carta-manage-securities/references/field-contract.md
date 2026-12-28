@@ -35,9 +35,8 @@ or `staff_only`, `documents` or `out_of_scope` (the agent's limits).
 
 ## Choice values
 
-Values come from the field's `options` in the bootstrap, for example `rule_144_difference_reason`
-and `grant_reason`. Never send a value that is not one of its options, unless `options_complete`
-is false (see the table above).
+Values come from the field's `options` in the bootstrap, for example `grant_reason`. Never send a
+value that is not one of its options, unless `options_complete` is false (see the table above).
 
 ## Rules users trip on
 
