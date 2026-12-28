@@ -37,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -182,7 +182,7 @@ Before you fetch data or compute, call `AskUserQuestion` (never plain text) with
 
 **Sort order**: By metric name (Option Pool, SAFE Caps, Round Sizes).
 
-**Currency**: EUR in the example stands for the currency each benchmark is computed in. Read it from the data, and name it in each money table.
+**Currency**: EUR in the example stands for the currency each benchmark is computed in. Read it from the data, and write its ISO code before every amount, as the example does (`EUR 8,000,000`, `EUR 3M`): never a symbol such as `$` alone, and never the code only in a heading.
 
 **Portfolio Benchmarks (N companies)**
 

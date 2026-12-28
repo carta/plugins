@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -50,7 +50,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 
 ## When to Use
 
-- "How many shares would the SAFEs convert into at a $50M pre?"
+- "How many shares would the SAFEs convert into at a $50M pre with $10M of new money?"
 - "Calculate SAFE conversions for the Series A"
 - "What happens to the convertible notes if we raise at $10/share?"
 - "Show me the conversion math for all outstanding instruments"
@@ -60,7 +60,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 1. The company. Do not call `list_accounts` or ask which company before the first read: Carta finds the company. Reuse the company already resolved in this conversation unless this prompt names or numbers another. Else send the numeric id the user gave, else the company name as the user said it, else no `company` (Carta uses the user's only company). On an error, and for later calls, follow `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md` (the plugin's own `references/`, not this skill's; read it by that path, do not search for it). Reuse `meta.company.id` on later calls.
 2. The round: the **pre-money valuation** and the **new money** the round raises, in the round's currency (the currency the user gives them in; see Fallback step 3 when they give only a number or a bare `$`). Optional: the unissued option pool the round targets, as a percent of the post-round fully diluted shares.
 
-Check both terms before any Carta call. If the pre-money valuation or the new money is missing, your first tool call is one `AskUserQuestion` for both: "What pre-money valuation and how much new money should I use for the round?" A pre-money valuation alone is not enough: never guess the new money or send a placeholder such as 0. If the user has only a price per share, go to **Fallback** at that price.
+Check both terms before any Carta call. If the pre-money valuation or the new money is missing, your first tool call is one `AskUserQuestion` for both: "What pre-money valuation and how much new money should I use for the round?" A pre-money valuation alone is not enough: Carta's round model needs the new money for post-money caps and the option pool top-up, so 0 gives wrong shares. Never guess the new money or send a placeholder such as 0. If the user has only a price per share, go to **Fallback** at that price.
 
 ## Step 1: Carta's round model
 

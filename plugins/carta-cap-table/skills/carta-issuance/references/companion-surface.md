@@ -2,7 +2,7 @@
 
 Every run follows this file and [engine.md](engine.md) for all nine types ([SKILL.md](../SKILL.md#the-run)).
 Carta's issuance page (Overview + set tabs: values, sources, check, **Review and issue**) is read-only (edit via chat or Drafts) and shows only as [the issuance app](#the-issuance-app).
-Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
+Never open or link that page's URL. [Hard rules](../SKILL.md#hard-rules) bind.
 
 ## What Carta returns
 
@@ -187,7 +187,8 @@ Once each:
      (`vesting_template`) and `rule_144_difference_reason` (`rule_144_date`): a
      [§ 6](#6-ask-whats-missing-once) item of its own in the same card, after that cell's item.
      Never fold it into the other item's `body`. Its own `body` says when Carta needs it. Record
-     no source for it: the other answer decides if it is a gap.
+     no source for it: the other answer decides if it is a gap. A value a document gives for it
+     is saved with its source, also while that cell is open.
 2. **Check each row's dates** before the save. For every row and each date cell
    (`board_approval_date`, `issue_date`, `vesting_start_date`, and the date
    `grant_expiration_date` is counted from), name the document that names this holder and gives
@@ -199,11 +200,12 @@ Once each:
    one `cap_table:mutate:save_drafts` with every row and no `draft_set_id`, never `is_bulk_import` (it returns no
    `draft_pk`), then `cap_table:mutate:validate_drafts`. Keep `draft_set_id`, each row's
    `draft_pk` and the `revision`.
-4. `cap_table:mutate:draft_set_sources`: record a source for every set value, and a `needs_input` source for each step 1 `needs_input` cell, also one the save's check does not name (such as an employee ID), in 50-row batches (1–50, 51–100, …) on every host, even with no app (never skip, and never end the turn before it). Each call has:
+4. First, in the step 3 save's message, upload each file with no `file_id` (*Filing source files* below). Then `cap_table:mutate:draft_set_sources`: record a source for every set value, and a `needs_input` source for each step 1 `needs_input` cell, also one the save's check does not name (such as an employee ID), in 50-row batches (1–50, 51–100, …; never a smaller first call) on every host, even with no app (never skip, and never end the turn before it). Each call has:
    - `files: {<key>: {...}}`: each source file for those rows (including files naming other people), plus every upload in the first call (cited or not).
    - `shared.row_columns: [<column or save key>, …]`: columns covered by each row's single `source` quote (table row, letter's equity sentence, or chat line).
    - `rows: [{draft_pk, source, fields}]`: `source` quotes those words (sent only with `shared.row_columns`, even without `shared.fields`); `fields` (`{<key>: source}`) holds per-cell sources with their own quotes.
-   - `shared.fields` (`{<key>: source}`): never a date; **only on the first call with non-empty `rows`** (applies to every row of the set, including later batches; never `needs_input`; never a fallback overridden by `fields` — omit anything differing on even one row). Never send `shared.fields` on any other call. On `shared_not_applied`, resend only those cells in each row's `fields` from that holder's document; never send again a cell that has its own source. Each row's dates go in its own `fields` in every batch, even when all rows share one: `board_approval_date` cites the consent that lists the holder, `vesting_start_date` the file step 2 named, and an `issue_date` from the approval date is `{kind: "default_used", label: "Board approval date"}`, never `basis: "today"`. Disagreed values go in the row's `fields` with `alternatives` even if listed in `shared.row_columns`.
+   - `shared.fields` (`{<key>: source}`): never a date; **only on the first call with non-empty `rows`** (applies to every row of the set, including later batches; never `needs_input`; never a fallback overridden by `fields` — omit anything differing on even one row). Never send `shared.fields` on any other call. On `shared_not_applied`, resend only those cells in each row's `fields` from that holder's document; never send again a cell that has its own source. Disagreed values go in the row's `fields` with `alternatives` even if listed in `shared.row_columns`.
+   - Each row's dates go in its own `fields` in every batch, also with no `shared` and when all rows share one: `board_approval_date` cites the consent that lists the holder, `vesting_start_date` the file step 2 named, and an `issue_date` from the approval date is `{kind: "default_used", label: "Board approval date"}` (no documents: `company_setup`), never `basis: "today"`.
    - **Filing source files**: each call also files each source file in the company's library, for
      the page. Each `files` entry is `{name, document_type, …}`: its file name, its type (one of the
      type's [§ 2](#2-per-type-values) Library `document_type` values, else `Document`), and one of these:
@@ -222,7 +224,7 @@ Once each:
        before the rows, a `draft_set_sources` call of its own with only that entry in `files`:
        `file_content_base64` the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged,
        never retyped or shortened, and `sha256` from `shasum -a 256 <path>`. One file's bytes per
-       call (more come through cut). Its result's `filed` gives the `file_id` later calls send.
+       call (more come through cut).
      - A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
        or more) has `{name}` alone ([§ 10](#10-follow-through) names it). Follow
        `upload_url`'s `post_blocked` only for such a file.
@@ -240,23 +242,23 @@ Once each:
    - **Source shapes** (omit empty keys; gaps with no Drafts column are asked in chat with no source; pasted rows use `added_by_you` with the row's line as `note`):
      - `document`: `{file: <key>, page, quote}` on the cell itself, never under a `document` key (plus `alternatives: [{file, page, quote, value}]` on disagreement). `quote` must be exact verbatim text from the page (never a summary; omitted quotes are refused).
      - `company_setup`: `{kind, label|basis, note}` — `issuance_init`/`field_spec` picks; `label: "Stakeholder record"` on matched holder's `name`/`email`/`stakeholderKind`/`issueDateRelationship` (never `stakeholder_id`); or cross-cell fills when not built from documents (e.g. `label: "Board approval date"`).
-     - `default_used`: `{kind, label|basis, note}` — built from documents, none gives value, filled by Carta or another cell. For `default_used` or Carta-filled `company_setup`, send `basis` instead of `label` when applicable: `today`, `409a` (`basis_date`), `valuation` (`basis_date`, `basis_name`), `most_used`, `plan`, `company_default`, `note_block` (`basis_name`), `warrant_block` (`basis_name`); otherwise `label`.
+     - `default_used`: `{kind, label|basis, note}` — only in a set built from documents: a value none gives, filled by Carta or another cell (no documents: `company_setup`). For `default_used` or Carta-filled `company_setup`, send `basis` instead of `label` when applicable: `today`, `409a` (`basis_date`), `valuation` (`basis_date`, `basis_name`), `most_used`, `plan`, `company_default`, `note_block` (`basis_name`), `warrant_block` (`basis_name`); otherwise `label`.
      - `added_by_you`: user's chat words in `note` (≤ 200 chars, no extra chat text).
      - `needs_input`: a missing value the set needs before it can issue (never
-       `needs_board_approval`; a pending row's `board_approval_date` only when `field_spec` requires it), with `note` explaining why.
+       `needs_board_approval`, nor a pending row's `board_approval_date` that `field_spec` does not require), with `note` explaining why.
 5. Put each one-holder file on its holder's draft: a filed file that names only one holder,
    signed or not (an offer letter, an advisor agreement, one holder's option agreement). The issue
    copies it into the security's Additional documents, which the company and the holder see. Never
    a file that names several holders (a grant list, an Exhibit A, one PDF of several letters), so
    no holder sees another's terms, and never a board consent. Send one
    `cap_table:mutate:draft_set_attachments` call with `rows: [{draft_pk, file_ids}]`: each such
-   file's `file_id` from `filed`, on its holder's rows. Send it after the sources
-   call, and the same call again after each later save that sends `document_set_id`, the card's
+   file's `file_id` (from `filed`, or a library `file_id` the user gave), on its holder's rows. Send it after the sources
+   call, and after each later save that sends `document_set_id` (also when no earlier call sent it), the card's
    included, and after a Documents change `edited_in_drafts` reports: that save can replace the
    draft's files with the document set's. A refused call
    changes nothing: carry on, and [§ 10](#10-follow-through) names the file.
 6. Read `cap_table:get:draft_set_companion` once with `corporation_id`, `security_type` and
-   `draft_set_id`, before the card and the reply: its `type_name` names the type from here on
+   `draft_set_id`, before the card, the first `AskUserQuestion` and the reply: its `type_name` names the type from here on
    ([§ 2](#2-per-type-values)). Follow its `next_step` as [What Carta returns](#what-carta-returns)
    says.
 7. Reply as [§ 6](#6-ask-whats-missing-once) says.
@@ -278,8 +280,8 @@ Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
 1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title; a set whose step 2 rows hold other holders is no match. One match → use it; several → one `AskUserQuestion` before loading any, each set told apart by the list's `draft_count` and `updated`; none → build a new set ([§ 5](#5-build-the-draft-set)) with the name the user gave as `draft_set_name` (30 characters at most), never load another set in its place, and ignore the rest of this section. On a `list:draft_sets` or `list:drafts` match or pick, when the result leads with `next_step`, do it once with that row's `app_set` to show the set in the issuance app (step 4 is done). Never send the user to the Drafts page to open it.
-2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word in the text, before any question, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, do step 1 as if no set was named, and never ask whether to resume or start new (even if Carta's `fix` asks): load the one set whose name matches the files; if its rows hold other holders, it is no match. Note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
-3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of the next two steps.
+2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word in the text, before any question, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, do step 1 as if no set was named, and never ask whether to rebuild it, start a new set or resume ("Do you want me to rebuild it?"), also when Carta's `fix` says to ask if they want to start a new draft set. Load the one set whose name matches the files; if its rows hold other holders, it is no match. Note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
+3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of step 5 (sources): when they render the page, skip step 4, else do step 4 first.
 4. Show the page once on an app host (skip if step 1 did): `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
 6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
@@ -317,27 +319,22 @@ and no other text:
    ([§ 2](#2-per-type-values)), and no naming explanation) and the board
    consent that covers it ("no [board consent](<article>) covers it yet" when none does), the type's summary
    items. A value read from a document is never asked only to confirm it: it is on the page
-   with its quote. It is an item only as the items above say. A thing that needs the user and is on no cell (a banner error, a
+   with its quote. A thing that needs the user and is on no cell (a banner error, a
    possible duplicate stakeholder, a file you could not read, a file Carta refused or did not
    file ([§ 10](#10-follow-through)), no live valuation with the link
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    When the request also asked a question, such as which optional columns exist, answer it in one
    line here.
-   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row when no item asks it), also one *What I drafted* names, and the exemption when `field_spec` has one, also when you send none, as
-   `- <column label> <value> — <reason>`: one value a line, each with its reason (never `- Legend: Series A Preferred legend.`, which has none). A value directly stated in a file, the prompt or an
+   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row), also one *What I drafted* names, and the exemption when `field_spec` has one, also when you send none, as
+   [I assumed lines](#i-assumed-lines) gives it, `- <column label> <value> — <reason>`: one value a line, each with its reason (never `- Legend: Series A Preferred legend.`, which has none). A value directly stated in a file, the prompt or an
    answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
    which the summary gives. A date filled from another date the prompt gave (such as a vesting
-   start date or Rule 144 date taken from the grant or issue date) is still an assumption: put it
-   under **I assumed** and record it as `company_setup` (or `default_used` from documents), never
-   `added_by_you`. Before each
-   line, look for its column in the items: when an item asks about that cell, write no line. The
-   values are those [§ 5](#5-build-the-draft-set) step 1's fill order took from the company or the
-   market default. Write each line as [I assumed lines](#i-assumed-lines) gives it: the column,
-   the value and its reason. A value
+   start date or Rule 144 date taken from the grant or issue date) is still an assumption: its source is never `added_by_you`. Before each
+   line, look for its column in the items: when an item asks about that cell, write no line. A value
    that is the same on every row is one line; one that differs says "differs per row". With no
    such value, leave out the heading.
    Then **Check before issuing**: that heading, then one line for each check warning (never an
-   error: it is an item; a 409A warning goes in *What I drafted*) and each value you doubt, except on a value the user just gave in [§ 7](#7-answers), as
+   error: it is an item; a 409A warning goes in *What I drafted*) and each value you doubt, never one on a value the user just gave ([§ 7](#7-answers)), as
    `- <holder> <column label>: <the check's message or your doubt> <the fix>`, no other sentence ("- Alexander Wagner
    Email: ends in .comm in the consent too. Tell me the right one if it is a typo."). With none,
    leave out the heading.
@@ -382,26 +379,30 @@ When you issue: Lena Ortiz signs each grant, then 100 holders get an email to ac
 <the close, as § 12 says>
 ```
 
-With no item, there is no card: go on to [§ 8](#8-issue).
+With no item, there is no card: go on to [§ 8](#8-issue). With no app, write part 1 once, only when
+the set stays a draft: after `Not yet`, or when § 8 asks no Issue question. Never write it before
+that question.
 
 #### I assumed lines
 
 | Value | Line |
 |---|---|
 | Issue date | `- Issue date <date> — the board approval date` (if board approval date present); else `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
-| Expiration date | `- Expiration date <date> — the <plan name> term` (`— the <plan name> expires then` when capped) |
+| Expiration date | `- Expiration date <date> — the <plan name> term` (`— the <plan name> expires then` when capped; `— the plan gives no term, so 10 years` with none) |
 | Vesting schedule | `- Vesting <name> — most used at your company. Change it if this grant is different.` (or `the most common schedule`, per `label`) |
 | Vesting start date | `- Vesting start date <date> — the grant date. Change it if vesting starts on another date.` (only if no document gives start date) |
 | A date with no year | `- <column label> <date> — the document gives no year, so <year> from <document>` (replaces that column's other line) |
 | Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule` (when `default_rule` is set, always use its phrase and never "Carta's default"): `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval date | Never when an item (card or question, answered or left open) asks its date. Else when a row has `needs_board_approval` true, also when *What I drafted* names the consent. Word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
+| Board approval date | When a sources call sent `needs_input` for `board_approval_date`, no line, also after `Leave it for now` or `Not yet`. Else, when a row has `needs_board_approval` true (also when *What I drafted* names the consent, and after a declined Issue question), word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
 | Plan | `- Plan <name> — the newest live plan with room left` when a live plan has shares left; else `- Plan <name> — the newest live plan. It has no shares left, so the set issues once the pool has room.` |
 | Note or warrant block | `- Block <name> — the only block the files fit` |
+| Cash paid | `- Cash paid <currency> <amount> — the price × the quantity. If <holder> converted a SAFE or a note, tell me and I will record it as debt canceled.` |
+| Price cap type | `- Price cap type post-money — the files do not say pre-money. Tell me if it is.` |
 | Legend | `- Legend <name> — your default legend`, or `- Legend <name> — the legend that names <class>` |
 | New holder's type | `- Holder type Individual — a person, Carta's default`, `- Holder type Non-individual — <name> is an entity`, or for preferred `- Holder type Non-individual — funds buy most preferred shares` |
 | The only pick | `- <column label> <name> — the only one in your account` |
@@ -437,30 +438,28 @@ item on that cell.
 
 ### No card host
 
-Only where the card host rule of [§ 1](#1-tools) sends the run to chat. Ask § 5's pre-save
-questions before building. Build first: the first item question, also on a value two documents
-disagree on, comes after [§ 5](#5-build-the-draft-set) saves the set and records sources. Use one `AskUserQuestion` for the first 4 items
+Only where the card host rule of [§ 1](#1-tools) sends the run to chat. Build first: the first item question, also on a value two documents
+disagree on, comes after [§ 5](#5-build-the-draft-set) saves the set, records sources and reads it (step 6). Use one `AskUserQuestion` for the first 4 items
 (never check warnings),
 one question each (up to 4 options each), and with more items, one more `AskUserQuestion` after
-its answers, also when the user left every answer open. Never ask one item per call, and never
-put two items in one question. A `type_value` item, a check error with no value to propose
+its answers, also when the user left every answer open. Never ask one item per call. A `type_value` item, a check error with no value to propose
 included, offers no value of your own and no "today" for a date: pass **only two options**,
-`I'll type it` and `Leave it for now` (never a third option), and the user types the value as the
+`I'll type it` and `Leave it for now`, and the user types the value as the
 free-text answer. A picked option label
 is never a value: `Leave it for now`, or `I'll type it` with nothing typed, is no answer, so save
-nothing for that item, and it stays open. Write no text before the first question but
-[Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. The reply then is
+nothing for that item, and it stays open. Save any other pick as its `values` entry, never its label. Write no text before the first question but
+[Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. With none open, do [§ 8](#8-issue) first. When the set stays a draft, the reply is
 these parts, in this order, and no other text:
 
 1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
-   steps of [The reply](#the-reply). *I assumed* has no line for a cell a question asked, also
-   when the answer left it open (so never `- Board approval date pending — …`).
+   steps of [The reply](#the-reply). *I assumed* has no line for a cell an item question asked,
+   also when the answer left it open (so no `- Board approval date pending — …` line when an item asked that date).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
    none, leave the line out: no "Saved no answers.", and no line on what the user left open.
 3. While items are open, this line word for word, alone on its line: "N things still need you.
    Say when, and I'll ask again." ("1 thing still needs you." for one). Add no word on the items
    to it or to any other line (never "3 things still need you: the grant reason, …"; no list,
-   name or reason, also after `Leave it for now`): the next questions show them. Else § 8.
+   name or reason, also after `Leave it for now`): the next questions show them. Else § 8's words, never while an item is open.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
 
 After 3 questions, with 1 answer saved and no app, the whole reply is:
@@ -503,11 +502,6 @@ When you issue: <step>
 When you are ready, say "issue them".
 ```
 
-No text comes before **What I drafted** or after the close. Never list the open items, their holders
-or their fields in any form: no **Still open** block, no list with or without a heading, and no
-items on the count line ("2 things still need you: the grant reason and the employee ID"). The next
-questions show them.
-
 Outside § 8's review, the reply names no item, field, value or check message, except in its
 *Check before issuing* lines and in the one-line answer to a question the request asked:
 neither names an open item.
@@ -520,7 +514,7 @@ them", what's left, what you need, review, issue or carry on), or a set's last r
 (after any save or check it makes, else § 8's) has an `open_inputs` entry no card has asked.
 Then:
 
-1. Save any answers the message gives ([§ 7](#7-answers)).
+1. Save any answers the message gives ([§ 7](#7-answers)), never the values a `Saved in the card` block lists.
 2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: the answer to a question that is not about the open items or the issue, [The reply](#the-reply) part 2 lines, and the [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote. Name no item, holder, field or value. No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
@@ -570,8 +564,8 @@ several sets, steps 1 to 4 run once per set. An answer that brings a document (a
 upload or text pasted in the chat) gets the company check of [§ 5](#5-build-the-draft-set)
 first. Then:
 
-1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk`. A save
-   that sets a row's `vesting_template` or `issue_date` also sets each field that depends on
+1. One `cap_table:mutate:save_drafts` on the same `draft_set_id`, rows by `draft_pk` with only the cells the answer changes (`needs_board_approval` only when it gives or takes back a board approval, as a date does). A save
+   that sets a row's `vesting_template`, `board_approval_date` or `issue_date` also sets each field that depends on
    it, such as `vesting_start_date`, filled in [§ 5](#5-build-the-draft-set) step 1's fill
    order.
 2. `cap_table:mutate:validate_drafts`.
@@ -581,9 +575,15 @@ first. Then:
 4. When the save sent `document_set_id`, attach the one-holder files again as
    [§ 5](#5-build-the-draft-set) step 5 says.
 
-**After either path, skip any check warning on a value the user just gave** (in the card or in the
-chat): it is no item, no card, and no *Check before issuing* line. The user chose that value, and the page shows the
-warning. A check error on it is an item.
+**After either path, a check warning on a value the user just gave** (in the card or in the
+chat) is no item, no card and never in a *Check before issuing* block. The reply says it in one
+paragraph of its own, under no heading ([hard rule 4](../SKILL.md#hard-rules)), word for word:
+`Carta says: "<message>" Keep it if it is right, or tell me the one to use.` No other sentence
+names the warning, the check or the value it compares with, and a line on the save says only what
+changed. The paragraph goes in every reply shape of this file, just before the count line, the All
+set line or the close (with no app, when § 8 asks its Issue question: only at the top of that option's
+`preview`, never after an issue), also where
+that shape allows no other text or check message. A check error on that value is an item.
 
 **Carta fills dependents from a class, plan, or holder.** Saves with a class, plan, or
 `stakeholder_id` fill Drafts-page dependents (plan → class, holder → name/email, class →
@@ -607,8 +607,9 @@ End per [§ 12](#12-end-every-turn-that-wrote).
 Go to [The review](#the-review), then the close, the first time no input is open on a set (in the
 turn that built it with no item, or that saves the last answer to a card or question item; a set
 held for board approval goes too) and in
-any later turn whose message asks to review or issue. Only the turn that built the set starts with part 1 of [The reply](#the-reply) (where the
-issuance app shows, The review's words are its part 2).
+any later turn whose message asks to review or issue. Only the turn that built the set has part 1 of [The reply](#the-reply), and only while the set stays a draft (where the
+issuance app shows, The review's words are its part 2). Any other later turn with no input open
+asks nothing about the issue and ends with the close.
 
 ### Optional columns
 
@@ -633,7 +634,7 @@ open and the check is clean, say these words, and no other sentence about the ch
 issue: "All set. Review the draft set in the app and issue it there with **Review and issue** at
 the bottom of the page." When every row waits for the board, say in its place: "All set. Review
 the draft set in the app and hold it there for board approval with **Review and hold** at the
-bottom of the page." Never issue it from the chat there. For each set where [mutate-recovery.md § Missing
+bottom of the page." That hold is no hand-off: log no checkpoint. Never issue it from the chat there. For each set where [mutate-recovery.md § Missing
 signatory](mutate-recovery.md#missing-signatory) applies, the app does not let the set issue: say that section's
 words for that set in place of its All set line. Other sets keep theirs.
 
@@ -651,13 +652,16 @@ once:
 **Elsewhere**, Read [issue-and-close.md](issue-and-close.md), read `cap_table:get:draft_set_companion`, then preview with its `version` ([§ The preview](issue-and-close.md#the-preview)).
 Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) applies, ask one
 `AskUserQuestion` naming the preview's `revision` verbatim: "Issue revision 7?" (one per set,
-prefixed with `set_label` when multiple sets). Put the review in the Issue option's `preview`
-(`issue_summary` agreement, signatories, holders to email, and preview `summary` — never print the
-review as prose before the question). Once confirmed, call `apply_plan`, read `cap_table:get:task`,
-and on success read `cap_table:get:draft_set_companion` with `issue_id` = `task_id`, then quote its `issue_result.detail` word for word ([What issued](issue-and-close.md#what-issued)).
-If not confirmed: on the build turn, give all of part 1 of [The reply](#the-reply), its headings and When you issue lines too, word for word (the question's `preview` is not the reply); then
+prefixed with `set_label` when multiple sets), with two options: `Issue revision 7` and `Not yet`.
+The turn that built a set with no item asks it in that turn, before any close. Put the review in the Issue option's `preview`
+(`issue_summary` agreement, signatories, holders to email, preview `summary` and, on the build turn, the *What I drafted*, *I assumed* and *Check before issuing* blocks — never print the
+review as prose before the question). Once confirmed, call `apply_plan` and read `cap_table:get:task`
+at most 3 times (still `running`: say "The issue is still running in Carta." word for word, and apply nothing again).
+On success read `cap_table:get:draft_set_companion` with `issue_id` = `task_id`, then reply as
+[§ On success](issue-and-close.md#on-success)'s block says, also when a row has its own `url`.
+If not confirmed, or no Issue question was asked with no input open (when the preview says the set is issued, being issued or waiting for its consent, say only that): on the build turn, give all of part 1 of [The reply](#the-reply) word for word (the question's `preview` is not the reply); then
 each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), "The draft
-set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)). Later turns add no *What I drafted* block.
+set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)).
 
 **Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
 (or `sentence`), numbered if multiple. Asked to issue pre-signed documents with no acceptance email:
@@ -676,7 +680,6 @@ When files/prompt cover two or more supported types, build all of them in this r
 2. Build one draft set per type (§ 5 steps 1–6; never a second set of one type). § 5's company check covers all types' documents together before the first save.
 3. One card for all sets with items (`other_sets` for sets with none), then one reply: one *What I drafted* block (each set's lines prefixed with `set_label`), one *Check before issuing* block (prefixed with `set_label`), the When you issue lines as [§ 6](#the-reply) gives them, even if signers match, then the close. No card host: prefix each question with `set_label`.
 
-The app shows an Overview and one tab per type.
 The admin issues each set from its own tab, in any order, once its inputs are answered and its
 check is clean. Name the set's tab when you say it is ready. After each set issues, call
 `cap_table:get:issuance_companion` with `corporation_id` and `sets`, one
@@ -734,8 +737,8 @@ No `wrap_up` action or button points at the card ("Answer in the card"): buttons
 With `companion.issuance_app` on an app host, render the app only at these times:
 
 - **Render it** per `next_step`: `issuance_init`'s step renders once before the first save with each
-  type as `<type>:pending`, then reads files and saves in the same turn. Each pending tab becomes its
-  set's tab after save or existing-set read. Record sources first; follow the sources result's `next_step`.
+  type as `<type>:pending`, then reads files and saves in the same turn. Record sources first. When the
+  sources result says the app shows the set by itself, render nothing unless this chat shows no issuance app; when it gives only a render step, render as it says.
 - **Later new `draft_set_id`**: record sources, then follow its `next_step`.
 - **User asks to see the page**: render `view_remote_panel` once with `sets`, no other call or link.
 - **Existing draft set**: show once at step 4 per `issuance_companion`'s `next_step`.

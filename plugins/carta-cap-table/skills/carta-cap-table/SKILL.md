@@ -6,21 +6,21 @@ description: >-
   stakeholder, the largest grants or holders, totals of grants, certificates, RSUs,
   SARs, CBUs, SAFEs, convertible notes or option plans, rights and preferences, and each
   holder's payout at an exit value. Use for "who owns the most", "what percentage
-  of the company do I own", "how many shares does [name] hold", "how many options are
-  outstanding", "how many options are left in the pool", "what is the fully diluted
-  share count", or when no other carta-cap-table skill matches. Also answers total,
-  indirect or look-through ownership via a holding entity (trust, Stichting, SPV,
+  of the company does [stakeholder] own", "how many shares does [name] hold", "how many
+  options are outstanding", "what is the fully diluted share count", or when no other
+  carta-cap-table skill matches. Also answers
+  total, indirect or look-through ownership via a holding entity (trust, Stichting, SPV,
   holdco or fund): "direct and indirect holders", "who ultimately owns 25%", "beneficial
   owners". To list one security type with no filter or sort, use carta-manage-securities.
-  For other lists, reports, files, holder-group ownership and the liquidation seniority
-  stack, use carta-reporting.
+  Not for a firm's or fund's stake in other companies (carta-portfolio-ownership) or
+  portfolio-wide data (carta-explore-data).
 when_to_use: >-
-  For an equity plan's terms, amendments or sub-pools, or to create, approve, amend or
-  terminate a plan or add to its pool, use carta-equity-plans. For a share class's
-  settings or to create or change one, use carta-share-classes. Options left in the
-  pool, ownership by share class, resending stakeholder Carta invites, adding a file to
-  the document library and company profile changes (legal name, entity type, address,
-  tax id, incorporation) stay here.
+  For other lists, reports, files, holder-group ownership and the liquidation seniority
+  stack, use carta-reporting. For equity plans (terms, amendments, sub-pools or a change),
+  use carta-equity-plans. For share class settings or changes, use carta-share-classes.
+  Options left in the pool, ownership by share class, resending stakeholder Carta
+  invites, adding a file to the document library and company profile changes (legal
+  name, entity type, address, tax id, incorporation) stay here.
 user-invocable: false
 model: inherit
 allowed-tools:
@@ -45,7 +45,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -148,8 +148,8 @@ read_tool({"name": "cap_table__list__grants", "arguments": {"corporation_id": <c
   many you left out and offer to include them. A stakeholder the user names is always included.
   Then call
   `read_tool` with `cap_table__compute__resend_stakeholder_invites_preview` and the
-  `stakeholders` ids (the param is `stakeholders`, not `stakeholder`). Show the summary, every email in `side_effects` and each check with
-  `state: warn`, ask with `AskUserQuestion`, then call the named `cap_table__mutate__apply_plan`
+  `stakeholders` ids (the param is `stakeholders`, not `stakeholder`). Put the summary, every email in `side_effects` and each check with
+  `state: warn` in the `preview` of the first option of `AskUserQuestion`, never as text before the question, then call the named `cap_table__mutate__apply_plan`
   tool as for a company update. For a reminder about one security, use
   `cap_table__compute__acceptance_reminders_preview`.
 - To write a company update or investor update, call `read_tool` with

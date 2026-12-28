@@ -42,7 +42,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -143,7 +143,7 @@ A preview returns `plan_id`, `status` (`draft` or `blocked`), `summary`, `side_e
 
 ## Step 4: ask for approval
 
-Ask one `AskUserQuestion` that names the action, the plan and the company, such as **"Increase the pool of 2021 Equity Incentive Plan at Acme Robotics?"**. It has two options: the action's approval option from [§ Actions](#actions) first, then **"Not now"**.
+Ask one `AskUserQuestion` that names the action, the plan and the company, such as **"Increase the pool of 2021 Equity Incentive Plan at Acme Robotics?"**. For a pour-over, name the giving plan and the receiving plan: **"Change the pour-over of 2014 Stock Plan into 2024 Equity Incentive Plan at Acme Robotics?"**. It has two options: the action's approval option from [§ Actions](#actions) first, then **"Not now"**.
 
 Put the preview's `summary` word for word, each `side_effects` label and each check with `state: warn` in the `preview` of the first option, never as text before the question. For a new pour-over (**Create pour-over**), say that the giving plan's draft sets move to the receiving plan and that a cancel does not move them back. On **"Not now"**, apply nothing and say that nothing changed.
 

@@ -154,9 +154,8 @@ The payment columns (`cash_paid`, `value_of_ip_transferred`, `other_consideratio
 
 - **Preferred class** (`is_common` false), with a price and a quantity and no payment given: fill
   `cash_paid` with price × quantity, rounded to cents, as a `company_setup` source, and say so in
-  one line of *What I drafted*: *"Cash paid: <currency> <amount>, the price × the quantity. If
-  <holder> converted a SAFE or a note, tell me and I will record it as debt canceled."* The
-  currency is the row's `currency`. When the files or prompt name a SAFE, a note or a conversion,
+  its *I assumed* line ([companion-surface.md](companion-surface.md#i-assumed-lines)), never after
+  the issue. The currency is the row's `currency`. When the files or prompt name a SAFE, a note or a conversion,
   fill nothing.
 - **Common class**, an RSA ([other-types.md](other-types.md)), and a preferred row that names a
   conversion, with no payment given: fill nothing and ask nothing, as

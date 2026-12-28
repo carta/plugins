@@ -2,15 +2,19 @@
 
 Read this when the user asks to resume a saved draft set, by id or name, of any type, or
 when the files list fewer rows than a loaded draft set holds. The resumed set enters
-[the run](companion-surface.md) like a set this run saved.
+[the run](companion-surface.md) like a set this run saved. This file only adds the resume steps:
+first Read [companion-surface.md](companion-surface.md) and the type's fields file
+([its § 2](companion-surface.md#2-per-type-values)) whole, unless this chat already read them.
 
 ---
 
 ## Resume an existing draft set
 
 Draft sets are scoped by `security_type`: pass it on every call. The set's `security_type` is
-locked once created: never ask to change it. Find a set named by name with `cap_table:list:draft_sets` when the request gives its type; else
-read its type from its row in `cap_table:list:drafts` (open sets of every type): never guess a type, and never call `cap_table:list:draft_sets` without one.
+locked once created: never ask to change it. With the type known, a set named by id needs no
+lookup, and a set named by name is found with `cap_table:list:draft_sets` (`security_type`). With
+the type unknown, read it from the set's row in `cap_table:list:drafts` (open sets of every type):
+never guess a type, and never call `cap_table:list:draft_sets` without one.
 
 A set already issued (`load_drafts` `not_found` with `draft_set_status` `issued`): do what the
 `issued` branch of [mutate-recovery.md § Errors on any call](mutate-recovery.md#errors-on-any-call) says.
@@ -20,11 +24,15 @@ A set already issued (`load_drafts` `not_found` with `draft_set_status` `issued`
 2. **Pick the set up** as
    [companion-surface.md § An existing draft set](companion-surface.md#an-existing-draft-set)
    says: find it, load it, read it, show the page once and ask once (a set that is gone: its
-   step 2; with files and no match, build it as § 5 there says, and never ask whether to).
+   step 2; with files and no match, build and save it as § 5 there says, and never ask whether
+   to rebuild it, start a new set or resume, such as "Do you want me to rebuild it?", also when
+   Carta's `fix` says to ask if they want to start a new draft set).
 
 The rows are already on the server: the issue reads them by `draft_set_id`, with no `drafts`
-payload ([hard rule 6](../SKILL.md#hard-rules)). Save, check and source an edit in the request
-as [§ 7](companion-surface.md#7-answers) says.
+payload ([hard rule 6](../SKILL.md#hard-rules)). Save, check, source and reply to an edit in the
+request as [§ 7](companion-surface.md#7-answers) says: a check warning on a value it gives is
+§ 7's one paragraph, word for word, and never a card item or in a *Check before issuing* block.
+No other line names it, Carta's record or the old value.
 
 ## Cleanup unexpected draft rows
 

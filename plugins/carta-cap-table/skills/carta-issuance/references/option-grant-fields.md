@@ -111,7 +111,6 @@ holds a value before review, and a `None` or empty is a skill bug.
     "issue_date": <file/user, else board_approval_date, else today_iso, YYYY-MM-DD>, # always — OMIT when pending
     "vesting_template": <template.id | null>, # always — null only after explicit "No vesting"
     "vesting_start_date": <holder's documents start date, else issue_date, MM/DD/YYYY>, # non-milestone (CharField) — § Vesting start date
-    # A pending grant has no issue date: the server refuses one before the board approves.
     "grant_expiration_date": <plan term from issue_date, never after the option_plans entry's expiration_date, MM/DD/YYYY>, # always — CharField (MM/DD/YYYY only)
     "exemption": <autofill per so_type, or omit>, # US — omit; server defaults to Rule 701
     "document_set_id": <doc_set.id>, # always; omit when the company has none
@@ -152,11 +151,11 @@ Stamp these onto every resolved row for the review surfaces to render:
 | `so_type` | always | enum (case-sensitive) | US, none given: `ISO` for an Employee, `NSO` otherwise ([§ Grant type](#grant-type)) |
 | `quantity` | always | positive integer | |
 | `exercise_price` | always except ZEPO | decimal | **ZEPO: hard-set `"0"`**. ISO warns if `< FMV` |
-| `needs_board_approval` | always | bool | `true` = grant is pending board approval (omit `board_approval_date`). `false` = grant already approved (collect `board_approval_date`). Resolved via Board approval resolution. |
+| `needs_board_approval` | always | bool | `true` = grant is pending board approval (omit `board_approval_date`; when `field_spec` requires it, it is a `needs_input` source). `false` = grant already approved (collect `board_approval_date`). Resolved via Board approval resolution. |
 | `vesting_template` | always | int | Required server-side |
 | `vesting_start_date` | non-milestone template | `MM/DD/YYYY` only (CharField) | Milestone defaults server-side |
 | `acceleration_template` | optional | int | |
-| `grant_expiration_date` | always | `MM/DD/YYYY` only (`CharField`) | Default is the **plan's** term — see [Grant expiration](payload-reference.md#grant-expiration-follows-the-plan). Required for ISO. ISO `YYYY-MM-DD` is rejected with `Date is invalid` — see [Date format quirks](payload-reference.md#date-format-quirks) |
+| `grant_expiration_date` | always | `MM/DD/YYYY` only (`CharField`) | Default: `issue_date` + the plan's `expiration_years`, 1 day less when `minus_one_day` (true when absent), and **never after the `option_plans` entry's `expiration_date`: take the earlier date** ([Grant expiration](payload-reference.md#grant-expiration-follows-the-plan)). Required for ISO. ISO `YYYY-MM-DD` is rejected with `Date is invalid` — see [Date format quirks](payload-reference.md#date-format-quirks) |
 | `exemption` | US issuers | enum | Autofilled by `so_type` — but **omit on US grants**; the server defaults to `Rule 701`. See [so_type auto-fill rules](#so_type-auto-fill-rules) |
 | `state_exemption` | US, optional | string | Free-form; don't default. **Not collected by carta-issuance** |
 | `document_set_id` | always, once the company has one | int | |
@@ -265,9 +264,9 @@ With none: save the rows pending board approval, and ask nothing before the save
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
 document or user word for it. When `field_spec` requires
-`board_approval_date` for a pending row, the date is a `needs_input` item (card or question),
-and *I assumed* has no Board approval date line, also when the item stays open. Else it has
-[that line](companion-surface.md#i-assumed-lines).
+`board_approval_date` for a pending row, record a `needs_input` source for it: it is an item
+(card or question). Else no item asks the date. *I assumed* gives
+[its Board approval date row](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
 date as `board_approval_date` with an `added_by_you` source, the `issue_date` of

@@ -31,7 +31,9 @@ this review uses, the read before the apply: after the issue Carta counts only t
 later read's `issue_summary` never replaces it. Quote its `steps` word for word in the
 confirm's review, numbered when there are several (no `steps`: its `sentence`). When
 [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies, follow it
-instead of asking.
+instead of asking. On the turn that built the set, the Issue option's `preview` also has the
+*What I drafted*, *I assumed* and *Check before issuing* blocks, so the user sees them before they
+confirm: after the issue, the reply does not list them again ([§ On success](#on-success)).
 
 ---
 
@@ -75,6 +77,34 @@ Keep `draft_set_id` and each `draft_pk` for any later save (SKILL.md hard rule 3
 
 ### On success
 
+After a successful issue, the issued reply is this block, in this order, and no other text:
+
+```
+Issued 1 option grant.
+<each issued label and its holder>
+
+| <the type's row columns, below> |
+|---|
+| <one row per issued security> |
+
+<each tax note Closing names>
+
+**What happens next**
+<items 1 to 4 below that apply, or the line that nothing is left>
+<the board approval or Rule 701 step with its link, when issue_result has one>
+
+<the type's § Close line, with its ledger link>
+<the § Follow-through lines, each refused or unfiled file, and any other sentence the turn owes, never one on a value you filled>
+```
+
+- The first line is `issue_result.detail` word for word, then each issued label and its holder
+  ([What issued](#what-issued)).
+- Each part's words follow the rules below and in [Closing](#closing) and [Follow-through](#follow-through); only this block sets their order.
+- The table, the held rows and the close give their values. Never say that you filled, chose or
+  assumed one, or why: no *What I drafted*, no *I assumed* or other list of values you filled, no
+  "check them", and no *When you issue* line, under any heading. Part 1 or the Issue preview
+  already showed them, also a fallback a rule says to tell (a 10-year term).
+
 Read `cap_table:get:draft_set_companion` one time with `issue_id`, the job's `task_id`. Start
 with that read's [What issued](#what-issued), then go on as below.
 
@@ -85,7 +115,7 @@ they come from the `issue_summary` you kept at the review
 With neither, write no list and name no gap, such as a signatory you could not read: say only
 who Carta notified, as the issue result says, then link the ledger.
 With `issue_result.rule_701_disclosure` ([What issued](#what-issued)),
-items 1 and 2 happen only after the disclosure, and item 4 offers a signatory reminder only for after the disclosure.
+items 1 and 2 happen only after the disclosure, and item 4 offers no signatory reminder and says nothing about one (it still links the ledger). That read's `next_step` is for you: never repeat its words to the user.
 
 1. **Who signs:** with `next_steps`, when its `waiting_for_corresponding_interests` is above 0,
    first give its `corresponding_interest_sentence` as it is: those securities go to sign only
@@ -182,7 +212,8 @@ After each save or issue, tell the user in plain words:
 - **The next step, after a save only.** Where the issuance app shows, tell the user to issue
   in the app with the button [companion-surface.md § The review](companion-surface.md#the-review)
   names. With no app, say one line: `When you are ready, say "issue
-  them".` The [confirmation gate](../SKILL.md#hard-rules) still applies.
+  them".` (a build turn with no item asks [companion-surface.md § 8](companion-surface.md#8-issue)'s
+  Issue question first). The [confirmation gate](../SKILL.md#hard-rules) still applies.
 
 ## What issued
 

@@ -252,9 +252,18 @@ Call `read_tool` with `cap_table__compute__add_409a_valuation_preview`, `company
 
 - `source`: `outside_409a` for a report from another firm, `board_determined` for an FMV the board
   set, `other` for any other source. Never send `carta_409a`.
-- `provider` and `reason`, for an `outside_409a` only: map the firm and the user's words to the
-  values the preview's help lists, and send `other` for a firm that is not there. A firm that a
-  lawyer or an auditor recommended is the `reason` `lawyer_or_auditor_recommended`. Any words the
+- `provider` and `reason`, for an `outside_409a` only. Map the firm's name to one of Carta's
+  `provider` values: `alvarez_marsal`, `american_business_appraisers`, `andersen_tax`, `anvil`,
+  `aranca`, `arcstone`, `armanino`, `bva`, `bdo`, `cabrillo`, `dcf_group`, `deloitte`,
+  `duff_phelps`, `economic_partners`, `ernst_young`, `grant_thornton`, `intrinsic`, `kpmg`,
+  `meld_valuation`, `mclean_group`, `oxford_partners`, `preferred_return`, `pwc`, `redwood`,
+  `scalar`, `simple409A`, `solium`, `svb`, `teknos`, `timan`, `vrc`, `vantage_point`, `other`.
+  Send `other` only for a firm that is not in this list. Map the user's words to one of the
+  `reason` values: `lawyer_or_auditor_recommended`, `valuation_report_quality`,
+  `reputation_or_lack_of_expertise`, `existing_relationship_with_another_provider`,
+  `unaware_of_carta_valuation_services`, `other` (`not_previously_a_carta_customer` is for Carta
+  staff only). A firm that a lawyer or an auditor recommended is the `reason`
+  `lawyer_or_auditor_recommended`. Any words the
   user gave about why they chose the firm are the reason: do not ask again. Only when the user did
   not say why the company did not use a Carta 409A, ask. A `reason` of `other` needs
   `reason_explanation`, at least 50 characters, in the user's words.

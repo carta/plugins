@@ -26,7 +26,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -101,11 +101,17 @@ Per holder returns `count` (rows on this page), `total_count` (the company total
 from £3m to £6m on 6 April 2026, and the service returns the figure that applies. Quoting a
 remembered number will eventually be wrong, and wrong by millions.
 
-**`MISSING_UMV_VALUATION` is not zero.** It means at least one grant has no unrestricted
-market value valuation covering its grant date, so that grant could not be priced. The
-`used` and `available` figures are absent on this status. Say the total is unavailable and
-that a valuation is needed — never report £0 used or a full allowance remaining. Treating it
-as zero tells a company it has room it may not have.
+**A missing UMV valuation has one reply.** On `MISSING_UMV_VALUATION`, at least one grant has no
+unrestricted market value valuation covering its grant date, so Carta could not price it, and
+`used` and `available` are absent. Your reply about the company limit is, word for word: *"The
+used total is unavailable until each grant has an unrestricted market value (UMV) valuation that
+covers its grant date. The EMI company limit is <emi_company_limit>."* Add nothing about an amount
+used or left: no figure, no percent, and no warning about how not to read it. Any figure there,
+also one you deny, reads as the answer. The same holds for a holder whose `limit_status` is
+`MISSING_UMV_VALUATION`: say that holder's used total is unavailable until each of their grants
+has a UMV valuation that covers its grant date, write "unavailable" for used and available in a
+table, and do not quote the EMI company limit. Leave the EMI company limit sentence out for a
+`CSOP_ONLY` company.
 
 **Read `total_count` before summarising the roster.** `count` is only this page. With more
 holders than one page, filter with `status=EXCEEDED_LIMIT,APPROACHING_LIMIT` rather than

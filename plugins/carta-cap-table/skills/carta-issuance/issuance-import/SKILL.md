@@ -9,7 +9,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 # issuance-import
 
@@ -184,7 +184,7 @@ If text is empty (scanned PDF, exit 2), read pages per [Image mode](#image-mode)
 Screenshots/photos/scans (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.heic`, or chat-attached) need no parser or Bash: read with `Read`. An image never runs the parser and never reads a parser output file.
 
 - **Take only what is clearly shown**; leave unreadable values unset and never infer from filename/crop.
-- **Quote what you read** in one line before the first save, plus what's missing (*"From your screenshot: Ana Silva, 10,000 options, grant date Nov 3. I need the vesting schedule."*), in place of Step 6.
+- **Quote what you read** in one line that leads *What I drafted* (*"From your screenshot: Ana Silva, 10,000 options, grant date Nov 3."*), in place of Step 6: no text before the save, and no word on what is missing.
 - **>5 rows of a sheet**: don't read the rows — ask for the `.xlsx`/`.csv` file. Up to 5 rows, read as above.
 - **Sources**: record as `{name, file_kind: "image"}` ([companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 4).
 

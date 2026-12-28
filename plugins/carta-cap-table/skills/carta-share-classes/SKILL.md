@@ -41,7 +41,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -71,7 +71,7 @@ of the tool next to `name` and `arguments`, never in `arguments`. `<surface>` is
 - **Quote Carta word for word**: the checks and the summary of a preview, and the text of a link read. An error can name a command or a field: say its problem in plain words.
 - **A command that is not there is a stop, not a retry.** Use only the commands in [§ Actions](#actions). Never try another command name.
 - **No conversion here.** When the user wants to move a certificate or other holding to another class, say *"This chat cannot convert holdings to another share class. You can do it in Carta."* Send no preview.
-- **`Read` only** this skill's reference file, the plugin's file named in [§ Calls](#calls), the document file the user gave, or a result the host saved to a file. Read them with `Read`, never with a shell `grep`, `sed` or `cat`: the upload is the only shell command. Read the user's document whole, with no `pages`: a page range needs a PDF renderer the host may not have. Only when `Read` refuses it for its length, read it in ranges of at most 20 `pages`. When that fails too, say the document could not be read here and stop; for a blank count only (step 5 of the document flow), treat the count as any other blank term instead. Never fetch a document from a link (`WebFetch` or any other way): some file hosts are blocked.
+- **`Read` only** this skill's reference file, the plugin's file named in [§ Calls](#calls), the document file the user gave, or a result the host saved to a file. Read them with `Read`. The upload is the only shell command: never `ls`, `test`, `stat`, `file`, `grep`, `sed` or `cat` a file. Read the user's document whole, with no `pages`: a page range needs a PDF renderer the host may not have. Only when `Read` refuses it for its length, read it in ranges of at most 20 `pages`. When that fails too, say the document could not be read here and stop; for a blank count only (step 5 of the document flow), treat the count as any other blank term instead. Never fetch a document from a link (`WebFetch` or any other way): some file hosts are blocked.
 - **Hand off what this skill does not own.** Ownership, outstanding or fully diluted shares by class, a rights and preferences summary, or the options left in the pool: `Skill(carta-cap-table:carta-cap-table)`. A report of many rows, an export, or the liquidation seniority stack: `Skill(carta-cap-table:carta-reporting)`. Financing rounds, round prices or the investors in a class: `Skill(carta-cap-table:carta-round-history)`. Issuing certificates, or a fix inside a running issuance: `Skill(carta-cap-table:carta-issuance)`. An equity plan or its option pool: `Skill(carta-cap-table:carta-equity-plans)`. A limited admin of a class: `Skill(carta-cap-table:carta-company-users)`.
 
 ## Actions
@@ -176,8 +176,8 @@ Rows of authorized shares with no document behind them.
 | Situation | What to do |
 |---|---|
 | Company error | Follow *Company errors* in `${CLAUDE_PLUGIN_ROOT}/references/find-the-company.md`. |
-| `role_required` or 403 on a read | Say the user's role in this company cannot see what that read gives (such as the shares left), and which roles can, from the message, in plain words. Do not retry. Stop. |
-| `role_required` on a preview or a document read | Say only a company admin can change share classes. Do not retry. Stop. |
+| `role_required` or 403 on a list or get read, other than a document read | Say the user's role in this company cannot see what that read gives (such as the shares left), and which roles can, from the message, in plain words. Do not retry. Stop. |
+| `role_required` or 403 on a preview, or on starting or getting a document read | Say *"Only a company admin can change share classes."* Do not retry. Stop. |
 | `workflow_unavailable` on a class create or change | The company has no incorporation document yet. Say Carta's message in plain words, and offer to add the document: [§ Incorporation document](#incorporation-document). Do not preview the class change again. |
 | `workflow_unavailable` in [§ Incorporation document](#incorporation-document) | Say Carta's message in plain words. Stop. Do not upload, read or preview again. |
 | `not_found` on the board approval date | The date is new: it comes with its incorporation document. Give the dates that Carta's message lists, and ask for the document of the new date ([§ Incorporation document](#incorporation-document)), or a listed date. |

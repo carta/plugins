@@ -256,12 +256,13 @@ If `blockers` is absent, check `option_plans` for `is_expired == false` manually
 ### 409A checks
 
 When `issuance_defaults.is_409a_required` is true, check once per set before the first save and put
-its line below, if any, word for word in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>", also for a given price).
+its line below, if any, word for word in *What I drafted* (for option grant/SAR, in place of "from the [409A](<article>) of <date>"; with a given price, after the price).
 In chat, link the first 409A.
 - **Option grant or SAR**: `latest_409a.has_financing_after` true → *"A new financing came after your [409A](<article>) of <effective_date>. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* Else `is_stale` true → *"Your [409A](<article>) of <effective_date> is more than 12 months old or expired. A grant priced from this 409A can cause tax penalties. Update your 409A before you issue."* (Below-409A price is handled by save check + § 6; expired 409A uses [FMV step 4](option-grant-fields.md#option-grant-resolve-the-fmv-and-the-jurisdiction).)
 - **RSU**: [other-types.md § RSU 409A check](other-types.md#rsu-409a-check).
 
-With no `issuance_defaults` or `is_409a_required` false, say none of these.
+With no `issuance_defaults` or `is_409a_required` false, say none of these. A SAR's given base
+price with no warning names no 409A ([other-types.md](other-types.md)).
 
 ---
 

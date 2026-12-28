@@ -32,7 +32,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
 
 # Boardroom
 
@@ -111,8 +111,9 @@ Connect Carta in your connector settings, then try again."*
    role: Carta checks it.
 3. **Collect the inputs.** Use the user's words. Ask only for what is missing, in one
    `AskUserQuestion`. Every preview except create also takes `consent_id`.
-   - **Create:** `name` only. Before the preview, say the consent starts empty: the grants and the
-     409A report go in on its Boardroom page, and you can write the text next.
+   - **Create:** `name` only. In the `preview` of **Apply** (step 5), after the table, put this line
+     word for word: *"The consent starts empty: add the grants and the 409A report on its Boardroom
+     page. I can write the text next."*
    - **Update:** only the fields to change: `name`, `expiration_date` (today or later),
      `custom_subject_line` and `custom_message` (the email to the directors; `""` clears one).
      A new date on an expired consent that was sent for approval sends it again: Carta emails
@@ -143,7 +144,8 @@ Connect Carta in your connector settings, then try again."*
    ids). Take the `name` of the row whose `id` is `corporation_pk:<meta.company.id>`. With no
    name, ask the user to name the company, and ask no approval. Then ask one `AskUserQuestion`:
    **"Apply this change on <company name>?"**, with options **"Apply"** (first) and **"Not now"**.
-   In the `preview` of **Apply**, put the `summary` word for word, then the preview's `changes` as
+   **Apply**'s `description` is one short line. In its `preview` field (never in `description`),
+   put the `summary` word for word, then the preview's `changes` as
    a `| Field | Before | After |` table (a date as `MM/DD/YYYY`; for `text`, only the lines that
    differ), then each `side_effects` label on its own line. Put none
    of this in text before the question: the host shows it as one line. When `side_effects` has an

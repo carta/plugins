@@ -62,7 +62,7 @@ Server-resolved, UI-only, or vestigial. Sending these raises `Unknown draft fiel
 
 ## Picklists
 
-**`stakeholder_kind`** (uppercase): `INDIVIDUAL` · `ORGANIZATION`. Never `NON-INDIVIDUAL` (see the row above).
+**`stakeholder_kind`** (uppercase): `INDIVIDUAL` · `ORGANIZATION`.
 
 **`issue_date_relationship`** (exact strings):
 
@@ -96,7 +96,8 @@ RSU, SAR, CBU row:   grant_expiration_date = term_end
 ```
 
 - `minus_one_day` defaults **true** when absent or `null`.
-- **Option grants only:** cap at `plan.expiration_date` when present; if `expiration_years` is absent, fall back to 10 years and say so. RSU, SAR, and CBU rows get no cap and no 10-year fallback.
+- **Option grants only:** if `expiration_years` is absent, fall back to 10 years, with its *I assumed* line ([companion-surface.md](companion-surface.md#i-assumed-lines)). RSU, SAR and CBU rows get no 10-year fallback.
+- A row waiting for the board (`needs_board_approval` true) gets no computed `grant_expiration_date` and no `vesting_start_date` taken from `issue_date`, also an RSU row that keeps its `issue_date` ([other-types.md](other-types.md)). A date a file or the prompt gives is saved.
 
 ## Recovering a fund-structure block
 

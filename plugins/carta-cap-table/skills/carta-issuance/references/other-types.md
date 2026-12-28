@@ -9,7 +9,7 @@ Convertible notes and SAFEs, RSAs, warrants, RSUs, SARs and CBUs go through the 
 |---|---|---|---|---|---|---|
 | Account gate | one note block per set, from `note_block_terms`: the one the files or prompt name, else the one block of the note type the files name when the files give no other terms, with the *I assumed* line `- Block <name> — the only block the files fit`, else, before the first save, one `AskUserQuestion`: the block whose note type and terms the files give, recommended, with `detail` naming the document, each other block, and with none that fits `Create <name> (<terms>)` from the files, recommended; on `Create`, or with no block at all, [§ No block yet](#no-block-yet). Its `id` is the first save's `note_block_id` argument, beside `drafts`, never in a row | stop when `option_plans` is empty: the company needs an [equity plan](<article>), and the stop ends with the plan page, as [mutate-recovery.md § Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says | each row's block, from `warrant_blocks`, saved as its `prefix`: the one the files or prompt name, else the one block of the share class the files name when the files give no other price, with the *I assumed* line `- Block <name> — the only block the files fit`, else an open input, the block whose share class and price the files give recommended, `detail` naming the document. With no such block, before the first save, ask an admin in one `AskUserQuestion`: `Create <name> (<class>, <price>)` from the files, recommended, each other block, and `Add it in Carta myself`; on `Create`, [§ No block yet](#no-block-yet); on `Add it in Carta myself`, save nothing and stop until they say it is added | stop when `option_plans` has no live plan (end it with the plan page, as [mutate-recovery.md § Missing setup](mutate-recovery.md#missing-setup-the-page-that-adds-it) says); with no document template, [save on](engine.md#account-setup-gate-option-grant-and-piu). The plan the files or prompt name, else the default [engine.md § Option-plan reconciliation](engine.md#option-plan-reconciliation-option-grant) gives, with an *I assumed* line; its `id` is `equity_plan_id` on the first save | the RSU gate | none: the plan is optional. A dilutive row (`from_plan` true) takes the `id` of a plan in `option_plans` as `option_plan` or, with no plan, of a share class in `certificate_share_classes` as `share_class`, never both; a phantom row (`from_plan` false) takes neither |
 | `company_setup` picks | note block | plan, legend, vesting template, acceleration, document set | warrant block, legend, vesting template | plan (the set's `equity_plan_id`, never a row `option_plan`), vesting template, acceleration, document set | plan, vesting template, acceleration, document set | plan, share class, vesting template, acceleration |
-| Summary adds | the note block, the total principal per currency | price per share and where it comes from, plan room left | each block and its share class, shares added to fully diluted | the plan and its pool room left | the plan, the base price and the pool room left, and what a SAR is, in [engine.md § Voice & defaults](engine.md#voice--defaults)'s sentence | the base value or threshold, and the plan room left for dilutive rows |
+| Summary adds | the note block, the total principal per currency | price per share and where it comes from, plan room left | each block and its share class, shares added to fully diluted | the plan and its pool room left | the plan, the base price (its 409A only when the price came from it) and the pool room left, and what a SAR is, in [engine.md § Voice & defaults](engine.md#voice--defaults)'s sentence | the base value or threshold, and the plan room left for dilutive rows |
 | `set_label` | `Convertibles #<draft_set_id>` | `RSAs #<draft_set_id>` | `Warrants #<draft_set_id>` | `RSUs #<draft_set_id>` | `SARs #<draft_set_id>` (`UARs #<draft_set_id>` at an LLC) | `CBUs #<draft_set_id>` |
 | `cap_table:list:securities` `type` | `convertible_note` | `rsa` | `warrant` | `rsu` | `sar` | `cbu` |
 | Library `document_type` | `Convertible Note / SAFE`, `Board Consent` | `Restricted Stock Award`, `Stock Purchase Agreement`, `Board Consent`, `Equity Plan` | `Warrant`, `Board Consent` | `RSU Award Agreement`, `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` | `Board Consent`, `Equity Plan` |
@@ -64,9 +64,11 @@ RSU row that has an `issue_date`.
 
 A SAR's base price is its `exercise_price`, and its grant date is its `issue_date`: both are
 required. The base price is the one the files or the prompt give, else the
-`issuance_defaults.latest_409a` price, which the summary names with its date. An old 409A, or
-one with a financing after it, gets the warning of [engine.md § 409A checks](engine.md#409a-checks), also when the files or the
-prompt give the base price. Else, for such a price, say nothing about a 409A. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
+`issuance_defaults.latest_409a` price. **Name a 409A for a SAR in two cases only:** the price came
+from it (the summary names it with its date), or it is old or has a financing after it (the
+warning of [engine.md § 409A checks](engine.md#409a-checks), also for a given price). A given base
+price with a live 409A is `Base price $<price>` and no word on a 409A, an FMV or a check: not
+that it matches, not that it is clean, and no 409A definition. The company is an LLC when `issuance_init`'s `knowns_seed.is_llc` or
 `draft_set_init.isLLC`, or the `cap_table:get:draft_set_companion` read's `is_llc`, is true.
 **At an LLC, write only `UAR` / `UARs` and the LLC `set_label` everywhere in the reply**: never
 write `SAR` or `SARs` anywhere in your reply — do not repeat what the user typed, do not explain
@@ -100,7 +102,8 @@ recommended.
 A note row's maturity date, when it is a gap, is a `pick_one` of 12, 18, 24 and 36 months after
 the issue date, none recommended. A SAFE row with a valuation cap takes the post-money
 `price_cap_type` from `field_spec` `values` unless the files or prompt say pre-money: say so in
-*What I drafted*.
+its *I assumed* line ([companion-surface.md](companion-surface.md#i-assumed-lines)), never after
+the issue.
 
 A CBU is a unit of value paid in cash, not a share. Each row takes a `base_value`, or a
 `threshold_value` and its `threshold_value_type`, never both. A phantom CBU changes no share

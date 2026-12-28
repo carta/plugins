@@ -50,8 +50,8 @@ Terms have the shape `{"count": <number>, "period": "day" | "month" | "year"}`. 
 ## Pour-overs
 
 - **Create:** `from_equity_plan_id` (the plan that gives its unused shares), `to_equity_plan_id`. Optional: `effective_date` (today or earlier), `quantity` (default: every available share of the giving plan). Ask for the date and for the quantity, or "all available shares". Draft sets of the giving plan move to the receiving plan, and a cancel does not move them back.
-- **Change:** only `from_equity_plan_id` (from `poured_in_from` of the receiving plan), with `effective_date`, `quantity` or both. Do not send `to_equity_plan_id`: a pour-over has one receiving plan.
-- **Cancel:** only `from_equity_plan_id`. Do not send `to_equity_plan_id`. The unused shares stay in the giving plan.
+- **Change:** `from_equity_plan_id` (from `poured_in_from` of the receiving plan) is the only plan id, with `effective_date`, `quantity` or both. Do not send `equity_plan_id` (the receiving plan you read) or `to_equity_plan_id`: a pour-over has one receiving plan.
+- **Cancel:** `from_equity_plan_id` is the only input besides `company`. Do not send `equity_plan_id` (the receiving plan you read) or `to_equity_plan_id`. The unused shares stay in the giving plan.
 
 ## Errors
 
