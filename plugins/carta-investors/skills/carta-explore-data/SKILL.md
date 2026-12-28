@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.12</carta-plugin>
+<carta-plugin>carta-investors:7.121.16</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -258,6 +258,7 @@ Use the MCP commands in sequence, substituting `<SCHEMA>` with the schema determ
 - **`set_context` takes `firm_id` as a UUID string** — pass the UUID value returned by `list_contexts`, not a bare integer.
 - **Use `fund_uuid` (VARCHAR), not `fund_id`** — the integer `fund_id` is internal-only and not available in customer-facing views.
 - **Snowflake syntax only**: `LIMIT N` not `FETCH FIRST N ROWS ONLY`; `LIKE`/`RLIKE` not `SIMILAR TO`; `ROW_NUMBER() OVER (...)` not bare `ROW()`; `DATE_TRUNC` not `ROUND` on dates; UUID values are strings (`fund_uuid = '<uuid>'`).
+- **Searching every column for a name**: a `*` inside a function, as in `OBJECT_CONSTRUCT(*)`, is only allowed in a `SELECT` list; in `WHERE` it fails with `Use of * as a function argument is only allowed in the SELECT clause`. Build the row text in a subquery and filter outside it: `SELECT * EXCLUDE (row_text) FROM (SELECT *, TO_VARCHAR(ARRAY_CONSTRUCT_COMPACT(*)) AS row_text FROM FUND_ADMIN.<TABLE_NAME>) WHERE row_text ILIKE '%<name>%' LIMIT 200`. Keep `ARRAY_CONSTRUCT_COMPACT`: it leaves out empty cells and column names, so neither counts as a match.
 - **Wrong → right table names** — if the user or context uses any name on the left, use the right instead:
 
 | ❌ Do NOT query | ✅ Use instead |
