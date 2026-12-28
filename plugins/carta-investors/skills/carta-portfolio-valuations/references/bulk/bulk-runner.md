@@ -186,7 +186,9 @@ Wrap it in a fenced code block so it stands out visually from the surrounding ch
 2 | BetaCo         | Manual EV     | Pending
 ```
 
-For a single-company run, the table has one row.
+For a single-company run, the table has one row. Put `(indirect)` after a company's
+name when a dashboard row already in context gives its `holdingType` as `INDIRECT`.
+Don't fetch the dashboard for this: with no row, show the name as given.
 
 ---
 

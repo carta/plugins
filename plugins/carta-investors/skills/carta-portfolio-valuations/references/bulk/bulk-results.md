@@ -15,7 +15,8 @@ them up.
 
 Start from the completed `get:bulk_status` response plus the confirmed company
 list (which carries each company's name, `isLlc` / `llcIssuerId` /
-`corporationId`, and the approach the user picked).
+`corporationId`, the approach the user picked, and its `holdingType` when a
+dashboard row for it is already in context).
 
 For each row with `status: "created"`, fire one read, **in parallel across
 all rows, in one batch**. Pass the row's `projectId` / `candidateId` as
@@ -59,7 +60,7 @@ and **back to the list** (Step 4) both read from it.
 
 | Column | Source |
 |---|---|
-| **Company** | The name from the confirmed company list, i.e. what the user picked in the runner. Don't use `get:valuation`'s `corporationName`, which can differ from the dashboard's name for the same company. Backsolve rows add the note `set transaction price` (the bulk run can't set it — see `bulk-runner.md` Step 6.3). A row whose value write failed in the follow-up step adds `Value not set`. A row whose chosen allocation method the valuation doesn't support adds `Allocation not set` (`bulk-runner.md` Step 6.3 made no attempt, so its Allocation stays `-`). |
+| **Company** | The name from the confirmed company list, i.e. what the user picked in the runner, with `(indirect)` after it when a dashboard row already in context gives its `holdingType` as `INDIRECT` (don't fetch the dashboard for this: a run from the picker view may have no row, and then shows the name as sent). Don't use `get:valuation`'s `corporationName`, which can differ from the dashboard's name for the same company. Backsolve rows add the note `set transaction price` (the bulk run can't set it — see `bulk-runner.md` Step 6.3). A row whose value write failed in the follow-up step adds `Value not set`. A row whose chosen allocation method the valuation doesn't support adds `Allocation not set` (`bulk-runner.md` Step 6.3 made no attempt, so its Allocation stays `-`). |
 | **Company value** | `companyValue.amount`. Show `-` when it is zero or negative (see below). |
 | **Holdings value** | `valueOfHoldings.amount`. Show `-` when it is zero or negative (see below). |
 | **Method** | Every approach on the standard scenario with `isUsed: true`, in the API's order. Show weights only for a blend of two or more, e.g. `GPC 50% / Backsolve 50%`. A single approach is always 100%, so it shows the label alone: `GPC`, `Custom value`. Labels: `gpc` → GPC, `dcf` → DCF, `ma` → M&A, `postMoney` → Post-money, `backsolve` → Backsolve, `otherIndicationOfValue` → Custom value, `asset` → Asset, `investedCapital` → Invested capital. |

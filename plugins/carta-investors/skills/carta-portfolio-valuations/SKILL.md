@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.22</carta-plugin>
+<carta-plugin>carta-investors:7.121.23</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -482,7 +482,7 @@ endpoints. **Do not pattern-match or guess.** Specifically, when calling
 
 | `name` | Required `arguments` |
 |---|---|
-| `portfolio_valuations__list__portfolio_dashboard` | `organizationId` (NOT `organizationPk`), `page_size: 100` (always — never omit), `raw: false` (always — never omit). The formatted response strips null fields and is the shape this skill reads. Only switch to `raw: true` when the user explicitly asks for the raw API response. |
+| `portfolio_valuations__list__portfolio_dashboard` | `organizationId` (NOT `organizationPk`), `include_indirect_holding: true` (always — never omit: without it the dashboard leaves out every company held through a multi-entity structure, its start entity included), `page_size: 100` (always — never omit), `raw: false` (always — never omit). The formatted response strips null fields and is the shape this skill reads. Only switch to `raw: true` when the user explicitly asks for the raw API response. |
 | `portfolio_valuations__list__projects` | `ownerId`, `ownerKind: "FIRM"`, `targetId`, `targetKind: "CORPORATION"` (camelCase) |
 | `portfolio_valuations__get__llc_cap_table_summary` | `issuerId` (the LLC issuer id — the candidate's `target.id` from `list:projects`, == the dashboard `llcIssuerId`); optional `asOfDate` — a **full ISO-8601 timestamp** (`YYYY-MM-DDT00:00:00Z`), **never** a bare `YYYY-MM-DD`. Both camelCase — contrast the c-corp cap-table commands' snake_case `project_id` / `candidate_id`. |
 | `portfolio_valuations__get__configuration`, and the four Niagara commands (`compute__niagara_waterfall`, `get__niagara_waterfall`, `compute__niagara_opm`, `get__niagara_opm`) | `valuation_id` (snake_case) — the valuation's **integer** id, the `valuationId` on a `list:projects` candidate. These take it **alone**: no `ownerId`, no `project_id`, no `candidate_id`. Both `get__niagara_*` polls additionally require `groupingMethod` (camelCase, `BY_INTEREST_HOLDER` or `BY_INTEREST_TYPE`) and 400 without it. |
@@ -1538,7 +1538,7 @@ Used by Step 2.2 and the bulk runner's Step 3.
 
 Fetch all pages fresh:
 
-1. Call `read_tool({"name": "portfolio_valuations__list__portfolio_dashboard", "arguments": {"organizationId": "<org_pk>", "page_size": 100, "raw": false}})`
+1. Call `read_tool({"name": "portfolio_valuations__list__portfolio_dashboard", "arguments": {"organizationId": "<org_pk>", "include_indirect_holding": true, "page_size": 100, "raw": false}})`
    for the first page.
 2. While `companies.length < totalCompanies`, call again with a `cursor`
    (or `page`) param from the previous response until you have all companies.
@@ -1554,6 +1554,10 @@ Each page response shape:
 - `companies` — portfolio companies in this page. Each item has:
   `name`, `corporationId`, `isCartaCorporation`, `hasCorpCapTable`,
   `hasCorpCapTableAccess`, `isLlc`,
+  `holdingType` (`DIRECT`, or `INDIRECT` for a company held through a
+  multi-entity structure; suffix its name with `(indirect)` wherever this
+  skill lists it or plans a run on it with this row in context, and never
+  fetch the dashboard just for the marker),
   `llcIssuerId` (present only for LLC targets — the issuer id used as
   the cap-table `issuerId`),
   `issuerEntityLinkId` (present only for a company with no cap table that
@@ -1623,8 +1627,10 @@ The **No valuation** group has nothing for the last five, so fill them with `—
 columns instead makes the eye re-learn the layout at each heading, and hides that the empty
 cells are the point of that group.
 
-In the `Portfolio Company` cell, suffix the name with `[C]` if
-`isCartaCorporation == true` (e.g., `MangoCart, Inc. [C]`).
+In every `Portfolio Company` cell (the events tables' included), suffix the name with `[C]` if
+`isCartaCorporation == true` (e.g., `MangoCart, Inc. [C]`), and with `(indirect)` if
+`holdingType == "INDIRECT"` (e.g., `MangoCart Labs, Inc. [C] (indirect)`). Use the same marked
+name in the Approach signals lines and the No cap table access list.
 
 **Recent financing rounds** — render as its own table with columns:
 `Portfolio Company`, `Round`, `Cash raised`, `Post-money`, `Closing date`, `Initial close`.
@@ -1690,6 +1696,9 @@ symbol only when the data names a currency (see **Currency default**). Show
 
 After all group tables, print a legend line:
 > *[C] = Carta company*
+
+Add `· (indirect) = held through a multi-entity structure` to that line when any listed
+company is `INDIRECT`.
 
 Then, if any companies have `hasCorpCapTable == false AND isLlc == false`, print:
 > *{N} companies have no cap table and are not shown. To run

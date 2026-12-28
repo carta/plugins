@@ -95,7 +95,8 @@ draft/in-review/new-round newest `latestValuation.date` first, then the rest alp
 
 Columns:
 - **#** — row number (runs as one sequence across both sections)
-- **Company** — suffix `[C]` if `isCartaCompany == true` (e.g., `MangoCart, Inc. [C]`)
+- **Company** — suffix `[C]` if `isCartaCompany == true` (e.g., `MangoCart, Inc. [C]`), and
+  `(indirect)` if `holdingType == "INDIRECT"` (SKILL.md Step 3.2)
 - **Last Val. Date** — `latestValuation.date` formatted `YYYY-MM-DD`
 - **Status** — `Draft`, `In review` or `Final`
 - **Suggested Approach** — display label from Step 3. For Post-Money rows show the pre-filled EV inline: `Post-Money (243.7M)`. For copy-from-previous rows show: `GPC (copy)` (or whichever approach + copy). Blank cell if no suggestion.
@@ -108,7 +109,8 @@ Companies in the `noValuation` bucket — sorted alphabetically.
 | # | Company |
 |---|---|
 
-Row numbers continue from the "Existing valuations" section.
+Row numbers continue from the "Existing valuations" section. The **Company** cell takes the
+same markers as in Existing valuations, `(indirect)` included.
 
 Omit a section entirely if it has no rows. Omit `noAccess` companies from both sections; add a note at the bottom: *"{N} companies excluded — cap table access required."*
 
@@ -189,6 +191,11 @@ Here's what I'll create — all as Draft:
 ```
 
 Type **"yes"** / **"go"** / **"looks good"** to start, or tell me any last changes.
+
+Name each company as Step 4's table does, with `(indirect)` after a company whose dashboard
+row in context gives its `holdingType` as `INDIRECT` (e.g. `4. MangoCart Labs, Inc. (indirect) —
+GPC, as of 2026-03-31`). Don't fetch the dashboard for this: a plan edited from the picker view
+may have no row, and then shows the name as sent.
 
 When a company in the plan has no approach yet, list it in the block as `— approach?` and
 ask for the missing approaches in the same prompt, so this stays one confirmation. A reply
