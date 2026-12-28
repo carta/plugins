@@ -20,7 +20,7 @@ First match wins:
 
 ### 2. Read the template
 
-Detect section blocks by bold rows and `Total <Section>` / `Net Operating Income` labels. Detect actuals columns by date-serial headers. Detect any `Comments` column.
+Detect section blocks by bold rows and `Total <Section>` / `Net Operating Income` labels. Detect actuals columns by their period headers, whether text (`Jan 2026`) or date cells. Detect any `Comments` column.
 
 ### 3. Pull actuals
 

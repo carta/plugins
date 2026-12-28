@@ -78,13 +78,24 @@ Bottom rows: `Total Income` / blank / `Total Expenses` / blank / `Net Operating 
 
 #### Variance column color coding
 
-Conditional formatting (never hard-code per cell):
-- Positive → green `#0A8A4A`
-- Negative → red `#C0392B`
-- Zero / blank → default
+Color by whether the line did better or worse than budget, not by sign
+alone. `Variance` is `Budget - Actual`, so the same sign means opposite
+things for income and expenses:
 
-`excel-addin`: two `cellValue` rules per V-column range (`greaterThan 0` / `lessThan 0`), applied to D/G/J/M/P/S/V/Y/AB/AE/AH/AK + AN.
-`local-file`: skip the sign colouring — `write_workbook.py` has no conditional-format op.
+| Row is in | Positive variance | Negative variance |
+|---|---|---|
+| Income, and Net Operating Income | red `#C0392B` (unfavorable) | green `#0A8A4A` (favorable) |
+| Expenses | green `#0A8A4A` (favorable) | red `#C0392B` (unfavorable) |
+
+Zero or blank keeps the default color.
+
+The table is for `=Budget - Actual`. On an existing sheet whose Variance is
+`Actual - Budget`, swap red and green.
+
+Conditional formatting (never hard-code per cell):
+
+`excel-addin`: two `cellValue` rules (`greaterThan 0` / `lessThan 0`) per section on the V-column of each month through `<period_end>` (from D/G/J/M/P/S/V/Y/AB/AE/AH/AK), plus AN — never one rule pair across the whole column, and none on later months, whose blank Actual makes the variance equal the full budget.
+`local-file`: skip the variance coloring — `write_workbook.py` has no conditional-format op.
 
 ### 6. Tie-out check (before preview)
 

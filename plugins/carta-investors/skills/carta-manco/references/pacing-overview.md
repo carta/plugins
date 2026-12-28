@@ -57,18 +57,23 @@ can rerun by editing source data).
 
 #### Color coding — Variance column (excel-addin only)
 
-Apply font color to the `Variance` cells based on sign:
+Color by whether the line did better or worse than budget, not by sign
+alone. `Variance` is `actual_ytd - budget_ytd`, so the same sign means
+opposite things for income and expenses:
 
-- **Positive value** → green (`#0A8A4A`)
-- **Negative value** → red (`#C0392B`)
-- **Zero or blank** → default
+| Row is in | Positive variance | Negative variance |
+|---|---|---|
+| Income, and Net Operating Income | green `#0A8A4A` (favorable) | red `#C0392B` (unfavorable) |
+| Expenses | red `#C0392B` (unfavorable) | green `#0A8A4A` (favorable) |
+
+Zero or blank keeps the default color.
 
 Use conditional formatting so the color follows the value if the user edits source data — never hard-code colors per cell.
 
-- **Excel add-in (`<RUNTIME>` = `excel-addin`):** add two `cellValue` conditional-format rules on the Variance column range — one with `operator: "greaterThan"`, `formula1: "0"`, `format.font.color = "#0A8A4A"`; one with `operator: "lessThan"`, `formula1: "0"`, `format.font.color = "#C0392B"`.
-- **Local file (`<RUNTIME>` = `local-file`):** `write_workbook.py` has no conditional-format op, so skip the sign colouring and leave the Variance cells in the default colour.
+- **Excel add-in (`<RUNTIME>` = `excel-addin`):** add two `cellValue` conditional-format rules (`greaterThan` / `lessThan`, `formula1: "0"`, setting `format.font.color` from the table) on the Variance cells of each section separately — never one rule pair across the whole column.
+- **Local file (`<RUNTIME>` = `local-file`):** `write_workbook.py` has no conditional-format op, so skip the variance coloring and leave the Variance cells in the default color.
 
-Apply the same rule to the `Projected Variance` column if it's written — same sign convention.
+Apply the same table to the `Projected Variance` column if it's written — it is also actual minus budget.
 
 #### Color coding — Flag column (excel-addin only)
 

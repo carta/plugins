@@ -5,7 +5,7 @@ Entry point for updating actuals in an existing budget. Nine layout sub-referenc
 - [`add-actuals-columns.md`](add-actuals-columns.md) — **Layout A**: interleave Budget / Actual / Variance per month on the Budget tab (recommended for active tracking).
 - [`add-actuals-tab.md`](add-actuals-tab.md) — **Layout B**: add a peer `<year> Actuals` tab alongside the Budget tab.
 - [`refresh-existing.md`](refresh-existing.md) — **Layout C**: overwrite stale actuals cells in columns that already exist.
-- [`add-period.md`](add-period.md) — **Layout D**: append the single next month/quarter column.
+- [`add-period.md`](add-period.md) — **Layout D**: add the single next month/quarter, as a new column or in the Actual cells of an existing one.
 - [`tag-view.md`](tag-view.md) — **Layout E**: new tab with actuals sliced by reporting dimension (department, project code, class, etc.).
 - [`vendor-view.md`](vendor-view.md) — **Layout F**: new tab with actuals sliced by vendor, with per-vendor subtotals.
 - [`inline-vendor.md`](inline-vendor.md) — **Layout G**: vendor sub-rows added inline to the current actuals tab.
