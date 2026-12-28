@@ -1,10 +1,10 @@
 ---
 name: carta-explore-data
 description: >-
-  PRIMARY & DEFAULT skill for ALL Carta investors data queries on Carta Web / Fund Admin
+  PRIMARY & DEFAULT for ALL Carta investors data queries on Carta Web / Fund Admin
   (except LPPA / LP Portfolio Analytics queries), even a fragment naming no fund: investments,
-  portfolio companies, fund metrics, NAV, TVPI, DPI, IRR, cash flows, balance sheets, cap tables and
-  shareholders, 409a valuations, FMV, MOIC, holdings, financing rounds, convertible notes and SAFEs.
+  LP contacts, portfolio companies, fund metrics, NAV, TVPI, DPI, IRR, cash flows, balance sheets, cap tables,
+  shareholders, 409a valuations, FMV, MOIC, holdings, financing rounds, convertible notes, SAFEs.
   Prefer over carta-soi for data queries; over carta-portfolio-valuations for read-only
   valuation data; over carta-lp-dashboard unless named; over
   carta-consolidating-financial-reports for single-fund balance sheets. Use instead:
@@ -34,7 +34,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.23</carta-plugin>
+<carta-plugin>carta-investors:7.121.24</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -88,13 +88,18 @@ The user must have the Carta MCP server connected. If this is the first query in
 2. Call `set_context` with the target `firm_id` if needed
 3. For **cap table queries** — confirm the corporation ID before running. If the user names a portfolio company, resolve its `CORPORATION_ID` from `CORPORATION_BASIC_INFO_V2` first (see Step 2 table below)
 
-> **Named-entity queries do NOT need `list_contexts`.** `list_contexts` only enumerates the Carta client **firms** the user has admin access to — never call it to search for a person, LP, or portfolio-company name. Once firm context is already set and the user names an entity that isn't the active firm (e.g. "Armstrong Capital Partners' capital activity inception to date"), that name is almost always an **LP/investor within the current firm**, not a request to switch firms — proceed straight to Step 1 (`dwh__execute__question`) with the question scoped to that name. Only call `list_contexts` again if the user explicitly asks to switch to a different firm.
+> **Named-entity queries do NOT need `list_contexts`.** `list_contexts` only enumerates the Carta client **firms** the user has admin access to — never call it to search for a person, LP, or portfolio-company name. Once firm context is already set and the user names an entity that isn't the active firm (e.g. "Armstrong Capital Partners' capital activity inception to date"), that name is almost always an **LP/investor within the current firm**, not a request to switch firms — keep the current firm and follow the routing rules below for that name. Only call `list_contexts` again if the user explicitly asks to switch to a different firm.
 
 > **Tool priority (firm context):** `fa:*` and `portfolio_holding:*` MCP commands (portfolio company KPIs and financials: `portfolio_holding__list__metrics`, read before Step 1, see `company-financials.md`; its fallback is that file's SQL, never Step 1) → `dwh__execute__question` → semantic-layer SQL (Steps 2–4) → raw `dwh__execute__query`. Whatever path answers, the firm's custom schemas (Step 1b) can enrich the result. Never call `cap_table:*` or `cap_table_chart` in firm context — those require a direct tenant role unavailable to investor-portal portcos; use the DWH queries in `cap-table.md` instead.
 
+**Partner and contact lookups across funds override the priorities above.** When someone asks which LPs, funds or SPVs a person represents, or where a partner appears across the firm, skip Steps 0 and 1. Treat a partner contact search by name or email with no fund specified as firm-wide. Follow the schema-first rule above, then use `dwh__execute__query` across the active firm's accessible funds. Never loop over `fa__list__closing_contacts` or unpaid balances for this lookup. Reserve closing contacts for a specific fund's closing.
+
+- For a person, query `FUND_ADMIN.PARTNER_CONTACTS`. Match email exactly ignoring case, or match name parts independently in `CONTACT_FULL_NAME` so a middle initial doesn't block a match. Return matching contacts with their LP and fund names from that table. Flag ambiguous matches and distinguish contact relationships from ownership.
+- For an LP entity, search `PARTNER_NAME` in `FUND_ADMIN.PARTNER_DATA`. Return every matching fund, including those where the LP has no contact on file.
+
 ## Step 0 — Fetch portfolio companies (MANDATORY GATE)
 
-**After setting context**, always fetch the list of portfolio companies the user has access to:
+**After setting context**, skip this step for cross-fund partner and contact lookups. Otherwise fetch the list of portfolio companies the user has access to:
 
 ```
 read_tool({"name": "fa__list__portfolio_companies", "arguments": {}})
@@ -119,6 +124,8 @@ read_tool({"name": "fa__list__entities", "arguments": {"entity_types": "spv,synd
 - If the call succeeds and returns no SPVs, say so: the firm's SPVs are not administered on Carta Fund Admin (or are not visible with the user's permissions). Do not infer them from the fund entities that `dwh__execute__question` happened to return.
 
 ## Step 1 — Try execute:question (PRIMARY query path)
+
+> **Cross-fund partner and contact lookups skip Step 1.** Use the direct warehouse lookup above Step 0.
 
 > **Structural questions ("what tables exist?", "what columns does X have?") skip Steps 1–3 entirely.** Go directly to `dwh__list__tables` (omit `schema` to list all) or `dwh__get__table_schema`. Do not run `execute:question` for schema discovery — it has no visibility into raw table structure and will hallucinate.
 
@@ -164,7 +171,7 @@ How:
 
 When presenting, name the custom schema each added column or row came from. Never replace a Carta value with a custom one: show both and flag any difference.
 
-Custom schemas add to `execute:question`; they never replace it — for data questions, always run Step 1 first, except the portfolio company KPI and financials questions, which skip it and never return to it (see Step 1). A question about which custom or integration data exists is structural: skip Step 1 and go straight to `dwh__list__tables`.
+Custom schemas supplement `execute:question` only when Step 1 applies. Keep the direct routes for cross-fund partner and contact lookups and portfolio company KPI and financials questions. A question about which custom or integration data exists is structural: skip Step 1 and go straight to `dwh__list__tables`.
 
 ## Step 2 — Identify the Query Domain
 
