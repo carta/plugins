@@ -78,11 +78,7 @@ For each line:
 - `% of annual consumed` = `actual_ytd / annual_budget`.
 - `% of year elapsed` = `months_elapsed / 12` — single source of truth.
 - `projected run-rate` = `actual_ytd / months_elapsed * 12`.
-- `pacing flag` =
-  - `OK` if within ±10% of expected pace,
-  - `Over` if >10% above pace,
-  - `Under` if >10% below pace,
-  - `New activity, no budget` if `actual_ytd > 0` and `annual_budget = 0`.
+- `pacing flag` — the `flag` rules in [`pacing-overview.md`](pacing-overview.md) Step 4, the only definition of the threshold.
 
 ---
 

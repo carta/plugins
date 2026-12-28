@@ -31,15 +31,20 @@ Name first, GL code as tiebreaker — same logic as `refresh-existing.md`.
 actual_ytd       = SUM(monthly_actuals from Jan to <period_end>)
 budget_ytd       = SUM(monthly_budget from Jan to <period_end>)
 variance         = actual_ytd - budget_ytd
-pct_consumed     = actual_ytd / annual_budget
+pct_consumed     = actual_ytd / annual_budget        (blank if annual_budget == 0)
 pct_year         = months_elapsed / 12
 run_rate         = actual_ytd / months_elapsed * 12
 projected_var    = run_rate - annual_budget
-flag             = "Over"  if pct_consumed > pct_year + 0.10
+flag             = "New activity" if annual_budget == 0 and actual_ytd > 0
+                   "OK" if annual_budget == 0
+                   "Over" if pct_consumed > pct_year + 0.10
                    "Under" if pct_consumed < pct_year - 0.10
-                   "New activity" if annual_budget == 0 and actual_ytd > 0
                    "OK" otherwise
 ```
+
+Check the flag rules in order; the first match wins. The 10% threshold is
+in percentage points of the annual budget: at 6 of 12 months, `Over` is
+above 60% consumed and `Under` is below 40%.
 
 ### 5. Output — depends on Step 1's spreadsheet-state answer
 
