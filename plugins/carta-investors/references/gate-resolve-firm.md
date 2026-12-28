@@ -106,9 +106,10 @@ or runs the command:
 2. If `active_firm_id` is `<firm_uuid>`, continue.
 3. If not, and the user has not already agreed to switch to `<firm_name>` in
    this conversation, call `AskUserQuestion`:
-   `"<switch_reason> makes **<firm_name>** your active firm in Carta, in every chat you have open."`
-   with options **Switch to <firm_name>** (Recommended) · **Not now**. On **Not
-   now**, follow `<on_decline>`.
+   `"<switch_reason> makes <firm_name> your active firm in Carta, in every chat you have open."`
+   with options `Switch to <firm_name> (Recommended)` · `Not now`. The question card
+   shows its text as typed, so put no Markdown (`**`, backticks) in the question
+   or its options. On "Not now", follow `<on_decline>`.
 4. Once agreed — including on a later reopen in the same conversation where
    consent was already given — call `set_context(firm_id="<firm_uuid>")`
    without asking again. If `set_context` fails, follow `<on_switch_error>` (or
