@@ -10,6 +10,18 @@ match each holding to the Fund Admin asset class it posts to. Steps 4–7
 draft the post, show the user what it changes, and publish it on their
 yes.
 
+## A post to several companies
+
+Most valuations post to one company, the valued one. A deal group root's
+multi-entity waterfall valuation posts to each top company of the deal
+group instead, since those are the companies the firm's funds hold, and
+Fund Admin drafts one event per company the post updates. `soiCompanies` (Step 0) lists
+the companies the post goes to. When it lists more than one, the steps
+below say what changes: Step 0 names the companies, Step 3 matches each
+company's holdings to its own asset classes, Step 5 reviews every
+company's event, and Step 7 publishes them all in one call. With one
+company, none of that applies.
+
 ## The only way to the SOI
 
 A portfolio valuation reaches the SOI only through Step 7's publish
@@ -54,8 +66,8 @@ When the post starts from a yes to SKILL.md Step 2.5d's offer, that
 offer's response is this read: don't call it again. When the user asked
 for the post outright, Step 2.5d makes no call, so this is the one read.
 
-Hold `firmUuid`, `corporationUuid` and `valuationDate` for the later
-steps. Then take the first row that matches, top to bottom:
+Hold `firmUuid`, `corporationUuid`, `valuationDate` and `soiCompanies`
+for the later steps. Then take the first row that matches, top to bottom:
 
 | The response says | Do |
 |---|---|
@@ -76,6 +88,18 @@ later steps' calls.
 
 Tell the user only the message for the row: never the field names, the
 reason codes or the step letters.
+
+### Name the companies
+
+When the row sends you on to Step 1 or Step 2 and `soiCompanies` lists
+more than one company, tell the user which companies the post covers
+before anything else, by each `name`, in `soiCompanies`' order:
+
+> "This valuation posts to each top company of **{company name}**'s deal
+> group: **{company A}**, **{company B}** and **{company C}**. Their
+> posts publish together."
+
+Then go on in the same turn.
 
 ### 0A. Posting from here is off
 
@@ -173,6 +197,15 @@ It returns `holdings`, one per holding the valuation posts, and
 `options`, the Fund Admin asset classes they can map to. A holding with
 an `asset_class_id` maps through its share class link and needs no pick.
 
+On a post to several companies, `holdings` and `options` are empty and
+`companies` lists each company as `{corporation_id, holdings, options}`.
+Take every company's `holdings` together for this step and Step 3, and
+keep each holding with its company: it maps only to its own company's
+`options`. A company's `corporation_id` is its `corporationId` in
+`soiCompanies`, which gives its name. `corporation_id` is a number and
+`corporationId` the same id as a string (`4529581` and `"4529581"`), so
+compare their values.
+
 - **Every holding has an `asset_class_id`**: nothing to match. Go on to
   Step 4 in the same turn, with no picks and no skips.
 - **Some have none**: Step 3.
@@ -210,7 +243,7 @@ For each holding with no `asset_class_id`, show its row and its choices:
   SKILL.md § Currency default), and a whole quantity with no decimals:
   `250,000 at USD 33.3665 = USD 8,341,627.16`.
 - **Its choices**: the `options` whose `id` is in its `option_ids`, by
-  `name`. Mark `suggested_asset_class_id` "suggested" (its name matches
+  `name`; on a post to several companies, its own company's `options`. Mark `suggested_asset_class_id` "suggested" (its name matches
   the holding) and `previous_asset_class_id` "used last time" (where the
   firm's earlier posts sent it), and list those first.
 - **Skip**: always a choice. A skipped holding is left out of the post.
@@ -220,7 +253,10 @@ For each holding with no `asset_class_id`, show its row and its choices:
   `NO_OPTION_HELD_BY_FUNDS` — no asset class is held by exactly the
   funds holding it.
 
-Ask for every unlinked holding in one message, numbered per holding:
+Ask for every unlinked holding in one message, numbered per holding. On
+a post to several companies, group the holdings under their company's
+name, numbered on across the companies so each holding keeps one
+number:
 
 > **Which Fund Admin asset class should each holding post to?**
 >
@@ -269,26 +305,40 @@ empty when Step 2 found every holding linked, each `external_id` as the
 number `get:holding_mappings` returned. Fund Admin reads the
 amounts from the valuation, so send none.
 
-Hold `valuation_event_id` for Step 5, and `skipped_funds`: funds holding
-the company that the post leaves out (`ONBOARDING` or `LIQUIDATED`).
+It returns `valuation_events`, one per company the post updates. Hold
+each one for Step 5: its `valuation_event_id`, its `issuer_name` (the
+company as the general ledger names it), and its `skipped_funds`: funds
+holding the company that the post leaves out (`ONBOARDING` or
+`LIQUIDATED`).
+
+On a post to several companies, a company in `soiCompanies` whose
+`corporationUuid` matches no event's `corporation_uuid` gets no event,
+so its holdings keep their last value. Hold its `name` for Step 5, with
+why: the user skipped every one of its holdings (Step 3), or else the
+valuation gives it no value.
 
 The draft gets no saved-values summary of its own (SKILL.md **Writes →
 A post's draft and report**). If the call fails, see **Errors**.
 
 ## Step 5: Review the post
 
+Read every event Step 4 returned, one call per `valuation_event_id`:
+
 ```json
 read_tool({"name": "portfolio_valuations__get__valuation_event",
            "arguments": {"firm_uuid": "<firmUuid>", "valuation_event_id": "<valuation_event_id>"}})
 ```
 
-Stop before showing anything if the event can't post as it stands:
+Stop before showing anything if any event can't post as it stands, since
+the events publish together:
 
 - **`locked_funds` is not empty**: a closed period blocks the post for
-  every fund. Say nothing was posted, name each fund with its lock date,
-  and that Fund Admin has to reopen the period first. Stop.
-- **`reviewable` is false**: say why, from `not_reviewable_reason`, and
-  that nothing was posted. Stop.
+  every fund. Say nothing was posted, name each fund with its lock date
+  (once, across every event), and that Fund Admin has to reopen the
+  period first. Stop.
+- **`reviewable` is false**: say why, from `not_reviewable_reason`
+  (naming the company, on a post to several), and that nothing was
+  posted. Stop.
 
 Otherwise show what posting will change, in the valuation's currency
 (Step 3's rule; amounts are decimal strings, to two places):
@@ -310,10 +360,24 @@ Otherwise show what posting will change, in the valuation's currency
   still onboarding in Fund Admin, or liquidated.
 - Name each holding the user skipped as left out of the post.
 
+On a post to several companies, show one table, with its totals line,
+under each company's `issuer_name`, in `valuation_events`' order, and
+each event's `warnings` under its own table. Then:
+
+> **{company count} companies, {holding count} holdings: {total previous value} → {total value}**
+
+- The counts and totals add up every event's `holding_count`,
+  `total_previous_value` and `total_value`. With any of those totals
+  null, say some holdings have no value, so there's no total.
+- Name each fund in `skipped_funds` once, however many events list it.
+- Name each company Step 4 found with no event, with the reason Step 4
+  held: "{company} won't update: {you skipped all its holdings / the
+  valuation gives it no value}, so its holdings keep their last value."
+
 Then ask:
 
-> **Post this to the SOI?** It writes journals on every fund holding the
-> company and can't be undone from here.
+> **Post this to the SOI?** It writes journals on every fund holding
+> {the company / these companies} and can't be undone from here.
 > 1. **Post it** — render the report and post.
 > 2. **Change a pick or skip** _(only if Step 3 asked for any)_
 > 3. **Cancel** — nothing is posted.
@@ -348,13 +412,14 @@ page, say), and Fund Admin publishes whatever event is pending, as it was
 last drafted. Draft again right before publishing, so what the user
 confirms is what the valuation says now:
 
-1. Step 4's call again, with the same picks and skips. Take the
-   `valuation_event_id` it returns.
-2. Step 5's read with it.
-3. Compare it with what the user said yes to in Step 5: each holding's
-   `value`, `holding_count` and the totals. **If anything differs**, say
-   the valuation changed since they reviewed it, show Step 5's table
-   from this read, and ask Step 5's question again. Don't publish on the
+1. Step 4's call again, with the same picks and skips. Take every
+   `valuation_event_id` in the `valuation_events` it returns.
+2. Step 5's read with each of them.
+3. Compare them with what the user said yes to in Step 5: the companies
+   with an event, and each event's holdings' `value`, `holding_count`
+   and totals. **If anything differs**, say
+   the valuation changed since they reviewed it, show Step 5's review
+   from these reads, and ask Step 5's question again. Don't publish on the
    earlier yes; on a new one, Step 7 again from item 1, keeping Step 6's
    report. The same stops apply: `locked_funds` or `reviewable` false stop
    the post.
@@ -371,15 +436,24 @@ call_tool({
     "company_name": "<company_name>",
     "holding_count": <holding_count>,
     "total_previous_value": "<total_previous_value>",
-    "total_value": "<total_value>"
+    "total_value": "<total_value>",
+    "valuation_event_ids": ["<valuation_event_id>", "<valuation_event_id>"]
   }
 })
 ```
 
+Send `valuation_event_ids` only on a post to several companies, with
+every id item 1 returned: Fund Admin refuses a post to several companies
+that doesn't name each one. Leave it out for one company.
+`corporation_uuid` is Step 0's `corporationUuid` either way.
+
 Copy `company_name`, `holding_count`, `total_previous_value` and
-`total_value` from the read in item 2, `null` where it gives null. Fund
-Admin never receives them: Carta may show them to the user in a
-confirmation of its own before it posts. If the user declines that
+`total_value` from the read in item 2, `null` where it gives null. On a
+post to several companies, `company_name` is every event's `issuer_name`
+joined with ", ", and `holding_count` and the totals add up every read,
+each total `null` when any read gives null. Fund Admin never receives
+them: Carta may show them to the user in a confirmation of its own
+before it posts. If the user declines that
 confirmation, nothing was posted: say so and return control.
 
 Posting can take close to a minute. If the call times out, or fails with
@@ -392,11 +466,12 @@ nothing was posted. Any refusal: see **Errors**.
 ### After the post
 
 Posting is done, and Fund Admin marks the valuation posted to the SOI
-itself. Say what posted, from the item 2 read:
+itself. Say what posted, from the item 2 reads, naming the companies on
+a post to several:
 
-> "Posted **{candidate name}** to the SOI: {holding_count} holdings,
-> {total_previous_value} → {total_value}, with the valuation report
-> attached."
+> "Posted **{candidate name}** to the SOI{ for **{company A}** and
+> **{company B}**}: {holding_count} holdings, {total_previous_value} →
+> {total_value}, with the valuation report attached."
 
 Then, by its status:
 
@@ -417,8 +492,15 @@ open the valuation (SKILL.md **Writes**).
 
 Every refusal below, except a 409 saying the event already posted, means
 nothing was posted: say so. Tell the user why in plain words, without the
-error code or field names, and don't retry a call unless its row says
+error code or field names, and don't retry a call unless its row or `fix` says
 to.
+
+A refusal from Steps 2, 4 or 7 carries a `message` written for the user,
+a `fix` written for you, and Fund Admin's `error_code` and facts in
+`details`. Give the user the `message` as the reason, and do what the
+row below says. For a refusal that neither its step nor a row covers, do what its
+`fix` says.
+Never show the user the `fix`.
 
 | Step | The call answers | Do |
 |---|---|---|
@@ -426,15 +508,18 @@ to.
 | 4 | 400 refusing a pick or a skip of a holding | Ask Step 3's question again for that holding alone, then Step 4 again. |
 | 4 | 400: funds still onboarding in Fund Admin | Name the funds: nothing can post until Fund Admin finishes onboarding them. Stop. |
 | 4 | 400: the company isn't linked to the firm's general ledger | Fund Admin has to link the company to one issuer in the firm's general ledger. Stop. |
+| 4 | 400 `COMPANIES_NO_LONGER_POSTED`: the post leaves out companies an earlier post of this valuation updated | Name the companies in `details.issuer_names`: their earlier post stands in the general ledger until Fund Admin reverts it, and nothing can post until then. Stop. |
 | 4 | any other 400 | Fund Admin has to fix it: give its explanation. Stop. |
 | 4 or 7 | 403 | The user needs the investment transactions permission on every fund that holds the company; a firm admin can grant it in Fund Admin. Stop. |
-| 5 | 404: no pending event with that id | Draft again (Step 4) once and read the new id. If that fails too, stop. |
+| 5 | 404: no pending event with that id | Draft again (Step 4) once and read every event it returns, in place of the earlier reads. If that fails too, stop. |
 | 6 | any failure | The report couldn't be rendered, so the post stopped before publishing. Offer the valuation's page. Stop. |
 | 7 | 400: the version is a Draft | It was moved back to Draft since Step 0. Step 1's call, then Step 7 from item 1. |
 | 7 | 400: another version is live, or any other reason it can't post | Step 0's message for that reason (0B, 0C or 0D). Stop. |
 | 7 | 400: a closed period | Name the funds and lock dates; Fund Admin has to reopen the period. Stop. |
 | 7 | 409: already posted | On the retry after a timeout, the first call posted: **After the post**. Otherwise the pending event was already posted; say so, and post again only if the user asks for a new post, which starts at Step 0. |
-| 7 | 409: several valuation events | Carta support has to fix the valuation's events. Stop. |
+| 7 | 409 `multiple_valuation_events` | Carta support has to fix the valuation's events. Stop. |
+| 7 | 409 `valuation_posts_to_several_companies`: the post didn't name every company's event | Run Step 7's items 1 and 2 only, then show Step 5's review of every event and ask Step 5's question again, even if nothing differs. Publish only on a new yes: Step 7 from item 1, with every id in `valuation_event_ids`. If the publish is refused this way again, stop. |
+| 7 | 409 `valuation_review_out_of_date`: the drafts changed after the review | Say what this post covers changed since they reviewed it. Run Step 7's items 1 and 2 only, then show Step 5's review of every event and ask Step 5's question again, even if nothing differs. Publish only on a new yes: Step 7 from item 1. If the publish is refused this way again, stop. |
 
 ### Read the setup again
 

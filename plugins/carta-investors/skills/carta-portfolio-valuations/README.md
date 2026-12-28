@@ -33,7 +33,7 @@ These individual single-valuation flows are reachable directly on dive-in.
 - **`references/dive-in/edit-financials-view.md`** — opens the `portfolio_valuations:view:edit_financials` financials view when the user wants to enter the financials by hand (option 3 of the financials entry options): current cash and debt, then historical and forecast revenue and EBITDA; the view saves the changes itself.
 - **`references/dive-in/audit-notes.md`** — drafts narrative rationales for the user to copy into audit workpapers.
 - **`references/dive-in/ship.md`** — verifies prerequisites and marks the single candidate as FINAL via `mutate:candidate`.
-- **`references/dive-in/post-to-soi.md`** — posts the valuation to the SOI from chat: checks it can post (`get:configuration`), moves a Draft to In review, matches each unlinked holding to a Fund Admin asset class (`get:holding_mappings`, `get:soi_match_holdings`), drafts and reviews the post (`create:valuation_event`, `get:valuation_event`), renders the report (`create:report`), and publishes on the user's explicit yes (`mutate:publish_valuation_event`).
+- **`references/dive-in/post-to-soi.md`** — posts the valuation to the SOI from chat: checks it can post (`get:configuration`), moves a Draft to In review, matches each unlinked holding to a Fund Admin asset class (`get:holding_mappings`, `get:soi_match_holdings`), drafts and reviews the post (`create:valuation_event`, `get:valuation_event`), renders the report (`create:report`), and publishes on the user's explicit yes (`mutate:publish_valuation_event`). A deal group root's multi-entity valuation posts one event per top company it updates: the flow names the companies, reviews each company's event and publishes them in one call.
 
 ### Shared
 
