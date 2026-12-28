@@ -397,9 +397,10 @@ render the entity sections as empty under their headers with a single line:
 
 ## Sensitivity analysis (a batch, on request)
 
-Reached from `SKILL.md` §Step 5 (Running several scenarios at once) once every run's fetch loop is
-done. It adds to each run's output — never replaces it. Tables per `rendering.niagara_results.md`
-§Sensitivity tables.
+Only when the user asked to compare the values of a batch (`SKILL.md` §Step 5, Running several
+scenarios at once), once every run's fetch loop is done. With no such ask, skip this section: no
+breakpoint fetch, no config, no script, no tables. It adds to each run's output — never replaces it.
+Tables per `rendering.niagara_results.md` §Sensitivity tables.
 
 - `excel` → write the **Sensitivity** tab per `excel-output.md` §"Sensitivity" tab.
 - `chat` → the three steps below.
