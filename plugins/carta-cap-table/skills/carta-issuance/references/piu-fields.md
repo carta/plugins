@@ -180,7 +180,7 @@ The last PIU's threshold was set on another day, so it is often stale.
 - When they give neither, read `issuance_init`'s `draft_set_init.lastThresholds`: one row per
   unit class, the newest issued PIU that has a threshold, newest first. Take the row whose
   `shareClassPrefix` is the row's unit class, else the first row.
-  - Its `thresholdValueType` fills the type in the first save, a `company_setup` source named for that PIU; never a card item.
+  - Its `thresholdValueType` fills the type in the first save, a `company_setup` source named for that PIU; never an item.
   - The value is a `needs_input` cell, asked in the unit of that type, so the number the user
     gives matches the type saved beside it. Its question gives the last value only as a hint:
     - `Overall`: *"Your last PIU used a <noun> of <currency> <value> for the whole company on

@@ -23,11 +23,11 @@ Never open or link a Carta URL. [Hard rules](../SKILL.md#hard-rules) bind.
 **First rule: save what you know, record its sources, then ask.** True on every host, even with no app or 100 rows.
 
 A tool in your tools is loaded, whatever a `ToolSearch` returns: Carta loads `view_remote_inline` and
-`view_remote_panel` up front. Rule out a host only when its tool is not loaded after a `ToolSearch`
-named it: if none did, first load the unnamed host tools in one `ToolSearch`.
+`view_remote_panel` up front. This chat's `issuance_init` sets the host, never the surface or session.
+If a host tool is not loaded, load it first with one `ToolSearch` that names it.
 
 - **App host**: `issuance_init` returned `companion.issuance_app`. This host renders apps: never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
-- **Card host**: every host (Claude Desktop, claude.ai, Claude Code). Put every item in the card; never guess otherwise. Ask in chat only if `view_remote_inline` is not loaded after a `ToolSearch` named it, Carta refused the card call, or the user says it didn't show. A `next_step`'s "Ask in the chat only when …" adds no case.
+- **Card host**: also only where `issuance_init` returned `companion.issuance_app`. Put every item in the card; never guess otherwise. Ask in the chat only when this chat's `issuance_init` answered without `companion.issuance_app`, the `ToolSearch` finds no `view_remote_inline`, Carta refused the card call, or the user says it didn't show: [No card host](#no-card-host).
 
 Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
 with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
@@ -104,9 +104,9 @@ conflicts in chat, guided answers or a spreadsheet, invalid inputs or ambiguous 
 the first save, the certificate plan question
 ([certificate-fields.md § Under an equity plan](certificate-fields.md#under-an-equity-plan)), the currency when no source gives it,
 and a note or warrant block ([other-types.md](other-types.md)). Put them in one
-`AskUserQuestion` when you can. Each other question is a card item after the save
+`AskUserQuestion` when you can. Each other question is an item asked after the save
 ([§ 6](#6-ask-whats-missing-once)). Check no other value before the save, such as an ISO for a consultant: its
-check error is a card item ([hard rule 4](../SKILL.md#hard-rules)).
+check error is an item ([hard rule 4](../SKILL.md#hard-rules)).
 
 Once each:
 
@@ -169,7 +169,7 @@ Once each:
      recommends the newest set, the one with the highest `id`. `document_set_id` with
      `document_sets` `count` 0: leave it unset
      ([engine.md](engine.md#account-setup-gate-option-grant-and-piu)); never a `needs_input` cell
-     or a card item.
+     or an item.
    - `rule_144_date` on a certificate or an RSA: when `required` and no file or the prompt gives
      it, the row's issue date at a US company, with an *I assumed* line, else a `needs_input`
      cell.
@@ -199,7 +199,7 @@ Once each:
    one `cap_table:mutate:save_drafts` with every row and no `draft_set_id`, never `is_bulk_import` (it returns no
    `draft_pk`), then `cap_table:mutate:validate_drafts`. Keep `draft_set_id`, each row's
    `draft_pk` and the `revision`.
-4. `cap_table:mutate:draft_set_sources`: record a source for every set value, and a `needs_input` source for each step 1 `needs_input` cell, in 50-row batches (1–50, 51–100, …) on every host, even with no app (never skip, and never end the turn before it). Each call has:
+4. `cap_table:mutate:draft_set_sources`: record a source for every set value, and a `needs_input` source for each step 1 `needs_input` cell, also one the save's check does not name (such as an employee ID), in 50-row batches (1–50, 51–100, …) on every host, even with no app (never skip, and never end the turn before it). Each call has:
    - `files: {<key>: {...}}`: each source file for those rows (including files naming other people), plus every upload in the first call (cited or not).
    - `shared.row_columns: [<column or save key>, …]`: columns covered by each row's single `source` quote (table row, letter's equity sentence, or chat line).
    - `rows: [{draft_pk, source, fields}]`: `source` quotes those words (sent only with `shared.row_columns`, even without `shared.fields`); `fields` (`{<key>: source}`) holds per-cell sources with their own quotes.
@@ -284,7 +284,7 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
 6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
 7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never in `AskUserQuestion` on a card host, and never as a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
-8. Reply per § 6, leading *What I drafted* with "Picked up <`set_label`>, saved earlier." Never list an open item, or the field an `open_inputs` entry asks for, in the reply text.
+8. Reply per § 6 (with no card host, as its [No card host](#no-card-host) reply), leading *What I drafted* with "Picked up <`set_label`>, saved earlier." Never name an open item, its field or why it is open, in any line; name its holder only in a *Check before issuing* line about another cell.
 
 Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` and `list:drafts` don't count.
 
@@ -304,8 +304,10 @@ is not a second item. A check error on a cell is never a line of text. A
 
 ### The reply
 
-Make the `view_remote_inline` call ([The card](#the-card)) first, with no text before it. When it
-answers, the reply is these parts, in this order, and no other text:
+On a card host, make the `view_remote_inline` call ([The card](#the-card)) first, with no text before
+it; where this chat's `issuance_init` answered without `companion.issuance_app`, ask as
+[No card host](#no-card-host) says. When the card answers, the reply is these parts, in this order,
+and no other text:
 
 1. **What I drafted**: that heading, then 4 short lines or fewer: the files read (no line when
    none was) and how many
@@ -321,8 +323,8 @@ answers, the reply is these parts, in this order, and no other text:
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    When the request also asked a question, such as which optional columns exist, answer it in one
    line here.
-   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row when no item asks it), also one *What I drafted* names, as
-   `- <column label> <value> — <reason>`: one value a line, each with its reason. A value directly stated in a file, the prompt or an
+   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row when no item asks it), also one *What I drafted* names, and the exemption when `field_spec` has one, also when you send none, as
+   `- <column label> <value> — <reason>`: one value a line, each with its reason (never `- Legend: Series A Preferred legend.`, which has none). A value directly stated in a file, the prompt or an
    answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
    which the summary gives. A date filled from another date the prompt gave (such as a vesting
    start date or Rule 144 date taken from the grant or issue date) is still an assumption: put it
@@ -406,7 +408,7 @@ With no item, there is no card: go on to [§ 8](#8-issue).
 
 ### The card
 
-On a card host, call `view_remote_inline(name="cap_table:view:draft_set_card")`:
+On a card host (`issuance_init` returned `companion.issuance_app`), call `view_remote_inline(name="cap_table:view:draft_set_card")`:
 - **One set with items**: `corporation_id`, `security_type`, `draft_set_id`, `revision`, `card: "need_input"`, `items: [{id, set_label, kind, title, body, row_key, field, input, options, documents, term}]`. `options`: `[{value, label, recommended, detail}]`, every candidate; company columns are matched to the company's. Each `body` explains why the item needs the user and what Carta needs it for, ending with the definition of any term it names ([engine.md § Voice & defaults](engine.md#voice--defaults)), also after a fix.
 - **Two or more sets with items**: one card after the last set is saved/sourced, with `corporation_id`, `card: "need_input"`, `sets: [{security_type, draft_set_id, revision, set_label, items}]` in build order with each set's latest `revision`.
 
@@ -436,8 +438,8 @@ item on that cell.
 ### No card host
 
 Only where the card host rule of [§ 1](#1-tools) sends the run to chat. Ask § 5's pre-save
-questions before building. Build first: the first item question comes after
-[§ 5](#5-build-the-draft-set) saves the set and records sources. Use one `AskUserQuestion` for the first 4 items
+questions before building. Build first: the first item question, also on a value two documents
+disagree on, comes after [§ 5](#5-build-the-draft-set) saves the set and records sources. Use one `AskUserQuestion` for the first 4 items
 (never check warnings),
 one question each (up to 4 options each), and with more items, one more `AskUserQuestion` after
 its answers, also when the user left every answer open. Never ask one item per call, and never
@@ -454,12 +456,57 @@ these parts, in this order, and no other text:
    steps of [The reply](#the-reply). *I assumed* has no line for a cell a question asked, also
    when the answer left it open (so never `- Board approval date pending — …`).
 2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
-   none, leave the line out.
+   none, leave the line out: no "Saved no answers.", and no line on what the user left open.
 3. While items are open, this line word for word, alone on its line: "N things still need you.
    Say when, and I'll ask again." ("1 thing still needs you." for one). Add no word on the items
    to it or to any other line (never "3 things still need you: the grant reason, …"; no list,
    name or reason, also after `Leave it for now`): the next questions show them. Else § 8.
 4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
+
+After 3 questions, with 1 answer saved and no app, the whole reply is:
+
+```
+**What I drafted**
+- <What I drafted lines>
+
+**I assumed**
+- <I assumed lines>
+
+**Check before issuing**
+- <Check before issuing lines>
+
+When you issue: <step>
+
+Saved your answer.
+
+2 things still need you. Say when, and I'll ask again.
+
+When you are ready, say "issue them".
+```
+
+After 3 questions, with every answer left open and no app, the whole reply is:
+
+```
+**What I drafted**
+- <What I drafted lines>
+
+**I assumed**
+- <I assumed lines, none for the 3 asked cells>
+
+**Check before issuing**
+- <Check before issuing lines>
+
+When you issue: <step>
+
+3 things still need you. Say when, and I'll ask again.
+
+When you are ready, say "issue them".
+```
+
+No text comes before **What I drafted** or after the close. Never list the open items, their holders
+or their fields in any form: no **Still open** block, no list with or without a heading, and no
+items on the count line ("2 things still need you: the grant reason and the employee ID"). The next
+questions show them.
 
 Outside § 8's review, the reply names no item, field, value or check message, except in its
 *Check before issuing* lines and in the one-line answer to a question the request asked:

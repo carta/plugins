@@ -236,7 +236,7 @@ stamp nothing, as the gate says.
 
 Use the `document_sets` list the gate validated — init's section, or the gate's fallback fetch
 when init named the section in `errors`. One → default silently, stamp `document_set_id`, tag
-`(default — only template)`. Multiple → a `needs_input` cell, asked in the card after the save,
+`(default — only template)`. Multiple → a `needs_input` cell, an item asked after the save,
 that recommends the newest set (the highest `id`). Never emit the document fields
 ([§ Never emit](#never-emit-option-grant)). Stamp the chosen set's
 `name` onto every row as `document_set_label`.
@@ -285,11 +285,11 @@ ask all the same.
 
 ### Grant type
 
-`so_type` comes from the files or the prompt first, also an ISO for a non-employee: save it, and its check error is a card item. Else, at a US company: `ISO` for a row
+`so_type` comes from the files or the prompt first, also an ISO for a non-employee: save it, and its check error is an item. Else, at a US company: `ISO` for a row
 whose `issue_date_relationship` is `Employee`, `NSO` for every other row, with its
 [*I assumed* line](companion-surface.md#i-assumed-lines). A row
 with no known relationship, and a grant outside the US, keeps the grant type that no file or
-the prompt gives as a `needs_input` cell in the card.
+the prompt gives as a `needs_input` item.
 
 ### Vesting start date
 

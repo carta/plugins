@@ -8,7 +8,7 @@ by name.
 1. **Complete terms.** For terms that vest over time, complete them before you compare them
    with any template. When they do not say the cadence, it is monthly; when they do not say a
    cliff, there is none. These two rules win over `templates.md`, which asks for them. When the
-   terms do not say the length, ask nothing before the save: the schedule is a card item after
+   terms do not say the length, ask nothing before the save: the schedule is an item asked after
    the first save ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)), a
    `pick_one` of the company's templates whose cliff and cadence match the terms, the most used
    one (`issuance_defaults.default_vesting_template`) first and recommended, else the first one
@@ -36,7 +36,7 @@ by name.
    lives](../SKILL.md#where-everything-else-lives) names. Read it by that path; do not search for
    it. Lengths add up to the whole: 24 months with a 3-month cliff is one
    3-month tranche, then 21 monthly ones. The preview writes nothing.
-4. **Approval.** After the first save, before the card, ask one `AskUserQuestion`: **"Create
+4. **Approval.** After the first save, before the items, ask one `AskUserQuestion`: **"Create
    this vesting schedule?"**, with the options
    **"Create it"** (first) and **"Not now"**. Put the preview's `summary` word for word and a
    table `| Tranche | Length | Percent |` of at most 12 rows in the `preview` of "Create it".
@@ -57,4 +57,4 @@ by name.
    answer. The terms still come from the source: their cell keeps the source's quote.
 6. **Not now, or Carta refuses.** Create nothing. On a blocked preview, a refused apply or a
    role that may not create schedules, quote Carta's message word for word. The schedule is then
-   a card item, with the company's templates as its options, as an unknown schedule is.
+   an item, with the company's templates as its options, as an unknown schedule is.

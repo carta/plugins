@@ -28,7 +28,7 @@ Two more reads, each at its own moment:
    this run resolved against, a habit Carta computes (`issuance_defaults`, such as the most used
    vesting schedule, and `draft_set_init.lastThresholds`, the last PIU's thresholds), or a
    documented default. Never read other grants or certificates by hand to find a value. If none
-   applies, the value is an item in the card after the save
+   applies, the value is an item asked after the save
    ([companion-surface.md § 6](companion-surface.md#6-ask-whats-missing-once)).
 4. **Pre-save assertion.** Before *any* `save_drafts`, verify every `always` field
    ([Row templates](#row-templates)) is non-null. If missing, recover **before** saving: (a) row
@@ -90,7 +90,7 @@ the same message as `issuance_init`, unless SKILL.md already called it, with [co
 ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__cap_table__get__draft_set_companion,mcp__carta__cap_table__mutate__apply_plan,mcp__carta__view_remote_inline,mcp__carta__view_remote_panel,mcp__carta__skill_checkpoint"
 ```
 
-Send every name, also unused ones: only a search that named a host tool rules its host out
+Send every name, also unused ones, so the host tools load: `issuance_init` sets the host
 ([companion-surface.md § 1](companion-surface.md#1-tools)). Substitute the prefix picked by
 [SKILL.md § The connected Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta) for
 `mcp__carta__` (zero matches on it means wrong prefix, not disconnected: retry with the
@@ -323,7 +323,7 @@ step 1.
 | Option grant | `default_vesting_template`, else item in ask | Accepted, warn — atypical |
 | RSA, RSU, SAR, CBU | `default_vesting_template`, else item in ask | Normal |
 
-When `default_vesting_template` is not set, an "item in ask" flow's schedule is a `needs_input` card item, even with one
+When `default_vesting_template` is not set, an "item in ask" flow's schedule is a `needs_input` item, even with one
 template or a clean check: never pick or omit it.
 
 ### Acceleration resolution

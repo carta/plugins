@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.5</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.6</carta-plugin>
 
 # Issue Securities
 
@@ -190,8 +190,9 @@ then starts the run from what it gives.
 every type, with [references/engine.md](references/engine.md) for the rules it builds on. It may
 cover several security types in one run. On an app host the issuance app shows the draft set
 beside the chat. With no app host ([companion-surface.md § 1](references/companion-surface.md#1-tools)), the same run goes
-on in the chat, items still in the card: review and issue as [§ 8](references/companion-surface.md#8-issue)'s *Elsewhere*
-says. On every host, record the sources of the values you saved
+on in the chat: review and issue as [§ 8](references/companion-surface.md#8-issue)'s *Elsewhere*
+says. With no card host, ask the items in the chat, as [§ 6](references/companion-surface.md#no-card-host)'s
+*No card host* says. On every host, record the sources of the values you saved
 ([§ 5](references/companion-surface.md#5-build-the-draft-set) step 4) before the card or any
 question, for any number of rows: the draft set keeps them. Never skip that step.
 
