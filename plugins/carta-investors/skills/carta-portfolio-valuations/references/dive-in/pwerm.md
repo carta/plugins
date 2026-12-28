@@ -43,15 +43,22 @@ exception: when its end date is still ahead, offer today instead and say
 why.
 
 A `403` or `404` from **any** PWERM command — `create:pwerm_project`,
-`create:pwerm_candidate`, `get:scenarios`, `mutate:scenarios` — means
-probability-weighted valuations are not enabled for this account. **Do
-not retry, and do not try another PWERM command.** This covers the
-re-weighting path too, which starts at `get:scenarios`. Say so plainly
-and offer what this skill can do instead:
+`create:pwerm_candidate`, `get:scenarios`, `mutate:scenarios` — is about
+this company's valuation, not about PWERM. **Do not retry, and do not try
+another PWERM command.** This covers the re-weighting path too, which
+starts at `get:scenarios`. Name only a cause the response gives:
 
-> Probability-weighted valuations aren't switched on for your account
-> yet. I can set up a standard valuation now, or you can ask your Carta
-> contact about enabling them.
+- **A `403` with a reason**: give that reason. Say Carta staff prepared
+  the project only when the response says so.
+- **A `403` with no reason**: say Carta refused access.
+- **A `404`**: say Carta couldn't find the company, project or candidate.
+
+> I couldn't do that: {what happened, in plain words}. I can work on a
+> different valuation, or you can ask your Carta contact about this one.
+
+When the response says the user or their firm has no permissions for
+Portfolio Valuations as a whole, show the upsell in `SKILL.md` **Gate 1**
+instead.
 
 ## The writes in this flow
 

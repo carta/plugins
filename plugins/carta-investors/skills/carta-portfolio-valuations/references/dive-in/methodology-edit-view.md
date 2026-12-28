@@ -38,10 +38,9 @@ don't open the view. Say the template couldn't be confirmed and offer to retry. 
 sends everything the user types to the standard scenario of a candidate that may well be weighted,
 which is the silent failure this section exists to stop.
 
-`get:valuation` is the read to use here rather than `get:scenarios`: it carries `templateType` for
-every candidate and is not gated on the PWERM feature flags, so it answers on an account that has
-no PWERM at all. There is no route from `pwerm.md` into this view, so unlike the method flows this
-check has no exception.
+`get:valuation` is the read to use here rather than `get:scenarios`, which is the read for a PWERM
+candidate's weights. There is no route from `pwerm.md` into this view, so unlike the method flows
+this check has no exception.
 
 This matters because nothing downstream will complain. The view takes `valuation_id` and nothing
 else and saves on its own, so on a weighted candidate everything the user types lands on the
