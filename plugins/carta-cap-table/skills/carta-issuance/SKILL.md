@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.12</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.15</carta-plugin>
 
 # Issue Securities
 
@@ -188,7 +188,7 @@ then starts the run from what it gives.
 
 **Every run follows [references/companion-surface.md](references/companion-surface.md)**, for
 every type, with [references/engine.md](references/engine.md) for the rules it builds on. Before
-a turn's first Carta call, Read it and the type's fields file
+a turn's first Carta call, Read companion-surface.md, engine.md and the type's fields file
 ([§ 2](references/companion-surface.md#2-per-type-values)) whole (no offset, limit or grep), unless
 this chat already did. It may cover several security types in one run. On an app host the
 issuance app shows the draft set beside the chat.

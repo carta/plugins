@@ -3,7 +3,7 @@
 Read this when the user asks to resume a saved draft set, by id or name, of any type, or
 when the files list fewer rows than a loaded draft set holds. The resumed set enters
 [the run](companion-surface.md) like a set this run saved. This file only adds the resume steps:
-first Read [companion-surface.md](companion-surface.md) and the type's fields file
+first Read [companion-surface.md](companion-surface.md), [engine.md](engine.md) and the type's fields file
 ([its § 2](companion-surface.md#2-per-type-values)) whole, unless this chat already read them.
 
 ---
