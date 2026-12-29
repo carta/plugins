@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.28</carta-plugin>
+<carta-plugin>carta-investors:7.121.29</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -314,11 +314,9 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
   before collecting inputs (_"The API didn't return a currency for this run, so amounts are shown without one."_)
   and show every amount without a symbol or code; never assume one.
 - `currency_unavailable_reason` — **optional**; present when the start entities are in different
-  currencies, which no run accepts. When `available_inputs` lists `START_ENTITIES` and the user chose starts
-  other than the default start entities, judge this field and `currency` on the answer §`START_ENTITIES`
-  reads for those starts (`references/inputs.md`). Otherwise, in place of the line above and before
-  collecting inputs, offer a different target (Step 2) and stop. The offer opens with this field's text,
-  exactly as written.
+  currencies. On Step 3's options read, in place of the line above and before collecting inputs, offer a
+  different target (Step 2) and stop, even when the user named starts: never read the options for them
+  or ask which companies the run starts from. The offer opens with this field's text, exactly as written.
 - `save_command` — **optional**; updates the firm's holding values from the run's results
   (offered in the Step 6 follow-up menu). May be `null` or absent — when so, omit the
   update option from the follow-up menu.
@@ -390,15 +388,17 @@ Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `save_command` (if present), `export_command` and `export_status_command` (if present),
 `formula_spec_command` (if present), `breakpoint_allocations_command` (if present), `currency` (if present),
 `is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow**,
-except once each time the user chooses where the run starts (`references/inputs.md` §`START_ENTITIES`), and once when a deal group
+except once each time the user chooses where the run starts and Step 3's options read carries no
+`currency_unavailable_reason` (`references/inputs.md` §`START_ENTITIES`), and once when a deal group
 run answers `502 target_lookup_failed` (Step 5).
 
 **Announce the multi-entity structure before collecting inputs.** When
 `is_multi_entity` is `true`, print one sentence before Step 4 — e.g. _"This is a
 multi-entity structure — proceeds are distributed from the top-level operating
 entity, **{root display name}**, and flow down through the ownership chain."_
-Announce for **both** ME cases, including when the user picked the root, except when
-`references/inputs.md` §`START_ENTITIES` prints its start line: that line stands in for this one. With
+Announce for **both** ME cases, including when the user picked the root, except when the answer carries
+`currency_unavailable_reason`, or when `references/inputs.md` §`START_ENTITIES` prints its start line:
+that line stands in for this one. With
 several start
 entities, name each of them instead — _"This is a multi-entity structure with **{N}** start
 entities — **{label 1}**, **{label 2}**, … — and each one starts the run on its own value."_
@@ -523,7 +523,7 @@ before the follow-up menu — run the command's results doc §Sensitivity analys
 
 ## Step 6 — Fetch and render results
 
-Show each of Step 5's `warnings` by its `message` verbatim, never its `code`, once per run, in the
+Show each of Step 5's `warnings` by its `message`, exactly as written, never its `code`, once per run, in the
 reply before the results. An empty list shows nothing.
 
 Show **Run inputs** (`references/inputs.md` §Run inputs) once per run, never again for cuts or
