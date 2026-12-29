@@ -9,7 +9,8 @@ description: >
   need to know before my call with [company]", or "/carta-crm-prepare-for-meeting". Compiles the
   invitees and their interaction history, the organization's notes and relationship
   status, and related deal, investor, fundraising or company context. Briefs exactly one
-  meeting — the next one; not an agenda view.
+  meeting — the next one; not an agenda view. Where the in-chat view is on for the user, the
+  brief shows in the chat for a named company; otherwise it builds the one-page tear sheet.
 allowed-tools:
   # No list_connectors: the brief is a static page, so it addresses no connector at
   # runtime and has no name to resolve. The call renders a connector card with a
@@ -17,6 +18,10 @@ allowed-tools:
   - mcp__carta__crm_call_tool
   - mcp__claude_ai_Carta__crm_call_tool
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_call_tool
+  # The in-chat view, which draws the brief with no page to build
+  - mcp__carta__crm_view_tool
+  - mcp__claude_ai_Carta__crm_view_tool
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__crm_view_tool
   # WebSearch has one use: the venue line in Step 4b, after the meeting is already
   # resolved. It never resolves a meeting, a company or a person. The CRM does that.
   - WebSearch
@@ -27,12 +32,12 @@ allowed-tools:
   - Read
   - Edit
   - Write
-version: 1.0.1
+version: 1.1.0
 model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.23.1</carta-plugin>
+<carta-plugin>carta-crm:1.23.2</carta-plugin>
 
 ## Overview
 
@@ -106,6 +111,49 @@ rules decide what stays.
    five means the reader has to triage the brief.
 7. **Never describe your own search.** See Voice above.
 
+## The in-chat view
+
+Where the in-chat view is on for the user, the brief shows in the chat, drawn from the CRM, and none
+of the steps below run: no fetch waves, no page, no PDF. The view takes a company, a domain or an
+email address. With no counterparty from the user, resolve it first with Step 1's calendar and
+`AskUserQuestion` rules, then apply the conditions here to the result. When the user gave a deal, an
+investor, a fundraising or a person, skip this section and follow the steps below. So do you when the
+user asked for a page, a PDF or a file, with words like "page", "pdf", "download", "export" or "file".
+
+**First, read the reader's preferences.** Make one call:
+
+```
+crm_call_tool({ "name": "crm:get_tenant_custom_instructions", "arguments": {} })
+```
+
+When its `content` holds a `## Meeting prep` section, the reader asked for a layout the view does not
+draw: skip this section and follow the steps below. No section, or no content, is the normal case:
+go on.
+
+**Then make the view call, once, and never retry it.** Take the domain from an email address (the
+part after the `@`). With a name and no domain, pass `company_name` instead. Add `playbook`
+(`adviser`, `investor`, `founder` or `other`) only when the user named the kind of counterparty.
+
+```
+crm_view_tool({ "name": "crm:get_meeting_prep", "arguments": { "domain": "<domain>" } })
+```
+
+When `crm_call_tool` or `crm_view_tool` is deferred, load both with one `ToolSearch`
+(`select:crm_call_tool,crm_view_tool`) before these calls.
+
+Read its answer:
+
+- **It returns with a meeting:** the brief is in the chat. You never see the view, so one that did not
+  draw looks the same as one that did: never say it rendered. Reply in one line: "Your brief for the
+  next meeting with <counterparty> is above. If nothing appeared, ask me for it as a page." Name the
+  counterparty from the answer's `counterparty.name`, or its domain when it has no name. Make no other call: no fetch, no artifact, no PDF.
+  Stop here.
+- **It returns with `meeting: null`:** the CRM holds no upcoming meeting with that counterparty.
+  Say so plainly in one line and stop. Do not look again with another name, another tool or a web
+  search.
+- **It says the tool has no view, the tool is not found, or the call fails:** the view is off for this
+  user. Do not mention it. Follow the steps below.
+
 ## Fetch plan — two waves, issued in parallel
 
 Speed here is round trips, not the CRM: every tool call returns in roughly a quarter of a
@@ -124,7 +172,8 @@ crm_call_tool({ "name": "crm:<tool>", "arguments": { ... } })
 - the entity-appropriate interactions call (below) — the meeting, plus the history timeline
 - `crm:get_adviser_profile` — company, top contacts, deals, notes, next interaction
 - `crm:get_current_user` — needed only for the acting user's domain
-- `crm:get_tenant_custom_instructions` — the reader's own standing preferences (Step 4a)
+- `crm:get_tenant_custom_instructions` — the reader's own standing preferences (Step 4a), unless the
+  in-chat view section already read them: reuse that `content` and leave this call out
 
 **Wave 2** — the playbook's own calls (Step 4) plus whatever Wave 1 left genuinely
 missing, again in parallel:
@@ -137,8 +186,9 @@ missing, again in parallel:
   number of items the profile returned
 - one `WebSearch` for the venue (Step 4b), and only when the event carries a `location`
 
-Never serialise these. Two waves is the target; more than three means something is being
-fetched that the brief cannot show.
+Never serialise these. Two waves is the target, not counting the turns the in-chat view section
+spends before Wave 1 (the preferences call, then the view call); more than three means something
+is being fetched that the brief cannot show.
 
 ## Step 0 — Checks before building
 
@@ -155,7 +205,8 @@ so there is no connector for the page to address and
 
 Every entity's interactions tool returns `futureInteractions` alongside past history.
 `futureInteractions[0]` **is** the next meeting — capped at one by the API, which is
-exactly the scope here. Take whichever handle the user gave you:
+exactly the scope here. Take whichever handle the user gave you. A counterparty the in-chat view section already
+resolved is that handle: do not ask who the meeting is with again.
 
 | What the user gives you | Call |
 |---|---|
@@ -372,7 +423,8 @@ blocks are the same in all four.
 
 `crm:get_tenant_custom_instructions` returns `{ content }`: free text an admin set for the
 tenant and the reader set for themselves. If it holds a `## Meeting prep` section, follow
-that section for this brief.
+that section for this brief. When the in-chat view section already read it, use that `content`
+and do not call the tool again.
 
 It **reorders and re-weights** — which block leads, what earns a paragraph, what to always
 mention. A reader who writes "for banker meetings show deals and fees first" gets the

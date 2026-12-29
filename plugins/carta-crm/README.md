@@ -91,9 +91,11 @@ next event. It then compiles the invitees and their history, the organization's 
 relationship status, related CRM objects, warm paths, and suggested questions into a rendered
 brief.
 
-**Where the brief appears.** In Cowork it renders inline as an artifact. Everywhere else you
-get a PDF link, and in Claude Code an HTML file on disk. Re-running it for the same meeting
-updates the existing artifact rather than creating a second one.
+**Where the brief appears.** Where the in-chat view is on for you, a brief for a company, domain or
+email address shows in the chat. Otherwise, or when you ask for a page or a file, it is built as a page.
+In Cowork the page renders inline as an artifact. Everywhere else you get a PDF link, and in Claude
+Code an HTML file on disk. Re-running it for the same meeting updates the existing artifact rather
+than creating a second one.
 
 **Scope.** One meeting — the next one. This is not an agenda view and there is no date-range
 mode. Fields the CRM does not hold (RSVP status, meeting duration) are omitted rather than
