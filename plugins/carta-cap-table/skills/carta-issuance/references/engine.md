@@ -81,11 +81,18 @@ Two more reads, each at its own moment:
 
 ## Phase 0 — Preflight
 
-Run Steps 1–4 in order before any user interaction. Send `get_current_user` (for `BASE_URL`) in
+Run Steps 1–4 in order. Only Step 1's environment question comes before them. Send `get_current_user` (for `BASE_URL`) in
 the same message as `issuance_init`, unless SKILL.md already called it, with [companion-surface.md § 3](companion-surface.md#3-start)'s
 `company_profile` read.
 
 ### Step 1 — Load every tool in ONE ToolSearch call
+
+First count the Carta servers in your tools, loaded or deferred: each `mcp__<server>__read_tool`
+is one. With two or more, compare their environments as [SKILL.md § The connected
+Carta](../SKILL.md#the-connected-carta-must-be-the-intended-carta) says. Only for a server whose name
+gives no environment, first send this `ToolSearch` with its prefix and call its `get_current_user`
+alone. They differ and the request names none → your next call is `AskUserQuestion`, which one to
+use. If you asked, send this `ToolSearch` after the answer, with that prefix:
 
 ```
 ToolSearch: "select:mcp__carta__read_tool,mcp__carta__call_tool,mcp__carta__list_accounts,mcp__carta__get_current_user,mcp__carta__cap_table__get__draft_set_companion,mcp__carta__cap_table__mutate__apply_plan,mcp__carta__view_remote_inline,mcp__carta__view_remote_panel,mcp__carta__skill_checkpoint"

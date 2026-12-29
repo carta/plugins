@@ -343,7 +343,8 @@ and no other text:
    Then, for each set whose last `validate_drafts` or `prepare_drafts` result in this turn has
    `on_issue`, its steps copied word for word (keep "each grant" and "1 holder" also for one named holder; no other rewording), in order: one step as
    "When you issue: <step>"; several as "When you issue:" then a numbered list, one step per line
-   (with no `on_issue`, no When you issue line).
+   (with no `on_issue`, no When you issue line; nor for a set with no signatory: say its
+   [Missing signatory](mutate-recovery.md#missing-signatory) words once in the reply).
    With several sets: a **When you issue** heading, then per set one line, `- <set_label>: <step>`,
    the label in full with its `#` number
    (`- Options #508: Lena Ortiz signs each grant, then 1 holder gets an email to accept.`, never
@@ -351,10 +352,8 @@ and no other text:
 2. The lines the card result's `next_step` quotes, word for word. Without a `next_step`,
    say "N things need you, in the card above.", N the card's items ("1 thing needs you" for
    one). The text names no item,
-   no field of an item and no value an item asks about: the card holds them, once. When the lines
-   say a set misses a signatory, they are that set's
-   [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) words in this
-   reply: say no other words for it.
+   field of an item or value an item asks about: the card holds them, once. When the lines
+   say a set misses a signatory, they are its Missing signatory words: say no others.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
    Write no other sentence about the save or the draft, such as "The draft set is saved". Where
    the issuance app shows, say once that nothing is issued yet.
