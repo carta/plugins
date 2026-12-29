@@ -147,6 +147,7 @@ After the run, build **Run inputs** — `Input`, `Value used`, `Source` — in p
 | `ENUM`       | Render each `choices[i].label` to the user (never the `value`). `AskUserQuestion` with one option per `choices[i].label`. If the input has a `default`, append ` (default)` to the label of the matching choice. Send the matching `choices[i].value` in the body. |
 | `ENUM_LIST`  | `START_ENTITIES` → **`START_ENTITIES` — where the run starts** below. |
 | `STRING`     | Free text. Send as-is.                                                                                                                                                                                                                                          |
+| `OBJECT`     | A row field: `VESTING` → **`PARTICIPATING_UNITS` — authorized-pool units** below. |
 | `NESTED_LIST` | `ENTITY_VALUES` → **`ENTITY_VALUES` — one value per start entity** below. `ASSUMPTIONS` → **`ASSUMPTIONS` — the models' assumptions** below. Any other: see **`NESTED_LIST` — row inputs** below. Send a list with one object per chosen row: `[{"id": "<row id>", "<row_fields[].option>": "<value>", ...}]`, each value formatted by its row field's `input_type`. No rows chosen → omit the option. |
 
 **Never show raw enum values to the user.** Always use `label` /
@@ -273,6 +274,20 @@ An optional `NESTED_LIST`, one row per entity: collect it by §`NESTED_LIST` —
   as in §`EQUITY_VALUE`.
 - A chosen row needs a cash or a debt amount: ask for it before Step 5, and never send a row with
   only its `id`.
+
+## `PARTICIPATING_UNITS` — authorized-pool units
+
+An optional `NESTED_LIST`, one row per pool: collect it by §`NESTED_LIST` — row inputs, with these:
+
+- **`VESTING`** (`OBJECT`) only on a row whose `facts.pool_vesting_available` is true, from Step 3's
+  `vesting_schedule_templates`: when any are listed, for each chosen row that takes it and has no template,
+  or none, named, ask which with `AskUserQuestion`, its question listing each template by its `name` (_"also vests on
+  a performance condition"_ beside one with a `performance_condition_id`), or none to include its units
+  fully vested.
+- Send `"VESTING": {"template_id": "<the template's id>"}`, with no other key, on that row; show the template by
+  its `name`, never its `id`.
+- Vesting given for a row but not sent (a schedule or start date of the user's own, a template not listed, a
+  pool that can't take one) → that row's line in the pre-run review says so.
 
 ## `ASSUMPTIONS` — the models' assumptions
 

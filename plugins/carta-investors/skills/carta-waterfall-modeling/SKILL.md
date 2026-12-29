@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.29</carta-plugin>
+<carta-plugin>carta-investors:7.121.30</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -332,12 +332,14 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
 - `breakpoint_allocations_command` — **optional**; fetches one breakpoint's allocations
   (`Show breakpoints` prints each breakpoint's holders with it). May be `null` or absent —
   when so, `Show breakpoints` prints the breakpoint totals only.
+- `vesting_schedule_templates` — **optional**; `[{id, name, periods, performance_condition_id}]`, the
+  templates an authorized pool's units can vest on (`references/inputs.md` §`PARTICIPATING_UNITS`).
 - `available_inputs[]` — one entry per input the run accepts. Each entry:
   - `option` — the **body key** to send in Step 5 (e.g. `"EQUITY_VALUE"`).
   - `label` — short human-readable name (e.g. "Equity value"). Show this
     to the user.
   - `description` — longer human explanation. Show this as helper text.
-  - `input_type` — one of `DECIMAL | INTEGER | ISO_DATE | ENUM | ENUM_LIST | STRING | NESTED_LIST`.
+  - `input_type` — one of `DECIMAL | INTEGER | ISO_DATE | ENUM | ENUM_LIST | STRING | OBJECT | NESTED_LIST`.
     Drives how Step 4 collects and formats the value.
   - `required` — boolean. If `true`, you must collect a value.
   - `default` — present for non-required inputs; pre-fill.
@@ -387,6 +389,7 @@ Step 4 handles its response and errors per `references/inputs.md` §Saved inputs
 Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `save_command` (if present), `export_command` and `export_status_command` (if present),
 `formula_spec_command` (if present), `breakpoint_allocations_command` (if present), `currency` (if present),
+`vesting_schedule_templates` (if present),
 `is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow**,
 except once each time the user chooses where the run starts and Step 3's options read carries no
 `currency_unavailable_reason` (`references/inputs.md` §`START_ENTITIES`), and once when a deal group
