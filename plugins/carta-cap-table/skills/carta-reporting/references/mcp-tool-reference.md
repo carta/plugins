@@ -298,5 +298,8 @@ read_tool({"name": "reporting__get__report_template_run", "arguments": { corpora
   # status: queued | running | succeeded | failed. Poll every 3 s while queued or running; stop after 10 minutes.
   # outcome: ok | withheld (succeeded) or unknown_column | unmatched_sheet | port_error (failed).
   # download_url is set only when succeeded: a short-lived signed link; report_files.py downloads it.
+  # absent_columns: [{ sheet, key, reason? }], the selected columns (or whole sheets, key null) whose cells are empty.
+  # reason is optional: no_values (none at this date), deleted, or shared_name (another stakeholder property has the
+  # same name; rename one and run again). A stock column, a whole sheet or a field the reader may not see has none.
   # notice is present only when outcome is withheld: show it to the user as written.
 ```

@@ -61,7 +61,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.18</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.21</carta-plugin>
 
 # Custom Reports
 
@@ -315,7 +315,7 @@ Run each script only in the one-line form shown below, as its own command: write
      ```
 
    - **When the background agent finishes**, run `UV_PYTHON_DOWNLOADS=never uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-reporting/scripts/report_files.py" wait --path "carta-reporting/template-run-<run_id>.xlsx" --attempts 1` and answer once, as below. Do not start the run again, whatever it prints.
-     - `{"ready": true, "error": null, "path": <absolute path>}`: call `read_tool` on `reporting__get__report_template_run` once more for `notice` and `absent_columns`, then say "**{display_name}** as of {date} is ready: [template-run-<run_id>.xlsx](computer://<the printed path>)." (a clickable link, as the Excel export gives it). When the run has a `notice`, add it as written (Carta sends one when some data is hidden by the user's permissions). If that call fails, add "I couldn't check whether some data is hidden by your permissions." When `absent_columns` is not empty, add "{N} columns had no data at this date." Then offer to build a new report from it here.
+     - `{"ready": true, "error": null, "path": <absolute path>}`: call `read_tool` on `reporting__get__report_template_run` once more for `notice` and `absent_columns`, then say "**{display_name}** as of {date} is ready: [template-run-<run_id>.xlsx](computer://<the printed path>)." (a clickable link, as the Excel export gives it). When the run has a `notice`, add it as written (Carta sends one when some data is hidden by the user's permissions). If that call fails, add "I couldn't check whether some data is hidden by your permissions." When `absent_columns` is not empty, add "{N} columns are empty." Then add one line for each kind of entry present: `reason` `no_values`, or no `reason`, "Some had no values at this date."; `deleted` "Some were deleted."; `shared_name` "Some are stakeholder properties that share a name with another property. Rename one, then run the report again to include its column." Then offer to build a new report from it here.
      - `"error": "run failed"`: call `read_tool` on `reporting__get__report_template_run` once more and say "The **{display_name}** run failed: {the run's `error`}." Offer to build the report here instead.
      - Any other `error`, or `{"ready": false}`: "I couldn't get the result of **{display_name}**. It may still finish in Run Reports in Carta."
    - Stop here: do not run steps 3–6 for this request.
