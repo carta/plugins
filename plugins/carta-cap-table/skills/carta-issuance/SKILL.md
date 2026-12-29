@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.16</carta-plugin>
 
 # Issue Securities
 
@@ -89,7 +89,7 @@ From raw input to issued securities on a Carta cap table. These nine types, and 
 
 One run issues all nine ([§ The run](#the-run)), from a typed request, a spreadsheet
 (`.xlsx`, `.csv`), an award document or board consent (`.pdf`, `.docx`), or an image of one (a
-screenshot, photo or scan), and *"resume draft set 472"* re-enters a saved set of any of the nine
+screenshot, photo or scan; of a sheet, at most 5 rows), and *"resume draft set 472"* re-enters a saved set of any of the nine
 types. To **fix** or cancel an already-issued
 security, use `carta-manage-securities`.
 

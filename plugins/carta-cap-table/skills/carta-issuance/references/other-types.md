@@ -119,9 +119,10 @@ count. Never ask for an exercise price, a 409A or an option pool for a CBU, and 
 A note or warrant set needs its block before the run's § 5 saves it. When the type's account gate
 sends you here:
 
-1. Ask for every term the files and prompt don't give, in one chat message, and end the turn;
-   with none missing, go to step 2. The terms are the user's: never pick one. Offer these
-   choices, with no default, for a term you ask:
+1. Ask for the block's name and every term that the files, the prompt or the user's
+   `Create <name>` pick don't give, in one chat message, and end the turn; with none missing, go
+   to step 2. The terms are the user's: never pick one. Offer these choices, with no default, for
+   a term you ask:
    - interest rate: 6, 8 or 10%;
    - discount: 10, 15, 20, 25 or 30% (*"20% is the most common"*);
    - board approval date: today, or another date the user names.

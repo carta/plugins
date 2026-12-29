@@ -9,7 +9,7 @@ allowed-tools: []
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.15</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.16</carta-plugin>
 
 # issuance-import
 
@@ -183,9 +183,9 @@ If text is empty (scanned PDF, exit 2), read pages per [Image mode](#image-mode)
 
 Screenshots/photos/scans (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.heic`, or chat-attached) need no parser or Bash: read with `Read`. An image never runs the parser and never reads a parser output file.
 
+- **A picture of a sheet (a grant list, a cap table) with more than 5 rows**: read no rows and make no Carta call. In the reply, ask for the `.xlsx`/`.csv` file, then end the turn. Up to 5 rows: read them as below. A scanned or photographed board consent, agreement or letter has no row limit, its tables included.
 - **Take only what is clearly shown**; leave unreadable values unset and never infer from filename/crop.
 - **Quote what you read** in one line that leads *What I drafted* (*"From your screenshot: Ana Silva, 10,000 options, grant date Nov 3."*), in place of Step 6: no text before the save, and no word on what is missing.
-- **>5 rows of a sheet**: don't read the rows — ask for the `.xlsx`/`.csv` file. Up to 5 rows, read as above.
 - **Sources**: record as `{name, file_kind: "image"}` ([companion-surface.md § 5](../references/companion-surface.md#5-build-the-draft-set) step 4).
 
 Run Step 3 with the names shown, then build rows as in [Document mode](#document-mode-pdf--docx) (skip Step 4; set no id not matched exactly in `issuance_init`). There is no `_import_knowns.json` or `_import_report.json`: the rows you built are the batch.

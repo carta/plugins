@@ -20,7 +20,7 @@ Never open or link that page's URL. [Hard rules](../SKILL.md#hard-rules) bind.
 
 ## 1. Tools
 
-**First rule: save what you know, record its sources, then ask.** True on every host, even with no app or 100 rows.
+**First rule: save what you know, record its sources, then ask.** On every host.
 
 A tool in your tools is loaded, whatever a `ToolSearch` returns: Carta loads `view_remote_inline` and
 `view_remote_panel` up front. This chat's `issuance_init` sets the host, never the surface or session.
@@ -99,13 +99,14 @@ When the user names a saved draft set of this type, or gives files (rows pasted 
 count) and names none, first find it as [An existing draft set](#an-existing-draft-set) step 1 says. A set it finds is not built
 again: follow that section in place of this one.
 
-**Before the first save, ask only these**: the company check above, for one option grant
+**Before the first save, ask only these**: in the reply, the `.xlsx`/`.csv` file for a
+picture of a sheet over 5 rows (issuance-import § Image mode); the company check, for one option grant
 conflicts in chat, guided answers or a spreadsheet, invalid inputs or ambiguous recipients
 (engine.md § Phase 1), other Phase 1 parsing questions, a gate or warning engine.md § Phase 0.5 or the type's fields file asks before
-the first save, the certificate plan question
-([certificate-fields.md § Under an equity plan](certificate-fields.md#under-an-equity-plan)), the currency when no source gives it,
-and a note or warrant block ([other-types.md](other-types.md)). Put them in one
-`AskUserQuestion` when you can. Each other question is an item asked after the save
+the save, the
+[certificate plan question](certificate-fields.md#under-an-equity-plan), the currency if no source gives it,
+and a [note or warrant block](other-types.md). Put the rest in one
+`AskUserQuestion` if you can. Each other question is an item asked after the save
 ([§ 6](#6-ask-whats-missing-once)). Check no other value before the save, such as an ISO for a consultant: its
 check error is an item ([hard rule 4](../SKILL.md#hard-rules)).
 

@@ -41,7 +41,8 @@ Two more reads, each at its own moment:
    ([SKILL.md](../SKILL.md#resolve-security_type)). Real forks (not forbidden): rare ambiguous
    quantity-vs-headcount, or *"which file/sheet did you mean?"* when
    [Phase 0.25](#phase-025--compare-grant-inputs-and-import-files) finds 0 or multiple files/sheets. Never ask
-   *who* is in the file, and never ask in place of parsing a path the prompt already gave.
+   *who* is in the file, and never ask in place of reading a path the prompt
+   already gave, except a picture of a sheet with more than 5 rows ([Image mode](../issuance-import/SKILL.md#image-mode)).
 
 ---
 
