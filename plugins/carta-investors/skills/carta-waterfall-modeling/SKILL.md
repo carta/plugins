@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.6</carta-plugin>
+<carta-plugin>carta-investors:7.122.8</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -431,12 +431,17 @@ value), then go to Step 5.
 
 **Pre-run review — the only confirmation before the run.** Don't ask earlier whether the firm,
 the company or a date is right; this review shows them. Echo the resolved inputs back once
-and confirm via `AskUserQuestion` ("Run it" vs "Change a value"). The question text starts with the
-firm, on its own line, before anything else:
+and confirm via `AskUserQuestion` ("Run it" vs "Change a value"). The question text is a bulleted list, one input per
+line, then the question on its own line. Never join inputs, or a `NESTED_LIST`'s rows, on one line:
 
-> Firm: {firm_name}
+> - **Firm:** {firm_name}
+> - **Company:** {company name}
+> - **{label}:** {value}
+> - **{input label}, {row label}:** {the row's values, and any note about that row}
+>
+> Run this waterfall?
 
-then one line each for:
+The firm comes first, before anything else. Then one bullet each, in this order, for:
 
 - the company name;
 - when Step 3 listed `START_ENTITIES`, _"Starts at: {labels}"_: the chosen starts, else the default
@@ -508,7 +513,7 @@ row of exit values from their spreadsheet. With several start entities a scenari
 of values, one per start entity**: take a set per scenario, label each scenario by its total, and
 never let one value stand for a scenario. Two scenarios may not share a total (the batch's links,
 export pick and sensitivity tables are all keyed by it): say so and ask the user to change one before
-confirming. Confirm the set once (the list of values + the one
+confirming. Confirm the set once, in Step 5's bulleted layout (the list of values + the one
 shared date), then run them as a batch: dispatch each value (Step 5), formatted per
 `references/inputs.md` §`EQUITY_VALUE`, and render each run's results (Step 6). Fetch and show the cap table **once** for that `(target, date)` — the once-per-batch
 reuse rule (in the cap-table detail doc for the active noun, §Step 6a.5) handles this; never
