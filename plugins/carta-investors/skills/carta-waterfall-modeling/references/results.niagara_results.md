@@ -249,7 +249,7 @@ When `rendering.niagara_results.md` §Equity value by entity applies, show that 
 for each run of a batch:
 
 - `chat` → on the results page, else inline after the BLUF lead and **Run inputs**, before allocations.
-- `excel` → on the **Waterfall** tab only, per `excel-output.md` §"Waterfall" tab.
+- `excel` → on the **Waterfall** tab only, per `excel-output.md` §"Waterfall" tab; never in chat.
 
 ## Allocations table
 

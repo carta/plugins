@@ -172,7 +172,8 @@ Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them a
 - Reserve **rows 1–5** on every tab. The data block and the metadata band share
   the **same left edge — column B**: the band is B1–B4 and the table starts at
   **B6** (column A stays empty as a thin left margin).
-- No inline chat table in `excel` — the workbook is the output.
+- A table the run writes to the workbook by default is never printed in chat, in any reply, the closing
+  one included. A follow-up view that its own section renders in chat still prints there.
 - **Carta formulas tabs** follow §Carta formulas alone: written page by page in the renderer's
   formats, with its check's report printed in chat.
 

@@ -34,6 +34,7 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_accounts
   - Read
   - execute_office_js
+  - ToolSearch
   - AskUserQuestion
   # The Carta app address for the page's Open in Carta link.
   - mcp__carta__get_current_user
@@ -49,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.5</carta-plugin>
+<carta-plugin>carta-investors:7.122.6</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -125,8 +126,10 @@ The flow is:
 
 ## Surface — chat vs Excel
 
-Detect once, up front, without asking the user: if a writable Excel workbook is
-open (Claude for Excel), `<SURFACE>` is `excel`; otherwise `chat`. `excel` is
+Detect once, up front, without asking the user: if the Excel host's workbook tool
+(`execute_office_js`) is in your tool list, a workbook is open (Claude for Excel) and `<SURFACE>` is
+`excel`. If it is not, make one `ToolSearch({ query: "excel worksheet workbook", max_results: 3 })` and
+look again; still absent → `chat`. `excel` is
 never a false positive — in `chat` there is no workbook to write to.
 
 - `chat` (default) — render everything inline, exactly as Steps 6a.5 and 6
@@ -168,7 +171,7 @@ search — that's the thrash to avoid). Derive `<SERVER>` from any visible Carta
 `mcp__carta__list_accounts` → `carta`), then call:
 `mcp__<SERVER>__read_tool({"name": "<command with ':' → '__'>", "arguments": {…}})`.
 If you genuinely must search, use the connector's own `mcp__<SERVER>__search_tools`,
-never the generic BM25 search.
+never the generic BM25 search. This covers Carta commands only, not the one Excel lookup in §Surface — chat vs Excel.
 
 ## Existing Simple Waterfall by ID
 
@@ -437,7 +440,7 @@ then one line each for:
 
 - the company name;
 - when Step 3 listed `START_ENTITIES`, _"Starts at: {labels}"_: the chosen starts, else the default
-  start entities, each with ` (default)`;
+  start entities, each with ` (default)`; otherwise no start line, even when the user named a start;
 - `EQUITY_VALUE` as formatted currency in Step 3's `currency` (with several start entities, each start entity's `label` with
   its value, then the total);
 - `WATERFALL_DATE` as `MMM d, yyyy` (e.g. Jun 15, 2025; sent as ISO);
@@ -593,7 +596,8 @@ write it here**, hold it and write it with the results in the single write (the 
   `{symbol}500.00M` (≥1M), `{symbol}12.50K` (≥1K), `{symbol}999.99` (<1K).
 - Quantities (`qty`): integer with thousands separator.
 - In the pre-run review and every run's BLUF, append the source cell to each equity value read
-  from a workbook, e.g. `{symbol}1.00B (Inputs!C23)`. In chat or for another workbook, include the filename
+  from a workbook, or that the user says came from a cell (cite it as given; don't open the file to check),
+  e.g. `{symbol}1.00B (Inputs!C23)`. In chat or for another workbook, include the filename
   when known, e.g. `('[Model.xlsx]Exit cases'!C23)`. Omit the source when unknown or for a calculated total.
 - Percentages: `X.XX%`.
 - MOIC: `X.XXx` (two decimals, lowercase `x`).

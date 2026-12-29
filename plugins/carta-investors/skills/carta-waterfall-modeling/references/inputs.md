@@ -133,7 +133,7 @@ After the run, build **Run inputs** — `Input`, `Value used`, `Source` — in p
 - With several start entities, show each company's value, then the total (`Calculated`). Show
   each cap table choice by label, including the default when known.
 - **Source** — the workbook reference per `SKILL.md` §Formatting rules (in Source only),
-  `You` for a value the user gave, `Default` for an applied default, `Model default` for an
+  `You` for a value the user gave without naming a cell, `Default` for an applied default, `Model default` for an
   assumption left at its default, `—` when unknown. Never infer the source from a matching value.
   Show `Saved inputs` for each saved value the user kept.
 
@@ -225,8 +225,13 @@ Its row field is `VALUE` (required).
 ## `START_ENTITIES` — where the run starts
 
 Only when Step 3's options read lists `START_ENTITIES` and carries no `currency_unavailable_reason`:
-otherwise the run starts where Step 3 says, and never send `start_entity_ids` or `START_ENTITIES`. Each
-choice is a company of the deal group. The
+otherwise the run starts where Step 3 says, and never send `start_entity_ids` or `START_ENTITIES`.
+When that read lists no `START_ENTITIES`, carries no `currency_unavailable_reason`, and the user named a
+start that is not where the run starts, say in one line before asking for any input: _"I can't start
+this run at **{named company}**."_ A value the user gave for that company is not used: ask for
+`EQUITY_VALUE` or `ENTITY_VALUES`, whichever is listed, as for any missing input.
+
+Each choice is a company of the deal group. The
 **default start entities** are the `ENTITY_VALUES` rows of Step 3's options read, else its `root` (the
 choice whose `value` is its `issuer_id`). They stay when a later read replaces that answer.
 
