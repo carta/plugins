@@ -29,8 +29,9 @@ If a host tool is not loaded, load it first with one `ToolSearch` that names it.
 - **App host**: `issuance_init` returned `companion.issuance_app`. This host renders apps: never guess otherwise from surface/session; only here does [the issuance app](#the-issuance-app) show.
 - **Card host**: also only where `issuance_init` returned `companion.issuance_app`. Put every item in the card; never guess otherwise. Ask in the chat only when this chat's `issuance_init` answered without `companion.issuance_app`, the `ToolSearch` finds no `view_remote_inline`, Carta refused the card call, or the user says it didn't show: [No card host](#no-card-host).
 
-Call Carta commands as `call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`,
-with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
+Call a Carta read (`get`, `list`, `compute` and `validate_drafts`) as
+`read_tool(name="cap_table__get__issuance_init", arguments={...})` and a write as
+`call_tool(name="cap_table__mutate__prepare_drafts", arguments={...})`, with `__` for each `:`. For this run: no `search_tools`, no `welcome`. Use at most 5 Carta
 calls before the first wait, and 3 more for each further type in the run. Source, filing and
 `company_profile` calls never count, nor check calls over 25 rows, nor the read of
 [§ 5](#5-build-the-draft-set) step 6.

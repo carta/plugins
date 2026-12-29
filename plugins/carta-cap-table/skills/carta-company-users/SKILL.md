@@ -31,7 +31,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.7</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.9</carta-plugin>
 
 # Company users and roles
 
