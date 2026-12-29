@@ -20,7 +20,7 @@ confirm again. Option grants: [option-grant-fields.md § The preview](option-gra
 
 | Preview | Do |
 |---|---|
-| `status: draft` | Keep `plan_id` and `summary`. Put in the confirm's review the `summary`, every `side_effects` label and the `message` of each check whose `state` is not `ok`, word for word. Name each side effect that can't be undone, such as an email to a holder |
+| `status: draft` | Keep `plan_id` and `summary`. Put in the Issue option's `preview` the `summary`, every `side_effects` label and the `message` of each check whose `state` is not `ok`, word for word. Name each side effect that can't be undone, such as an email to a holder |
 | `status: blocked` (no `plan_id`) | A check with `key: signatory`: follow [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory), and quote each other failed check's `message` word for word. Otherwise quote each `checks[].message` word for word, ask no approval, fix the rows per [mutate-recovery.md](mutate-recovery.md), then check and preview again. *"The draft set is already issued"*, *"An issue of this draft set is in progress"* or *"waits for its board consent"*: issue nothing, and say what it says |
 | 403 or `role_required` | [mutate-recovery.md § 403](mutate-recovery.md#403) |
 
@@ -29,7 +29,7 @@ confirm again. Option grants: [option-grant-fields.md § The preview](option-gra
 One rule for every type. Keep `issue_summary` from the `cap_table:get:draft_set_companion` read
 this review uses, the read before the apply: after the issue Carta counts only the rows left, so a
 later read's `issue_summary` never replaces it. Quote its `steps` word for word in the
-confirm's review, numbered when there are several (no `steps`: its `sentence`). When
+Issue option's `preview`, numbered when there are several (no `steps`: its `sentence`). When
 [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies, follow it
 instead of asking. On the turn that built the set, the Issue option's `preview` also has the
 *What I drafted*, *I assumed* and *Check before issuing* blocks, so the user sees them before they

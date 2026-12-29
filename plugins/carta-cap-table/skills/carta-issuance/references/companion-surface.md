@@ -653,8 +653,9 @@ once:
 **Elsewhere**, Read [issue-and-close.md](issue-and-close.md), read `cap_table:get:draft_set_companion`, then preview with its `version` ([§ The preview](issue-and-close.md#the-preview)).
 Unless blocked or [Missing signatory](mutate-recovery.md#missing-signatory) applies, ask one
 `AskUserQuestion` naming the preview's `revision` verbatim: "Issue revision 7?" (one per set,
-prefixed with `set_label` when multiple sets), with two options: `Issue revision 7` and `Not yet`.
-The turn that built a set with no item asks it in that turn, before any close. Put the review in the Issue option's `preview`
+prefixed with `set_label` when multiple sets), with two options:
+`{"label": "Issue revision 7", "description": "Issue 2 option grants", "preview": "<any § 7 Carta says paragraph, then the review>"}` and `Not yet`.
+The turn that built a set with no item asks it in that turn, before any close. Put the review only in that `preview`, never in a `description` or the `question`
 (`issue_summary` agreement, signatories, holders to email, preview `summary` and, on the build turn, the *What I drafted*, *I assumed* and *Check before issuing* blocks — never print the
 review as prose before the question). Once confirmed, call `apply_plan` and read `cap_table:get:task`
 at most 3 times (still `running`: say "The issue is still running in Carta." word for word, and apply nothing again).
