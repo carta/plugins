@@ -248,13 +248,13 @@ choice whose `value` is its `issuer_id`). They stay when a later read replaces t
   start changed at the pre-run review is settled as above, and its values asked again.
 - **No start chosen, or the chosen starts are the default start entities** → leave `START_ENTITIES` out of
   the run; the pre-run review still shows the default start entities on its "Starts at" line. If a read for
-  chosen starts has replaced Step 3's answer, read the options again with Step 3's call (no
-  `start_entity_ids`) and use that answer as Step 3's. Nothing else below applies.
+  chosen starts has replaced Step 3's answer, use Step 3's first answer again; only when you no longer
+  have it, read the options again with Step 3's call (no `start_entity_ids`). Nothing else below applies.
 
 Otherwise read the options again for the chosen starts: Step 3's `get:options` call with one more
 argument, `"start_entity_ids": "<chosen choices' values, comma-separated>"`. Its answer replaces
 Step 3's whole options answer (everything `SKILL.md` §Step 3 caches from it) for the rest of the
-flow. Then say in one line where the run starts:
+flow; keep Step 3's first answer too. Then say in one line where the run starts:
 _"This run starts at **{chosen labels}** and covers them and the companies their proceeds flow down to."_
 The answer carries `currency_unavailable_reason` → in place of the line above and Step 3's `currency`
 line, ask in plain prose which companies the run should start from, opening with that text exactly as

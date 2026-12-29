@@ -22,8 +22,8 @@ three steps below fetch in order and write **once**; mechanics + tab layouts in
    the size cap. Fetch nothing else this wave — parallel calls just hit "still
    computing".
 2. **Then fetch everything else in parallel** — compute is done. The cap table (if
-   present and not already written for this `(target, date)` — reuse rule in the
-   cap-table detail doc) **+** the remaining lean pages `2…ceil(total_count/page_size)`
+   present and not already fetched for this `(target, date)` in this batch — reuse rule
+   in the cap-table detail doc) **+** the remaining lean pages `2…ceil(total_count/page_size)`
    (`include_breakpoints: false`). **Fetch pages concurrently, never one at a time.**
 3. **Write once.** One final `execute_office_js` builds each block programmatically
    and writes with one writer helper — **Cap Table block first, then the Waterfall
@@ -31,6 +31,10 @@ three steps below fetch in order and write **once**; mechanics + tab layouts in
    noun) — from the held pages. Atomic: nothing written until every page is in hand.
    **Never** read the workbook back to verify, and never write per tab in separate
    calls.
+   **In a batch** (`SKILL.md` §Running several scenarios at once), hold each run's pages and write
+   once, when every run has finished step 2 or failed for good: every run that finished goes on the
+   one **Waterfall** tab (`excel-output.md` §"Waterfall" tab). A stop under **Error handling** below
+   ends that run only.
 
 Announce _"pulling the cap table"_ then _"pulling the allocations"_ as data is
 gathered; don't narrate individual fetches.

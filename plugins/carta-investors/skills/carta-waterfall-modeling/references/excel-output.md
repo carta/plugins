@@ -62,7 +62,7 @@ step, not a problem to route around.
   retyped grid, sub-rows intact. Too big to trim? Stash it raw and shrink `page_size` on
   the *next* fetch — never drop rows to fit.
 - **Key blobs by `execution_id`** (`wf:<execution_id>:bp:<node_id>`, `:alloc:<node_id>`, `:equity`)
-  and clear stale `wf:*` keys on the first stash.
+  and clear stale `wf:*` keys on the first stash (in a batch, only the batch's first).
 - The final write reads `wf:<execution_id>:*` instead of the held pages; everything else
   (verbatim rows, one atomic write) is identical to the fast path.
 
@@ -235,13 +235,14 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
   Waterfall Results"` (Waterfall) / `"{company} — Vesting"` (Vesting) / `"{company} —
   Sensitivity Analysis"` (Sensitivity).
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
-  `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity:
+  `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity and a
+  batch's Waterfall:
   `"Exit values: {each EQUITY_VALUE, compact currency, comma-separated} | Date: {WATERFALL_DATE, ISO}"`.
   On both tabs, append the source cell to each workbook equity value as in the pre-run review
   (e.g. `Exit value: {symbol}1.00B (Inputs!C23) | Date: {WATERFALL_DATE, ISO}`).
   **Several start entities** (`ENTITY_VALUES`): Waterfall `"Start entity values: {label}: {value}, … |
-  Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity `"Total exit values: {each scenario's total,
-  comma-separated} | Date: …"` — every value compact currency.
+  Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity and a batch's Waterfall `"Total exit
+  values: {each scenario's total, comma-separated} | Date: …"` — every value compact currency.
 - **B4** — Cap Table: execution timestamp (when the run executed). Waterfall, Vesting & Sensitivity:
   retrieved timestamp (when the tab was written).
 
@@ -385,6 +386,14 @@ The **Carta-standard** layout (empty / Carta's own tab):
      (`references/rendering.<get_command noun>.md` §Allocations table — rows +
      Total, per that doc's layout).
 - Single-entity / single-node omits the section label.
+- **A batch** (`SKILL.md` §Running several scenarios at once) stacks one block per run on this tab, in
+  run order, one blank row apart: a title row `"Exit value: {EQUITY_VALUE, compact currency}"`
+  (`"Total exit value: {total}"` with several start entities) as a full-width label row (padded +
+  merged — a narrow row throws), then that run's Run inputs (its title on the next row, not at B6)
+  and tables as above. The first exit value title row is at **B6**; `CartaTab__Waterfall` covers
+  every block. A run that fails and is not retried gets no block and no value in B3: write the
+  others, and name the missing exit value in the line below.
+  **User's own Waterfall tab → adapt only for a single run**, else a new `"Waterfall (Carta)"` tab.
 - Don't write BY_TYPE or firm-filtered cuts — those stay inline
   (`references/follow-up.md`).
 - In Adapt mode, include each workbook equity value and its source cell in the line below.
@@ -427,7 +436,7 @@ stop and report it, never guess a cell.
 
 1. **Stash every page, then write.** One `execute_office_js` per page as it is read:
    `blobs.setJSON('wf:<execution_id>:spec:<page>', <the page as a JSON literal>)`; the first stash
-   clears stale `wf:*` keys. Every later call rebuilds
+   clears stale `wf:*` keys (in a batch, only on the batch's first stash). Every later call rebuilds
    `pages = [1, …, <pages>].map((n) => blobs.getJSON('wf:<execution_id>:spec:' + n))`. The last stash
    returns `holderCount(pages)`.
 2. **Above 5,000 holder rows**, ask once via `AskUserQuestion`: _"This waterfall has {n} holder rows

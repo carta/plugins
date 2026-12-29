@@ -30,7 +30,8 @@ formulas, which replaces steps 2–3 (fetch the root cap table; don't write it).
    or partial stub to fill later**; archived results return only capped slices, so a stub or a
    snip-first both force a re-fetch.
 2. **Then fetch everything else in parallel** — compute is done. The **root** cap table
-   (if present and not already written for this `(target, date)` — reuse rule in the cap-table detail doc)
+   (if present and not already fetched for this `(target, date)` in this batch — reuse rule in the cap-table
+   detail doc)
    **+** the root's lean pages `1…ceil(total_count/page_size)` (`include_breakpoints:
    false`) **+** each non-root's bootstrap, then the non-roots' lean pages once their
    `total_count` is known. **Fetch pages concurrently, never one at a time** — small: all
@@ -41,6 +42,10 @@ formulas, which replaces steps 2–3 (fetch the root cap table; don't write it).
    (skip cap table when `cap_table_command` is absent or an unrecognized noun) — from the held pages (small)
    or the blobs (large). Atomic: nothing written until every page is in hand. **Never**
    read the workbook back to verify, and never write per tab in separate calls.
+   **In a batch** (`SKILL.md` §Running several scenarios at once), hold each run's pages (small) or
+   blobs (large) and write once, when every run has finished step 2 or failed for good: every run
+   that finished goes on the one **Waterfall** tab (`excel-output.md` §"Waterfall" tab). A stop under **Error handling**
+   below ends that run only.
 
 Announce _"pulling the cap table"_ then _"pulling the allocations"_ as data is
 gathered; don't narrate individual fetches. Write mechanics and both tab layouts —

@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.10</carta-plugin>
+<carta-plugin>carta-investors:7.122.11</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -392,7 +392,8 @@ Cache `run_command`, `get_command`, `cap_table_command` (if present),
 `formula_spec_command` (if present), `breakpoint_allocations_command` (if present), `currency` (if present),
 `vesting_schedule_templates` (if present),
 `is_multi_entity`, `root` (if present), the saved inputs, and the catalog for the rest of the flow. **Do not re-call `get:options` mid-flow**,
-except once each time the user chooses where the run starts and Step 3's options read carries no
+except once each time the user chooses a start other than the default start entities, or moves back to
+them when Step 3's first answer is gone, and Step 3's options read carries no
 `currency_unavailable_reason` (`references/inputs.md` §`START_ENTITIES`), and once when a deal group
 run answers `502 target_lookup_failed` (Step 5).
 
