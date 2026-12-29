@@ -1,8 +1,7 @@
 # Issue and close
 
-The issue with no app, and every terminal message. Read this when
-[companion-surface.md § 8](companion-surface.md#the-review)'s *Elsewhere* previews and applies the
-issue, or at a close.
+The issue with no app, and every terminal message. With no app, read this as soon as
+`issuance_init` answers ([SKILL.md § The run](../SKILL.md#the-run)); with the app, at a close.
 
 ---
 
@@ -91,7 +90,7 @@ Issued 1 option grant.
 
 **What happens next**
 <items 1 to 4 below that apply, or the line that nothing is left>
-<the board approval or Rule 701 step with its link, when issue_result has one>
+<the Rule 701 step with its link, when issue_result has one>
 
 <the type's § Close line, with its ledger link>
 <the § Follow-through lines, each refused or unfiled file, and any other sentence the turn owes, never one on a value you filled>
@@ -133,9 +132,13 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
    many holders still accept, with its `no_email_reason` when set. With `issue_summary`,
    `holders_to_email` holders get an email to accept; with no email, quote the reason the
    `steps` or `sentence` give. Each security shows accepted once its holder does.
-3. **Board approval:** when `held_for_board_rows` is above 0, those rows are drafts held for a
-   board consent, not issued: say so, and say Carta sent the consent to the board only when you
-   sent `publish_board_consent: true`.
+3. **Board approval:** for each `issue_result.held` row, write this line, also when `detail`
+   already says the row is held: *"\<holder_name\>'s \<quantity\> \<securities\> are not issued.
+   They stay drafts until the board approves them."* Then give the `board_approval` step with its
+   link ([What issued](#what-issued)). With no `issue_result`, when the kept `issue_summary` has
+   `held_for_board_rows` above 0, write the line with that count in place of the holder and
+   quantity. Say Carta sent the consent to the board only when you sent
+   `publish_board_consent: true`.
 4. **Reminder and ledger:** offer to remind the signatories who have not signed, following
    [§ Follow-through](#follow-through); with `next_steps`, only
    when its `signatory_names` is not empty. Link the ledger, as below.

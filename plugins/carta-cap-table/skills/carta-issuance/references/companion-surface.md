@@ -671,7 +671,7 @@ say: "Carta can't issue it without the request to accept." Only when asked.
 
 **Each turn on this set**, before writing or reporting status, read `cap_table:get:draft_set_companion`:
 - `issued`/`partially_issued`: state remaining steps from `next_steps` ([What happens next](issue-and-close.md#on-success) items 1–2 or both-zero line) and close.
-- `pending_board_approval`: say it's held for board approval.
+- `pending_board_approval`: say not issued, held for board approval.
 - `draft`: carry on. For each `edited_in_drafts` value, say once "I saw you changed <title> for <holder> in Carta" and keep it (if `Documents`, re-attach one-holder files per § 5 step 5). Ask `open_inputs` per § 6 [Asked again](#asked-again) and save by `payload_key`.
 
 ## 9. Several types in one run
@@ -754,4 +754,4 @@ questions in chat with file, page, and quote.
 
 ## Words
 
-Before issue, it's a **draft set**, never an issuance; after, Issued or Held for board approval.
+Before issue, a **draft set**, never an issuance; after, Issued. A held row isn't issued.

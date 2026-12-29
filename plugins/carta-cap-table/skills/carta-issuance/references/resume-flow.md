@@ -16,8 +16,12 @@ lookup, and a set named by name is found with `cap_table:list:draft_sets` (`secu
 the type unknown, read it from the set's row in `cap_table:list:drafts` (open sets of every type):
 never guess a type, and never call `cap_table:list:draft_sets` without one.
 
-A set already issued (`load_drafts` `not_found` with `draft_set_status` `issued`): do what the
-`issued` branch of [mutate-recovery.md § Errors on any call](mutate-recovery.md#errors-on-any-call) says.
+A set already issued (the user says so, or `load_drafts` `not_found` with `draft_set_status`
+`issued`): say the error's `message`, if there is one. Read `cap_table:get:draft_set_companion`
+with the same `draft_set_id`, also when Carta's `fix` says not to send that id again: this read
+still answers. Say what is left from its `next_steps` ([companion-surface.md § 8](companion-surface.md#8-issue)
+*Each turn on this set*), then ask if the user wants to see the securities or start a new set.
+When the read's `status` is not `issued`, do only what that list says for it, and offer no new set.
 
 1. **Start the run on it:** [companion-surface.md § 3](companion-surface.md#3-start)'s
    `issuance_init` with the set's `security_type`, and the type's account gate.
