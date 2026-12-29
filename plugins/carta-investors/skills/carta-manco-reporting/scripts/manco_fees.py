@@ -11,6 +11,7 @@ line's "Fund II"-style wording to the fund's real Carta name.
 import re
 from collections import Counter, defaultdict
 from datetime import date as _date
+from statistics import median
 
 from manco_mapping_store import _read_mapping_or_empty, mapping_section
 from shapes.vocab import SECTION_INCOME
@@ -169,11 +170,23 @@ def learn_bank_accounts(rows, fund_of):
     return learned
 
 
+_FEES_PER_YEAR_BY_GAP = {1: 12, 3: 4, 6: 2}
+_FEES_PER_YEAR_BY_FREQUENCY = {
+    "MONTHLY": 12, "QUARTERLY": 4, "SEMI-ANNUALLY": 2, "ANNUALLY": 1,
+}
+
+
+def _is_recurring_rate_term(t):
+    """Whether a schedule term bills a recurring fee at a rate we can apply."""
+    return (t["fee_rate"] is not None and not t["uses_custom_calculation_base"]
+            and not t["waived"] and t.get("frequency") != "ONE-TIME")
+
+
 def _build_fee_projections(fund_fee_entries, fee_schedule_terms, top_fund_uuids,
                            display_name_by_uuid, ytd_year):
     """Project annual fees through each fund's own schedule end date.
 
-    Infers committed capital from the latest actual quarterly fee ÷ (rate/4).
+    Infers committed capital from the latest actual fee ÷ (rate / fees a year).
     """
     if not fee_schedule_terms:
         return [], []
@@ -181,23 +194,28 @@ def _build_fee_projections(fund_fee_entries, fee_schedule_terms, top_fund_uuids,
     # Index schedule periods by fund_uuid for fast lookup.
     schedules = {}
     for t in fee_schedule_terms:
-        if t["fee_rate"] is None or t["uses_custom_calculation_base"] or t["waived"]:
+        if not _is_recurring_rate_term(t):
             continue
         uid = t["fund_uuid"]
         schedules.setdefault(uid, []).append({
             "start": _date.fromisoformat(t["start_date"]),
             "end":   _date.fromisoformat(t["end_date"]),
             "rate":  t["fee_rate"],
+            "frequency": t.get("frequency"),
         })
 
-    def rate_on(uid, d):
+    def period_on(uid, d):
         for p in schedules.get(uid, []):
             if p["start"] <= d <= p["end"]:
-                return p["rate"]
+                return p
         return None
 
-    # Infer committed capital from the most recent positive quarterly fee entry
-    # and the schedule rate that applied on that entry's date.
+    def rate_on(uid, d):
+        p = period_on(uid, d)
+        return p["rate"] if p else None
+
+    # Infer committed capital from the most recent positive fee entry
+    # and the schedule period that applied on that entry's date.
     committed = {}
     for uid in top_fund_uuids:
         entries = sorted(
@@ -205,9 +223,12 @@ def _build_fee_projections(fund_fee_entries, fee_schedule_terms, top_fund_uuids,
             key=lambda e: (e["yr"], e["mo"]), reverse=True,
         )
         for e in entries:
-            r = rate_on(uid, _date(e["yr"], e["mo"], 15))
-            if r and r > 0:
-                committed[uid] = e["amount"] / (r / 4)
+            p = period_on(uid, _date(e["yr"], e["mo"], 15))
+            if p and p["rate"] > 0:
+                per_year = _fees_per_year(
+                    _fees_under(entries, period_on, uid, p["frequency"]),
+                    p["frequency"])
+                committed[uid] = e["amount"] / (p["rate"] / per_year)
                 break
 
     if not committed:
@@ -248,11 +269,12 @@ def _fund_schedules(fee_schedule_terms):
     """fund_uuid -> its live fee periods, and a lookup for the one on a date.
 
     A waived period, or one on a basis this builder cannot compute, carries
-    no rate it could apply, so it is left out entirely.
+    no rate it could apply, and a one-time fee does not recur, so all are
+    left out entirely.
     """
     schedules = {}
     for t in fee_schedule_terms or []:
-        if t["fee_rate"] is None or t["uses_custom_calculation_base"] or t["waived"]:
+        if not _is_recurring_rate_term(t):
             continue
         # An open-ended period has no end date, and it is the one most
         # likely in force now — treat it as running to the far future.
@@ -262,6 +284,7 @@ def _fund_schedules(fee_schedule_terms):
                     else _date(9999, 12, 31)),
             "rate": t["fee_rate"], "name": t.get("period_name"),
             "basis": t.get("calculation_base"),
+            "frequency": t.get("frequency"),
         })
 
     def period_on(uid, d):
@@ -273,30 +296,82 @@ def _fund_schedules(fee_schedule_terms):
     return schedules, period_on
 
 
+def _fees_under(entries, period_on, uid, frequency):
+    """The fees posted under periods contracted at this billing frequency."""
+    return [e for e in entries
+            if (period_on(uid, _date(e["yr"], e["mo"], 15)) or {}).get(
+                "frequency", False) == frequency]
+
+
+def _fees_per_year(fees, frequency):
+    """How many times a year a fund bills: 12, 4, 2 or 1.
+
+    `fees` were all posted under the one contract `frequency`. Read off the months its fees posted in, since some annual and semi-annual
+    contracts post quarterly. Only gaps inside one year count, because the fee
+    entries are clipped to the as-of month in every year. Where two agreeing
+    gaps are not there to read, the contract's frequency decides.
+    """
+    by_month = {}
+    for e in fees:
+        key = (e["yr"], e["mo"])
+        by_month[key] = by_month.get(key, 0.0) + e["amount"]
+    # A small true-up between two fees is not a billing cycle.
+    floor = median(by_month.values()) / 2 if by_month else 0
+    months = sorted(k for k, amount in by_month.items() if amount >= floor)
+    gaps = Counter(b[1] - a[1] for a, b in zip(months, months[1:])
+                   if a[0] == b[0] and b[1] - a[1] in _FEES_PER_YEAR_BY_GAP)
+    top = gaps.most_common(2)
+    if top and top[0][1] >= 2 and (len(top) == 1 or top[0][1] > top[1][1]):
+        return _FEES_PER_YEAR_BY_GAP[top[0][0]]
+    return _FEES_PER_YEAR_BY_FREQUENCY.get(frequency, 4)
+
+
+def _quarters_per_fee(fees_per_year):
+    """How many quarters one posted fee pays for."""
+    return max(1, 4 // fees_per_year)
+
+
 def _infer_committed(entries, period_on, fund_uuids, ytd_year):
-    """fund_uuid -> committed capital, back-solved from a posted fee.
+    """fund_uuid -> (committed capital back-solved from a posted fee, fees a year).
 
     Size the fund off the fee it bills repeatedly, not off its latest
     entry: a quarter in progress posts a stub, a catch-up a multiple.
     """
     committed = {}
     for uid in fund_uuids:
-        by_rate = {}
-        for e in sorted((e for e in entries
-                         if e["fund_uuid"] == uid and e["amount"] > 0),
-                        key=lambda e: (e["yr"], e["mo"])):
+        by_terms = {}
+        own = sorted((e for e in entries
+                      if e["fund_uuid"] == uid and e["amount"] > 0),
+                     key=lambda e: (e["yr"], e["mo"]))
+        for e in own:
             p = period_on(uid, _date(e["yr"], e["mo"], 15))
             if p and p["rate"] > 0:
-                by_rate.setdefault(p["rate"], []).append(round(e["amount"], 2))
-        # Prefer the rate in force now; fall back to any rate with history.
-        rate_now = (period_on(uid, _date(ytd_year, 7, 1)) or {}).get("rate")
-        rate = rate_now if rate_now in by_rate else next(iter(by_rate), None)
-        if rate:
-            amounts = by_rate[rate]
+                by_terms.setdefault((p["rate"], p["frequency"]), []).append(
+                    round(e["amount"], 2))
+        # Prefer the terms in force now; fall back to any with history.
+        now = period_on(uid, _date(ytd_year, 7, 1)) or {}
+        terms = (now.get("rate"), now.get("frequency"))
+        if terms not in by_terms:
+            terms = next(iter(by_terms), None)
+        if terms:
+            rate, frequency = terms
+            amounts = by_terms[terms]
             modal = max(amounts, key=lambda a: (amounts.count(a),
                                                 amounts.index(a)))
-            committed[uid] = modal / (rate / 4)
+            per_year = _fees_per_year(
+                _fees_under(own, period_on, uid, frequency), frequency)
+            committed[uid] = (modal / (rate / per_year), per_year)
     return committed
+
+
+def _booked_quarters(entries):
+    """(fund_uuid, year, quarter) -> the fees booked to a named fund in it."""
+    booked = {}
+    for e in entries:
+        if e["fund_uuid"] and e["amount"] > 0:
+            key = (e["fund_uuid"], e["yr"], (e["mo"] - 1) // 3 + 1)
+            booked[key] = booked.get(key, 0.0) + e["amount"]
+    return booked
 
 
 def _quarter_estimate(period_on, uid, cap, yr, q):
@@ -307,6 +382,18 @@ def _quarter_estimate(period_on, uid, cap, yr, q):
     if not p or not p["rate"]:
         return None
     return p, round(cap * p["rate"] / 4, 2)
+
+
+def _one_fee(period_on, uid, cap, yr, q, span):
+    """(quarters, charge) for the year, half or quarter `q` falls in.
+
+    The charge is what the schedule asks for the quarters of it that it
+    covers, so a mid-year rate step or term end makes the one fee smaller.
+    """
+    first = (q - 1) // span * span + 1
+    covered = range(first, first + span)
+    estimates = (_quarter_estimate(period_on, uid, cap, yr, i) for i in covered)
+    return covered, sum(est[1] for est in estimates if est)
 
 
 def _allocate_manco_fees(manco_entries, fee_schedule_terms, fund_uuids,
@@ -321,7 +408,8 @@ def _allocate_manco_fees(manco_entries, fee_schedule_terms, fund_uuids,
     committed = _infer_committed(committed_entries, period_on,
                                  fund_uuids, ytd_year)
 
-    by_fund_year, unlinked, booked_quarters, unattributed = {}, {}, set(), {}
+    by_fund_year, unlinked, unattributed = {}, {}, {}
+    booked_quarters = _booked_quarters(manco_entries)
     conversions = {}
     # Which quarters a fund's share was split out of, and on what terms —
     # the only account of a year the ManCo booked without naming the fund.
@@ -331,8 +419,6 @@ def _allocate_manco_fees(manco_entries, fee_schedule_terms, fund_uuids,
         key = (e["fund_uuid"], e["yr"])
         if e["fund_uuid"]:
             by_fund_year[key] = by_fund_year.get(key, 0.0) + e["amount"]
-            if e["amount"] > 0:
-                booked_quarters.add((e["fund_uuid"], e["yr"], q))
         else:
             unlinked[(e["yr"], q)] = unlinked.get((e["yr"], q), 0.0) + e["amount"]
 
@@ -343,12 +429,11 @@ def _allocate_manco_fees(manco_entries, fee_schedule_terms, fund_uuids,
         # is not that quarter's income, and it dwarfs the chart.
         scheduled = 0.0
         for uid in fund_uuids:
-            cap = committed.get(uid)
+            cap, per_year = committed.get(uid, (None, None))
             if not cap:
                 continue
-            est = _quarter_estimate(period_on, uid, cap, yr, q)
-            if est:
-                scheduled += est[1]
+            scheduled += _one_fee(period_on, uid, cap, yr, q,
+                                  _quarters_per_fee(per_year))[1]
         if scheduled > 0 and amt > CONVERSION_MULTIPLE * scheduled:
             conversions[yr] = conversions.get(yr, 0.0) + amt
             continue
@@ -365,7 +450,7 @@ def _allocate_manco_fees(manco_entries, fee_schedule_terms, fund_uuids,
         if yr in booked_years or yr >= ytd_year:
             continue
         for uid in fund_uuids:
-            cap = committed.get(uid)
+            cap, _ = committed.get(uid, (None, None))
             if not cap:
                 continue
             for q in (1, 2, 3, 4):
@@ -401,7 +486,12 @@ def _expected_remaining_this_year(fund_fee_entries, fee_schedule_terms, top_fund
     asking "what is still coming".
 
     A quarter counts as remaining when the fund's schedule covers it at a
-    live rate and no fee has posted for it this year. The schedule, not the
+    live rate and no fee has paid for it this year: a posting in it, or, for
+    a fund billing annually or semi-annually, a posting of more than three
+    quarters of one fee anywhere in its year or half, one fee being what the
+    schedule charges for the covered quarters of that year or half.
+    `booked_quarters` maps
+    (fund_uuid, year, quarter) to the amount booked. The schedule, not the
     billing history -- the fee entries this builder reads are clipped to the
     as-of month so that each year compares like for like year to date, which
     means a quarter later in the year than the as-of date is absent from
@@ -414,24 +504,29 @@ def _expected_remaining_this_year(fund_fee_entries, fee_schedule_terms, top_fund
     _, period_on = _fund_schedules(fee_schedule_terms)
     committed = _infer_committed(fund_fee_entries, period_on,
                                  top_fund_uuids, ytd_year)
+    if booked_quarters is None:
+        booked_quarters = _booked_quarters(fund_fee_entries)
 
     out = []
     for uid in top_fund_uuids:
-        cap = committed.get(uid)
+        cap, per_year = committed.get(uid, (None, None))
         name = display_name_by_uuid.get(uid)
         if not cap or not name:
             continue
         # Any posting marks the quarter billed, so a part-booked quarter is
         # not topped up. The quarter-end review and lock settles it.
-        if booked_quarters is not None:
-            posted = {q for (u, y, q) in booked_quarters
-                      if u == uid and y == ytd_year}
-        else:
-            posted = {(e["mo"] - 1) // 3 + 1 for e in fund_fee_entries
-                      if e["fund_uuid"] == uid and e["yr"] == ytd_year
-                      and e["amount"] > 0}
+        posted = {q: amount for (u, y, q), amount in booked_quarters.items()
+                  if u == uid and y == ytd_year}
+        # Only a booking the size of an annual or semi-annual fee pays for its
+        # whole year or half: the books being read may bill quarterly.
+        span = _quarters_per_fee(per_year)
+        paid = set(posted)
+        for q, amount in posted.items():
+            covered, fee = _one_fee(period_on, uid, cap, ytd_year, q, span)
+            if fee and amount > fee * 3 / 4:
+                paid.update(covered)
         quarters = []
-        for q in sorted({1, 2, 3, 4} - posted):
+        for q in sorted({1, 2, 3, 4} - paid):
             est = _quarter_estimate(period_on, uid, cap, ytd_year, q)
             if not est:
                 continue
@@ -458,8 +553,8 @@ def _expected_remaining_this_year(fund_fee_entries, fee_schedule_terms, top_fund
 _QUARTER_LAST_DAY = {1: 31, 2: 30, 3: 30, 4: 31}
 
 
-# How far past a quarter's scheduled fees an unattributed entry may run
-# before it is read as an onboarding balance rather than that quarter's
+# How far past one billing cycle's scheduled fees an unattributed entry may
+# run before it is read as an onboarding balance rather than that cycle's
 # income.
 CONVERSION_MULTIPLE = 3
 

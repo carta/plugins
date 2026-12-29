@@ -207,8 +207,8 @@ column invented from a plausible-sounding name (e.g. a `COMMITTED_CAPITAL` on
 error, not a graceful empty result, and the error surfaces to the user as an
 opaque `DataWarehouseError`. Committed capital specifically is never fetched by
 SQL: `manco_fees.py`'s `_build_fee_projections` infers it from the latest
-actual quarterly management fee divided by that period's rate, and that inference
-is already wired into the build. If a figure genuinely isn't covered
+actual management fee divided by (that period's rate / the number of fees the
+fund posts a year), and that inference is already wired into the build. If a figure genuinely isn't covered
 by Queries A–F, that's a real product gap, not something to work around with a new
 query in the moment.
 

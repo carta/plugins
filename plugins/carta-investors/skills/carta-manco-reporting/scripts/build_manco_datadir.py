@@ -60,7 +60,8 @@ from manco_raw_dumps import (
     read_manco_fee_income, read_reimbursement_entries,
 )
 from manco_fees import (
-    _allocate_manco_fees, _build_fee_projections, _expected_remaining_this_year,
+    _allocate_manco_fees, _booked_quarters, _build_fee_projections,
+    _expected_remaining_this_year,
     backfill_fund_match_from_roster, fee_offset_asks, fund_quarter_totals,
     learn_bank_accounts, memo_bank_accounts, propose_fund_account,
     read_fund_attribution, rehome_fee_rows_to_manco, resolve_fund_attribution,
@@ -503,10 +504,7 @@ def build(args):
         if any(unattributed.values()):
             per_year_by_name["Unattributed"] = unattributed
     else:
-        booked_quarters = {
-            (e["fund_uuid"], e["yr"], (e["mo"] - 1) // 3 + 1)
-            for e in series_entries if e["fund_uuid"] and e["amount"] > 0
-        }
+        booked_quarters = _booked_quarters(series_entries)
         schedule_basis = {}
         per_year_by_name = {}
         for e in series_entries:
