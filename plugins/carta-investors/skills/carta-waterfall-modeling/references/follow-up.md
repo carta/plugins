@@ -48,7 +48,7 @@ or §Step 2 (company); nothing carries over from the old
 context (target, options, saved inputs, execution).
 
 **A requested sensitivity analysis comes first.** When the user asked to compare a batch's values
-(`SKILL.md` §Running several scenarios at once), run the results doc's §Sensitivity analysis after the
+(`SKILL.md` §Running several scenarios at once), run `sensitivity.<get_command noun>.md` after the
 last run's results; the menu waits until its tables are printed, published or written.
 
 After rendering the holder table (or, in `excel`, after writing the **Waterfall** tab), present the

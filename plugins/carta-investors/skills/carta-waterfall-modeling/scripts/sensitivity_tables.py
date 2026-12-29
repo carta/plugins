@@ -5,7 +5,7 @@
 
 Reads one JSON object (a file the Write tool creates) holding each entity's runs as the results
 doc's fetch loop returned them, and prints the sensitivity tables of
-`references/rendering.<get_command noun>.md` §Sensitivity tables as markdown, or with `--out`
+`references/sensitivity.<get_command noun>.md` §Sensitivity tables as markdown, or with `--out`
 builds the sensitivity page from the results page's own template:
 
   {"get_command", "target_name", "root_name", "is_multi_entity", "waterfall_date", "currency",

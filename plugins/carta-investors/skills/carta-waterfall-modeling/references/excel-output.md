@@ -404,14 +404,14 @@ The **Carta-standard** layout (empty / Carta's own tab):
 
 ## "Sensitivity" tab
 
-Reached from the results doc's §Sensitivity analysis, after the last run's write. Its own tab — it
+Reached from `sensitivity.<get_command noun>.md`, after the last run's write. Its own tab — it
 never touches the Cap Table or Waterfall tabs; classify and write it per §Write mechanics. Provenance
 range: `CartaTab__Sensitivity`.
 
 - One self-contained section per entity in `ordered` (root-first), as on the Waterfall tab, in order:
   1. the **Breakpoints by exit value** table;
   2. the **Payout by exit value** table below it
-  (`references/rendering.<get_command noun>.md` §Sensitivity tables) — from the runs already held,
+  (`references/sensitivity.<get_command noun>.md` §Sensitivity tables) — from the runs already held,
   no extra fetch.
 - After writing, state **one line** citing the tab (e.g. _"Wrote the sensitivity analysis to the
   **Sensitivity** tab — `<citation:Sensitivity!A1>`."_), then the follow-up prompt as on the

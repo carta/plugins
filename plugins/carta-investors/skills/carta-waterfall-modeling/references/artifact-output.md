@@ -134,7 +134,7 @@ and this run's allocations inline per Step 6 from the pages already fetched.
 
 ## Sensitivity page
 
-Reached from the results doc's §Sensitivity analysis, after every run's page is published. Build from
+Reached from `sensitivity.<get_command noun>.md`, after every run's page is published. Build from
 the config that step wrote, on one line, exactly as written:
 
 ```
@@ -151,4 +151,4 @@ Artifact({
 
 List its link after the run links, labelled **Sensitivity analysis**. If the build or the publish
 fails, say one line — _"Couldn't open the sensitivity page, so here are the tables."_ — and print the
-tables per the results doc's §Sensitivity analysis.
+tables per `sensitivity.<get_command noun>.md`.

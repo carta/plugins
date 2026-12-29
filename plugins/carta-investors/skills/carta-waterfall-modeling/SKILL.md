@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.30</carta-plugin>
+<carta-plugin>carta-investors:7.121.31</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -95,8 +95,8 @@ If the user wants a different format, honor it, but read the spec first.
 **Read references on demand, and only what applies.** Each reference file is pulled in
 by the step that names it — never read a file a step hasn't pointed you to. A results run
 reads only its own `results.<noun>.md` + `rendering.<noun>.md`, never another command's;
-the cap-table detail docs, `inputs.md`, `follow-up.md`, `excel-output.md`, and `artifact-output.md` are each
-read only when their step calls for it.
+the cap-table detail docs, `inputs.md`, `follow-up.md`, `excel-output.md`, `artifact-output.md` and
+`sensitivity.<noun>.md` are each read only when their step calls for it.
 
 The flow is:
 
@@ -522,7 +522,10 @@ Different dates → each date is its own cap table (fetched once).
 **Sensitivity analysis.** When the user asks to compare the values (e.g. _"run a sensitivity
 analysis at $50M, $100M and $200M"_; with several start entities, a set of values per scenario,
 compared by total), run the batch as above, then — after the last run's results,
-before the follow-up menu — run the command's results doc §Sensitivity analysis.
+before the follow-up menu — read
+`${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/references/sensitivity.<get_command noun>.md`
+(this skill's own `references/`; read it by that path, do not search for it) and follow it. A list of
+values is not that ask: never read that file for a plain batch.
 
 ## Step 6 — Fetch and render results
 
