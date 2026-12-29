@@ -279,11 +279,12 @@ An optional `NESTED_LIST`, one row per entity: collect it by §`NESTED_LIST` —
 
 An optional `NESTED_LIST`, one row per pool: collect it by §`NESTED_LIST` — row inputs, with these:
 
-- **`VESTING`** (`OBJECT`) only on a row whose `facts.pool_vesting_available` is true, from Step 3's
-  `vesting_schedule_templates`: when any are listed, for each chosen row that takes it and has no template,
-  or none, named, ask which with `AskUserQuestion`, its question listing each template by its `name` (_"also vests on
-  a performance condition"_ beside one with a `performance_condition_id`), or none to include its units
-  fully vested.
+- **`VESTING`** (`OBJECT`) goes only on a row whose `facts.pool_vesting_available` is true; any other row is
+  sent without it, even when the user names a template for it.
+- Templates come from Step 3's `vesting_schedule_templates`: when any are listed, for each chosen row that takes
+  `VESTING` and has no template, or none, named, ask which with `AskUserQuestion`, its question listing each
+  template by its `name` (_"also vests on a performance condition"_ beside one with a `performance_condition_id`),
+  or none to include its units fully vested.
 - Send `"VESTING": {"template_id": "<the template's id>"}` on that row, adding `"start_date"` (`ISO_DATE`) only
   when that row has one, typed or kept from saved inputs; show the template by its `name`, with any start date,
   never its `id`. The `VESTING` row field's `description` also offers an explicit schedule and performance
