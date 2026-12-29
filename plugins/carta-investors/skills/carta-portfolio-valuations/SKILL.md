@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.2</carta-plugin>
+<carta-plugin>carta-investors:7.122.3</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -659,8 +659,8 @@ Every app tool (`open_portfolio`, `open_company`, `open_valuation`,
 `call_widget_tool` with the dashboard's widget id, so it runs only while the
 session holds that id (Step 1 **On the very next prompt, call
 `list_widget_tools` first**). The session holds none in the turn that opened
-the dashboard, in a host without the widget tools (the Code tab), or when the
-MCP App can't be used. Without the id:
+the dashboard, in a host without the widget tools, or when the MCP App
+can't be used. Without the id:
 
 - Skip every offer to open a page.
 - Answer a direct request to see a page with one line saying where it is in
@@ -1065,9 +1065,8 @@ if it isn't loaded. Its result gives the dashboard's widget id (the widget
 for the session, and reach the dashboard's app tools
 (`references/dashboard-view.md`) through `call_widget_tool` with it. Then
 carry on with the user's message. Make the call silently. If
-`list_widget_tools` isn't available or fails (the Code tab has no such
-tools), say nothing and carry on without the id (**Page navigation → App
-tools need the widget id**).
+`list_widget_tools` isn't available or fails, say nothing and carry on without the
+id (**Page navigation → App tools need the widget id**).
 
 Make the open call
 even when the request names a company or valuation. Use `view_remote_panel`, not `view_remote`: the server refuses to
