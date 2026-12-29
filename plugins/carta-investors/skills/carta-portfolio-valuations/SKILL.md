@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.0</carta-plugin>
+<carta-plugin>carta-investors:7.122.1</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -1209,7 +1209,8 @@ Reached from:
 - **Bulk run results** — the user typed "dive into {company}" or "dive into
   the {company} valuation and {step}" after a bulk run. Take the candidate context from that company's
   `bulk_results` entry, skip Step 2.5a's `list:projects` lookup, and after
-  the recap start on the step. See `references/bulk/bulk-results.md` Step 3.
+  the recap start on the step. A date conflict row has no ids, so it needs
+  that lookup. See `references/bulk/bulk-results.md` Step 3.
 
 There is **no mode picker** — do not ask "run autonomously vs. work on
 it myself." Show the recap, then answer what the user asks.

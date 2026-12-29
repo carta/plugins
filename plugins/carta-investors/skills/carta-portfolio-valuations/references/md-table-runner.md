@@ -228,10 +228,9 @@ Step 9 with whatever results are in.
 
 ### Step 8.3: Set values and allocation methods for Post-Money, Custom Value, and Manual EV rows
 
-Follow `references/bulk/bulk-runner.md` Step 6.3, including its "never
-write a value onto a final valuation" guard, using the values and allocation methods
-of the confirmed plan only: the view's message, or the Step 7 list the user said yes to.
-Report into Step 9.
+Follow `references/bulk/bulk-runner.md` Step 6.3, using the values and
+allocation methods of the confirmed plan only: the view's message, or the
+Step 7 list the user said yes to. Report into Step 9.
 
 Never call a finalize or status-update command: every valuation stays in
 Draft.

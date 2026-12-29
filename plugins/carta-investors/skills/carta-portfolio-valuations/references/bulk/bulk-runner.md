@@ -128,7 +128,7 @@ If invalid for any reason, ask again in prose.
 
 This date is applied to every company in the bulk request. Date conflicts
 (a valuation already exists for a company on `runValuationDate`) are
-handled by the API — any conflicts will appear as failures or skips in
+handled by the API — each conflict comes back as a failed item in
 the `read_tool({"name": "portfolio_valuations__get__bulk_status", "arguments": {"workflowId": "<workflowId>"}})` response. Surface them in the Step 7 results.
 
 ---
@@ -289,11 +289,10 @@ Call `read_tool({"name": "portfolio_valuations__get__bulk_status", "arguments": 
 - Failed items have `status: "error"` and an `error` message but no
   `projectId`/`candidateId` — there is nothing to follow up on for these;
   surface the `error` text directly in the Step 7 summary.
-- **`created` doesn't always mean a new draft.** When the company already
-  has a FINAL valuation on `runValuationDate`, a `copyFromPrevious` item can
-  come back `created` with the ids of that existing final valuation. The
-  bulk status doesn't say so. Only `get:valuation`'s `candidateStatus:
-  "FINAL"` shows it (see Step 6.3's guard and `bulk-results.md`).
+- A company that already has a valuation on its item's valuation date, draft
+  or final, fails with `A valuation project already exists on {date}`. The run
+  changes nothing on that valuation, and `bulk-results.md` says how to show
+  the row and open it.
 
 Stop when:
 
@@ -409,12 +408,7 @@ only when the compute succeeds. A bulk run never sets OPM: it needs volatility
 and time to exit, which the run doesn't collect.
 
 Skip any Post-Money, Custom Value, or Manual EV company that failed in
-the bulk run — there is no project to update.
-
-**Never write a value onto a final valuation.** Before the first write for a
-row, call `get:valuation` for it. If `candidateStatus` is `FINAL`, the bulk
-run handed back an existing final valuation (see Step 6.2), so skip the
-write. The results then show that row as already final.
+the bulk run — the run returned no project to update.
 
 ---
 
@@ -423,7 +417,8 @@ write. The results then show that row as already final.
 Once Step 6.3's value writes have finished, read
 `references/bulk/bulk-results.md` and follow it. That file builds the
 **Bulk run results** table. It covers every row,
-including failed ones (error text plus a **Fix in Carta** link) and
+including failed ones (error text, plus a **Fix in Carta** link
+unless it is a date conflict) and
 Backsolve rows (created, with a "set transaction price" note, never shown as
 failures). It also handles the **Dive in** hand-off into Step 2.5.
 

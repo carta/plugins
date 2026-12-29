@@ -33,7 +33,6 @@ That one response carries everything the row needs except the inputs check:
 | `companyValue.amount` | Company value |
 | `valueOfHoldings.amount` | Holdings value. The field is `valueOfHoldings`, not `holdingsValue`. |
 | `currencyCode` | The valuation's currency |
-| `candidateStatus` | `DRAFT`, or `FINAL` for an existing final valuation (see below) |
 | The **standard scenario**: the `scenarios[]` entry whose `id` equals `standardScenario.id` | Each approach's `isUsed` / `weight` (`gpc`, `postMoney`, `otherIndicationOfValue`, …), and `allocation.isCompleted` |
 
 Don't also call `get:approaches` here. The standard scenario already has the
@@ -49,7 +48,7 @@ what those inputs need, again in one parallel batch:
 Don't fetch an input that no selected methodology requires. A Custom Value or
 Post-money row needs nothing beyond `get:valuation`.
 
-Rows with `status: "error"` get no reads. There is no valuation to read.
+Rows with `status: "error"` get no reads. The run returned no ids to read.
 
 **Hold the result in context as `bulk_results`**: one entry per row, carrying
 the company name, `ownerId`, `targetId`, target kind, `project_id`,
@@ -86,15 +85,13 @@ overview (fix a failed valuation)** link in `references/deep-link.md`). Match
 the failed row's `targetId` against the confirmed company list to pick the
 `CORPORATION` or `LLC_ISSUER` form.
 
-**An existing final valuation comes back as `created`.** When a company
-already has a FINAL valuation on the run's date, "Previous period"
-(`copyFromPrevious`) can return that existing candidate instead of making a
-new draft. Spot it by `candidateStatus: "FINAL"`. Add the note `Already final for this
-date, no new draft` to the row, and don't count it as a created draft.
+**A date conflict is the exception.** When the `error` says a valuation
+project already exists on the date, show the error text with no **Fix in
+Carta** link: the holdings data has nothing to fix. "Dive into {company}"
+opens that existing valuation (Step 3).
 
 Print one count line above the results:
-`{N} of {M} valuations created as drafts.` Add `{K} already final.` when any
-row is an existing final valuation.
+`{N} of {M} valuations created as drafts.`
 
 ---
 
@@ -102,17 +99,18 @@ row is an existing final valuation.
 
 Render the results as a markdown table. This skill has no results widget.
 The table has no link column: each valuation is on the firm's page in Carta's
-valuations dashboard. A failed row keeps its **Fix in Carta** link, built per
-`references/deep-link.md` Step 3, inside the error text in its **Required
-inputs missing** cell.
+valuations dashboard. A failed row other than a date conflict keeps its **Fix in
+Carta** link, built per `references/deep-link.md` Step 3, inside the error
+text in its **Required inputs missing** cell.
 
 | Company | Company value | Holdings value | Method | Required inputs missing | Allocation |
 |---|---|---|---|---|---|
 | MangoCart | - | - | GPC | Financials, Comparables | - |
 | IMIM | 10,000 | - | Custom value | None | - |
 | EdgeWave · set transaction price | - | - | Backsolve | Comparables | - |
-| Meetly · already final for this date, no new draft | 100.0M | 1.6M | Custom value | None | Run |
+| Meetly | 100.0M | 1.6M | Custom value | None | Run |
 | GammaCorp ❌ | - | - | - | {error from bulk status} · [Fix in Carta]({fix url}) | - |
+| Acme ❌ | - | - | - | A valuation project already exists on {date} | - |
 
 Then close with the dive-in prompt:
 > To work on one, type **"dive into {company}"**, e.g. "dive into Meetly".
@@ -156,8 +154,13 @@ The step is a starting point, not a script. If the refreshed state shows it
 is already done (the user fixed it in Carta meanwhile), say so and suggest
 the next unchecked checklist item instead.
 
-A name that matches a **failed** row has no valuation to enter. Say so
-plainly and point at that row's **Fix in Carta** link.
+A name that matches a **date conflict** row has a valuation, but the row
+carries no ids for it. Resolve it with Step 2.5a's `list:projects` lookup,
+taking the project on the date that row's `error` names, then run the recap and
+checklist as above.
+
+A name that matches any other **failed** row has no valuation to enter. Say
+so plainly and point at that row's **Fix in Carta** link.
 
 ---
 

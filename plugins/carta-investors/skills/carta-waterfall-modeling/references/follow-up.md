@@ -163,7 +163,8 @@ handlers below are shared.
   Carta's formulas; say so. Return to the top menu after.
 
 After each follow-up render, repeat the top-level "What next?" prompt until the
-user picks "No, I'm done".
+user picks "No, I'm done". Repeat it as it was: an entry or sub-menu leaf the user already picked
+stays where it was, since they may want it again. Only an entry's own condition takes it off the menu.
 
 ## Update holding values (only when offered)
 
