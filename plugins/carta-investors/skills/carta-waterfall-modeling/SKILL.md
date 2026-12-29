@@ -48,7 +48,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.121.25</carta-plugin>
+<carta-plugin>carta-investors:7.121.27</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -105,7 +105,7 @@ The flow is:
    `get_command`, `cap_table_command` (when available), and `available_inputs`; then read the
    firm's **saved inputs** for it.
 3. Collect inputs from the user: pre-fill per `references/inputs.md`, ask the missing free-text inputs in one message, then each `ENUM` and optional by its own widget.
-4. Dispatch via `run_command` → returns `{execution_id}`.
+4. Dispatch via `run_command` → returns `{execution_id, warnings}`.
 5. **When `cap_table_command` is available** — show the cap table the run used for
    the root issuer (each start entity, when the run has several) as of the waterfall date, inline and
    without pausing, then continue to results. Otherwise skip straight to results — this company's cap table isn't
@@ -313,6 +313,12 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
 - `currency` — **optional**; ISO 4217 code (e.g. `"GBP"`) the results are in. Absent → the API returned no currency: say so once
   before collecting inputs (_"The API didn't return a currency for this run, so amounts are shown without one."_)
   and show every amount without a symbol or code; never assume one.
+- `currency_unavailable_reason` — **optional**; present when the start entities are in different
+  currencies, which no run accepts. When `available_inputs` lists `START_ENTITIES` and the user chose starts
+  other than the default start entities, judge this field and `currency` on the answer §`START_ENTITIES`
+  reads for those starts (`references/inputs.md`). Otherwise, in place of the line above and before
+  collecting inputs, offer a different target (Step 2) and stop. The offer opens with this field's text,
+  exactly as written.
 - `save_command` — **optional**; updates the firm's holding values from the run's results
   (offered in the Step 6 follow-up menu). May be `null` or absent — when so, omit the
   update option from the follow-up menu.
@@ -461,8 +467,8 @@ never `EQUITY_VALUE`. `START_ENTITIES` goes only with start entities the user ch
 `ENTITY_VALUES` (`references/inputs.md` §`START_ENTITIES`); without it the server runs the default
 start entities.
 
-Response: `{"execution_id": "<string>"}`. Lock `execution_id` for the
-rest of the flow.
+Response: `{"execution_id": "<string>", "warnings": [{"code": "<string>", "message": "<string>"}]}`.
+Lock `execution_id` for the rest of the flow, and keep `warnings` for Step 6.
 
 The dispatch is fast — it does NOT wait for the engine to finish. The
 first `get_command` call in Step 6 is what waits on completion.
@@ -474,6 +480,10 @@ first `get_command` call in Step 6 is what waits on completion.
   starts from (`references/inputs.md` §`START_ENTITIES`), else ask for the start entity values again
   (Step 4) and never add `START_ENTITIES`; then re-confirm. The question opens with
   _Carta refused the run: "<message>"_, the `message` exactly as written.
+- `400 mixed_start_entity_currencies` → when the run sent `START_ENTITIES`, ask which companies the run
+  starts from (`references/inputs.md` §`START_ENTITIES`), then re-confirm; else offer a different target
+  (Step 2) and stop. The question or offer opens with _Carta refused the run: "<message>"_, the
+  `message` exactly as written.
 - `400 invalid_performance_conditions` / `400 invalid_adjustments` / `400 invalid_participating_units` /
   `400 invalid_cap_tables` / `400 invalid_assumptions` → re-collect that input
   (Step 4) and re-confirm. The question that re-collects it opens with
@@ -512,6 +522,9 @@ compared by total), run the batch as above, then — after the last run's result
 before the follow-up menu — run the command's results doc §Sensitivity analysis.
 
 ## Step 6 — Fetch and render results
+
+Show each of Step 5's `warnings` by its `message` verbatim, never its `code`, once per run, in the
+reply before the results. An empty list shows nothing.
 
 Show **Run inputs** (`references/inputs.md` §Run inputs) once per run, never again for cuts or
 the sensitivity analysis:
