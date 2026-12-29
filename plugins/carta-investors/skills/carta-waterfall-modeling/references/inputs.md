@@ -284,12 +284,12 @@ An optional `NESTED_LIST`, one row per pool: collect it by §`NESTED_LIST` — r
   or none, named, ask which with `AskUserQuestion`, its question listing each template by its `name` (_"also vests on
   a performance condition"_ beside one with a `performance_condition_id`), or none to include its units
   fully vested.
-- Send `"VESTING": {"template_id": "<the template's id>"}`, with no other key, on that row; show the template by
-  its `name`, never its `id`. The `VESTING` row field's `description` also offers `start_date`, an explicit
-  schedule and performance conditions: send none of them, even a start date the user names with the template.
-  Carta then starts the template on the waterfall date.
-- Vesting given for a row but not sent (a schedule or start date of the user's own, a template not listed, a
-  pool that can't take one) → that row's line in the pre-run review says so, and so does the reply.
+- Send `"VESTING": {"template_id": "<the template's id>"}` on that row, adding `"start_date"` (`ISO_DATE`) only
+  when that row has one, typed or kept from saved inputs; show the template by its `name`, with any start date,
+  never its `id`. The `VESTING` row field's `description` also offers an explicit schedule and performance
+  conditions: send neither.
+- Vesting given for a row but not sent (a schedule of the user's own, a start date with no template, a template
+  not listed, a pool that can't take one) → that row's line in the pre-run review says so, and so does the reply.
 
 ## `ASSUMPTIONS` — the models' assumptions
 
