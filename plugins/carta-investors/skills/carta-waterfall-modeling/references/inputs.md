@@ -235,8 +235,11 @@ Each choice is a company of the deal group. The
 **default start entities** are the `ENTITY_VALUES` rows of Step 3's options read, else its `root` (the
 choice whose `value` is its `issuer_id`). They stay when a later read replaces that answer.
 
-- **Never ask for it.** Leave it out of the input questions and the "Use defaults" label, and don't
-  count it as an optional; the pre-run review shows it (`SKILL.md` §Step 5).
+- **Never ask for it** unless a line below or `SKILL.md` §Step 5 says to ask which companies the run
+  starts from. Leave it out of the input questions and the "Use defaults" label, and don't count it as
+  an optional; the pre-run review shows it (`SKILL.md` §Step 5).
+- **Asking which companies the run starts from:** in plain prose, never `AskUserQuestion`, naming each
+  `START_ENTITIES` choice of Step 3's options read by its `label`.
 - **The user gives an equity value for a company among its `choices` that is not a current start
   (the default start entities, or the chosen starts while one holds), or says where the run starts**
   (e.g. "start from {company}") → the chosen starts are the companies they gave values for or named; a
