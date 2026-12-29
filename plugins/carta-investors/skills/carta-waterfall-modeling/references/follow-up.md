@@ -53,7 +53,7 @@ last run's results; the menu waits until its tables are printed, published or wr
 
 After rendering the holder table (or, in `excel`, after writing the **Waterfall** tab), present the
 "What next?" menu with `AskUserQuestion` — **always**, every surface, regardless of how earlier inputs
-were collected. Offer **every** in-scope option via `AskUserQuestion` — never in prose, never dropped,
+were collected. Offer **every** in-scope option (§Repeating the menu) via `AskUserQuestion` — never in prose, never dropped,
 never a "want X, or all set?" sentence. In `excel`, the "Group results by security type" and "Show only
 my firm's holdings" cuts render **inline in chat — not written to the tab unless the user asks** (same
 render-then-write-on-request pattern as the holder drill).
@@ -74,10 +74,9 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
 - **The cuts** — `Group results by security type` · `Show only my firm's holdings` · `Show breakpoints`
   (**chat only** — the **Waterfall** tab already prints each entity's breakpoints — and only when this
   run's breakpoints are cached). Shown individually
-  when they fit, else collapsed into a single **See a different cut** (subtext: _"Group by security
-  type, filter to firm holdings, or show breakpoints for this same waterfall."_; when its sub-menu
-  drops `Show breakpoints`: _"Group by security type or filter to firm holdings for this same
-  waterfall."_) — see **4-option cap**.
+  when they fit, else collapsed into a single **See a different cut** — see **4-option cap**. Its subtext
+  names only the cuts its sub-menu opens; with all three: _"Group by security type, filter to firm
+  holdings, or show breakpoints for this same waterfall."_
 - **Update holding values** — conditional: only when Step 3 returned `save_command`, this run sent no
   `START_ENTITIES` AND it isn't saved yet (never show one the backend didn't offer; never re-offer
   once saved). Subtext: _"Update
@@ -97,11 +96,11 @@ sub-menu action renders, return to the top menu.
   only when offered, + `Back`. Used only when the **4-option cap** below puts them here.
 - **See a different cut** → the surface's cuts + `Back` — chat: `Group results by security type` ·
   `Show only my firm's holdings` · `Show breakpoints` · `Back`; excel, or a run with no cached
-  breakpoints, drops `Show breakpoints`.
+  breakpoints, drops `Show breakpoints`, and §Repeating the menu can leave one out.
 
 **4-option cap.** `AskUserQuestion` accepts at most 4 options. Count what's in scope: `Explore the cap
 table` + the cuts (3 chat / 2 excel or with no cached breakpoints) + `Update holding values` + `Download Carta's waterfall export` +
-`No, I'm done`. **If the total exceeds 4, collapse the cuts into `See a different cut`.** If it still
+`No, I'm done`. **If the total exceeds 4, collapse the cuts into `See a different cut`** (a lone cut stays its own entry). If it still
 exceeds 4, put `Update holding values` and `Download Carta's waterfall export` under one `Save or
 export this run` entry (subtext: _"Update your holdings or get the export link."_), so the export is
 always reachable when offered. Never collapse a list that already fits (≤4). The resulting top menus
@@ -117,11 +116,12 @@ different cut`, as the excel rows do:
 | chat | yes | no | no | `Explore the cap table` · `See a different cut` · `No, I'm done` |
 | chat | no | yes | yes | `See a different cut` · `Update holding values` · `Download Carta's waterfall export` · `No, I'm done` |
 | chat | no | no | yes | `See a different cut` · `Download Carta's waterfall export` · `No, I'm done` |
+| chat | no | yes | no | `See a different cut` · `Update holding values` · `No, I'm done` |
+| chat | no | no | no | `Group results by security type` · `Show only my firm's holdings` · `Show breakpoints` · `No, I'm done` |
 | excel | yes | yes | no | `Explore the cap table` · `See a different cut` · `Update holding values` · `No, I'm done` |
 | excel | yes | no | no | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
 
-A chat row with no cap table and no export follows the same count: the cuts, `Update holding values`
-when offered, `No, I'm done`. The cap table's date is not on a menu: it changes only on request
+The cap table's date is not on a menu: it changes only on request
 (§`references/cap-table.llc.md` / `cap-table.corp.md`).
 
 ### Handlers
@@ -162,9 +162,39 @@ handlers below are shared.
   Explain the cell from its `explains`, `row`, `heading` and `formula`; `null` → it isn't one of
   Carta's formulas; say so. Return to the top menu after.
 
-After each follow-up render, repeat the top-level "What next?" prompt until the
-user picks "No, I'm done". Repeat it as it was: an entry or sub-menu leaf the user already picked
-stays where it was, since they may want it again. Only an entry's own condition takes it off the menu.
+### Repeating the menu
+
+After each follow-up render, repeat the top-level "What next?" prompt until the user picks "No, I'm
+done". **Leave out only what the user just got in full**: when the last thing shown was a whole cut (`Show
+breakpoints`: every entity's) or the export's link, that one entry is not in scope for the next menu or its
+sub-menu. Apply the **4-option cap** to
+the entries that remain. Every other entry whose own condition still holds stays, including ones picked
+earlier: an entry left out of one menu is back in the one after it.
+
+Nothing is left out when:
+
+- the last action was under **Explore the cap table**: that entry and all its leaves stay;
+- the cut or the link wasn't shown (an error, or an export still being prepared);
+- only part of it was shown (the export of one scenario in a batch, one breakpoint's holders, or one
+  entity's breakpoints): the rest is still to see;
+- only `No, I'm done` would remain.
+
+For example, in chat with a cap table and neither the update nor the export offered:
+
+| Just shown | Next top menu |
+|---|---|
+| `Group results by security type` | `Explore the cap table` · `Show only my firm's holdings` · `Show breakpoints` · `No, I'm done` |
+| `Show only my firm's holdings` | `Explore the cap table` · `Group results by security type` · `Show breakpoints` · `No, I'm done` |
+| `Show breakpoints` | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
+| `Show breakpoints`, for one entity or one breakpoint only | The full top menu for this run (§The menu), nothing left out |
+
+With the export also offered, the top menu still has `See a different cut`, now with the cuts that remain:
+
+| Just shown | Its subtext | Its sub-menu |
+|---|---|---|
+| `Group results by security type` | _"Filter to firm holdings or show breakpoints for this same waterfall."_ | `Show only my firm's holdings` · `Show breakpoints` · `Back` |
+| `Show only my firm's holdings` | _"Group by security type or show breakpoints for this same waterfall."_ | `Group results by security type` · `Show breakpoints` · `Back` |
+| `Show breakpoints` | _"Group by security type or filter to firm holdings for this same waterfall."_ | `Group results by security type` · `Show only my firm's holdings` · `Back` |
 
 ## Update holding values (only when offered)
 
@@ -329,8 +359,8 @@ read_tool({"name": "<export_status_command with all ':' replaced by '__'>", "arg
   export** to try again."_ Forget the `user_report_pk`.
 - `not_found` → forget the `user_report_pk` and create it again (§Create), once.
 
-Never fetch or read the export. Then repeat the prompt or menu it was picked from: after `complete`, on
-the user's next message, unless it asks for something else.
+Never fetch or read the export. Then repeat the prompt it was picked from, or the menu per §Repeating
+the menu: after `complete`, on the user's next message, unless it asks for something else.
 
 ### Error handling (never auto-retry)
 

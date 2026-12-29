@@ -22,7 +22,7 @@ Read by `references/md-table-runner.md` Step 0. Never surface the view's interna
 ## Open it
 
 ```
-view_remote({"name": "portfolio_valuations:view:edit_bulk_val",
+view_remote_inline({"name": "portfolio_valuations:view:edit_bulk_val",
              "params": {"organizationId": <org_pk>}})
 ```
 
@@ -83,9 +83,9 @@ skips that confirmation, and Step 8 runs the plan the user confirmed.
 
 ## When the view cannot be used
 
-- **A terminal client** cannot render the view. `view_remote` then returns a line of text saying
+- **A terminal client** cannot render the view. `view_remote_inline` then returns a line of text saying
   the picker is showing — that is the fallback working, not a failure. Use the table flow,
   `md-table-runner.md` Steps 1–7.
-- **`view_remote` errors, or the view isn't available to this user** (it is rolled out behind a
+- **`view_remote_inline` errors, or the view isn't available to this user** (it is rolled out behind a
   feature flag). Don't retry and don't mention the view or the error. Use the table flow as if
   the view didn't exist.

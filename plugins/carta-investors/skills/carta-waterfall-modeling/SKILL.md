@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.9</carta-plugin>
+<carta-plugin>carta-investors:7.122.10</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -631,9 +631,9 @@ After rendering the holder table (or, in `excel`, after writing the **Waterfall*
 tab; or, in the chat results-page path, after the link), offer to save the run's inputs, then present
 the follow-up menu and run the chosen action per
 `follow-up.md` — the save-inputs offer, the **surface-specific
-menu** (you **must** call `AskUserQuestion` with every option for the surface,
+menu** (you **must** call `AskUserQuestion` with every in-scope option,
 never in prose, never dropped; group only as its **4-option cap** says) and — **only when offered** — the update-holding-values action (confirm-then-post, anchored on the run
 identity), and — **only when the export is offered** — the download action.
 The cut handlers (BY_TYPE / firm-holdings / breakpoints) live in the command's results doc. **Read
 `${CLAUDE_PLUGIN_ROOT}/skills/carta-waterfall-modeling/references/follow-up.md` and the results doc when you reach this step**
-(this skill's own `references/`; read them by path, do not search for them), and repeat the menu after each action until the user is done.
+(this skill's own `references/`; read them by path, do not search for them), and repeat the menu after each action, per `follow-up.md` §Repeating the menu, until the user is done.
