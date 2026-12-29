@@ -241,7 +241,7 @@ With several start entities, name each one with its value, then the total:
 > Running **{label 1}** at **{value 1}**, **{label 2}** at **{value 2}**, … (**{total}** in all) on
 > **Jun 15, 2025**, grouped by holder. Per-entity breakdown below.
 
-Values and total from Step 4's `ENTITY_VALUES`, compact currency in Step 3's `currency` (never an assumed `$`). Never name a top recipient, cite %, or call out MOIC/IRR.
+Value from Step 4's `EQUITY_VALUE` (with several start entities, values and total from its `ENTITY_VALUES`), compact currency in Step 3's `currency` (never an assumed `$`). Never name a top recipient, cite %, or call out MOIC/IRR.
 
 ## Equity value by entity
 

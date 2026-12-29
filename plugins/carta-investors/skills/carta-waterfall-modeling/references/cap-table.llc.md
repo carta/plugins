@@ -11,7 +11,7 @@ command-matched render doc (rendering map, top of `SKILL.md`); number formatting
 
 These are the only cap-table-family commands in scope while this doc is active (noun
 `llc_cap_table_summary`). **Call only the commands listed here** — never one owned by another detail
-doc. The list grows as new LLC readers ship.
+doc.
 
 - `llc_cap_table_summary` — the cap-table reader (this doc) and its holder drill (same command + `holder_ids`).
 - `portfolio_valuations:get:llc_liquidation_preferences` — the LLC liquidation-preferences companion, rendered on request (§Liquidation preferences below).

@@ -11,7 +11,7 @@ number formatting is `SKILL.md` §Formatting rules.
 
 These are the only cap-table-family commands in scope while this doc is active (noun
 `ownership`). **Call only the commands listed here** — never one owned by another detail
-doc. The list grows as new corp readers ship.
+doc.
 
 - `cap_table:list:ownership` — the share-class summary reader (this doc).
 - `cap_table:get:phantom` — phantom units, auto-printed beneath the summary when the corp has phantom units (§Phantom units).
@@ -48,7 +48,7 @@ corp noun `cap_table_command` has:
 read_tool({"name": "cap_table__list__ownership", "arguments": {
   "corporation_id": "<root cap table>",
   "size":           100,
-  "as_of":          "<WATERFALL_DATE from Step 4, as YYYY-MM-DD>"
+  "as_of":          "<WATERFALL_DATE the run used, as YYYY-MM-DD>"
 }})
 → { results[], next, summary }
 ```

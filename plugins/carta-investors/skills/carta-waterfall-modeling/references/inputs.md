@@ -342,8 +342,7 @@ percentage, and recognition date for each (e.g. 1 at 50% on 2026-12-31)."_
   number, label, range or "all"), say its reason and ask again.
 - "None" → omit the option.
 
-**A row with `choices`** carries its own set for one of its fields (each row's values
-differ, so a shared `row_fields[].choices` can't hold them). Add one more table column
+**A row with `choices`** carries its own set for one of its fields. Add one more table column
 listing them as `a`, `b`, `c`… per row (`1a`, `1b`, …); show, default-mark and send them as
 for `ENUM` (§Formatting by `input_type`), with `defaults[<field>]` as the default. Ask for
 the letter per row the user wants different from default, phrased from the option's

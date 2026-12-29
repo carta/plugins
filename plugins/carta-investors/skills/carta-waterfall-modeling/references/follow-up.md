@@ -149,7 +149,7 @@ handlers below are shared.
 - `"Save or export this run"` → open its sub-menu; run the chosen leaf's handler below and return to
   the top menu.
 
-- `"Update holding values"` → write the **full run** into the Carta database as
+- `"Update holding values"` → write the **full run** into Carta as
   the firm's holding values. See "Update holding values" below. (Only present when
   it is offered.)
 
@@ -169,13 +169,11 @@ stays where it was, since they may want it again. Only an entry's own condition 
 ## Update holding values (only when offered)
 
 Shown in the follow-up menu only when offered (§The menu's **Update holding values**). Writes the
-**entire waterfall run** (the locked `execution_id`) into the Carta database as the firm's holding values —
-**not** the cut currently on screen. The numbers are identical; the update is the
-full, ungrouped distribution.
+**entire waterfall run** (the locked `execution_id`) into Carta as the firm's holding values —
+**not** the cut currently on screen.
 
-**Offer it at most once per run.** A second update of the *same* run would write
-the identical numbers, so once this run is saved, drop the option for the rest of
-its follow-up loop (the success message says so — the disappearance isn't a bug).
+**Offer it at most once per run.** Once this run is saved, drop the option for the rest of
+its follow-up loop (the success message says so).
 It returns only after a **new** waterfall run (a new `execution_id`).
 
 Menu option — label **"Update holding values"**; helper _"Update your firm's
@@ -205,7 +203,7 @@ Then ask **one** consolidated `AskUserQuestion` — options "Update holding valu
 "the results page"; `excel` → "the **Waterfall** tab"):
 
 > Update your firm's holding values for **{company}** from this waterfall run?
-> This writes the proceeds shown in {where} into the Carta database. To overwrite
+> This writes the proceeds shown in {where} into Carta. To overwrite
 > later, run a new waterfall and update again.
 
 **If a filtered or regrouped cut is currently displayed** (the user ran "Group by
@@ -268,8 +266,7 @@ Then repeat the follow-up menu (now minus the update option). Updating is not
   the menu.
 - `501 save_context_not_supported` → "Updating holding values isn't supported for
   this run." Return to the menu.
-- `502 target_lookup_failed` → "Couldn't look up the issuer just now — want me to
-  retry?" Retry the same call.
+- `502 target_lookup_failed` → `SKILL.md` §Error handling's line. Retry the same call.
 - `500 waterfall_save_failed` → "Something went wrong updating — want me to
   retry?" Retry the same call.
 

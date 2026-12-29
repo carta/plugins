@@ -1,6 +1,6 @@
 # Rendering — waterfall results (`core_results` shape)
 
-Column/row spec for the **core (legacy) waterfall results** (share-class allocations +
+Column/row spec for the **core waterfall results** (share-class allocations +
 breakpoints), the `…:get:core_results` response shape. Number formatting (currency / % /
 MOIC / IRR) is in `SKILL.md` **§Formatting rules**; Excel cell formatting + metadata band
 in `references/excel-output.md`.

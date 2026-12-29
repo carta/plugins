@@ -8,10 +8,6 @@ this file covers only the workbook write — mechanics, the metadata band, and t
 two tabs (**Cap Table** and **Waterfall**), plus **Sensitivity** for a sensitivity analysis, and
 **Carta formulas** when the results doc routes there.
 
-The valuations Excel skill writes with the same conventions, except the header fill (Carta cream here, to
-match the in-app waterfall export), from its own `references/excel-output.md` —
-a change here to layout, number formats, widths, or tab classification belongs there too.
-
 ## Write mechanics
 
 **Step 1, before anything else: read the target tab and classify it** — empty or
@@ -175,8 +171,7 @@ Each block is `{ values, colTypes, headerRows, merges }`; assemble all of them a
   - Address sheets by known name; load before reading (see **Load before read**).
 - Reserve **rows 1–5** on every tab. The data block and the metadata band share
   the **same left edge — column B**: the band is B1–B4 and the table starts at
-  **B6** (column A stays empty as a thin left margin). (Logo at E1:E3 is deferred —
-  leave column E clear for now.)
+  **B6** (column A stays empty as a thin left margin).
 - No inline chat table in `excel` — the workbook is the output.
 - **Carta formulas tabs** follow §Carta formulas alone: written page by page in the renderer's
   formats, with its check's report printed in chat.
@@ -234,8 +229,8 @@ the new numbers into the cells that already hold them, and touch nothing else.**
 A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 
 - **B1** — firm name; bold.
-- **B2** — `"{company} — Cap Table"`, or `"{company} — Pro forma {label} — Cap Table"` when the root
-  cap table is a pro forma (Cap Table) / `"{company} —
+- **B2** — `"{root display name} — Cap Table"`, or `"{root display name} — Pro forma {label} — Cap Table"` when the root
+  cap table is a pro forma, or `"{company} — Cap Table"` with several start entities (Cap Table) / `"{company} —
   Waterfall Results"` (Waterfall) / `"{company} — Vesting"` (Vesting) / `"{company} —
   Sensitivity Analysis"` (Sensitivity).
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
