@@ -145,6 +145,10 @@ def hosted_url(firm_name, firm_uuid):
     return "{}?{}".format(path, urllib.parse.urlencode(params))
 
 
+# Where tools/manco-reporting-packaging writes its builds, beside the firm dirs.
+PACKAGES_DIR_NAME = "dist-packages"
+
+
 def cache_root():
     base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
     return pathlib.Path(base) / "manco-reporting"
@@ -467,7 +471,7 @@ def cmd_list(_args):
         return
     items = []
     for firm_dir in sorted(root.iterdir()):
-        if not firm_dir.is_dir():
+        if not firm_dir.is_dir() or firm_dir.name == PACKAGES_DIR_NAME:
             continue
         for manco_dir in sorted(firm_dir.iterdir()):
             if not manco_dir.is_dir():
