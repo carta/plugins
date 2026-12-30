@@ -312,8 +312,9 @@ exemptions, prefix) to the server.
 From `issuance_init`'s `option_plans`: use the named plan, else the latest non-expired plan
 (`is_expired: false`, highest `id`) with shares left (else the latest non-expired). Zero non-expired
 → stop with the [live-plan check](option-grant-fields.md#no-live-plan) message; never issue off an
-expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first mutate;
-stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
+expired plan. Never recompute `available_quantity`. Pass `equity_plan_id` only on the first mutate of
+an option grant, RSU or SAR set, and never for another type: an RSA, PIU or CBU row takes its plan
+as its own `option_plan`; stamp `plan_name` as a [review-only field](option-grant-fields.md#review-only-fields-option-grant--never-sent-to-the-mutate).
 
 ---
 
