@@ -151,13 +151,14 @@ row and ask no approval, then:
 1. **With no app, preview the issue once now**, unless this set's issue preview already ran
    ([issue-and-close.md § The preview](issue-and-close.md#the-preview)). Its `signatory` check
    holds Carta's message. Whatever it answers, ask no approval.
-2. **Say these words**, led by the set's `set_label` when there are several sets, with the
-   `message` of each `signatory` check in the preview copied word for word, in its quotes, in place
-   of `<message>`. With no such check, or no preview, leave out the "Carta says" sentence. Never
-   quote `on_issue` or `issue_summary` there, and write no *When you issue* line for this set:
+2. **Say these words**, led by the set's `set_label` when there are several sets:
 
-   > *"Nothing was issued. Carta says: "<message>". A company admin sets the signatory on the
+   > *"Nothing was issued, because a signatory is missing. A company admin sets the signatory on the
    > Signatories tab in Carta: <signatories_url>. Then ask me to issue the draft set again."*
+
+   Only when this turn's preview has a `signatory` check, add `Carta says: "<message>".` after the
+   first sentence, with that check's `message` copied word for word. For this set, never quote
+   `on_issue` or `issue_summary`, and write no *When you issue* line.
 
 Take `signatories_url` from this turn's check result or `cap_table:get:draft_set_companion` read.
 When neither has one, say "on the Signatories tab in Carta" with no link. Once the user says it is

@@ -31,8 +31,40 @@ later read's `issue_summary` never replaces it. Quote its `steps` word for word 
 Issue option's `preview`, numbered when there are several (no `steps`: its `sentence`). When
 [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies, follow it
 instead of asking. On the turn that built the set, the Issue option's `preview` also has the
-*What I drafted*, *I assumed* and *Check before issuing* blocks, so the user sees them before they
-confirm: after the issue, the reply does not list them again ([§ On success](#on-success)).
+*What I drafted*, *I assumed* and *Check before issuing* blocks: after the issue, the reply does
+not list them again ([§ On success](#on-success)).
+
+---
+
+## Not yet
+
+With no app, on a turn that built a set, issued none and has no open input, the whole reply is
+this block, with no text before it. The Issue question's `preview` never replaces it.
+
+```
+**What I drafted**
+- <each line>
+
+**I assumed**
+- <each line>
+- Board approval date pending — tell me the date if the board approved, or I can draft a board consent
+
+**Check before issuing**
+- <each line>
+
+<the When you issue lines, laid out as part 1 says for one step, several steps or several sets>
+
+<each other sentence the turn owes, such as "Saved your N answers.">
+
+The draft set is still a draft. Nothing is issued yet.
+
+When you are ready, say "issue them".
+```
+
+[companion-surface.md § The reply](companion-surface.md#the-reply) part 1 gives each line, and says
+when to leave one out. Keep the Board approval date line only when its
+[rule](companion-surface.md#i-assumed-lines) gives it. If the turn issued another set, reply as
+[§ On success](#on-success) says.
 
 ---
 
@@ -72,8 +104,6 @@ in all. The draft set read does not show the job state, so never read the set in
 | `running` after 3 reads | Say these words: *"The issue is still running in Carta."* Never apply again |
 | `not_found` | Another issue held the draft set, so this one started nothing. Preview again: the preview says when the other issue is done |
 
-Keep `draft_set_id` and each `draft_pk` for any later save (SKILL.md hard rule 3).
-
 ### On success
 
 After a successful issue, the issued reply is this block, in this order, and no other text:
@@ -93,11 +123,10 @@ Issued 1 option grant.
 <the Rule 701 step with its link, when issue_result has one>
 
 <the type's § Close line, with its ledger link>
+<"<set_label> is still a draft." for each set the turn kept as a draft>
 <the § Follow-through lines, each refused or unfiled file, and any other sentence the turn owes, never one on a value you filled>
 ```
 
-- The first line is `issue_result.detail` word for word, then each issued label and its holder
-  ([What issued](#what-issued)).
 - Each part's words follow the rules below and in [Closing](#closing) and [Follow-through](#follow-through); only this block sets their order.
 - The table, the held rows and the close give their values. Never say that you filled, chose or
   assumed one, or why: no *What I drafted*, no *I assumed* or other list of values you filled, no
@@ -156,8 +185,7 @@ the read's `issue_result`, as What issued says: the apply and the job don't give
 security, and a guessed grant number is worse than none. The apply's `labels` name the draft set; never show them as security labels.
 
 **Don't read the securities back to confirm the issue.** A `succeeded` job *is* the
-confirmation: report the job's own result. Never lift a command name out of a log or a
-tool-name dump.
+confirmation: report the job's own result.
 
 | Type | Row columns | Ledger `VIEW_URL_PATH` |
 |---|---|---|
@@ -205,20 +233,16 @@ If you saved drafts without issuing any set and inputs remain open,
 give the entire reply. Otherwise cover these points, even if another set needs answers:
 
 - **What changed in Carta.** For example: "Saved 3 option grant drafts" or "Issued 3 option grants".
-- **What is still a draft.** A draft is not on the cap table. After a save only, say "Nothing is
-  issued yet.", except in the reply of [companion-surface.md § 6](companion-surface.md#the-reply):
-  there its part 3 says where.
+- **What is still a draft.** After a save only, say one time "Nothing is issued yet."
 - **Who Carta notified, after an issue only.** Name only the people in the issue result, in the
   read's `next_steps` ([§ On success](#on-success)), or in the `issue_summary` kept from the read
   before the issue.
-  After a save, Carta has notified nobody: say nothing about notifications, except the *When you
-  issue* line of [companion-surface.md § The reply](companion-surface.md#the-reply), which says
-  who Issue will notify.
+  After a save, Carta has notified nobody: say nothing about notifications, except in the *When you
+  issue* line.
 - **The next step, after a save only.** Where the issuance app shows, tell the user to issue
   in the app with the button [companion-surface.md § The review](companion-surface.md#the-review)
-  names. With no app, say one line: `When you are ready, say "issue
-  them".` (a build turn with no item asks [companion-surface.md § 8](companion-surface.md#8-issue)'s
-  Issue question first). The [confirmation gate](../SKILL.md#hard-rules) still applies.
+  names. With no app, say `When you are ready, say "issue them".` (a build turn with no item asks
+  [companion-surface.md § 8](companion-surface.md#8-issue)'s Issue question first).
 
 ## What issued
 

@@ -72,7 +72,7 @@ For `convertible_note`, `rsa`, `warrant`, `rsu`, `sar` and `cbu`,
    `cap_table:get:company_profile` with `corporation_id`: its `country` and `legal_name`; and,
    when the user gave document files (not an image or a message) with no `file_id`, one
    `cap_table:mutate:upload_url` with their names in `filenames` (8 a call), for
-   § 5 step 4. A file you then do not file changes nothing.
+   § 5 step 4.
 3. **No `companion` in the `issuance_init` result → stop**: say [SKILL.md](../SKILL.md)'s
    Drafts UI sentence, save nothing.
 4. Apply the type's account gate.
@@ -227,10 +227,11 @@ Once each:
        `file_content_base64` the whole output of `base64 < <path> | tr -d '\n'` pasted unchanged,
        never retyped or shortened, and `sha256` from `shasum -a 256 <path>`. One file's bytes per
        call (more come through cut).
-     - A file neither way can file (no command reads it, or its upload is not `204` and it is 10 KB
-       or more) has `{name}` alone ([§ 10](#10-follow-through) names it). Follow
+     - A file neither way can file (no command reads it, its upload is not `204` and it is 10 KB
+       or more, or Carta refused it 3 times) has `{name}` alone ([§ 10](#10-follow-through) names it). Follow
        `upload_url`'s `post_blocked` only for such a file.
-     - A `not_filed` file is sent again, up to twice, as its `reason` says: a `reason` that says to
+     - A `not_filed` file is sent again, up to twice, as its `reason` says. If you sent it as
+       bytes, send it again before the rows, in a call of its own. A `reason` that says to
        POST the file again means POST it to its `url` again and send the same `file_key`, never its
        bytes in `file_content_base64`.
      - A message read from a connector (an email, a Slack message, a Google Doc) is
@@ -282,13 +283,13 @@ Keep the set this finds: never start a second one of this
 type, so no `prepare_drafts` and no save without its `draft_set_id`.
 
 1. If named by ID with its type known, skip lookup. Otherwise look the set up before saving: with the type known, `cap_table:list:draft_sets(corporation_id, security_type)`; with it unknown (a name or id alone), `cap_table:list:drafts(corporation_id)`, whose rows carry each open set's `type` and `id`, paging with `after: next`. Match by `name` (case-insensitive); if files have no set named, match `name` to consent date/title; a set whose step 2 rows hold other holders is no match. One match → use it; several → one `AskUserQuestion` before loading any, each set told apart by the list's `draft_count` and `updated`; none → build a new set ([§ 5](#5-build-the-draft-set)) with the name the user gave as `draft_set_name` (30 characters at most), never load another set in its place, and ignore the rest of this section. On a `list:draft_sets` or `list:drafts` match or pick, when the result leads with `next_step`, do it once with that row's `app_set` to show the set in the issuance app (step 4 is done). Never send the user to the Drafts page to open it.
-2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word in the text, before any question, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, do step 1 as if no set was named, and never ask whether to rebuild it, start a new set or resume ("Do you want me to rebuild it?"), also when Carta's `fix` says to ask if they want to start a new draft set. Load the one set whose name matches the files; if its rows hold other holders, it is no match. Note in *What I drafted* that the set is gone; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
+2. `cap_table:get:load_drafts(corporation_id, security_type, draft_set_id)`: keep each row's `draft_pk` and `revision`. On `not_found` whose `details` give a `draft_set_status`, say its `message` word for word in the text, before any question, then do what [mutate-recovery.md](mutate-recovery.md#errors-on-any-call) says for that status. On `not_found` with no `details` (set is gone): if files are on hand, do step 1 as if no set was named, and never ask whether to rebuild it, start a new set or resume ("Do you want me to rebuild it?"), also when Carta's `fix` says to ask if they want to start a new draft set. Load the one set whose name matches the files; if its rows hold other holders, it is no match. Say in the reply that the set is gone: as a *What I drafted* line when the reply has that block, else as a sentence of its own; without files, ask which set ([mutate-recovery.md](mutate-recovery.md#errors-on-any-call)). No files → loaded rows are the working set; fewer rows in files → [resume-flow.md § Cleanup unexpected draft rows](resume-flow.md#cleanup-unexpected-draft-rows).
 3. `cap_table:get:draft_set_companion(corporation_id, security_type, draft_set_id)`. When it leads with `next_step`, do its steps exactly, once, in place of step 5 (sources): when they render the page, skip step 4, else do step 4 first.
 4. Show the page once on an app host (skip if step 1 did): `cap_table:get:issuance_companion(corporation_id, sets=[{security_type, draft_set_id}])`, then follow its `next_step`. Without an app, continue.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
 6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
-7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never in `AskUserQuestion` on a card host, and never as a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
-8. Follow [The reply](#the-reply), starting *What I drafted* with "Picked up <`set_label`>, saved earlier."
+7. No open inputs, also when this message's answers closed them → [§ 8](#8-issue), with no *What I drafted* block, and stop here. Else ask only `open_inputs`, never another value of a saved row such as a relationship, via [§ 6](#6-ask-whats-missing-once)'s one card (never in `AskUserQuestion` on a card host, and never as a text list or "send me the values").
+8. The whole reply is [The reply](#the-reply)'s, or with no app [No card host](#no-card-host)'s, starting *What I drafted* with "Picked up <`set_label`>, saved earlier."
 
 Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` and `list:drafts` don't count.
 
@@ -305,6 +306,9 @@ that is already an item (a gap, or two documents that disagree) goes in that ite
 is not a second item. A check error on a cell is never a line of text. A
 `cap_table:get:draft_set_companion` read's `open_inputs` are items too: `reason` `missing` is a
 `needs_input` item; `invalid` is a check error, with its `messages` in the item's `body`.
+With `document_sets` `count` 0, the document set is never an item, also when Carta asks for it: say the
+type's line instead (an RSA: [other-types.md](other-types.md); else
+[the gate's](engine.md#account-setup-gate-option-grant-and-piu)).
 
 ### The reply
 
@@ -314,8 +318,8 @@ Without `companion.issuance_app`, follow [No card host](#no-card-host).
 **Before writing any block, set aside the open cells.** Only the card or questions
 name them. Give only their count, even after `Leave it for now`. Omit their fields,
 values and reasons from every block, including assumptions and fixes for other cells.
-For a resumed set, use holder counts and name a holder with a gap only in *Check before
-issuing* for another cell.
+For a resumed set, use holder counts. *Check before issuing* is for check warnings on filled
+cells: an open cell never goes there.
 
 After the card, give only these parts in order:
 
@@ -421,8 +425,7 @@ On a card host (`issuance_init` returned `companion.issuance_app`), call `view_r
 - **Two or more sets with items**: one card after the last set is saved/sourced, with `corporation_id`, `card: "need_input"`, `sets: [{security_type, draft_set_id, revision, set_label, items}]` in build order with each set's latest `revision`.
 
 When other sets of the run have no items, add `other_sets` to either form: one `{security_type,
-draft_set_id, set_label}` per such set, in build order. The app shows them too, so the card's
-lines count them and name each set that misses a signatory.
+draft_set_id, set_label}` per such set, in build order.
 
 | Item | `kind` and `options` |
 |---|---|
@@ -455,14 +458,13 @@ included, offers no value of your own and no "today" for a date: pass **only two
 free-text answer. A picked option label
 is never a value: `Leave it for now`, or `I'll type it` with nothing typed, is no answer, so save
 nothing for that item, and it stays open. Save any other pick as its `values` entry, never its label. Write no text before the first question but
-[Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. With none open, do [§ 8](#8-issue) first. When the set stays a draft, the reply is
+[Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. With none open, do [§ 8](#8-issue), which gives the reply. While an item is open, the reply is
 these parts, in this order, and no other text:
 
 1. Part 1 of [The reply](#the-reply), excluding the asked cells. If the question asked for
    board approval, leave its pending line out.
 2. For one saved answer add "Saved your answer." For more, "Saved your N answers." For zero, omit this line.
-3. With open items, give the count alone on its own line, exactly as below. With none,
-   use § 8's words instead.
+3. The count of open items, alone on its own line, exactly as below.
 4. End with [The reply](#the-reply) part 3 on its own line.
 
 With one item open, use "1 thing still needs you. Say when, and I'll ask again."
@@ -645,9 +647,9 @@ review as prose before the question). Once confirmed, call `apply_plan` and read
 at most 3 times (still `running`: say "The issue is still running in Carta." word for word, and apply nothing again).
 On success read `cap_table:get:draft_set_companion` with `issue_id` = `task_id`, then reply as
 [§ On success](issue-and-close.md#on-success)'s block says, also when a row has its own `url`.
-If not confirmed, or no Issue question was asked with no input open (when the preview says the set is issued, being issued or waiting for its consent, say only that): on the build turn, give all of part 1 of [The reply](#the-reply) word for word (the question's `preview` is not the reply); then
-each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), "The draft
-set is still a draft. Nothing is issued yet." and the close ([§ 12](#12-end-every-turn-that-wrote)).
+If not confirmed, or no Issue question was asked with no input open (when the preview says the set is issued, being issued or waiting for its consent, say only that): on a build turn that issued no set, the whole reply is [§ Not yet](issue-and-close.md#not-yet)'s block. On a turn that built no set, also one that resumed a saved set, do not give part 1 of [The reply](#the-reply):
+say each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), then "The draft
+set is still a draft. Nothing is issued yet.", then the close ([§ 12](#12-end-every-turn-that-wrote)).
 
 **Asked what Issue does** (signers, emails): answer from latest `on_issue` or `issue_summary.steps`
 (or `sentence`), numbered if multiple. Asked to issue pre-signed documents with no acceptance email:
@@ -666,8 +668,7 @@ When files/prompt cover two or more supported types, build all of them in this r
 2. Build one draft set per type (§ 5 steps 1–6; never a second set of one type). § 5's company check covers all types' documents together before the first save.
 3. One card for all sets with items (`other_sets` for sets with none), then one reply: one *What I drafted* block (each set's lines prefixed with `set_label`), one *Check before issuing* block (prefixed with `set_label`), the When you issue lines as [§ 6](#the-reply) gives them, even if signers match, then the close. No card host: prefix each question with `set_label`.
 
-The admin issues each set from its own tab, in any order, once its inputs are answered and its
-check is clean. Name the set's tab when you say it is ready. After each set issues, call
+Name the set's tab when you say it is ready. After each set issues, call
 `cap_table:get:issuance_companion` with `corporation_id` and `sets`, one
 `{security_type, draft_set_id}` per set in the order you built them:
 

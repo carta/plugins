@@ -73,8 +73,8 @@ Two more reads, each at its own moment:
 | PIU threshold | The value on the issue date, per unit or for the whole company. The holder gets only the growth above it. | |
 | PIU threshold type | Per unit: a value for each unit. Total company value: one value for the whole company. | |
 | SAR | A SAR gives the holder the rise in share value above the base price, in cash or in shares. The holder pays nothing to exercise. | |
-| CBU Dilutive | Yes: the units use shares from an equity plan or a share class. No: the units use no shares, for example cash-only units. | |
-| CBU base value | The unit value on the grant date. The payout is the growth in value above it. | |
+| Dilutive (on a CBU) | Yes: the units use shares from an equity plan or a share class. No: the units use no shares, for example cash-only units. | |
+| Base value (on a CBU) | The unit value on the grant date. The payout is the growth in value above it. | |
 | 409A (US companies only; elsewhere use FMV) | A 409A is an independent appraisal of the fair market value (FMV) of one common share. An exercise price below it can cause tax penalties. | https://support.carta.com/s/article/need-409a-valuation |
 | FMV (outside the US) | The FMV is the fair market value of one common share. The exercise price is usually the FMV on the grant date. | |
 | Equity plan and its pool (say units for PIUs and CBUs) | The plan your board approved to give equity awards. Its pool is the number of shares you can grant from it. | https://support.carta.com/s/article/setup-an-equity-plan |

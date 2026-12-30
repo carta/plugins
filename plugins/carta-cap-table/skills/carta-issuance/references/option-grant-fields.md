@@ -42,7 +42,7 @@ CSOP, SHARE_PRICE):
 2. **One row survives** → exercise-price default; name `support_reference_type` (`409A`/`EMI`/`CSOP`/`SHARE_PRICE`; the `*_VALUATION_REPORT` wire forms mean the same thing).
 3. **Two or more survive on the same class** (e.g. HMRC AMV + UMV) → **do not pick**; put both to
    the admin as one item.
-4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price as a typed value (in a question, only the options `I'll type it` and `Leave it for now`), with no 409A and no expired price in any option or offer.
+4. **`active` empty, `history` non-empty** → expired (also `valuation.no_active_fmv`). Use the *US company* definition above: a company whose `company_profile.country` is another country is not one, also when the valuation is a 409A or in USD. US company: say *"Your [409A](<article>) expired on <expiration_date>."*, ask no price, and make the 409A offer ([mutate-recovery.md § Fix it in this chat](mutate-recovery.md#fix-it-in-this-chat)). Non-US: say when cover ended and ask for the price as a typed value (in a question, only the options `I'll type it` and `Leave it for now`), with no 409A and no expired price in any option or offer.
 5. **Both empty** → `valuation.no_active_fmv`: ask no price and do not call `AskUserQuestion` for an exercise price; follow [Blockers](engine.md#blockers--act-on-them-first).
 
 If `international_valuations` is `null`, fall back to `valuations_409a` (`current_409a`;
