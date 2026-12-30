@@ -46,7 +46,7 @@ read_tool({"name": "data_collection__get__requirements_edit_link",
 
 | It answers | Do this |
 |---|---|
-| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says, following its `next_step`, and follow its `how_to_reply`. Do **not** also call `view_remote`: two open editors could each save. The rules below about the params, what prefills and "Only the selection prefills" hold for the page the same way |
+| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says, and follow its `how_to_reply`. Do **not** also call `view_remote`: two open editors could each save. The rules below about the params, what prefills and "Only the selection prefills" hold for the page the same way |
 | `enabled: false`, or the command is not found | Call `view_remote` as below. This is the normal path for most firms |
 
 When the user named a company that the response's `selectedEntityIds` does not cover, link or

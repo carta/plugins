@@ -69,7 +69,7 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
 **Top menu** — priority order:
 
 - **Explore the cap table** — opens the Explore sub-menu. Present **when the cap table offers an
-  exploration**: an **LLC** cap table (non-empty `holders` → holder drill, plus liquidation preferences),
+  exploration**: an **LLC** cap table (non-empty `holders` in its summary fetch → holder drill, plus liquidation preferences),
   or **any corp** cap table. Subtext: _"Look deeper into this cap table."_
 - **The cuts** — `Group results by security type` · `Show only my firm's holdings` · `Show breakpoints`
   (**chat only** — the **Waterfall** tab already prints each entity's breakpoints — and only when this
@@ -137,7 +137,7 @@ handlers below are shared.
 
 - `"Drill into a holder"` (reached via **Explore the cap table** → `Drill into a holder`) → run the
   **Holder drill** flow for the shown cap table: **LLC** → `references/cap-table.llc.md` §Holder drill
-  (only reachable when the response has a non-empty `holders` list); **corp** →
+  (only reachable when its summary fetch has a non-empty `holders` list); **corp** →
   `references/cap-table.corp.md` §Holder drill. Return to the top menu after.
 
 - `"Show liquidation preferences"` (LLC) / `"Show rights & preferences"` (corp), reached via
@@ -228,7 +228,7 @@ responses don't carry them).
 Then ask **one** consolidated `AskUserQuestion` — options "Update holding values"
 / "Cancel" (Cancel returns to the follow-up menu). Question text (only the
 `{where}` clause varies by surface — `chat` → "the results above"; `chat` with a results page →
-"the results page"; `excel` → "the **Waterfall** tab"):
+"the results page"; `excel` → "the **{tab this run was written to}** tab"):
 
 > Update your firm's holding values for **{company}** from this waterfall run?
 > This writes the proceeds shown in {where} into Carta. To overwrite

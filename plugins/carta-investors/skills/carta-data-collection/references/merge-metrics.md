@@ -129,9 +129,10 @@ chat cannot. After the counts and examples above, ask in one `AskUserQuestion`:
 > 40 periods have a value under both. How do you want to settle them?
 > `Review them in Carta (Recommended)` / `Decide here with one rule`
 
-- **Review them in Carta:** open `merge_in_carta_url` exactly as returned, in the companion tab
-  (`references/companion.md`), then give it as `[Open the merge in Carta](<merge_in_carta_url>)` in
-  case the tab did not open. The dialog opens on the old metric; tell the user to pick the metric
+- **Review them in Carta:** open `merge_in_carta_url` exactly as returned, as
+  `references/companion.md`, "Opening it", opens a form's link. Give it as
+  `[Open the merge in Carta](<merge_in_carta_url>)` only when the
+  dialog did not open in Claude's panel. The dialog opens on the old metric; tell the user to pick the metric
   agreed in Step 1 as the one to keep ("pick **Headcount (FTEs)** to keep") and to confirm the merge
   there. Make no merge call for this pair: the merge is the user's, in Carta. With more old metrics
   to go, say which is next and preview it (Step 2).

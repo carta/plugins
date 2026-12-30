@@ -103,7 +103,7 @@ that doc, §Chat vs Excel.
 
 ## Holder drill (chat by default; Excel sheet only on request)
 
-Users drill by **name**, never a UUID; `holders[]` (in every response) is the discovery list —
+Users drill by **name**, never a UUID; `holders[]` (in every response without `holder_ids`) is the discovery list —
 each entry is `{ holderId, holderName, holderGroup }` (drill with the `holderId`s).
 
 1. **Show the holder names compactly — all of them, not one per line.** Group by `holderGroup`:
@@ -116,7 +116,7 @@ each entry is `{ holderId, holderName, holderGroup }` (drill with the `holderId`
    pass **all** of them — never dedupe or force one. Drilling is per **holder** — there is no group
    drill (a holder group like "Founders" isn't a drill target).
 3. **Re-fetch** the same command with `holder_ids: [<id>, …]` (+ the locked `issuerId` / `asOfDate`).
-   That ADDS `holderRows[]` on top of the summary — one entry per id, each with its own
+   That returns `holderRows[]` with the totals, in place of `holders[]` and `groups[]` — one entry per id, each with its own
    `holderGroup`. Render it as an extra table **in chat** per the render spec's **Holder drill**
    section (appends Pref Accrued/Returned + the Vested/Unvested split).
 4. **After the drill table renders, gate the vesting offer on whether a drilled interest has a plan** —

@@ -58,7 +58,7 @@ drill):
 ```
 stakeholders[]: { stakeholder_group_name, outstanding_shares, outstanding_ownership,
                   fully_diluted_shares, fully_diluted_ownership, cash_raised,
-                  remaining_invested_capital,
+                  invested_capital_share_classes: [ { id, name, remaining_invested_capital } ],
                   phantom_summary: { issued, issued_not_canceled, outstanding },
                   individuals: [ { stakeholder_id, stakeholder_name,
                       securities: [ { id, security_type, certificate_subtype,
@@ -115,7 +115,7 @@ response (no re-fetch):
 
 | Ask (natural language) | Key |
 |---|---|
-| remaining / unreturned invested capital for a holder | `stakeholders[].remaining_invested_capital` |
+| remaining / unreturned invested capital for a holder | `stakeholders[].invested_capital_share_classes[]` — `remaining_invested_capital` per share class `name`; a holder total is their sum |
 | a security's share-class id | `individuals[].securities[].share_class_id` |
 | a security's certificate subtype | `individuals[].securities[].certificate_subtype` |
 | total capital contributed across holders | sum of `stakeholders[].cash_raised` across all holders |

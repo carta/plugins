@@ -147,8 +147,10 @@ the URL `references/companion.md` builds for a status read ("When to open it" an
 read"), as its "Opening it" says. Do this here
 even when the companion should already be open: a tab on the hub's Investments or a holding page is
 not the companion tab, and a full-history or one-company read is still a status read. The one
-exception is a read that answers about what the open companion tab already shows
-(`references/companion.md`, "What the page shows now"): then the tab stays where it is.
+exception is a read that answers about what an open companion browser tab's URL already selects
+(`references/companion.md`, "What the page shows now"): then the tab stays where it is. Once the
+companion has opened in Claude's panel there is no exception: show every status read there, as
+"Opening it" says.
 
 Five tables, one row per company, in this order. One table of everything makes the user do the
 sorting: the sections are five different jobs — send something, chase someone, review something,

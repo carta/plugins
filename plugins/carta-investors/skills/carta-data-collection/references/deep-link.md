@@ -38,7 +38,8 @@ their own Carta. Do not offer a URL of any kind in its place.
 ## Presenting a link
 
 **The companion link is not offered: it is opened.** For `_links.companion`, follow
-`references/companion.md` — open it in a browser beside the chat yourself, without asking. The rest of
+`references/companion.md` — open it beside the chat yourself, without asking, as its "Opening it"
+says. The rest of
 this section covers every other link.
 
 Offer the link after the data, never instead of it. Opening it in Claude's in-app browser needs a

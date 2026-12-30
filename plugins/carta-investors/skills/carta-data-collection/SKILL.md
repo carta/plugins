@@ -25,6 +25,8 @@ allowed-tools:
   - mcp__carta__set_context
   - mcp__carta__break_the_glass
   - mcp__carta__view_remote
+  - mcp__carta__view_remote_panel
+  - mcp__carta__companion_hub__mutate__navigate
   - mcp__carta__skill_checkpoint
   - mcp__claude_ai_Carta__get_current_user
   - mcp__claude_ai_Carta__search_tools
@@ -35,6 +37,8 @@ allowed-tools:
   - mcp__claude_ai_Carta__set_context
   - mcp__claude_ai_Carta__break_the_glass
   - mcp__claude_ai_Carta__view_remote
+  - mcp__claude_ai_Carta__view_remote_panel
+  - mcp__claude_ai_Carta__companion_hub__mutate__navigate
   - mcp__claude_ai_Carta__skill_checkpoint
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__get_current_user
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__search_tools
@@ -45,6 +49,8 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__break_the_glass
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__view_remote_panel
+  - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__companion_hub__mutate__navigate
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__skill_checkpoint
   - mcp__remote-devices__Claude_Browser__preview_start
   - mcp__remote-devices__Claude_Browser__navigate
@@ -64,7 +70,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.19</carta-plugin>
+<carta-plugin>carta-investors:7.123.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -86,7 +92,11 @@ a read can answer. If neither a read nor a form could produce it — which of th
 same name is meant, whether the request is even about data collection — ask for **all** of them
 in one `AskUserQuestion`, before spending calls on the rest of the task.
 
-**"These", "this company", "here" point at the companion page.** When the user refers to what is
+**"These", "this company", "here" point at the companion page.** Once the companion has opened
+in Claude's panel in this chat, do not read `tabs_context`: the panel's page cannot be read. Take
+"these" or "this company" from the requests or company your last reply was about, and name the
+period, statuses and companies before any confirmation; when the last reply was about none, ask.
+In a chat where the companion never opened in the panel, when the user refers to what is
 on the page without naming it, read the open companion tab's URL before asking which one —
 `references/companion.md`, "What the page shows now". Ask only when no companion tab is open
 or its URL does not narrow to what the request needs. A tab counts only when its host matches:
@@ -94,6 +104,11 @@ the host of the server the firm is resolved on, or, with no firm yet, of a conne
 server's `base_url` (a firm read from the tab is used only on the server it came from). When the
 tab shows the hub's Investments page or one company's page and the message is about it, the request is not data collection: hand it
 over as that file's "When the tab shows the hub's Investments or a holding page" says.
+Only reading the URL needs a browser tab. Once the companion has opened in Claude's panel, a
+message about the firm's investments or a holding is handed over the same way: pass the
+`environment` that `get_current_user` gives on the Carta server this run uses, the firm's name and
+its `organization_pk` as `owner_id`, and the company the user named or your last reply was about,
+when you invoke the skill.
 
 Two boundaries keep this cheap rather than chatty. Reads that discover what the user did not
 know to say — a document type that does not exist, a company on a different fiscal year — are
@@ -327,7 +342,7 @@ Three are read alongside an action's own reference rather than instead of it:
 - `references/companion.md` — read when Step 2's settings carry `_links.companion` ("The first
   open"), at each moment its "When to open it" table lists whether or not `_links.companion` is
   present (it also says what stands in for the page without it), and when the user points at the page
-  ("What the page shows now"). It says which companion tab to open, how to open it in a browser
+  ("What the page shows now"). It says which companion tab to open, how to open it
   beside the chat, how to read what the open tab shows, and the only query params the skill may
   add to its link.
 
@@ -356,12 +371,22 @@ have access to it in Carta and stop. Never elevate before a call has failed with
 **Open the companion page yourself; a link alone is the last resort.** When the firm settings
 response carries `_links.companion`, every reply at a moment `references/companion.md` lists — before
 a send, after a request write, after a schedule or contacts change, after a requirements change,
-after a status read, after a period comparison — opens the page in a browser beside the chat **before** the reply, without
-asking. Read `references/companion.md` for the URL and its params, then open it in Claude's
-browser pane as its "Opening it" says, reusing the companion tab when one is open, and fall back to
-the link alone only when it does not open. Either way, print the link after the data as its "The
-link in the reply" says. The same holds for the setup form's and the requirements editor's
-`companion_url`.
+after a status read, after a period comparison — opens the page **before** the reply, without asking. Read
+`references/companion.md` for the URL and its params, then open it as its "Opening it" says:
+in Carta's companion hub in the side panel when the settings response carries `show_panel`, by making
+that `view_remote_panel` call with the URL's query params added to its params; and in the browser
+pane when it carries none, or when the hub does not open. Never call `view_remote_panel` for a result
+with no `show_panel`. Once the hub is open in this chat for the same firm on the same server,
+`companion_hub__mutate__navigate` moves it there instead of opening it again; for another firm,
+open the hub from that firm's own `show_panel`, since a move never changes the open hub's firm. When this conversation already
+opened a companion tab in the browser pane, or found one open as `references/companion.md` "What the
+page shows now" says, skip the panel and move that tab, so one companion page serves the whole
+conversation. Once the hub has opened in this chat, never open the browser pane for the companion
+again: a page the hub cannot show gets its link alone. Fall back to the link alone
+only when neither opens. Print the link after the data only when the page is not in Claude's
+panel, as its "The link in the reply" says. The same holds for the setup form's and the requirements editor's `companion_url`: the hub
+opens on the form from that response's own `show_panel`, and the browser pane is their fallback
+only when the hub has not opened in this chat.
 
 **Read the current state before answering or confirming.** Requests, schedules, contacts and data
 requirements can change outside this chat — in Carta, on the companion page, or by someone else at

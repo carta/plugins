@@ -236,13 +236,13 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
   Sensitivity Analysis"` (Sensitivity).
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
   `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity and a
-  batch's Waterfall:
+  batch's one Waterfall tab:
   `"Exit values: {each EQUITY_VALUE, compact currency, comma-separated} | Date: {WATERFALL_DATE, ISO}"`.
   On both tabs, append the source cell to each workbook equity value as in the pre-run review
   (e.g. `Exit value: {symbol}1.00B (Inputs!C23) | Date: {WATERFALL_DATE, ISO}`).
   **Several start entities** (`ENTITY_VALUES`): Waterfall `"Start entity values: {label}: {value}, … |
-  Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity and a batch's Waterfall `"Total exit
-  values: {each scenario's total, comma-separated} | Date: …"` — every value compact currency.
+  Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity and a batch's one Waterfall tab
+  `"Total exit values: {each scenario's total, comma-separated} | Date: …"` — every value compact currency.
 - **B4** — Cap Table: execution timestamp (when the run executed). Waterfall, Vesting & Sensitivity:
   retrieved timestamp (when the tab was written).
 
@@ -372,8 +372,8 @@ The **Carta-standard** layout (empty / Carta's own tab):
 - **Run inputs** (`inputs.md` §Run inputs) first, once per run. In the Carta-standard layout, write
   the title at **B6**, then one `write(block)` at **B7** (`Input`, `Value used`, `Source`, all
   `text`, `headerRows: 1`, `merges: []`) in the same write. Format the cells as text before assigning
-  values, wrap long text and leave one blank row before the first entity. `CartaTab__Waterfall`
-  covers it with the sections below.
+  values, wrap long text and leave one blank row before the first entity. The tab's
+  `CartaTab__{TabKey}` covers it with the sections below.
 - **Equity value by entity** (`references/rendering.<get_command noun>.md` §Equity value by entity),
   when it applies: in the Carta-standard layout, one `write(equityByEntity)` between Run inputs and
   the first entity, one blank row on each side, in the same write. Only the entities being written,
@@ -391,9 +391,15 @@ The **Carta-standard** layout (empty / Carta's own tab):
   (`"Total exit value: {total}"` with several start entities) as a full-width label row (padded +
   merged — a narrow row throws), then that run's Run inputs (its title on the next row, not at B6)
   and tables as above. The first exit value title row is at **B6**; `CartaTab__Waterfall` covers
-  every block. A run that fails and is not retried gets no block and no value in B3: write the
-  others, and name the missing exit value in the line below.
+  every block. A run that fails and is not retried gets no block (no tab, with separate tabs) and
+  no value in B3: write the others, and name the missing exit value in the line below.
   **User's own Waterfall tab → adapt only for a single run**, else a new `"Waterfall (Carta)"` tab.
+  **Separate tabs only when the user asks for them:** each run that finished gets its own tab
+  `"Waterfall {EQUITY_VALUE, compact currency}"` (`"Waterfall {total}"` with several start entities),
+  written as a single run's Waterfall tab (its B3, Run inputs title at B6) with its own
+  `CartaTab__{TabKey}`. When the user names the tabs, use their names. If an earlier run already
+  has that name, add ` 2`, ` 3`, … to it. A user's own tab of that name is never adapted: write
+  `"{TabName} (Carta)"`. The line below cites every tab written.
 - Don't write BY_TYPE or firm-filtered cuts — those stay inline
   (`references/follow-up.md`).
 - In Adapt mode, include each workbook equity value and its source cell in the line below.

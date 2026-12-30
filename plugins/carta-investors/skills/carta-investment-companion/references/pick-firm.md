@@ -5,7 +5,7 @@ For this skill, whose commands take the firm's `organization_pk` as `owner_id`.
 ## Handed over by another companion skill
 
 **Another companion skill handed you the holding** (the server's `environment`, the firm's
-`owner_id` and name, and the holding's `name` and `entity_link_id`): call `get_current_user` on
+`owner_id` and name, and, when it has them, the holding's `name` and `entity_link_id`): call `get_current_user` on
 every Carta server and use the one whose `environment` matches (none matches → say this session isn't
 connected to that Carta environment, and stop), and that `owner_id` and firm name, in place of
 the server pick and the firm pick. Every other rule in this file still applies. The read still

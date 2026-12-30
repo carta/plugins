@@ -5,7 +5,9 @@ For this skill, when it opens one holding. Needs `owner_id` from
 `references/`, not the plugin's; do not search for it).
 
 - **Handed over by another companion skill** (as `pick-firm.md` defines it): take `name` and
-  `entity_link_id` as given and skip the search.
+  `entity_link_id` as given and skip the search. With a `name` and no `entity_link_id`, search for it
+  as "A company was named" says; with neither, the request is about the whole firm unless the user's
+  message names a company.
 - **Handed over after a publish** (as `pick-firm.md` defines it): call
   `portfolio_holding:list:holdings` with `{"owner_id": <owner_id>, "search": "<name as given>"}`,
   the `owner_id` from the hand-over and no other. Exactly one row → take it. Two or more, none,

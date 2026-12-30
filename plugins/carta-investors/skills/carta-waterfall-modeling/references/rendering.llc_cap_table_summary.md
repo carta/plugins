@@ -16,8 +16,8 @@ per the Formatting rules.
 The response's `view` field is `OVERVIEW_GROUPS` (issuer has holder groups) or `SHARE_CLASS_SUMMARY`
 (no holder groups). They differ only in whether group rows are present (below). **Layout** depends on
 surface + width — see **§Chat vs Excel: matrix vs narrow summary** — but the field reads are the same
-either way. There is no separate "holder" or "interest" view — the holder drill is **additive**
-(`holderRows`, chat only — see the last section).
+either way. There is no separate "holder" or "interest" view — the holder drill returns `holderRows`
+with the totals, in place of `holders` and `groups` (chat only — see the last section).
 
 ## Chat vs Excel: matrix vs narrow summary
 
@@ -105,9 +105,8 @@ drill (below) and are answered on request from the payload.
 ## Holder drill (chat only — never written to Excel)
 
 When the response carries `holderRows` (the user drilled into one or more holders via `holder_ids` —
-see `references/cap-table.llc.md` §Holder drill), render it as an **additional markdown table beneath the summary** in
-chat (the Excel sheet is summary-only). Same columns as the matrix above, **plus** four appended
-columns.
+see `references/cap-table.llc.md` §Holder drill), render only `holderRows`, as an **additional markdown table**
+in chat (the Excel sheet is summary-only). Same columns as the matrix above, **plus** four appended columns.
 
 Per entry in `holderRows` (each is a distinct holder — same-name holders in different groups appear
 as separate entries, each with its own `holderGroup`):

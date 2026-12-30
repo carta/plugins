@@ -1,6 +1,6 @@
 # Data collection — the companion page
 
-When and how to open the data collection companion page in a browser beside the chat. The other references point here rather
+When and how to open the data collection companion page beside the chat. The other references point here rather
 than repeating it. `references/deep-link.md` owns where every link comes from; this file
 owns the one link the skill may add query params to.
 
@@ -23,7 +23,7 @@ and every confirmation that follows an open.
 request setup form on this page, and the user edits and sends there;
 `references/request-setup-view.md`, "Open it", says which of that file's rules hold for the page.
 That link comes from the command, never from `_links.companion.web_url` plus params: the table
-below has no `view=setup` on purpose. Open it the same way, in the same companion tab.
+below has no `view=setup` on purpose. Open it the same way, in the same companion.
 
 **So does the requirements editor's.** When `data_collection__get__requirements_edit_link`
 answers `enabled: true`, its `companion_url` opens the requirements editor on this page's
@@ -35,7 +35,7 @@ table below has no `edit` param on purpose.
 that URL opens the merge dialog on this page for the old metric. The table below has no
 `view=merge_kpi` on purpose.
 
-**A form's `companion_url`, and a merge's `merge_in_carta_url`, are opened exactly as returned.** Never add, drop or change a query
+**A form's `companion_url`, and a merge's `merge_in_carta_url`, are opened exactly as returned,** in the panel or the browser. Never add, drop or change a query
 param, and never build a setup or editor URL yourself: the command writes the page's contract.
 
 ## Where the link comes from
@@ -65,12 +65,12 @@ the URL's query string, or the id, in the prose around it.
 
 ## The first open
 
-**The companion tab always shows the firm the conversation is about.** So open it in the reply
+**The companion always shows the firm the conversation is about.** So open it in the reply
 where the skill's Step 2 has read `data_collection__get__firm_settings` for a firm, the gates
-pass, and the response carries `_links.companion` — when the companion tab has never been opened
-in this conversation, nor found open on this firm's page by "What the page shows now", or when
-it shows another firm's page. When Step 1 checks settings for two or three
-candidates, open it only for the firm picked. On a later message about the firm the tab already
+pass, and the response carries `_links.companion` — when the companion has not opened
+in this conversation, in Claude's panel or in a browser tab, nor been found open on this firm's page
+by "What the page shows now", or when it shows another firm's page. When Step 1 checks settings for two or three
+candidates, open it only for the firm picked. On a later message about the firm the companion already
 shows, open nothing unless a row of "When to open it" applies.
 
 **A reply opens the companion at most once, on the most specific URL it has.** When this reply
@@ -100,15 +100,17 @@ Do not open it:
 - for a question that is not about a specific firm — how data collection works, what a file code
   means, how to phrase a reminder in general;
 - when `_links.companion` is absent: the fallbacks in "When the companion link is absent" apply;
-- on a later message about the firm the tab already shows that matches no row of "When to open
+- on a later message about the firm the companion already shows that matches no row of "When to open
   it" below. The page stays where it is; never reopen it on every message.
 
-When the conversation moves to another firm, or back to one it left, the open moves the same
-companion tab to that firm's page rather than opening a second one.
+When the conversation moves to another firm, or back to one it left, the open shows that firm's
+page without adding a second companion: it opens the hub again from that firm's own
+`show_panel`, as "Opening it" says, or, when the companion is a browser tab, moves that same tab to
+that firm's page.
 
 ## When to open it
 
-After the first open, each of these moments moves the companion to a new URL, in the same tab:
+After the first open, each of these moments moves the open companion to a new URL:
 
 | After this | Open | Example |
 |---|---|---|
@@ -163,9 +165,14 @@ link replaces the sent-requests link here too.
 
 ## What the page shows now
 
-When the user points at the page without naming what they mean — "this company", "these",
-"here", "the ones on the page", "that request" — the open companion tab says what they are
-looking at. Read its URL; do not ask which one.
+Once the companion has opened in Claude's panel in this chat, do not read `tabs_context`: the
+panel's page cannot be read. Take "these" or "this company" from the requests or company your last
+reply was about, and name the period, statuses and companies before any confirmation. When the
+last reply was about none, ask.
+
+In a chat where the companion never opened in the panel, when the user points at the page without
+naming what they mean — "this company", "these", "here", "the ones on the page", "that request" —
+the open companion tab says what they are looking at. Read its URL; do not ask which one.
 
 1. **Find the companion tab** with `tabs_context`, from the tools "Opening it" below loads. The
    companion tab is the one whose host and path are those of `_links.companion.web_url`, whatever
@@ -221,13 +228,18 @@ The firm's companion hub leads from the data collection page to its Investments 
 (`/investors/firm/<organization_pk>/companion/investments`) and on to one company's page
 (`/investors/firm/<organization_pk>/companion/investments/<entity link id>`). A tab on either is
 not the companion tab: the user has left data collection for the firm's investments.
+Only reading the URL needs a browser tab. Once the companion has opened in Claude's panel, a
+message about the firm's investments or a holding is handed over the same way: pass the
+`environment` that `get_current_user` gives on the Carta server this run uses, the firm's name and
+its `organization_pk` as `owner_id`, and the company the user named or your last reply was about,
+when you invoke the skill.
 
 - **The message is about that page or that company** (what the firm invested, its value,
   ownership, shareholders, financing, statements or KPIs, or "this company" with nothing about a
   request): it is not a data collection request. Leave the tab where it is: open nothing and
   navigate nothing. When `carta-investors:carta-investment-companion` is listed in this
-  session's skills, invoke it with the Skill tool; it reads the firm and the company from the
-  tab. When it is not listed, say this chat covers data collection only, and stop. Never answer
+  session's skills, invoke it with the Skill tool; with a browser tab, it reads the firm and the
+  company from the tab. When it is not listed, say this chat covers data collection only, and stop. Never answer
   about a holding from data collection reads.
 - **The message is about data collection:** it belongs here, and the tab narrows nothing, as
   when no companion tab is open. "The first open" opens the companion page as "Opening it" says;
@@ -235,7 +247,64 @@ not the companion tab: the user has left data collection for the firm's investme
 
 ## Opening it
 
-Before replying, open the companion URL yourself, without asking. **The companion tab** is any tab
+**Carta's connector decides where the companion opens.** A result that carries `show_panel` opens in
+Carta's companion hub, in Claude's side panel beside the chat: the hub adds its top nav (Home,
+Investments, Data collection), and a company's name opens that investment's page in the same panel.
+A result with no `show_panel` opens in the browser pane, as the rest of this section says. Never
+call `view_remote_panel` for a result that has no `show_panel`, and never build that call yourself.
+
+| To open | Use the `show_panel` of | With |
+|---|---|---|
+| A tab of the page | The firm settings response that gave this firm's `_links.companion`. It holds for that firm for the rest of the conversation | Its `arguments`, adding to `arguments.params` every query param the companion URL carries, URL-decoded, under the same name: `view`, and any of `period`, `status`, `entity_type`, `entity_id`, `group` and `q`. Leave out a param the URL does not carry |
+| The setup form, the requirements editor or a KPI merge | That command's own response, which gave the `companion_url` or `merge_in_carta_url` | Its `arguments` exactly as returned: they open the form itself |
+
+For the Requests tab on October 2026, the call is:
+
+```
+view_remote_panel({"name": "companion_hub:view:hub",
+                   "params": {"owner_id": <as returned>, "page": "data_collection",
+                              "view": "track", "period": "October 2026"}})
+```
+
+**When this conversation already opened a companion tab in the browser pane**, or found one open as
+"What the page shows now" says, skip the panel and move that tab, so the user never has two
+companion pages.
+
+**To open the panel**, load `select:mcp__<server>__view_remote_panel` with `ToolSearch`, where
+`<server>` is the prefix of the Carta server that returned the `show_panel`, then make the call at
+most once per open. Never retry a refusal, with one exception: a refusal that asks for
+`_instrumentation_v2` means a field was missing, not that the view is unavailable. Retry the same
+call once, adding `_instrumentation_v2` as the error describes, and treat it as refused only if that
+retry is refused too.
+
+**Once the hub is open in this chat**, move it instead of opening it again. Move it only when the
+hub last opened in this chat is for this same firm on this same server. For another firm, open the
+hub from that firm's own `show_panel`: a move never changes the open hub's firm. First say in one
+short line that you are moving the hub beside the chat to the page, then load
+`select:mcp__<server>__companion_hub__mutate__navigate` with ToolSearch, on the server whose
+`view_remote_panel` showed the hub, and call that tool with the params from the table above: the
+open hub moves to that page or form within a few seconds, so no second panel tab opens. It moves
+only the user's own panel and changes nothing in Carta. Only when ToolSearch finds no such tool, call
+`call_tool` on the same server with `{"name": "companion_hub__mutate__navigate", "arguments": <the
+same params>}` instead. When the move answers that the command is unknown or refused, or the user
+says the hub is closed, open the hub from the `show_panel` as above.
+
+**When the hub opens or moves** (in the panel, or as a card in the chat that opens it there), the
+companion is open: reply in full as the action's own reference says, even when the view's own help
+asks for one sentence, open nothing in the browser pane, skip the read-back below, and print no link
+to the page, as "The link in the reply" says. A form saves from the hub as it does on the page.
+**Once the hub has opened in this chat, the browser pane is never used for the companion again:** a
+later page the hub cannot show (no `show_panel`, or a move or an open refused) gets its link printed
+alone, never a browser tab beside the app.
+
+**When the hub does not open** (`ToolSearch` finds no `view_remote_panel`, the call is refused, or
+the host answers with text instead of showing it) and the hub has not opened in this chat, open the
+URL, or the form's `companion_url` or `merge_in_carta_url`, in the browser pane as below.
+
+Ignore a form response's `next_step`: it does not know what this chat already has open, and
+following it could open a second form.
+
+**In the browser pane:** before replying, open the companion URL yourself, without asking. **The companion tab** is any tab
 on a data collection companion page — this firm's or, after a firm change, the previous firm's —
 whatever its query string. There is only ever one: never open a second. If a companion tab already
 shows this exact URL, there is nothing to open. If one shows another tab, filter or firm, move it
@@ -287,11 +356,12 @@ A server that does not return `_links.companion` has no companion page to open. 
 
 ## The link in the reply
 
-Whether or not a browser opened, also print the link in the reply, with its plain anchor, after
-the data, so a user without one can click it.
+When the companion opened, or the hub moved to it, in Claude's panel, print no link to the page: the panel shows it, and a link would send the user out
+to a browser beside the app. Otherwise, whether the page opened in the browser pane or not at all,
+print the link in the reply, with its plain anchor, after the data, so a user without one can click
+it.
 
 When the page read back as a sign-in screen, add one short line after the link: *"Sign in to Carta
-once in the pane; the page then stays signed in."* When the pane opened the
-page after a period comparison that `references/period-comparison.md` Step 2 found unavailable,
+once in the pane; the page then stays signed in."* When the page opened in the panel or the pane after a period comparison that `references/period-comparison.md` Step 2 found unavailable,
 also say the Review tab beside the chat shows the comparison. A sign-in is never a reason to skip
 the open.

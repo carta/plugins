@@ -89,7 +89,7 @@ read_tool({"name": "data_collection__get__request_setup_link",
 
 | It answers | Do this |
 |---|---|
-| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says, following its `next_step`. Do **not** also call `view_remote`: two open forms could each send. What the form collects, the rule about saying what it actually shows, and "What comes back: nothing" hold for the page the same way. On the companion page the form's contacts message arrives only as a paste; `references/contacts.md`, "When the setup form sent you here", says what to do when it does not. |
+| `enabled: true` | Open its `companion_url` beside the chat as `references/companion.md`, "Opening it", says. Do **not** also call `view_remote`: two open forms could each send. What the form collects, the rule about saying what it actually shows, and "What comes back: nothing" hold for the page the same way. On the companion page the form's contacts message arrives only as a paste; `references/contacts.md`, "When the setup form sent you here", says what to do when it does not. |
 | `enabled: false`, or the command is not found | Call `view_remote` as below. This is the normal path for most firms |
 
 When the user named a company that the response's `selectedEntityIds` does not cover, link or
@@ -379,8 +379,9 @@ roster, a vocabulary or a set of open periods behind it, which a question cannot
 
 ## Where it will not render
 
-The companion page opens in a browser, so a client that cannot render a view can still show it
-when the setup link answers `enabled: true` and a browser route in `references/companion.md` works.
+A client that cannot render a view can still show the setup form in a browser, on the companion
+page, when the setup link answers `enabled: true` and a browser route in `references/companion.md`
+works.
 
 A terminal client cannot render a view. Do not decide that in advance: whenever the setup link
 did not answer `enabled: true`, call `view_remote` first, every time. When the host cannot render it, the call returns a text list of what to ask for

@@ -33,8 +33,8 @@ three steps below fetch in order and write **once**; mechanics + tab layouts in
    calls.
    **In a batch** (`SKILL.md` §Running several scenarios at once), hold each run's pages and write
    once, when every run has finished step 2 or failed for good: every run that finished goes on the
-   one **Waterfall** tab (`excel-output.md` §"Waterfall" tab). A stop under **Error handling** below
-   ends that run only.
+   one **Waterfall** tab, or on its own tab when the user asks for separate tabs (`excel-output.md`
+   §"Waterfall" tab). A stop under **Error handling** below ends that run only.
 
 Announce _"pulling the cap table"_ then _"pulling the allocations"_ as data is
 gathered; don't narrate individual fetches.
