@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.14</carta-plugin>
+<carta-plugin>carta-investors:7.122.16</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -452,7 +452,8 @@ The firm comes first, before anything else. Then one bullet each, in this order,
 - `WATERFALL_DATE` as `MMM d, yyyy` (e.g. Jun 15, 2025; sent as ISO);
 - any non-default optionals by their `choices[].label`;
 - each chosen `NESTED_LIST` row by its `label` with its values (a value picked from the row's
-  `choices` by that choice's `label`).
+  `choices` by that choice's `label`),
+  saying on that row's line when vesting the user gave for it is not sent (`references/inputs.md` §`PARTICIPATING_UNITS`).
 
 If the user changes a value, re-collect just that input (Step 4) and re-confirm.
 
