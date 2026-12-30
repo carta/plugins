@@ -809,6 +809,39 @@ net of every account that fund posts to. Recorded answers survive re-runs and ar
 about again — except a fee split that leaves two lines of one fund on the
 same account, which comes back because it double-counts.
 
+### Fee income that names no fund
+
+**Never delay the URL for this.** Ask after it, when the operator picks Step
+6's "Resolve outstanding mapping decisions" and `snapshot.json`'s
+`feeSchedule.funds` has an `Unattributed` row with a non-zero amount.
+
+The candidates are the `accounts.json` `manco_fee_entries` whose
+`display_fund` is `Unattributed`. Total them by year and quarter, and keep only
+the quarters that add up to the row's figure for that year. A quarter the row
+leaves out is an onboarding balance: never ask about it or record a fund for it.
+
+Group the kept lines by `gluuid` (`id` when a line has none) and ask once per
+journal entry which fund it bills, showing each line's date, amount and
+`description`. Record the fund only when all of the entry's unattributed lines
+bill that one fund, and no line of the entry marked `fund_inferred` shows a
+different one. Leave a mixed entry, or one the operator can't place, as it is:
+neither command can split it.
+
+Record each answer with the fund's uuid (from `<dashboard_dir>/raw/entities.json`),
+not its name, then re-run Step 4:
+
+```bash
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-manco-reporting/scripts/record_mapping.py" fund "<dashboard_dir>" --entry "<journal_entry_gluuid>" --fund "<fund_uuid>" --source operator
+uv run "${CLAUDE_PLUGIN_ROOT}/skills/carta-manco-reporting/scripts/record_mapping.py" fund "<dashboard_dir>" --memo "<exact_description>" --fund "<fund_uuid>" --source operator
+```
+
+`--entry` covers every line of that journal entry that names no fund by key,
+including one whose fund was read off its description. `--memo` covers every
+such line whose `description` matches character for character, so use it only
+when each of those lines passes the same tests: in a kept quarter and billing
+this fund. A description containing `$`, a backtick, `"` or `\` is rewritten by
+the shell inside double quotes: use `--entry` for it, under the rule above.
+
 ### Recording answers: record_mapping.py, and who gave each one
 
 Every answer in this file reaches `budget-mapping.json` through one

@@ -763,12 +763,15 @@ operator asks for it by name.
 
 - **Resolve outstanding mapping decisions** *(only when Step 4's `gaps:`
   line reports budget lines that need a mapping decision or accounts that
-  carry spend no budget line reports)* — lead with this one whenever it applies: an
+  carry spend no budget line reports, or `snapshot.json`'s `feeSchedule.funds`
+  has an `Unattributed` row with a non-zero amount)* — lead with this one whenever it applies: an
   operator who left a question open last time is more likely back to
   finish it than to ask for anything else. It covers both directions Step
   4.7 asks about — a budget line that found no matching Carta account,
   and a Carta account carrying spend no budget line reports — whichever
-  the operator left unanswered, or a later re-parse introduced. Lead with
+  the operator left unanswered, or a later re-parse introduced. It also covers
+  fee income that names no fund ([budget-unresolved.md](budget-unresolved.md)'s
+  "Fee income that names no fund"). Lead with
   the one table Step 4.7 describes rather than a question per line. A row
   already confirmed doesn't resurface here on its own — it isn't
   unresolved — but the operator can still name one directly ("row 3

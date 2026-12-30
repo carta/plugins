@@ -168,11 +168,11 @@ def _tool_calls(log: str):
     return requests, results, failed
 
 
-def from_session(needles, session_id: str, cwd: str, any_tool: bool = False) -> str:
+def from_session(needles, session_id: str, cwd: str) -> str:
     """The verbatim result of the most recent MCP call whose request
     contained every one of `needles`.
 
-    Only `mcp__*` calls count unless `any_tool`: a save command carries its
+    Only `mcp__*` calls count: a save command carries its
     own needles, so its earlier output would otherwise win on a re-run.
     """
     if isinstance(needles, str):
@@ -183,11 +183,11 @@ def from_session(needles, session_id: str, cwd: str, any_tool: bool = False) -> 
     requests, results, failed = _tool_calls(log.read_text())
     hits = [tid for tid, (name, req) in requests.items()
             if all(n in req for n in needles) and tid in results
-            and (any_tool or name.startswith("mcp__"))]
+            and name.startswith("mcp__")]
     shown = " + ".join(repr(n) for n in needles)
     if not hits:
         raise SystemExit(
-            f"error: no {'tool' if any_tool else 'MCP'} call in this session sent "
+            f"error: no MCP call in this session sent "
             f"{shown} ({len(requests)} calls scanned in {log.name}). "
             "Check the needles against what was actually sent.")
     if len(hits) > 1:
@@ -257,8 +257,6 @@ def main() -> int:
                     help="session id (default: $CLAUDE_CODE_SESSION_ID)")
     ap.add_argument("--cwd", default=os.getcwd(),
                     help="the session's project dir (default: cwd)")
-    ap.add_argument("--any-tool", action="store_true",
-                    help="let --from-session match non-MCP calls too")
     args = ap.parse_args()
 
     if args.from_session:
@@ -266,7 +264,7 @@ def main() -> int:
             print("error: --from-session needs a session id — pass --session or "
                   "run where $CLAUDE_CODE_SESSION_ID is set", file=sys.stderr)
             return 2
-        raw = from_session(args.from_session, args.session, args.cwd, args.any_tool)
+        raw = from_session(args.from_session, args.session, args.cwd)
     elif args.src == "-":
         raw = sys.stdin.read()
     elif args.src:
