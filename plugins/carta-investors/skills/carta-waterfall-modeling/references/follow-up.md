@@ -164,20 +164,18 @@ handlers below are shared.
 
 ### Repeating the menu
 
-After each follow-up render, repeat the top-level "What next?" prompt until the user picks "No, I'm
-done". **Leave out only what the user just got in full**: when the last thing shown was a whole cut (`Show
-breakpoints`: every entity's) or the export's link, that one entry is not in scope for the next menu or its
-sub-menu. Apply the **4-option cap** to
-the entries that remain. Every other entry whose own condition still holds stays, including ones picked
-earlier: an entry left out of one menu is back in the one after it.
+After each follow-up render, show the top-level "What next?" prompt again until the user picks "No, I'm
+done". **Start from this run's full top menu (§The menu), never from the last menu shown**, and take out
+only what this table says for the **last** thing shown:
 
-Nothing is left out when:
+| Last thing shown | Taken out of the next menu and its sub-menu |
+|---|---|
+| One whole cut (`Show breakpoints`: every entity's) | That cut |
+| The export link, outside a batch | The export |
+| Anything else: the breakpoints of only one of several entities, one breakpoint's holders, one scenario's export in a batch, a cap table view, an error, an export still being prepared | Nothing: show the full top menu, every cut in it |
 
-- the last action was under **Explore the cap table**: that entry and all its leaves stay;
-- the cut or the link wasn't shown (an error, or an export still being prepared);
-- only part of it was shown (the export of one scenario in a batch, one breakpoint's holders, or one
-  entity's breakpoints): the rest is still to see;
-- only `No, I'm done` would remain.
+Then apply the **4-option cap** to the entries that remain. **One cut left → list it by its own name, never
+under `See a different cut`.** If only `No, I'm done` would remain, take nothing out. An entry whose own condition no longer holds stays off.
 
 For example, in chat with a cap table and neither the update nor the export offered:
 
@@ -186,7 +184,7 @@ For example, in chat with a cap table and neither the update nor the export offe
 | `Group results by security type` | `Explore the cap table` · `Show only my firm's holdings` · `Show breakpoints` · `No, I'm done` |
 | `Show only my firm's holdings` | `Explore the cap table` · `Group results by security type` · `Show breakpoints` · `No, I'm done` |
 | `Show breakpoints` | `Explore the cap table` · `Group results by security type` · `Show only my firm's holdings` · `No, I'm done` |
-| `Show breakpoints`, for one entity or one breakpoint only | The full top menu for this run (§The menu), nothing left out |
+| `Show breakpoints`, for only one of several entities or one breakpoint | `Explore the cap table` · `See a different cut` · `No, I'm done` |
 
 With the export also offered, the top menu still has `See a different cut`, now with the cuts that remain:
 

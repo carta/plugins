@@ -290,7 +290,8 @@ cut handlers it dispatches to.
   `"Show breakpoints for Acme Holdings LLC"` — match `nodes_summary[i].name`
   case-insensitively (substring match is fine for fuzzy disambiguation). If the
   match is ambiguous, ask via `AskUserQuestion` with the candidate entities. If
-  unmatched, list the entities and ask again. **Single-entity**: render the one
+  unmatched, list the entities and ask again. After the breakpoints of
+  only one of several entities, the next menu is the run's full top menu (`follow-up.md` §Repeating the menu). **Single-entity**: render the one
   breakpoints table without a subheader. In both cases, then print **every** rendered
   breakpoint's holders right after its entity's breakpoints table, per the **Breakpoint drill**
   below — don't offer it first.
