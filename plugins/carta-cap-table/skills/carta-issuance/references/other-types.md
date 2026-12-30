@@ -130,8 +130,10 @@ sends you here:
    - discount: 10, 15, 20, 25 or 30% (*"20% is the most common"*);
    - board approval date: today, or another date the user names.
 
-   A valuation cap gets no choices. A discount over 50% needs one more question before step 2:
-   an "80% discount rate" usually means 20% off the price.
+   A valuation cap gets no choices. Give no example value for any term, not even to show its
+   format (never *"for example, a $10M cap"*): the message's only amounts and percentages are
+   the ones the files or the user give and the choices above. A discount over 50% needs one more
+   question before step 2: an "80% discount rate" usually means 20% off the price.
    - Note block, `cap_table:compute:create_note_block_preview` (a `read_tool` call): `name`;
      `note_type`, the one the user named (`safe`, `convertible_debt` or `convertible_equity`);
      `interest_cash`; and only the terms the user gives, such as `price_cap`, `discount_percent`,
