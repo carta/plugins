@@ -155,6 +155,9 @@ If `corporation_id` is unknown, call `list_accounts(search="<name>")` (never unf
 
 As soon as you have `security_type` and `corporation_id`, run `cap_table:get:issuance_init` to check
 the account-level hard stops before any save (Phase 0.5 reuses the same response):
+- **Every type:** no `companion` in a successful result, whatever else it holds. Say
+  [SKILL.md § Out of scope](../SKILL.md#issue-securities)'s Drafts UI sentence, save nothing and
+  stop. `companion` with no `issuance_app` is not this stop: the run goes on in the chat.
 - **Option grant:** no live plan ([option-grant-fields.md § No live plan](option-grant-fields.md#no-live-plan))
 - **PIU:** `certificate_share_classes.count == 0` ([Account-setup gate](#account-setup-gate-option-grant-and-piu))
 
@@ -217,8 +220,10 @@ class `prefix` → `common_share_class_prefix`; `get:equity_plan` `terms.grant_e
 `full_name`/`event_relationship`/`kind`. `draft_set_init` has no fallback — treat missing fields as
 unknown, never `false`.
 
-**Read each section under its own name.** Only the [account-setup gate](#account-setup-gate-option-grant-and-piu)
-counts below can stop the flow; no other `count: 0` gates.
+**Read each section under its own name.** Of the section counts, only those in the
+[account-setup gate](#account-setup-gate-option-grant-and-piu) below can stop the flow. The stops in
+[Step 4](#step-4--run-the-account-level-hard-stops-first) and [Blockers](#blockers--act-on-them-first)
+still apply.
 
 ### Account-setup gate (option grant and PIU)
 

@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.35</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.36</carta-plugin>
 
 # Issue Securities
 
@@ -195,7 +195,7 @@ a turn's first Carta call, Read companion-surface.md, engine.md and the type's f
 ([§ 2](references/companion-surface.md#2-per-type-values)) whole (no offset, limit or grep), unless
 this chat already did. It may cover several security types in one run. On an app host the
 issuance app shows the draft set beside the chat.
-With no app ([§ 1](references/companion-surface.md#1-tools)), as soon as `issuance_init` answers and
+With `companion` but no app ([§ 1](references/companion-surface.md#1-tools)), as soon as `issuance_init` answers and
 before any save or issue preview, Read [references/issue-and-close.md](references/issue-and-close.md)
 whole: its [§ On success](references/issue-and-close.md#on-success) block is the whole reply after a
 successful issue. Then ask the items, review and issue in the chat

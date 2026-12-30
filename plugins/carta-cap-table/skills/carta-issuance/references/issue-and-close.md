@@ -1,7 +1,7 @@
 # Issue and close
 
-The issue with no app, and every terminal message. With no app, read this as soon as
-`issuance_init` answers ([SKILL.md § The run](../SKILL.md#the-run)); with the app, at a close.
+The issue with no app, and every terminal message. With `companion` but no app, read this
+as soon as `issuance_init` answers ([SKILL.md § The run](../SKILL.md#the-run)); with the app, at a close.
 
 ---
 
