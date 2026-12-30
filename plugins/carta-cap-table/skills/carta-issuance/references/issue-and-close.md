@@ -200,7 +200,9 @@ To **correct** or cancel an issued security afterward, that's
 
 ## Say what is live after every write
 
-After each save or issue, tell the user in plain words:
+After each save or issue, tell the user in plain words the parts below, except in the reply
+[companion-surface.md § 7](companion-surface.md#7-answers) gives for a turn with an input open and
+no new card: that reply is only what § 7 lists.
 
 - **What changed in Carta.** For example: "Saved 3 option grant drafts" or "Issued 3 option grants".
 - **What is still a draft.** A draft is not on the cap table. After a save only, say "Nothing is

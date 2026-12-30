@@ -14,7 +14,7 @@ Never open or link that page's URL. [Hard rules](../SKILL.md#hard-rules) bind.
 | `companion.issuance_app` | `issuance_init` | the page is [the issuance app](#the-issuance-app) |
 | `field_spec` | `issuance_init` (`include_bootstrap: true`) | `issuable_field_manifest` result: gaps ([§ 5](#5-build-the-draft-set)), choices ([§ 6](#6-ask-whats-missing-once)), optional columns ([§ 8](#optional-columns)) |
 | `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
-| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat. Do them exactly, once, before replying. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
+| `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat. Do them exactly, once, before replying. On any result, a card step is done when one in this chat asks each open input: say nothing of it. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
 | `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
 | `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
@@ -520,7 +520,7 @@ Then:
 3. One `need_input` card ([The card](#the-card)) with one item per `open_inputs` entry and no other, each set's items with that set's read's `revision`, in The card's form. Reply with only: the answer to a question that is not about the open items or the issue, [The reply](#the-reply) part 2 lines, and the [§ 12](#12-end-every-turn-that-wrote) close if the turn wrote. Name no item, holder, field or value. No card host: say only "We still need these N answers before we can continue." ("this answer" for 1), naming no item/value, then ask per [No card host](#no-card-host).
 
 Any other message (value, vesting, page) gets no card, even when a read asks for one: reply as [§ 7](#7-answers) says for a turn
-with no new card. `Saved in the card` alone never triggers a card.
+with no new card.
 
 After the turn's last save or check, read each set of the run again before you reply. For an unasked
 `open_inputs` entry, such as one a change in Carta made, answer the message as the paragraph above
@@ -550,11 +550,12 @@ sources. Don't save those values and don't call `draft_set_sources` for them: ma
 When the card saved a document set, attach its one-holder files again as
 [§ 5](#5-build-the-draft-set) step 5 says. A block that changes a class on a row whose
 corresponding interest the user answered or asked for: read `load_drafts` and say what
-[Carta fills dependents](#7-answers) below says. Then read the sets and answer as
-[Asked again](#asked-again) says, with no *What I drafted*.
+[Carta fills dependents](#7-answers) below says. Then read the sets: none open, go to
+[§ 8](#8-issue); draw a new card only as [Asked again](#asked-again) says.
 With an input open and no new card, the reply is only the answer to the user's words, each
-sentence the turn owes (such as corresponding interest, a change made in Carta) and the close: nothing else on the card, its saves, the check or what is open (the card above shows it), and
-never the [No card host](#no-card-host) lines.
+sentence the turn owes (such as what a chat answer changed, corresponding interest, a change made
+in Carta) and the close: no count line and nothing else on the card, its saves, the check or what
+is open, and never the [No card host](#no-card-host) lines.
 
 **Any other answer re-saves the set it is on**: an answer in the chat, or a card message that lists
 values the card did not save, one line per value with its row, column key and save key. Card items
