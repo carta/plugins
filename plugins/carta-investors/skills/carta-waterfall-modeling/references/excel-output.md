@@ -233,7 +233,7 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 - **B2** — `"{root display name} — Cap Table"`, or `"{root display name} — Pro forma {label} — Cap Table"` when the root
   cap table is a pro forma, or `"{company} — Cap Table"` with several start entities (Cap Table) / `"{company} —
   Waterfall Results"` (Waterfall) / `"{company} — Vesting"` (Vesting) / `"{company} —
-  Sensitivity Analysis"` (Sensitivity).
+  Sensitivity Analysis"` (Sensitivity), and the same with runs from different starts.
 - **B3** — Cap Table & Vesting: `"Source: Carta — Waterfall Modeling"`. Waterfall:
   `"Exit value: {EQUITY_VALUE, compact currency} | Date: {WATERFALL_DATE, ISO}"`. Sensitivity and a
   batch's one Waterfall tab:
@@ -243,6 +243,9 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
   **Several start entities** (`ENTITY_VALUES`): Waterfall `"Start entity values: {label}: {value}, … |
   Total: {total} | Date: {WATERFALL_DATE, ISO}"`; Sensitivity and a batch's one Waterfall tab
   `"Total exit values: {each scenario's total, comma-separated} | Date: …"` — every value compact currency.
+  **Runs from different starts:** a batch's one Waterfall tab puts each run's `Starts at` labels, without
+  ` (default)`, before its value (`"Exit values: {labels}: {value}, … | Date: …"`), and a separate tab its
+  run's (`"Exit value: {labels}: {value} | Date: …"`).
 - **B4** — Cap Table: execution timestamp (when the run executed). Waterfall, Vesting & Sensitivity:
   retrieved timestamp (when the tab was written).
 
@@ -251,8 +254,10 @@ A 4-row text band in **column B**, rows 1–4 (row 5 blank):
 - Write the **root's summary only** — fetched with the root cap table (cap-table detail doc §Fetch; see it
   for the active `cap_table_command` noun). Sub-entity / consolidated cap tables are out of scope.
   **Several start entities:** write one summary per start entity instead (cap-table detail doc §Several
-  start entities), stacked in row order, each under a title row with its company's name and a blank
-  row between; the metadata band is written once.
+  start entities), stacked in row order, each under a title row with its company's name (then
+  ` — Pro forma {label}` when that cap table is a pro forma) and a blank row between; the metadata band is
+  written once. **A batch of runs from different starts:** the same, for every run's start entities, each
+  cap table once, in run order.
 - **Lay out per the `cap_table_command` noun's render doc** (rendering map, top of `SKILL.md`) —
   its column list, row order, and `colType`s. Header shape follows the doc:
   - **Flat column list** (e.g. `ownership` — share-class / warrant / option-pool
@@ -390,7 +395,8 @@ The **Carta-standard** layout (empty / Carta's own tab):
 - Single-entity / single-node omits the section label.
 - **A batch** (`SKILL.md` §Running several scenarios at once) stacks one block per run on this tab, in
   run order, one blank row apart: a title row `"Exit value: {EQUITY_VALUE, compact currency}"`
-  (`"Total exit value: {total}"` with several start entities) as a full-width label row (padded +
+  (`"Total exit value: {total}"` with several start entities; with runs from different starts, preceded by
+  `"{labels} — "`, its labels as in B3) as a full-width label row (padded +
   merged — a narrow row throws), then that run's Run inputs (its title on the next row, not at B6)
   and tables as above. The first exit value title row is at **B6**; `CartaTab__Waterfall` covers
   every block. A run that fails and is not retried gets no block (no tab, with separate tabs) and

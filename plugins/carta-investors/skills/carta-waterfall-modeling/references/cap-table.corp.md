@@ -102,7 +102,8 @@ block before the Waterfall block). **When the corp has notes, the convertibles t
 the Cap Table block on the Cap Table tab** (default write) — see `references/excel-output.md`
 §"Cap Table" tab. **Phantom units follow the same rule, beneath the convertibles** (or the Cap Table
 block when there are none). When the root cap table is a pro forma, the tab's title carries its
-`{label}` (`references/excel-output.md` §Metadata band). The by-stakeholder view, the vesting
+`{label}` (`references/excel-output.md` §Metadata band); with several start entities or runs from different
+starts, that cap table's title row does (§"Cap Table" tab). The by-stakeholder view, the vesting
 schedule, and rights & preferences are **not** written to the sheet.
 
 ## Chat rendering

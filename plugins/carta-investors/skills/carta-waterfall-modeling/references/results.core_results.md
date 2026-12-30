@@ -22,7 +22,7 @@ three steps below fetch in order and write **once**; mechanics + tab layouts in
    the size cap. Fetch nothing else this wave — parallel calls just hit "still
    computing".
 2. **Then fetch everything else in parallel** — compute is done. The cap table (if
-   present and not already fetched for this `(target, date)` in this batch — reuse rule
+   present and not already fetched in this batch — reuse rule
    in the cap-table detail doc) **+** the remaining lean pages `2…ceil(total_count/page_size)`
    (`include_breakpoints: false`). **Fetch pages concurrently, never one at a time.**
 3. **Write once.** One final `execute_office_js` builds each block programmatically

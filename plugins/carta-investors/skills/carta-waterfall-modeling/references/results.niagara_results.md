@@ -30,7 +30,7 @@ formulas, which replaces steps 2–3 (fetch the root cap table; don't write it).
    or partial stub to fill later**; archived results return only capped slices, so a stub or a
    snip-first both force a re-fetch.
 2. **Then fetch everything else in parallel** — compute is done. The **root** cap table
-   (if present and not already fetched for this `(target, date)` in this batch — reuse rule in the cap-table
+   (if present and not already fetched in this batch — reuse rule in the cap-table
    detail doc)
    **+** the root's lean pages `1…ceil(total_count/page_size)` (`include_breakpoints:
    false`) **+** each non-root's bootstrap, then the non-roots' lean pages once their
