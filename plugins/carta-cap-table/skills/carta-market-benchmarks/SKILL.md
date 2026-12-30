@@ -37,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.30</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.34</carta-plugin>
 
 <!-- Part of the official Carta AI Agent Plugin -->
 
@@ -134,7 +134,7 @@ Then from the results:
 **SAFE / convertible note terms** (summary):
 - Use each company's `median_price_cap` as its **average** cap, and `min_price_cap` / `max_price_cap` for the range
 - When a company's summary has neither `price_cap_currencies` nor `price_cap_currencies_match`, its cap currency is unknown: never assume the company's currency. Issue the `detail: "full"` read for every such company in one response, in parallel, as in Step 2's first batch. While a company's response has `has_next`, call it again with the `page` and `page_size` from `next`. From all its rows with a `price_cap`, take the distinct cap currencies (each row's `valuation_cap_currency`, else its `currency`). One distinct currency is that company's cap currency; more than one is treated as `price_cap_currencies_match` `false`
-- Leave out of the cap benchmark every company whose `price_cap_currencies_match` is `false`, and say how many companies you left out because their caps are stated in more than one currency; show none of their cap figures
+- Leave out of the cap benchmark every company whose `price_cap_currencies_match` is `false`, and show none of their cap figures. Name them all in one caveat line below the tables, word for word: `- **Left out:** <company>, <company>. Their valuation caps are stated in more than one currency.` For one company, write `Its` in place of `Their`. When you leave out no company for this reason, omit the line
 - A company's cap currency is the one entry of `price_cap_currencies`, else the one currency of its capped rows
 - Use `avg_discount` for discount benchmarks
 - Use `by_type` to count instruments by type per company
@@ -206,6 +206,8 @@ Before you fetch data or compute, call `AskUserQuestion` (never plain text) with
 | Median | EUR 5,000,000 |
 | Range  | EUR 500K – EUR 30M |
 | Companies with priced rounds | 10 |
+
+- **Left out:** <company>, <company>. Their valuation caps are stated in more than one currency.
 
 ## Error Handling
 

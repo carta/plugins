@@ -288,7 +288,7 @@ type, so no `prepare_drafts` and no save without its `draft_set_id`.
 5. Before the card on every host (after § 5's company check), record sources for every saved value the files give ([§ 5](#5-build-the-draft-set) step 4; pasted rows count, with `added_by_you`, also when every value matches the saved one). Open inputs left empty get `needs_input`. A file value differing from the saved value is not overwritten — make a [§ 6](#6-ask-whats-missing-once) `pick_one` item (`file value` vs `Keep <saved value>`). With no files, skip.
 6. Attach one-holder files ([§ 5](#5-build-the-draft-set) step 5); skip if none.
 7. Ask `open_inputs` via [§ 6](#6-ask-whats-missing-once)'s one card (never in `AskUserQuestion` on a card host, and never as a text list or "send me the values"). No open inputs → [§ 8](#8-issue).
-8. Reply per § 6 (with no card host, as its [No card host](#no-card-host) reply), leading *What I drafted* with "Picked up <`set_label`>, saved earlier." Never name an open item, its field or why it is open, in any line; name its holder only in a *Check before issuing* line about another cell.
+8. Follow [The reply](#the-reply), starting *What I drafted* with "Picked up <`set_label`>, saved earlier."
 
 Answers re-save this set per [§ 7](#7-answers). `load_drafts` and the companion read replace the save/check in [§ 1](#1-tools)'s call count; `list:draft_sets` and `list:drafts` don't count.
 
@@ -308,10 +308,16 @@ is not a second item. A check error on a cell is never a line of text. A
 
 ### The reply
 
-On a card host, make the `view_remote_inline` call ([The card](#the-card)) first, with no text before
-it; where this chat's `issuance_init` answered without `companion.issuance_app`, ask as
-[No card host](#no-card-host) says. When the card answers, the reply is these parts, in this order,
-and no other text:
+On a card host, call `view_remote_inline` first with no introduction ([The card](#the-card)).
+Without `companion.issuance_app`, follow [No card host](#no-card-host).
+
+**Before writing any block, set aside the open cells.** Only the card or questions
+name them. Give only their count, even after `Leave it for now`. Omit their fields,
+values and reasons from every block, including assumptions and fixes for other cells.
+For a resumed set, use holder counts and name a holder with a gap only in *Check before
+issuing* for another cell.
+
+After the card, give only these parts in order:
 
 1. **What I drafted**: that heading, then 4 short lines or fewer: the files read (no line when
    none was) and how many
@@ -327,14 +333,14 @@ and no other text:
    [engine.md § Blockers](engine.md#blockers--act-on-them-first) gives) adds one line here.
    When the request also asked a question, such as which optional columns exist, answer it in one
    line here.
-   Then **I assumed**: that heading, then one line for each value this run filled on its own (never one left empty, except the Board approval date row), also one *What I drafted* names, and the exemption when `field_spec` has one, also when you send none, as
-   [I assumed lines](#i-assumed-lines) gives it, `- <column label> <value> — <reason>`: one value a line, each with its reason (never `- Legend: Series A Preferred legend.`, which has none). A value directly stated in a file, the prompt or an
-   answer is never on it ("the date you gave" is no assumption), nor a price from a valuation,
-   which the summary gives. A date filled from another date the prompt gave (such as a vesting
-   start date or Rule 144 date taken from the grant or issue date) is still an assumption: its source is never `added_by_you`. Before each
-   line, look for its column in the items: when an item asks about that cell, write no line. A value
-   that is the same on every row is one line; one that differs says "differs per row". With no
-   such value, leave out the heading.
+   Then **I assumed**: use [I assumed lines](#i-assumed-lines) for the remaining cells.
+   Include each value you filled yourself, even one in the summary, and the exemption if
+   `field_spec` has one, even when you send none. Include a derived date (vesting start
+   from grant date, Rule 144 date from issue date) even if the user supplied the source date.
+   Its source is never `added_by_you`. Omit values stated directly in files, prompts or
+   answers, valuation prices and empty cells. The table gives the separate pending board rule.
+   Use one `- <column label> <value> — <reason>` per column. Say "differs per row" for
+   different values. Omit the heading if there are no lines.
    Then **Check before issuing**: that heading, then one line for each check warning (never an
    error: it is an item; a 409A warning goes in *What I drafted*) and each value you doubt, never one on a value the user just gave ([§ 7](#7-answers)), as
    `- <holder> <column label>: <the check's message or your doubt> <the fix>`, no other sentence ("- Alexander Wagner
@@ -396,7 +402,7 @@ that question.
 | Exemption | `- Exemption <value> — <reason>` (shown also when the value comes from `default_value` and you send none), by `default_rule` (when `default_rule` is set, always use its phrase and never "Carta's default"): `compensatory_grant` "equity pay for employees, directors, consultants and advisors of a private company", `non_us_company` "your company is outside the US", `investor_security` "your company's exemption for investor securities"; else "Carta's default" |
 | Currency | `- Currency <code> — your company is in <country name>` |
 | Grant type | `- Grant type ISO — <holder> is an employee` (or `- Grant type NSO — <holder> is not an employee`) |
-| Board approval date | When a sources call sent `needs_input` for `board_approval_date`, no line, also after `Leave it for now` or `Not yet`. Else, when a row has `needs_board_approval` true (also when *What I drafted* names the consent, and after a declined Issue question), word for word: `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
+| Board approval date | Only for a pending row (`needs_board_approval` true) whose date is optional and unasked. Omit it for any date required on a pending row, marked `needs_input` or asked on the card or in chat. For an eligible row, even after `Not yet` or a consent summary, write exactly `- Board approval date pending — tell me the date if the board approved, or I can draft a board consent` |
 | Rule 144 date | `- Rule 144 date <date> — the issue date` |
 | RSA, not a certificate | `- Security type RSA under <plan name> — the document says restricted stock under the plan. Tell me if these are standalone certificates.` |
 | Preferred class price | `- Price per share <price> — the <class> original issue price` |
@@ -452,49 +458,26 @@ nothing for that item, and it stays open. Save any other pick as its `values` en
 [Asked again](#asked-again)'s line, and never list the items in text. After the answers, save the real answers as § 7 says. With none open, do [§ 8](#8-issue) first. When the set stays a draft, the reply is
 these parts, in this order, and no other text:
 
-1. The *What I drafted*, *I assumed* and *Check before issuing* blocks and the *When you issue*
-   steps of [The reply](#the-reply). *I assumed* has no line for a cell an item question asked,
-   also when the answer left it open (so no `- Board approval date pending — …` line when an item asked that date).
-2. "Saved your N answers.", with N the saved answers only ("Saved your answer." for one). With
-   none, leave the line out: no "Saved no answers.", and no line on what the user left open.
-3. While items are open, this line word for word, alone on its line: "N things still need you.
-   Say when, and I'll ask again." ("1 thing still needs you." for one). Add no word on the items
-   to it or to any other line (never "3 things still need you: the grant reason, …"; no list,
-   name or reason, also after `Leave it for now`): the next questions show them. Else § 8's words, never while an item is open.
-4. The close, alone on its line, as part 3 of [The reply](#the-reply) says.
+1. Part 1 of [The reply](#the-reply), excluding the asked cells. If the question asked for
+   board approval, leave its pending line out.
+2. For one saved answer add "Saved your answer." For more, "Saved your N answers." For zero, omit this line.
+3. With open items, give the count alone on its own line, exactly as below. With none,
+   use § 8's words instead.
+4. End with [The reply](#the-reply) part 3 on its own line.
 
-After 3 questions, with 1 answer saved and no app, the whole reply is:
+With one item open, use "1 thing still needs you. Say when, and I'll ask again."
+With several, replace 3 with the count. Omit empty blocks and absent steps.
+After three unanswered questions the entire reply is:
 
 ```
 **What I drafted**
-- <What I drafted lines>
+- <summary of saved values>
 
 **I assumed**
-- <I assumed lines>
+- <unasked defaults and their reasons>
 
 **Check before issuing**
-- <Check before issuing lines>
-
-When you issue: <step>
-
-Saved your answer.
-
-2 things still need you. Say when, and I'll ask again.
-
-When you are ready, say "issue them".
-```
-
-After 3 questions, with every answer left open and no app, the whole reply is:
-
-```
-**What I drafted**
-- <What I drafted lines>
-
-**I assumed**
-- <I assumed lines, none for the 3 asked cells>
-
-**Check before issuing**
-- <Check before issuing lines>
+- <warnings on other cells and their fixes>
 
 When you issue: <step>
 

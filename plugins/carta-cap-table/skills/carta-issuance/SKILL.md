@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.30</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.34</carta-plugin>
 
 # Issue Securities
 
@@ -253,11 +253,11 @@ plan only, never `drafts` ([hard rule 6](#hard-rules)).
 
 ## Say what is live after every write
 
-On every host, follow
-[issue-and-close.md § Say what is live](references/issue-and-close.md#say-what-is-live-after-every-write),
-except in a turn that draws no new card while one in this chat asks each open input: that reply is only what
-[companion-surface.md § 7](references/companion-surface.md#7-answers) lists, with nothing on the
-card, its saves, the check or what is open.
+After a save with open inputs, if a card already asks them all and you draw none, give only
+[§ 7](references/companion-surface.md#7-answers)'s reply. For new questions or cards,
+[count open items once](references/companion-surface.md#the-reply).
+After every issue or with no inputs open, follow
+[Say what is live](references/issue-and-close.md#say-what-is-live-after-every-write).
 
 ## Log each hand-off to the Drafts page
 
