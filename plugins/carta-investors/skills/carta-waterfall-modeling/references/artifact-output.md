@@ -5,6 +5,9 @@ tool is in your tool list. The run flow lives in `SKILL.md`; the fetch loop in t
 results doc. This file covers only the build, the publish and the reply. One new page per run;
 write nothing between tool calls.
 
+For a `niagara_results` run, check first that every entity's bootstrap was sent
+(`results.niagara_results.md` §Step 6b). Send any that was not, and wait for it.
+
 ## Breakpoint holders (before the build)
 
 The page's **Breakpoints** tab lets the user expand each breakpoint to see the holders paid in it.

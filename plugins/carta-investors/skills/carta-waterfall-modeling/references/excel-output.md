@@ -381,7 +381,9 @@ The **Carta-standard** layout (empty / Carta's own tab):
 - One self-contained section per entity in `ordered` (root-first) — a single-node
   command (e.g. `core_results`) has one section — in order:
   1. the **breakpoints** table (`references/rendering.<get_command noun>.md`
-     §Breakpoints table) — cached from the first results call, no extra fetch;
+     §Breakpoints table) — that entity's own, cached from its own first read. A `niagara_results`
+     entity you are writing whose bootstrap was not sent → send it (`results.niagara_results.md`
+     §Step 6b) and wait for it before the write: this tab is the only place its breakpoints show;
   2. the **BY_HOLDER allocations** table below it
      (`references/rendering.<get_command noun>.md` §Allocations table — rows +
      Total, per that doc's layout).
