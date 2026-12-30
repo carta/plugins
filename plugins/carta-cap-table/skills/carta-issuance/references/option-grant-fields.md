@@ -263,13 +263,17 @@ and no `board_approval_date`. An option row also drops `issue_date`; an RSU row 
 With none: save the rows pending board approval, and ask nothing before the save:
 `needs_board_approval = true`, and **omit `board_approval_date` from the row entirely** (an
 empty string errors; a date contradicts pending). Never save a grant as approved with no
-document or user word for it. When `field_spec` requires
-`board_approval_date` for a pending row, record a `needs_input` source for it: it is an item
-(card or question). Else no item asks the date. *I assumed* gives
+document or user word for it. The source of `needs_board_approval` is
+`{kind: "company_setup", label: "No board approval given"}` (`default_used` when the set is
+built from documents), or `added_by_you` with the user's words as `note` when the user says the
+board has not approved; never `needs_input`. The empty date gets
+no source, except when `field_spec` requires `board_approval_date` for a pending row: record a
+`needs_input` source for it, and it is an item (card or question). Else no item asks the date.
+*I assumed* gives
 [its Board approval date row](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
-date as `board_approval_date` with an `added_by_you` source, the `issue_date` of
+date as `board_approval_date`, each of the two with an `added_by_you` source, the `issue_date` of
 [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 1, and the
 `vesting_start_date` of [§ Vesting start date](#vesting-start-date).
 

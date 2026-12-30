@@ -23,8 +23,9 @@ in *What I drafted* and again after the set issues.
 
 An RSA row's document set is the agreement each holder signs, and Carta generates it from that
 set's template. Carta does not require one, but [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set)
-step 1 resolves `document_set_id` on every RSA set as though `field_spec` required it, its
-Documents item recommending the newest set (the highest `id`). In *What I drafted*, name the set: "Each holder signs <set
+step 1 resolves `document_set_id` on each RSA row as though `field_spec` required it. With more
+than one set, each row with none named in the files or prompt gets its own Documents item,
+recommending the newest set (the highest `id`). In *What I drafted*, name the set: "Each holder signs <set
 name>." When `document_sets` has `count` 0, or the user says their own agreement is not in
 Carta, save none and say: "These RSAs issue with no agreement. To use your own, add it as an RSA
 document set at \<BASE_URL\>/corporations/\<CORP_ID\>/templates/#js-document-sets, then tell
@@ -34,7 +35,9 @@ the pick.
 Ask no price for an RSU, and write no word on a live 409A (not even that it needs none). When Carta shows
 no 409A, say so in *What I drafted*, as [§ RSU 409A check](#rsu-409a-check) says. With no board approval date
 or signed agreement, send `needs_board_approval` true on each RSU row (also when `field_spec`
-does not list it), and follow *I assumed*'s [Board approval date line](companion-surface.md#i-assumed-lines). An RSU set that gets a Rule 701 disclosure issues from
+does not list it), with the source
+[option-grant-fields.md § Board approval resolution](option-grant-fields.md#board-approval-resolution)
+gives it, and follow *I assumed*'s [Board approval date line](companion-surface.md#i-assumed-lines). An RSU set that gets a Rule 701 disclosure issues from
 the chat too; its next step is the issue result's `rule_701_disclosure`, as
 [issue-and-close.md § What issued](issue-and-close.md#what-issued) says.
 

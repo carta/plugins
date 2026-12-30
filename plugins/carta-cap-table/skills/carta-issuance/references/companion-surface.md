@@ -135,8 +135,8 @@ Once each:
    effective date, a letter's date). Ask nothing:
    save it as that document's source, its `quote` the words as written and a `note` saying where
    the year came from, with an [*I assumed* line](#i-assumed-lines).
-   An `issue_date` no file or the prompt gives is never asked. On a row whose
-   `board_approval_date` the files or the prompt give, the `issue_date` is that date, with the source
+   An `issue_date` no file or the prompt gives is never asked: its row's given
+   `board_approval_date` fills it, with the source
    `{kind: "company_setup", label: "Board approval date"}`, or
    `{kind: "default_used", label: "Board approval date"}` when the set is built from documents,
    with no `basis`. With no approval date the `issue_date` is
@@ -388,7 +388,7 @@ that question.
 
 | Value | Line |
 |---|---|
-| Issue date | `- Issue date <date> — the board approval date` (if board approval date present); else `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
+| Issue date | No line when a file, the prompt or an answer gives it in full. Else `- Issue date <date> — the board approval date` (if any), or `- Issue date <date> — today in Carta` (from documents: `not in the documents, so today in Carta`) |
 | Expiration date | `- Expiration date <date> — the <plan name> term` (`— the <plan name> expires then` when capped; `— the plan gives no term, so 10 years` with none) |
 | Vesting schedule | `- Vesting <name> — most used at your company. Change it if this grant is different.` (or `the most common schedule`, per `label`) |
 | Vesting start date | `- Vesting start date <date> — the grant date. Change it if vesting starts on another date.` (only if no document gives start date) |
