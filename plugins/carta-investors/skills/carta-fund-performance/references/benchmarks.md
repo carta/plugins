@@ -29,7 +29,24 @@ Compare a fund's historical Net IRR, TVPI, MOIC, or DPI against peer benchmark c
 
 - The user must have the Carta MCP server connected
 - A `fund_name` is required — **ask if not provided**
-- If this is the first query, call `list_contexts` and `set_context` to set the firm
+- The firm: the query below reads Carta's active firm. Call `list_contexts` to see which firm that
+  is. When the fund belongs to the active firm, run the query. When no firm is active, or the fund
+  belongs to another firm (the user named that firm, or the fund isn't in the active firm's results
+  and the user points you to where it is), the firm must be made active first:
+  1. Find it with **Look the firm up** in `<plugin_root>/references/gate-resolve-firm.md` (the
+     plugin's own `references/`, not this skill's; do not search for it), with `<firm_question>` "Which firm's fund should
+     I compare?", `<access_step>` the benchmark query, and `<no_uuid_stop>` ask for the firm's UUID
+     from its Carta page.
+  2. Right before the query, follow **When the skill's command reads the active firm** in the same
+     file, with:
+     - `<switch_reason>`: `"Answering from that firm's fund data"`
+     - `<on_decline>`: say in one sentence that you can only answer for the active firm, name that
+       firm, and offer to compare one of its funds instead; when no firm is active, say you need a
+       firm to compare against. Run no query for the other firm.
+
+  Never switch the firm before that step allows it, and never ask only after the answer: the
+  switch changes the firm in every chat the user has open, including a Fund Performance app
+  already open there.
 
 ### Optional Parameters
 

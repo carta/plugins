@@ -105,7 +105,11 @@ or runs the command:
    between turns, so check right before every open or reopen.
 2. If `active_firm_id` is `<firm_uuid>`, continue.
 3. If not, and the user has not already agreed to switch to `<firm_name>` in
-   this conversation, call `AskUserQuestion`:
+   this conversation, call `AskUserQuestion`. When no firm is active, naming
+   the firm in this request, picking it when asked which firm, or having only
+   one firm, counts as agreeing to that firm: don't ask. Asking to switch to that
+   firm ("switch to <firm_name> and show NAV") counts as agreeing whichever firm is
+   active: don't ask. Only naming another firm in a question does not. Otherwise ask:
    `"<switch_reason> makes <firm_name> your active firm in Carta, in every chat you have open."`
    with options `Switch to <firm_name> (Recommended)` · `Not now`. The question card
    shows its text as typed, so put no Markdown (`**`, backticks) in the question

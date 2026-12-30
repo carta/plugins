@@ -58,7 +58,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.124.0</carta-plugin>
+<carta-plugin>carta-investors:7.124.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -76,7 +76,7 @@ Three modes. Pick one from the request:
 |---|---|
 | The published page itself: a request to publish, build, rebuild or update the page or artifact, or for a link to share ("publish a fund performance artifact", "build me a fund performance page", "Rebuild my Fund Performance artifact"), a build Carta Home started (carta-home-build invoked this skill, "Carta Home started these builds", a `--home-url` to pass on, or a prompt from Carta Home), their own copy of the page kept or edited, or a page republished over an existing artifact URL | **Page** — Steps 1–3 below |
 | Any other fund performance dashboard or app in chat ("fund performance dashboard", "open the fund performance app", "show Fund II in the fund performance app") | **App** — App steps 1–3 below. Whenever the app can't be shown, **When the app can't be used** carries on with Page |
-| An answer in chat on how a fund compares to its peers: benchmarks, percentile, "IRR vs peers", "how does Fund II stack up" | **Peer benchmarks in chat** — read `${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-performance/references/benchmarks.md` (this skill's own `references/`) and follow it from its own entry point, with the user's message as context. Do not open the app or render or publish the page for these |
+| An answer in chat on how a fund compares to its peers: benchmarks, percentile, "IRR vs peers", "how does Fund II stack up" | **Peer benchmarks in chat** — read `${CLAUDE_PLUGIN_ROOT}/skills/carta-fund-performance/references/benchmarks.md` (this skill's own `references/`) and follow it from its own entry point, with the user's message as context. Where it says `<plugin_root>`, use `${CLAUDE_PLUGIN_ROOT}`. Do not open the app or render or publish the page for these |
 
 When a message could be either a dashboard or a benchmark answer ("show me fund performance vs
 peers"), answer the benchmark question in chat first and offer the dashboard.

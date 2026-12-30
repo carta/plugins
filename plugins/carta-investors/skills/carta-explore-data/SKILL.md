@@ -28,13 +28,14 @@ allowed-tools:
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__list_contexts
   - mcp__2827383e-1775-4df3-b6ff-04d5392f6d18__set_context
   - Read(${CLAUDE_PLUGIN_ROOT}/skills/carta-explore-data/semantic-layer/*)
+  - Read(${CLAUDE_PLUGIN_ROOT}/references/*)
   - Skill(carta-investors:carta-co-investors)
   - Skill(carta-investors:carta-fund-modeling)
   - AskUserQuestion
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.124.0</carta-plugin>
+<carta-plugin>carta-investors:7.124.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -84,11 +85,13 @@ This is the skill for **Carta Web / Fund Admin** data work — the data warehous
 
 The user must have the Carta MCP server connected. If this is the first query in the session:
 
-1. Call `list_contexts` to see which firms are accessible
-2. Call `set_context` with the target `firm_id` if needed
+1. Call `list_contexts` to see which firms are accessible and which one is active
+2. If no firm is active, or the question is about a firm other than the active one, follow **Switching firm** below
 3. For **cap table queries** — confirm the corporation ID before running. If the user names a portfolio company, resolve its `CORPORATION_ID` from `CORPORATION_BASIC_INFO_V2` first (see Step 2 table below)
 
-> **Named-entity queries do NOT need `list_contexts`.** `list_contexts` only enumerates the Carta client **firms** the user has admin access to — never call it to search for a person, LP, or portfolio-company name. Once firm context is already set and the user names an entity that isn't the active firm (e.g. "Armstrong Capital Partners' capital activity inception to date"), that name is almost always an **LP/investor within the current firm**, not a request to switch firms — keep the current firm and follow the routing rules below for that name. Only call `list_contexts` again if the user explicitly asks to switch to a different firm.
+> **Named-entity queries do NOT need `list_contexts`.** `list_contexts` only enumerates the Carta client **firms** the user has admin access to — never call it to search for a person, LP, or portfolio-company name. Once firm context is already set and the user names an entity that isn't the active firm (e.g. "Armstrong Capital Partners' capital activity inception to date"), that name is almost always an **LP/investor within the current firm**, not a request to switch firms — keep the current firm and follow the routing rules below for that name. Only call `list_contexts` again when the user asks to switch to a different firm or the question is clearly about one; then follow **Switching firm** below.
+
+**Switching firm.** Whenever a question, first or later, is about a firm other than the active one, or no firm is active, the warehouse can't answer it until that firm is active, and the switch changes the firm in every chat the user has open. So ask first, and never switch before the user agrees. Find the firm with **Look the firm up** in `${CLAUDE_PLUGIN_ROOT}/references/gate-resolve-firm.md` (the plugin's own `references/`, not this skill's; do not search for it), with `<firm_question>` "Which firm's data should I answer from?", `<access_step>` the first query for that firm, and `<no_uuid_stop>` ask for the firm's UUID from its Carta page. Then, right before that query, follow **When the skill's command reads the active firm** in the same file, with `<switch_reason>` `"Answering from that firm's data"` and `<on_decline>`: answer for the active firm if that still answers the question, and name that firm as the source of the answer; otherwise say in one sentence that you can only answer for the active firm and name it, or, when no firm is active, that you need a firm to answer. A name the note above treats as an LP or investor in the current firm is not another firm. Loans are the exception for customers: a customer's `LOAN_OPS` rows don't depend on the active firm (see **LOAN_OPS scoping** below), so answer those without switching. Carta staff see only the Loan Operations firm linked to the active firm, so for them a question about another firm's loans still switches as above.
 
 > **Tool priority (firm context):** `fa:*` and `portfolio_holding:*` MCP commands (portfolio company KPIs and financials: `portfolio_holding__list__metrics`, read before Step 1, see `company-financials.md`; its fallback is that file's SQL, never Step 1) → `dwh__execute__question` → semantic-layer SQL (Steps 2–4) → raw `dwh__execute__query`. Whatever path answers, the firm's custom schemas (Step 1b) can enrich the result. Never call `cap_table:*` or `cap_table_chart` in firm context — those require a direct tenant role unavailable to investor-portal portcos; use the DWH queries in `cap-table.md` instead.
 
