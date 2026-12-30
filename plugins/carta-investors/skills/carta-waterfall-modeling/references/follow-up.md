@@ -172,10 +172,13 @@ only what this table says for the **last** thing shown:
 |---|---|
 | One whole cut (`Show breakpoints`: every entity's) | That cut |
 | The export link, outside a batch | The export |
-| Anything else: the breakpoints of only one of several entities, one breakpoint's holders, one scenario's export in a batch, a cap table view, an error, an export still being prepared | Nothing: show the full top menu, every cut in it |
+| `Show ownership by stakeholder`, `Show rights & preferences` or `Show liquidation preferences`, when only one cap table was shown | That view, from the **Explore the cap table** sub-menu only |
+| Anything else: the breakpoints of only one of several entities, one breakpoint's holders, one scenario's export in a batch, a view of one of several cap tables, a holder drill, an error, an export still being prepared | Nothing: show the full top menu, every cut in it |
 
 Then apply the **4-option cap** to the entries that remain. **One cut left → list it by its own name, never
 under `See a different cut`.** If only `No, I'm done` would remain, take nothing out. An entry whose own condition no longer holds stays off.
+
+**Explore the cap table** itself always stays on the top menu. After `Show ownership by stakeholder` → `Drill into a holder` · `Show rights & preferences` · `Back`.
 
 For example, in chat with a cap table and neither the update nor the export offered:
 

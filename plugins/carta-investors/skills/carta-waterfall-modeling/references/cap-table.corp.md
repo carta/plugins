@@ -129,7 +129,8 @@ Step 5 with the new date.
 
 ## Explore the cap table
 
-**"Explore the cap table"** opens a second `AskUserQuestion` — its leaves + `Back`:
+**"Explore the cap table"** opens a second `AskUserQuestion` — its leaves, minus the view
+just shown (`follow-up.md` §Repeating the menu), + `Back`:
 
 > - "Show ownership by stakeholder" — the full by-stakeholder ownership table (§Ownership by stakeholder)
 > - "Drill into a holder" — the holder list + single-holder drill (§Holder drill)
