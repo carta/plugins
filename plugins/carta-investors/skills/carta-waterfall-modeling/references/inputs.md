@@ -257,8 +257,8 @@ Step 3's whole options answer (everything `SKILL.md` §Step 3 caches from it) fo
 flow; keep Step 3's first answer too. Then say in one line where the run starts:
 _"This run starts at **{chosen labels}** and covers them and the companies their proceeds flow down to."_
 The answer carries `currency_unavailable_reason` → in place of the line above and Step 3's `currency`
-line, ask in plain prose which companies the run should start from, opening with that text exactly as
-written.
+line, ask in plain prose which companies the run should start from, opening with that text word for word
+on its own line.
 `400 invalid_start_entities` → ask in plain prose which companies the run should start from, opening
 with _Carta refused the run: "<message>"_, the `message` exactly as written; the reply names the chosen starts. Any other error is handled as in Step 3.
 

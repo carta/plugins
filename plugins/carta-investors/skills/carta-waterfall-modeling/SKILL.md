@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.122.16</carta-plugin>
+<carta-plugin>carta-investors:7.122.17</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -317,7 +317,7 @@ except a corporation's `cap_table_command`, which Step 6a.5 only reads for its n
 - `currency_unavailable_reason` — **optional**; present when the start entities are in different
   currencies. On Step 3's options read, in place of the line above and before collecting inputs, offer a
   different target (Step 2) and stop, even when the user named starts: never read the options for them
-  or ask which companies the run starts from. The offer opens with this field's text, exactly as written.
+  or ask which companies the run starts from. The offer opens with this field's text word for word on its own line.
 - `save_command` — **optional**; updates the firm's holding values from the run's results
   (offered in the Step 6 follow-up menu). May be `null` or absent — when so, omit the
   update option from the follow-up menu.
@@ -508,7 +508,9 @@ first `get_command` call in Step 6 is what waits on completion.
 
 ### Running several scenarios at once (same company + date)
 
-Run one scenario unless the user asks for several.
+Run one scenario unless the user asks for several. Runs from different starts are not one batch: run them
+one after another, each with its own pre-run review. In `excel` they are still one batch for every write
+rule of `references/excel-output.md`.
 
 The user may ask for **several** equity values on the **same date** — low/base/high cases, or a
 row of exit values from their spreadsheet. With several start entities a scenario is a **full set
@@ -532,8 +534,8 @@ values is not that ask: never read that file for a plain batch.
 
 ## Step 6 — Fetch and render results
 
-Show each of Step 5's `warnings` by its `message`, exactly as written, never its `code`, once per run, in the
-reply before the results. An empty list shows nothing.
+Show each of Step 5's `warnings` by its `message` word for word on its own line, never its `code`, once per
+run, in the reply before the results. An empty list shows nothing.
 
 Show **Run inputs** (`references/inputs.md` §Run inputs) once per run, never again for cuts or
 the sensitivity analysis:

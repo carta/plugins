@@ -84,7 +84,7 @@ the surface can't render subtext, append it bracketed in the label. Self-explana
 - **Download Carta's waterfall export** — only when the export is offered (`SKILL.md` §Step 3: Step 3
   returned `export_command`, surface `chat`). Subtext: _"Get the link to Carta's waterfall export of
   this run."_
-- **No, I'm done** — always.
+- **No, I'm done** — always. In `excel`, your whole reply to it is one short line: no table, result or BLUF.
 
 **Sub-menus** — each is a second `AskUserQuestion` = its leaves + `Back` (→ top menu); after any
 sub-menu action renders, return to the top menu.
