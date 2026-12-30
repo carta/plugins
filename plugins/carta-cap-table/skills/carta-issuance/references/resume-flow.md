@@ -43,9 +43,7 @@ No other line names it, Carta's record or the old value.
 On resume, when the files list fewer rows than the loaded set holds: group by per-flow key
 (cert: `name, email, stakeholder_id, prefix, quantity, issue_date`; grant: `name, email,
 stakeholder_id, so_type, quantity, issue_date`; PIU: `name, email, stakeholder_id, prefix,
-option_plan, quantity, issue_date` — one batch can legitimately give the same person the same
-quantity out of two different unit classes or pools, so the source of the units has to be in
-the key or those rows read as duplicates; convertible note: `name, email, stakeholder_id,
+option_plan, quantity, issue_date`; convertible note: `name, email, stakeholder_id,
 dollar_amount, currency, issue_date`; warrant: `name, email, stakeholder_id, prefix, quantity,
 issue_date`; CBU: `name, email, stakeholder_id, option_plan, share_class, quantity, issue_date`;
 RSA, RSU and SAR: `name, email, stakeholder_id, quantity, issue_date`), keep the most-populated row per group (rest are **duplicates**), and

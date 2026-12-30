@@ -1,12 +1,11 @@
 # The issuance engine — the rules the run builds on
 
-Start every run with [companion-surface.md](companion-surface.md) and this guide to preflight,
-grant input comparison, file import, reference data, gates, row resolution and payload rules.
+Start every run with [companion-surface.md](companion-surface.md) and this guide.
 
 **A run with no issuance app is not a degraded run.** Never report it as unavailable, offer to start
 a dev server, or say it is blocked on a CLI, tool, or connection.
 
-Two more reads, each at its own moment:
+Two more reads:
 - **[payload-reference.md](payload-reference.md)** — authoritative field contract; read **before
   [Phase 1](#phase-1--resolve-each-row--reconcile-share-classes)**.
 - **The type's fields file once `security_type` resolves**

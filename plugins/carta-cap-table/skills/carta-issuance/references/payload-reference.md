@@ -1,13 +1,8 @@
 # Payload reference
 
-Authoritative shape for the `drafts` payload on `save_drafts`: the keys below are what goes on the
-wire. Unknown keys fail with `Unknown draft field` or are dropped silently.
+Authoritative `drafts` keys for `save_drafts`. Unknown keys fail with `Unknown draft field` or are dropped silently.
 
 Certificates, option grants and PIUs have their own fields, picklists and rules in their fields file's § Payload fields. The other six types use `field_spec` and [other-types.md](other-types.md).
-
-Contents: [Common fields](#common-fields-all-flows) · [PBO quantity](#pbo-quantity) ·
-[Never emit](#never-emit) · [Picklists](#picklists) · [Date format quirks](#date-format-quirks) ·
-[camelCase and snake_case](#camelcase-and-snake_case) · [Gotchas](#gotchas)
 
 ## Common fields (all flows)
 
@@ -23,7 +18,7 @@ Contents: [Common fields](#common-fields-all-flows) · [PBO quantity](#pbo-quant
 | `state_of_residency` | optional | 2-letter US state OR 3-letter ISO country | Server doesn't enforce. **Not collected by carta-issuance** |
 | `notes` | optional | string | |
 | `draft_pk` | retry | int | Pk of existing draft row — updates in place |
-| `stakeholder_id` | optional | int | Bypasses duplicate detection |
+| `stakeholder_id` | optional | int | Bypasses duplicate detection (else matches on `name`, `email` or creates new) |
 | `delete` | optional | bool | With `draft_pk`, removes row on next save |
 | `fund_structure` | optional — paper corps only | bool (Yes/No), tri-state | "Part of fund structure". `null` / `false` / `true` are distinct; send `false` as `false`, never omit it. See [fund-structure recovery](#recovering-a-fund-structure-block) |
 
@@ -38,7 +33,7 @@ ownership (PBO) issuance.
 |---|---|
 | `PERCENT` | Percentage points, 0 to 100, at most 12 decimal places. `2.75` is 2.75%. `0` is valid. Never convert it to a share count |
 | `INVESTED_CAPITAL` | Never sent — omit the key, even when the user gives one. Invested capital sets the ownership and carta-web stores the quantity as null; a stored one reads as a unit count |
-| `UNIT`, or no key | A positive count of shares or units, as before |
+| `UNIT`, or no key | A positive count of shares or units |
 
 Each row reads its own class, so one draft set can mix `UNIT` and `PERCENT` rows. A
 percentage on any other class goes back to the user: ask for a percentage-based class (on a PIU,
@@ -127,10 +122,4 @@ Mutates can time out on large batches (`validate_drafts` 90s, `save_drafts` 600s
 - **`validate_drafts` timeout:** retry with `draft_set_id` only, no `drafts` ([Validate without issuing](engine.md#validate-without-issuing)).
 - **`save_drafts` timeout:** retry with the same `draft_set_id` (never omit it — hard rule 3) and each known `draft_pk` so existing rows update in place; rows without a `draft_pk` send their full payload.
 - **`apply_plan` timeout:** **never apply the same plan again.** Preview the issue again: if it started, the preview blocks and reports its status; if clean, re-confirm with the new `summary`.
-
-## Gotchas
-
-| Gotcha | Detail |
-|---|---|
-| Stakeholder match vs. create | Without `stakeholder_id`, carta-web matches on (`name`, `email`) or creates new; pass `stakeholder_id` to bypass duplicate detection. |
 

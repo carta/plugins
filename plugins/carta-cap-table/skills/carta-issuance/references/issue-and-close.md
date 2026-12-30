@@ -30,7 +30,8 @@ this review uses, the read before the apply: after the issue Carta counts only t
 later read's `issue_summary` never replaces it. Quote its `steps` word for word in the
 Issue option's `preview`, numbered when there are several (no `steps`: its `sentence`). When
 [mutate-recovery.md § Missing signatory](mutate-recovery.md#missing-signatory) applies, follow it
-instead of asking. On the turn that built the set, the Issue option's `preview` also has the
+instead of asking, its one preview included.
+On the turn that built the set, the Issue option's `preview` also has the
 *What I drafted*, *I assumed* and *Check before issuing* blocks: after the issue, the reply does
 not list them again ([§ On success](#on-success)).
 
@@ -47,7 +48,7 @@ this block, with no text before it. The Issue question's `preview` never replace
 
 **I assumed**
 - <each line>
-- Board approval date pending — tell me the date if the board approved, or I can draft a board consent
+- Board approval pending — tell me the approval date if your board already approved
 
 **Check before issuing**
 - <each line>
@@ -167,7 +168,7 @@ items 1 and 2 happen only after the disclosure, and item 4 offers no signatory r
    link ([What issued](#what-issued)). With no `issue_result`, when the kept `issue_summary` has
    `held_for_board_rows` above 0, write the line with that count in place of the holder and
    quantity. Say Carta sent the consent to the board only when you sent
-   `publish_board_consent: true`.
+   `publish_board_consent: true` and the preview's `summary` said Carta sends it.
 4. **Reminder and ledger:** offer to remind the signatories who have not signed, following
    [§ Follow-through](#follow-through); with `next_steps`, only
    when its `signatory_names` is not empty. Link the ledger, as below.

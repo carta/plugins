@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.42</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.43</carta-plugin>
 
 # Issue Securities
 
@@ -279,7 +279,7 @@ hand-off logs nothing.
 | `drafts_page_field` | A Carta message names a field that is set only on the Drafts page, such as `exercise_periods`, `legend` or `equity_incentive_plan_doc` |
 | `out_of_scope` | The [Out of scope](#issue-securities) rule routes the request to the Drafts UI |
 | `agreement` | The user wants a signed agreement or another file on a draft |
-| `board_consent` | The board consent must be made or changed in Carta before the issue; never the app's **Review and hold** |
+| `board_consent` | The board consent must be made or changed in Carta before the issue; never the app's own review |
 | `carta_error` | Another Carta error or limit sends the user to the Drafts page ([mutate-recovery.md](references/mutate-recovery.md)) |
 | `other` | Any other reason |
 

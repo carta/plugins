@@ -1,8 +1,7 @@
 # Mutate recovery
 
 What to do when a save, a validation, the issue preview or the issue job comes back refused.
-Read this when [companion-surface.md](companion-surface.md) or
-[issue-and-close.md](issue-and-close.md) sends you here — not on a clean success.
+Read it only when another file sends you here.
 
 [Hard rules 3, 4 and 6](../SKILL.md#hard-rules) govern every branch below: quote, then fix; every
 re-call carries `draft_set_id` and each row's `draft_pk`; send only the rows you changed.
@@ -33,8 +32,6 @@ stakeholder email addresses before continuing."*
 ---
 
 ## Duplicate resolution
-
-There is no Carta UI for this — it only happens here.
 
 `AskUserQuestion`: `"Map all to existing stakeholders"` / `"Create all as new stakeholders"` /
 `"Resolve individually"`. Batch the answer into **one** call:
