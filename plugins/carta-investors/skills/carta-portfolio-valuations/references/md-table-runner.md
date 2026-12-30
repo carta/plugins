@@ -212,7 +212,8 @@ Two or more confirmed companies always go through one `create:bulk` call
 
 ### Step 8.1: Submit the bulk request
 
-Follow `references/bulk/bulk-runner.md` Step 6.1 (payload, string ids,
+First show the run, per `references/bulk/bulk-runner.md` **Step 5.1: Show the run in the
+Draft valuations card**. Then follow `references/bulk/bulk-runner.md` Step 6.1 (payload, string ids,
 snake_case `methodology` keys, Backsolve), with these differences:
 
 - Each item's `valuationDate` is its row's date, after Step 6's date
@@ -239,10 +240,10 @@ Draft.
 
 ## Step 9: Finish
 
-Once Step 8.3 has finished, read `references/bulk/bulk-results.md` and
+However the run ends, finish it per `references/bulk/bulk-runner.md`
+Step 7 **Finish the run first**. Once Step 8.3 has finished, read `references/bulk/bulk-results.md` and
 follow it — it builds the **Bulk run results** table (the dashboard MCP App
-already shows the new drafts, refreshed after each create), and handles the "dive
-into {company}" hand-off.
+already shows the new drafts), and handles the "dive into {company}" hand-off.
 
 Then remind the user:
 

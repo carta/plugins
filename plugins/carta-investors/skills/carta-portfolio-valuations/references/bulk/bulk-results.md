@@ -115,8 +115,8 @@ text in its **Required inputs missing** cell.
 Then close with the dive-in prompt:
 > To work on one, type **"dive into {company}"**, e.g. "dive into Meetly".
 
-Each create already called `refresh_page` as it returned, so the dashboard
-MCP App shows the new drafts on whichever page is open. Don't move the view
+The dashboard MCP App already shows the new drafts on whichever page is open
+(`references/dashboard-view.md` **Refresh it after a change**). Don't move the view
 (SKILL.md **Page navigation**).
 
 ---

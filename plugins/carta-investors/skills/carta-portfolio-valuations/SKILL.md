@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.123.4</carta-plugin>
+<carta-plugin>carta-investors:7.123.5</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -655,7 +655,8 @@ valuation pages outside the dashboard (`references/deep-link.md` **Step
 ### App tools need the widget id
 
 Every app tool (`open_portfolio`, `open_company`, `open_valuation`,
-`get_open_page`, `refresh_page`, `set_display_mode`) is called through
+`get_open_page`, `refresh_page`, `set_display_mode`, and the bulk run's
+`open_bulk_run_progress`, `refresh_bulk_run_progress` and `finish_bulk_run`) is called through
 `call_widget_tool` with the dashboard's widget id, so it runs only while the
 session holds that id (Step 1 **On the very next prompt, call
 `list_widget_tools` first**). The session holds none in the turn that opened
@@ -675,7 +676,8 @@ session.** The bridge to the panel either carries a call or it does not, so
 one that errors or hangs does the same on the next call — and a flow writes
 many times, so a skill that keeps trying spends the session waiting instead
 of working. From that first failure on, hold no id and follow the list
-above.
+above. An app tool's own error message, such as a company it couldn't match,
+is an answer, not a failed call: the bridge carried it, so the id stays valid.
 
 Say this once when it happens, in that turn's reply, because the user is
 watching a panel that will now stop updating and nothing else tells them:
@@ -692,9 +694,10 @@ it: that loads a copy the user is not looking at and loses their place.
 **Move the view only when the user directly asks to see a page.** Nothing
 else moves it: not an action on a valuation (adding financials, setting an
 approach, running allocation, finalizing), not resolving or diving into a
-valuation, not a create, a bulk run or a delete — with two exceptions, below:
-a probability-weighted (PWERM) candidate the flow has just created, and
-keeping the view on the valuation it is already showing. While the MCP App is open,
+valuation, not a create or a delete — with three exceptions, below:
+a probability-weighted (PWERM) candidate the flow has just created,
+keeping the view on the valuation it is already showing, and a bulk run's
+opening call. While the MCP App is open,
 open the page the user asks for through its app tools, per
 `references/dashboard-view.md` **Open a page in it**: the firm dashboard with
 `open_portfolio`, a company page with `open_company`, and a valuation page
@@ -734,6 +737,11 @@ that read is the only thing that says which page they are on. The flow that
 creates a version this way says so where it creates it
 (`references/dive-in/add-candidate.md` Step 5). It needs the widget id like
 any app tool; without one, move nothing (**App tools need the widget id**).
+
+**Show a bulk run in the Draft valuations card.** `open_bulk_run_progress`
+moves the view to the portfolio page, whose Draft valuations card follows the
+run company by company. Call it as `references/bulk/bulk-runner.md` **Step
+5.1** says, without asking; nothing else in the run moves the view.
 
 No other page the user has not asked for is opened: it is offered, as below.
 On the company or portfolio page a new sibling version needs nothing — those

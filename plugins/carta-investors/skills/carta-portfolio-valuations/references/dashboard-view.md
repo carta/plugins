@@ -34,10 +34,11 @@ lists. A firm's whole portfolio stays inside the view.
 
 ## Open a page in it
 
-Open a page in it only when the user directly asks to see it, or in one of the two
+Open a page in it only when the user directly asks to see it, or in one of the three
 cases SKILL.md **Page navigation → Which page to open** names: a new
-probability-weighted (PWERM) candidate, and keeping the view on the valuation it is
-already showing. Never move it unasked otherwise. Without the
+probability-weighted (PWERM) candidate, keeping the view on the valuation it is
+already showing, and a bulk run's `open_bulk_run_progress`, which opens the portfolio
+page. Never move it unasked otherwise. Without the
 dashboard's widget id, open nothing (SKILL.md **Page navigation → App tools need the widget id**). Call these app tools through `call_widget_tool` with the dashboard's widget
 id:
 
@@ -82,7 +83,8 @@ mcp__claude-device__call_widget_tool({"id": "<dashboard widget id>",
 ```
 
 This holds for every change in every flow, whether or not the flow's own reference file mentions
-it: bulk creates and their follow-up value writes, single creates, new versions, deleting a
+it: bulk creates and their follow-up value writes (through `refresh_bulk_run_progress` while the
+run shows in the Draft valuations card, below), single creates, new versions, deleting a
 draft, and any change to a valuation (approaches, weights or company value, financials, comps,
 GPC multiples, backsolve inputs and running the Backsolve calculation, equity adjustment,
 allocation inputs, allocation runs or DLOM, audit notes, commentary, finalize or moving back to
@@ -96,12 +98,19 @@ It refreshes whichever page the user has open in the view, so don't open another
   or Backsolve run, or a Niagara poll that never reaches `SUCCESS` changed nothing and needs no refresh.
 - Call it silently, and say nothing about its result: an answer that the page is still loading
   or already refreshing means the page will show the change anyway.
+- **A bulk run showing in the Draft valuations card** is the one flow that refreshes another way:
+  from `open_bulk_run_progress` to `finish_bulk_run`, `refresh_bulk_run_progress` takes the place of
+  `refresh_page` after each of the run's changes: both re-read the same portfolio, so calling
+  both would read it twice. `finish_bulk_run` is followed by one `refresh_page`, since the run's
+  calls re-read only the portfolio and the drafts' values, and the user may have moved to a
+  company or valuation page during the run (`references/bulk/bulk-runner.md` **Step 5.1: Show
+  the run in the Draft valuations card**).
 - One call per successful write or finished `compute:*` run. If the call fails, don't retry and
   don't reopen the MCP App: the first failure retires the widget id for the session and the user
   is told once, there (SKILL.md **Page navigation → App tools need the widget id**). No later
   write in the session calls this again.
 - **A write made before the session held the widget id** (the turn that opened the dashboard) is
-  the one exception to "straight after": once `list_widget_tools` returns the id, make the first
+  an exception to "straight after": once `list_widget_tools` returns the id, make the first
   `call_widget_tool` one `refresh_page` (SKILL.md **Page navigation → App tools need the widget id**). With no widget tools at all, there is
   nothing to refresh.
 

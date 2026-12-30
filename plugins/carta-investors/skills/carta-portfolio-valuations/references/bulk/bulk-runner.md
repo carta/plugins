@@ -190,6 +190,85 @@ For a single-company run, the table has one row. Put `(indirect)` after a compan
 name when a dashboard row already in context gives its `holdingType` as `INDIRECT`.
 Don't fetch the dashboard for this: with no row, show the name as given.
 
+### Step 5.1: Show the run in the Draft valuations card
+
+Every path that submits `create:bulk` comes here first, the table runner included
+(`references/md-table-runner.md` Step 8.1). Show the run in the dashboard's Draft valuations card
+before submitting, so the user follows each company there while the run works, when all four hold:
+
+- the session holds the dashboard's widget id (SKILL.md **Page navigation → App tools need the
+  widget id**);
+- `list_widget_tools` listed `open_bulk_run_progress` for that widget (a dashboard opened on an
+  older view has no such tool, and a call it doesn't list would retire the id);
+- every company in the plan has the same valuation date, after any date overrides. Pass that
+  date, the one every item sends as its `valuationDate`, as `valuation_date`. The run counts a
+  valuation as created only on it, so a plan whose rows' dates differ would report the
+  overridden rows as unfinished;
+- no company in the plan is an LLC (`targetKind: "LLC_ISSUER"`): the tool refuses the whole run
+  when one is.
+
+Otherwise, skip this and every progress call below; the chat's status lines carry the run.
+
+```
+mcp__claude-device__call_widget_tool({"id": "<dashboard widget id>",
+  "name": "open_bulk_run_progress",
+  "args": {
+    "valuation_date": "<the plan's one valuation date>",
+    "companies": [
+      {"company": "<targetId>", "sets_methodology": true, "sets_allocation": true}
+    ]
+  }})
+```
+
+- One `companies` entry per company in the plan, in the plan's order. Pass `company` as the
+  company's `targetId` string from Step 6.1, its `corporationId`. `failures` and `set` name each
+  company the same way.
+- `sets_methodology` is `true` when the company's item carries a `methodology` in Step 6.1, and
+  `false` when it copies the previous period (`copyFromPrevious: true`): the run sets no method
+  for it, so it has no methodology step to report in `set`.
+- `sets_allocation` is `true` only when the confirmed plan gives the company an allocation
+  method (Step 6.3 **Allocation method**). Leave it out otherwise.
+- An `open_bulk_run_progress` result marked as an error names the company it couldn't match: make no more progress calls
+  for the run and carry on in chat. The view answered, so the widget id stays valid, and
+  `refresh_page` follows each of the run's writes as usual.
+
+Opening it moves the dashboard to its portfolio page (SKILL.md **Page navigation → Which page to
+open** names this exception), opens the Draft valuations card, lists every
+company in the plan there (before its draft exists, too), tints the card's header and puts a
+spinner beside each company until the run finishes. A company reported in `failures` loses its
+spinner but stays listed. The card shows no failure reasons: Step 7's results table gives them
+in chat.
+
+Each refresh re-reads the portfolio and the drafts' values from Carta, and answers how far the run
+has got: a company's valuation is created once its latest valuation is on `valuation_date`. A new
+valuation starts with the previous one's methods and allocation, so a methodology or allocation
+counts as set only once it is named in `set`.
+
+**Keep it current.** While the run shows, `refresh_bulk_run_progress` stands in for
+`refresh_page` for the run's own writes (`references/dashboard-view.md` **Refresh it after a
+change**). Call it, silently, with `failures` listing only the companies that failed since the
+last call, each with the error text Step 7 will show, and `set` listing the steps set since the
+last call: `methodology` once a company's value is written, `allocation` once its allocation
+runs.
+
+```
+mcp__claude-device__call_widget_tool({"id": "<dashboard widget id>",
+  "name": "refresh_bulk_run_progress",
+  "args": {
+    "failures": [{"company": "<targetId>", "error": "<why, as Step 7 shows it>"}],
+    "set": [{"company": "<targetId>", "steps": ["methodology"]}]
+  }})
+```
+
+Steps 6.2 and 6.3 say when. Leave `failures` or `set` out when it would be empty, here and in
+`finish_bulk_run` (Step 7). Only a company
+whose `sets_methodology` or `sets_allocation` is `true` reports that step.
+
+When `refresh_bulk_run_progress` or `finish_bulk_run` answers that a company isn't in the run,
+it recorded nothing: correct the company and make the call once more with the same `failures`
+and `set`. Still call `finish_bulk_run` when the run ends. That answer comes from the view, so the
+widget id stays valid (SKILL.md **Page navigation → App tools need the widget id**).
+
 ---
 
 ## Step 6: Bulk execution
@@ -247,6 +326,9 @@ call_tool({
 Capture the `workflowId` from the response (`{status: "submitted",
 workflowId}`).
 
+If the call is rejected, surface the error message and stop. With the run showing in the Draft
+valuations card, finish it first (Step 7 **Finish the run first**).
+
 Tell the user:
 > ⏳ Valuations are being created — this may take a moment…
 
@@ -301,10 +383,15 @@ Stop when:
 - **Timeout** (60 minutes elapsed with no completion) — surface an
   error and proceed to Step 7 with whatever partial results are
   available.
-- **Error** returned by the API — surface the error message and stop.
+- **Error** returned by the API — surface the error message and stop. With the run showing in
+  the Draft valuations card, finish it first (Step 7 **Finish the run first**).
 
 While polling, print a brief update each time:
 `⏳ Still creating valuations… (checked {N}s ago)`.
+
+With the run showing (Step 5.1), call `refresh_bulk_run_progress` once, when the poll comes back
+**Complete**, passing every `error` item in `failures`. Don't call it after the polls before
+that: no draft exists until creation is complete, so a refresh would show nothing new.
 
 ### Step 6.3: Set values and allocation methods for Post-Money and Custom Value companies
 
@@ -369,6 +456,10 @@ On failure (after one retry): mark the company's row in the Step 7
 summary with a note — `✓ Created · ❌ Value not set` — so the user knows
 the valuation exists but needs the value set manually.
 
+With the run showing (Step 5.1), call `refresh_bulk_run_progress` straight after each value that
+is set, with that company in `set` as `methodology`, and after each one that fails, with that
+company in `failures` and the reason `Value not set`.
+
 **Allocation method.** When the confirmed plan gives a company an allocation
 method (`, Waterfall allocation` or `, Common Stock Equivalent allocation`), run
 it once the company's value is written. Skip it when the value wasn't set.
@@ -404,7 +495,10 @@ it once the company's value is written. Skip it when the value wasn't set.
    `{Company}  ❌ Allocation not run`; the results table shows `Failed`.
 
 Print `{Company}  ✓ Allocation  (Waterfall)` (or `Common Stock Equivalent`)
-only when the compute succeeds. A bulk run never sets OPM: it needs volatility
+only when the compute succeeds. With the run showing (Step 5.1), call
+`refresh_bulk_run_progress` once the compute succeeds, with that company in `set` as
+`allocation`, or, when the allocation isn't available,
+isn't saved or isn't run, with that company in `failures` and the reason the line above prints. A bulk run never sets OPM: it needs volatility
 and time to exit, which the run doesn't collect.
 
 Skip any Post-Money, Custom Value, or Manual EV company that failed in
@@ -413,6 +507,25 @@ the bulk run — the run returned no project to update.
 ---
 
 ## Step 7: Bulk run results
+
+**Finish the run first.** With the run showing (Step 5.1), call `finish_bulk_run`
+however the run ends: once Step 6.3 has finished, or straight away when `create:bulk` is
+rejected or Step 6.2 stops on an error, with every unsettled company in `failures` and that
+error. Pass any failure not reported yet in `failures` (a timeout's companies that never settled
+included), and in `set` any step set since the last refresh. Finishing takes the spinners and the
+tint off the Draft valuations card, which then holds only the drafts.
+
+```
+mcp__claude-device__call_widget_tool({"id": "<dashboard widget id>",
+  "name": "finish_bulk_run",
+  "args": {
+    "failures": [{"company": "<targetId>", "error": "<why, as Step 7 shows it>"}],
+    "set": [{"company": "<targetId>", "steps": ["allocation"]}]
+  }})
+```
+
+Then call `refresh_page` once: the run's calls re-read only the portfolio and the drafts' values,
+so this updates a company or valuation page the user moved to during the run.
 
 Once Step 6.3's value writes have finished, read
 `references/bulk/bulk-results.md` and follow it. That file builds the
