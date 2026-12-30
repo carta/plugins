@@ -33,9 +33,13 @@ Two more reads, each at its own moment:
 4. **Pre-save assertion.** Before *any* `save_drafts`, verify every `always` field
    ([Row templates](#row-templates)) is non-null. If missing, recover **before** saving: (a) row
    template default; (b) re-run `list:stakeholders` and re-stamp
-   `issue_date_relationship`/`email`/`stakeholder_kind`; (c) `AskUserQuestion`. Never save past a
-   missing `always` field. For an existing holder, require `stakeholder_id`. For a confirmed
-   new person omit it per [§ 7](companion-surface.md#7-answers).
+   `issue_date_relationship`/`email`/`stakeholder_kind`; (c) `AskUserQuestion`, only for the fields
+   still missing. A new holder's relationship has no default: if the files and the prompt neither
+   state nor show it (an offer letter shows `Employee`), ask it, in one question for all such
+   holders. Never guess it or leave it out. A new holder's `stakeholder_kind` that no file or prompt
+   gives has a default ([Phase 1](#phase-1--resolve-each-row--reconcile-share-classes)): never ask
+   it. Never save past a missing `always` field. For an existing holder, require `stakeholder_id`.
+   For a confirmed new person omit it per [§ 7](companion-surface.md#7-answers).
 5. **A missing recipient** is one open input among others. Resolve an ambiguous recipient
    for one option grant before saving per Phase 1. A bare "N \<securities\>" is a quantity
    ([SKILL.md](../SKILL.md#resolve-security_type)). Real forks (not forbidden): rare ambiguous
