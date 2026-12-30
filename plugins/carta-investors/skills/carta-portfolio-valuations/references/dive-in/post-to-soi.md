@@ -5,10 +5,13 @@ hold the company: the same post as **Post to SOI** on the valuation's
 page. Posting doesn't finalize. An In review valuation posts and stays In
 review, and a Final one posts as it is.
 
-Steps 0–3 check the valuation can post, move a Draft to In review, and
-match each holding to the Fund Admin asset class it posts to. Steps 4–7
-draft the post, show the user what it changes, and publish it on their
-yes.
+Every post starts at **Post in the dashboard view**: with the dashboard
+view open on a host that runs its app tools, the post happens in the
+view's own Post to SOI dialog. Otherwise it goes on to Steps 0–7, the
+chat flow. Steps 0–3 check the valuation can post, move a Draft to In
+review, and match each holding to the Fund Admin asset class it posts to.
+Steps 4–7 draft the post, show the user what it changes, and publish it
+on their yes.
 
 ## A post to several companies
 
@@ -30,7 +33,8 @@ mark it with `fa:create:firm-asset-group-valuation`,
 `fa:mutate:investments`, `fa:mutate:approve-valuation-event` or a journal
 (`fa:create:journal`, `fa:mutate:journal`), and don't search for another
 way: those writes skip the valuation's checks (`soiPostBlockedReason`)
-and its posted tag.
+and its posted tag. In the dashboard view the user's own press of
+**Post to SOI** in its dialog makes that publish; you never press it.
 
 This holds after a refusal too. When a step here stops the post (a
 closed period, a company not linked to the general ledger, a 403), say
@@ -50,9 +54,117 @@ If any are missing, ask the user to pick a valuation first.
 
 ---
 
+## Post in the dashboard view
+
+Every post starts here, whether the user asked for it or said yes to
+SKILL.md Step 2.5d's offer. In the dashboard view (`references/dashboard-view.md`)
+the valuation's page has its own **Post to SOI** dialog: the same post as
+Steps 0–7, with the same checks and refusals, where the user matches the
+holdings, reviews what changes in each fund and presses **Post to SOI**
+themselves. You only open it, with the app tool `open_post_to_soi`.
+
+### One posting path per valuation
+
+Drafting a post again replaces the valuation's pending event, so the
+view's dialog and Steps 4–7 would overwrite each other's draft. Within a
+session, a valuation posts one way:
+
+- **Once this session has called `open_post_to_soi` for a valuation, or the
+  view has reported a post of it** (**What the view reports**), every later
+  post of that valuation in the session goes through the view. Never run
+  Steps 0–7 for it then, even when the view can't be reached any more: say
+  to use **Post to SOI** on the valuation's page in the dashboard view, and
+  stop.
+- **Once a post of a valuation has gone on to Step 0**, every later post of
+  that valuation in the session runs Steps 0–7. Never call
+  `open_post_to_soi` for it then, even once it is listed.
+
+### Can the view take the post? (silent)
+
+Check these in order. The first that fails sends the post to Step 0,
+unless **One posting path per valuation** already holds it to the view:
+
+1. **The session holds the dashboard's widget id** (SKILL.md **Page
+   navigation → App tools need the widget id**), and the view's context
+   doesn't say "This host takes no app tools from the view".
+2. **The valuation's page is open in the view.** Call `get_open_page`
+   once. If it doesn't name this valuation, call `open_company`, then
+   `open_valuation`, for it (`references/dashboard-view.md` **Open a page
+   in it**): the dialog opens only on its page.
+3. **`open_post_to_soi` is listed.** Call `list_widget_tools` and look
+   for it among the dashboard widget's tools. The view lists it only on a
+   valuation page that offers Post to SOI, which takes posting through
+   the dashboard turned on for the firm and a firm with Fund Admin. If it
+   isn't listed and item 2 just opened the page, call `list_widget_tools`
+   once more: the page may still have been loading. Never a third time.
+
+**Never call `open_post_to_soi` unless the last `list_widget_tools` listed
+it.** Don't guess from the flags, the firm or an earlier list. A call in
+items 2 or 3 that fails or never answers retires the widget id (SKILL.md
+**Page navigation → App tools need the widget id**), so the post goes on to
+Step 0.
+
+### Open the dialog
+
+```
+mcp__claude-device__call_widget_tool({"id": "<dashboard widget id>",
+                                      "name": "open_post_to_soi", "args": {}})
+```
+
+It takes no arguments: it opens the dialog for the valuation on the page,
+as the header's **Post to SOI** button does, and never posts. Take the first row,
+top to bottom, that matches its answer, and say only the row's message: never the
+answer's own words, which are written for you.
+
+| It answers | Say |
+|---|---|
+| Opened the dialog on Review | "I've opened **Post to SOI** for **{candidate name}** in the dashboard. Check what it changes in each fund, then press **Post to SOI** there to post it." |
+| Opened the dialog on Match | "I've opened **Post to SOI** for **{candidate name}** in the dashboard. Pick the SOI holding each holding posts to, or leave one blank to leave it out, then continue to the review and press **Post to SOI** there to post it." |
+| The dialog is already open, or already opening | "**Post to SOI** is already open in the dashboard: finish it there." Don't call it again. |
+| Disabled because the valuation is a Draft | Step 1's call, then `refresh_page`, then call `open_post_to_soi` once more and take this table again. Show Step 1's "Status — Draft → In review" lines before that row's message, whatever it answers. If Step 1's call fails, its own messages; stop. |
+| Disabled while the page is loading or saving | `refresh_page`, then call `open_post_to_soi` once more. Disabled again: say the page is still loading, nothing was posted, and they can press **Post to SOI** in the valuation's header once it's ready. Stop. |
+| Disabled, with any other reason | Its reason in plain words, and that nothing was posted. Stop. |
+| Another dialog is open on the page | "Another dialog is open on the valuation's page. Close it, then press **Post to SOI** in the header, or ask me again." Nothing was posted. Stop. |
+| The view moved to another page before the dialog opened | Say the dashboard moved to another page, so nothing was opened or posted, and they can ask again. Don't open the valuation unasked: they moved it. Stop. |
+| The dialog did not open, and the page shows a message | That message, and that nothing was posted. Stop. |
+
+`open_post_to_soi` is called at most three times in a post: once, and
+once more after a Draft's move or a loading page. A stop means stop: never
+go on to Step 0 after calling it, whatever it answered, since the chat
+flow refuses for the same reasons and the dialog may be open.
+
+**If the call itself fails or never answers**, the dialog may have opened.
+It retires the widget id like any app tool, but the post stays in the view:
+say to use **Post to SOI** on the valuation's page in the dashboard, and
+stop. Do the same when the `refresh_page` before a second call fails or never
+answers. After a Draft's move, show Step 1's "Status — Draft → In review"
+lines first.
+
+**Once the dialog is open, the user posts.** Never say it posted, is
+posting or will post: only their press on Review posts, and nothing tells
+you they pressed it until the view reports it. Don't ask them to confirm
+in chat, show a review or a saved-values summary of the post, or offer to open the
+valuation: its page is open. End the turn.
+
+### What the view reports
+
+The view tells you how a post from its dialog ended, in its context
+beside the open page ("The Portfolio Valuation Dashboard view shows: …").
+It drops the line when the user leaves the page, so hold what it said for
+the session.
+
+| The view says the user's post | Do |
+|---|---|
+| posted (`The user posted … to the SOI from the dashboard view`) | It posted. Say so in your next reply, with **After the post**'s line for its status. Don't post it again unless they ask, which starts here. |
+| posted nothing | Nothing posted. Give the reason the view showed only if the user asks. They can press **Post to SOI** again in the dialog. |
+| may or may not have posted (`check the SOI before posting again`) | Tell the user Carta couldn't confirm whether it posted, and to check the valuation's **Posted to SOI** tag in the dashboard before posting again. Open nothing until they say it didn't post. |
+
+---
+
 ## Step 0: Can this valuation post from here? (silent)
 
-Call `get:configuration` once, at the start of the post (SKILL.md § When
+Only a post **Post in the dashboard view** sent here runs this step and
+the ones after it. Call `get:configuration` once, at the start of the post (SKILL.md § When
 to call `get:configuration`). Never call it again in the same post, even
 after a later step fails, except once after a 404 (**Read the setup
 again**):

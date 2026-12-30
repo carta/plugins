@@ -34,11 +34,11 @@ lists. A firm's whole portfolio stays inside the view.
 
 ## Open a page in it
 
-Open a page in it only when the user directly asks to see it, or in one of the three
+Open a page in it only when the user directly asks to see it, or in one of the four
 cases SKILL.md **Page navigation → Which page to open** names: a new
 probability-weighted (PWERM) candidate, keeping the view on the valuation it is
-already showing, and a bulk run's `open_bulk_run_progress`, which opens the portfolio
-page. Never move it unasked otherwise. Without the
+already showing, a bulk run's `open_bulk_run_progress`, which opens the portfolio
+page, and a post that opens the view's Post to SOI dialog. Never move it unasked otherwise. Without the
 dashboard's widget id, open nothing (SKILL.md **Page navigation → App tools need the widget id**). Call these app tools through `call_widget_tool` with the dashboard's widget
 id:
 
@@ -50,8 +50,9 @@ id:
   (SKILL.md **Page navigation → Which page to open → Open a new PWERM candidate**), or a new
   version of the valuation the view already shows has just been created (SKILL.md **Page
   navigation → Which page to open → Keep the view on the valuation it is showing**, where a
-  `get_open_page` read decides it) — the last two are the exceptions above, where the user is
-  not asked: call `open_company`
+  `get_open_page` read decides it), or a post goes through the view's Post to SOI dialog
+  (SKILL.md **Page navigation → Which page to open → Open the valuation a post goes through**)
+  — the last three are the exceptions above, where the user is not asked: call `open_company`
   for its company first, then `open_valuation` with `valuation` set to its `valuation_id`.
   `open_valuation` only finds valuations of the company that is open, so make both calls, in
   that order, even when the company might already be open.
@@ -67,6 +68,14 @@ once more. Otherwise don't retry. A call that fails or never answers retires the
 the session (SKILL.md **Page navigation → App tools need the widget id**), so nothing moves the
 view after it. Moving the view
 changes nothing in Carta, so these calls never need a refresh.
+
+## Post to SOI in it
+
+On a valuation page that offers **Post to SOI**, the view lists the app tool
+`open_post_to_soi`, which opens that page's Post to SOI dialog as the header's button does. It
+takes no arguments and never posts: the user reviews the post and presses **Post to SOI** in
+the dialog. `references/dive-in/post-to-soi.md` **Post in the dashboard view** says when to call
+it and what to tell the user. Never call it outside that flow.
 
 ## Refresh it after a change
 

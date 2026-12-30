@@ -71,7 +71,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.123.5</carta-plugin>
+<carta-plugin>carta-investors:7.124.0</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -514,7 +514,7 @@ it in exactly four flows:
   `DRAFT` and `ANOTHER_VERSION_LIVE` among them, so a read taken before
   the allocation hides what blocks the post after it. A yes to the offer starts the post with this response
   as its Step 0 read, not with a second call. When the request in hand
-  is a post, the offer makes no call: the post's Step 0 makes the one
+  is a post, the offer makes no call: when the post runs in chat, its Step 0 makes the one
   read.
 - **The backsolve's waterfall-model check**
   (`references/dive-in/backsolve/backsolve.md`), once per backsolve and
@@ -615,7 +615,9 @@ the user:
 
 For these three, say what will happen, ask, and call the write only on an
 explicit yes. An earlier "finalize it", "delete it" or "post it to the
-SOI" is the request, not the confirmation.
+SOI" is the request, not the confirmation. A post in the dashboard view's
+own dialog (`post-to-soi.md` **Post in the dashboard view**) is the user's
+press of **Post to SOI** there: you open the dialog and never post.
 
 ### Why saving a valuation input needs no confirm
 
@@ -655,7 +657,7 @@ valuation pages outside the dashboard (`references/deep-link.md` **Step
 ### App tools need the widget id
 
 Every app tool (`open_portfolio`, `open_company`, `open_valuation`,
-`get_open_page`, `refresh_page`, `set_display_mode`, and the bulk run's
+`get_open_page`, `refresh_page`, `set_display_mode`, `open_post_to_soi`, and the bulk run's
 `open_bulk_run_progress`, `refresh_bulk_run_progress` and `finish_bulk_run`) is called through
 `call_widget_tool` with the dashboard's widget id, so it runs only while the
 session holds that id (Step 1 **On the very next prompt, call
@@ -694,10 +696,10 @@ it: that loads a copy the user is not looking at and loses their place.
 **Move the view only when the user directly asks to see a page.** Nothing
 else moves it: not an action on a valuation (adding financials, setting an
 approach, running allocation, finalizing), not resolving or diving into a
-valuation, not a create or a delete — with three exceptions, below:
+valuation, not a create or a delete — with four exceptions, below:
 a probability-weighted (PWERM) candidate the flow has just created,
-keeping the view on the valuation it is already showing, and a bulk run's
-opening call. While the MCP App is open,
+keeping the view on the valuation it is already showing, a bulk run's
+opening call, and a post that opens the view's Post to SOI dialog. While the MCP App is open,
 open the page the user asks for through its app tools, per
 `references/dashboard-view.md` **Open a page in it**: the firm dashboard with
 `open_portfolio`, a company page with `open_company`, and a valuation page
@@ -742,6 +744,11 @@ any app tool; without one, move nothing (**App tools need the widget id**).
 moves the view to the portfolio page, whose Draft valuations card follows the
 run company by company. Call it as `references/bulk/bulk-runner.md` **Step
 5.1** says, without asking; nothing else in the run moves the view.
+
+**Open the valuation a post goes through.** The view's Post to SOI dialog
+opens only on the valuation's page, so a post that goes through the view
+opens that page first, without asking (`references/dive-in/post-to-soi.md`
+**Can the view take the post?**).
 
 No other page the user has not asked for is opened: it is offered, as below.
 On the company or portfolio page a new sibling version needs nothing — those
@@ -1316,7 +1323,7 @@ offering to open the updated valuation (**Writes**).
 | "upload/attach a document", "add the DCF workbook", "list documents", "what's attached to this valuation", "download a document", "get me the backsolve file" | `references/dive-in/documents.md` |
 | "goal seek", "tune the EV to {target}", "open the GPC dashboard" | Solving backwards from a target value isn't something this skill does. Say so plainly in one line, then offer what it can do: set the company value directly (`references/dive-in/set-approaches.md`, Custom Value) or work the GPC multiples by hand (`references/dive-in/gpc-analysis.md`). Don't invent a solver, and don't iterate multiples yourself trying to land on the number. |
 | "show fund holdings", "fund breakdown" | The **global interrupt** (top of Routing). |
-| "post to the SOI", "post this valuation to the SOI", "push the marks to the SOI", "update the SOI with this valuation" | `references/dive-in/post-to-soi.md`. Its Step 0 is the post's one `get:configuration` call. Posting doesn't finalize, so don't route it to `ship.md`. |
+| "post to the SOI", "post this valuation to the SOI", "push the marks to the SOI", "update the SOI with this valuation" | `references/dive-in/post-to-soi.md`, from **Post in the dashboard view**, which opens the dashboard's Post to SOI dialog where it can; otherwise its Step 0 is the post's one `get:configuration` call. Posting doesn't finalize, so don't route it to `ship.md`. |
 | "finalize", "mark as final", "ship it" | `references/dive-in/ship.md` (requires a positive EV and holdings value — verified inline) |
 | "delete this valuation" | `references/dive-in/ship.md` → **Delete a valuation** (requires an explicit `YES` before the call). |
 | "I'm done", "let's move on", "back to the list", "back to the results" | Leave this valuation: stop the Step 2.5c checklist. If the user came from a bulk run and asks for the list, re-show it refreshed (`references/bulk/bulk-results.md` Step 4). Otherwise ask what they'd like to do next. |
@@ -1428,9 +1435,9 @@ Next steps:
   2. **Run allocation**, for every methodology;
   3. **Post to SOI**, last, only once Step 2.5d has offered the post or a
      post of it has passed `references/dive-in/post-to-soi.md` Step 0 in
-     this session. `[x]` once a post of it succeeded in this session after
+     this session, or opened the dashboard's dialog. `[x]` once a post of it succeeded in this session after
      its last allocation run (`references/dive-in/post-to-soi.md` **After
-     the post**). It comes from that flow's read: never call
+     the post**, or the view reporting that the user posted it). It comes from the post's own flow or from what the view reported: never call
      `get:configuration` to render it.
 
   `[x]` when done, `[ ]` when not. The section always shows, because every
@@ -1509,8 +1516,10 @@ The offer:
 On a `DRAFT` reason, add "It moves to In review first." after the first
 sentence: posting can't start from Draft. Then end the turn.
 
-- **A yes** starts `references/dive-in/post-to-soi.md` at Step 0. The
-  post asks again before it publishes.
+- **A yes** starts `references/dive-in/post-to-soi.md` at **Post in the
+  dashboard view**, which opens the dashboard's Post to SOI dialog where it
+  can, and otherwise goes on to Step 0. The post asks again before it
+  publishes: in the dialog, the user's own press of **Post to SOI**.
 - **Anything else** changes nothing: no call, no status change, and no
   second offer for this valuation this session. **Post to SOI** stays
   `[ ]` in the checklist, and the user can still ask to post.
@@ -1522,7 +1531,7 @@ sentence: posting can't start from Draft. Then end the turn.
   own fresh `get:configuration` read: the read from before the post can't
   be reused.
 - **Skip the post line and its call when the request in hand is a post**
-  (`references/dive-in/post-to-soi.md`): its Step 0 makes the one read.
+  (`references/dive-in/post-to-soi.md`): when the post runs in chat, its Step 0 makes the one read.
   Show only the download notice, and don't end the turn.
 - **On entering, skip the post line and its call when the version is
   already posted**: its candidate in `list:projects` has a
