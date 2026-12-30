@@ -15,9 +15,9 @@ inputs they differ from or empty `options` (`references/inputs.md` §Saved input
 including when the Step 3 read failed — go straight to the menu.
 
 Ask **one** `AskUserQuestion` — options "Save inputs" / "Not now" — listing each optional input as
-`**{label}:** {value}` (an ENUM by its `choices[].label`, a `NESTED_LIST` by each row's `label`):
+`• {label}: {value}` (an ENUM by its `choices[].label`, a `NESTED_LIST` by each row's `label`):
 
-> Save these inputs for **{company}**? Your firm's next waterfall for **{company}** will offer them.
+> Save these inputs for {company}? Your firm's next waterfall for {company} will offer them.
 
 On "Save inputs", send the run's full `options` from Step 5 (a save replaces what was saved before):
 
@@ -209,9 +209,8 @@ current holdings values using these waterfall results."_
 
 ### Confirm first (echo the config, then one question)
 
-Do **not** reprint the results table. First **echo the run config** as a short
-bulleted block — the same shape as the `SKILL.md` §Step 5 pre-run review — so the
-user re-reads exactly what gets written:
+Do **not** reprint the results table. First **echo the run config** in chat as a
+short markdown bulleted list, so the user re-reads exactly what gets written:
 
 - **Company:** {company name}{when `is_multi_entity` and `root` is not null: ` (via top-level entity {root display name})`}
 - **Equity value:** {`EQUITY_VALUE` as **full** currency — e.g. `99,000,000.00` with the run's symbol,
@@ -228,9 +227,9 @@ responses don't carry them).
 Then ask **one** consolidated `AskUserQuestion` — options "Update holding values"
 / "Cancel" (Cancel returns to the follow-up menu). Question text (only the
 `{where}` clause varies by surface — `chat` → "the results above"; `chat` with a results page →
-"the results page"; `excel` → "the **{tab this run was written to}** tab"):
+"the results page"; `excel` → "the {tab this run was written to} tab"):
 
-> Update your firm's holding values for **{company}** from this waterfall run?
+> Update your firm's holding values for {company} from this waterfall run?
 > This writes the proceeds shown in {where} into Carta. To overwrite
 > later, run a new waterfall and update again.
 

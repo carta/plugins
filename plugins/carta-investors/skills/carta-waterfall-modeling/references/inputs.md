@@ -101,7 +101,7 @@ it."_ when `label` is null.
 **Reset to defaults** — on that choice, or when the user asks to reset at that prompt, confirm
 with one `AskUserQuestion` — "Reset to defaults" / "Cancel" (Cancel returns to the prompt):
 
-> Reset your firm's saved inputs for **{company}**? Its next waterfalls start from the defaults.
+> Reset your firm's saved inputs for {company}? Its next waterfalls start from the defaults.
 
 Then:
 

@@ -50,7 +50,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.123.1</carta-plugin>
+<carta-plugin>carta-investors:7.123.2</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -184,6 +184,8 @@ table as a historical one, or start a replacement run on a failed lookup.
 
 ## UX rules
 
+- **Question cards show plain text.** In every `AskUserQuestion` question, label and description, write no
+  markdown: no `**`, backticks or links, and `•` for a bullet. Wording in these docs that has `**` loses it in a card.
 - **ENUM inputs are bounded — never offer free text.** When an option has
   `input_type == "ENUM"`, the choices presented are exactly the `choices[].label` values. Do not
   add "Other", "Type your own", or any free-text escape hatch. The API rejects non-canonical
@@ -435,10 +437,10 @@ the company or a date is right; this review shows them. Echo the resolved inputs
 and confirm via `AskUserQuestion` ("Run it" vs "Change a value"). The question text is a bulleted list, one input per
 line, then the question on its own line. Never join inputs, or a `NESTED_LIST`'s rows, on one line:
 
-> - **Firm:** {firm_name}
-> - **Company:** {company name}
-> - **{label}:** {value}
-> - **{input label}, {row label}:** {the row's values, and any note about that row}
+> • Firm: {firm_name}
+> • Company: {company name}
+> • {label}: {value}
+> • {input label}, {row label}: {the row's values, and any note about that row}
 >
 > Run this waterfall?
 

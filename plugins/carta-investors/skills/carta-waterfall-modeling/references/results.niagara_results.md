@@ -60,7 +60,7 @@ When `formula_spec_command` and `export_command` are both set (`SKILL.md` §Surf
 `AskUserQuestion` — options "Values: {root} only" / "Values: every entity" / "Download Carta's waterfall
 export":
 
-> How should I write the **{company}** waterfall to the workbook?
+> How should I write the {company} waterfall to the workbook?
 
 - "Values: {root} only" → steps 2–3 for the root alone. With several start entities it reads
   "Values: the start entities only" and writes every start entity.
