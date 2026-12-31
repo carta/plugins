@@ -271,7 +271,9 @@ source, except when `field_spec` requires `board_approval_date` for a pending ro
 card, § 8 or reply — on every host, app hosts included), unless the user said it has not, ask one
 `AskUserQuestion`, "Has your board already approved these grants?": "Yes — I'll give the approval
 date" / "Not yet"; never "Do they need board approval?". On "Not yet", the grants stay pending and
-the run carries on to the card and § 8, where [§ The preview](#the-preview) decides if a preview runs.
+the run carries on to the card and [companion-surface.md § 8](companion-surface.md#8-issue). This
+"Not yet" does not answer § 8's Issue question: with no input open, do all that § 8's
+[The review](companion-surface.md#the-review) says for this host in that turn.
 *I assumed* gives [its Board approval date row](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that

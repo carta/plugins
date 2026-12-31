@@ -39,8 +39,11 @@ not list them again ([§ On success](#on-success)).
 
 ## Not yet
 
-With no app, on a turn that built a set, issued none and has no open input, the whole reply is
-this block, with no text before it. The Issue question's `preview` never replaces it.
+With no app, after the Issue question's `Not yet` (or when
+[companion-surface.md § 8](companion-surface.md#8-issue) asks no Issue question), on a turn that
+built a set, issued none and has no open input, the whole reply is this block, with no text before
+it. A `Not yet` to the board approval question is not this one: go on to § 8. The Issue question's
+`preview` never replaces it.
 
 ```
 **What I drafted**

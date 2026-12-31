@@ -66,7 +66,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.43</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.44</carta-plugin>
 
 # Issue Securities
 
@@ -198,7 +198,7 @@ issuance app shows the draft set beside the chat.
 With `companion` but no app ([§ 1](references/companion-surface.md#1-tools)), as soon as `issuance_init` answers and
 before any save or issue preview, Read [references/issue-and-close.md](references/issue-and-close.md)
 whole. Your whole reply is one fixed block: its [§ On success](references/issue-and-close.md#on-success)
-after an issue, its [§ Not yet](references/issue-and-close.md#not-yet) after `Not yet` on the turn that built the set, and
+after an issue, its [§ Not yet](references/issue-and-close.md#not-yet) after the Issue question's `Not yet` on the turn that built the set, and
 [No card host](references/companion-surface.md#no-card-host)'s while an item is open, which only
 counts the open items. Then ask the items, review and issue in the chat
 ([§ 6](references/companion-surface.md#no-card-host) *No card host*, [§ 8](references/companion-surface.md#8-issue) *Elsewhere*). On every host, record the sources of the values you saved

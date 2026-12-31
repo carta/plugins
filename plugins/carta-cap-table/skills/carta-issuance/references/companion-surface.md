@@ -388,7 +388,7 @@ When you issue: Lena Ortiz signs each grant, then 100 holders get an email to ac
 <the close, as § 12 says>
 ```
 
-With no item, skip the card and go to [§ 8](#8-issue). With no app, write part 1 once, only when the set stays a draft (after `Not yet` or no Issue question); never before that question.
+With no item, skip the card and go to [§ 8](#8-issue). With no app, write part 1 once, only when the set stays a draft (after the Issue question's `Not yet`, or when § 8 asks no Issue question); never before that question.
 
 #### I assumed lines
 
