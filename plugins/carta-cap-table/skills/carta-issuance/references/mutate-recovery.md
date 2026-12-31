@@ -146,8 +146,8 @@ has no signatory for the set's type, so Carta issues nothing. No row change fixe
 row and ask no approval, then:
 
 1. **With no app, preview the issue once now**, unless this set's issue preview already ran
-   ([issue-and-close.md § The preview](issue-and-close.md#the-preview)). Its `signatory` check
-   holds Carta's message. Whatever it answers, ask no approval.
+   ([issue-and-close.md § The preview](issue-and-close.md#the-preview)). Only its `signatory` check
+   holds Carta's message: no other result replaces this preview. Whatever it answers, ask no approval.
 2. **Say these words**, led by the set's `set_label` when there are several sets:
 
    > *"Nothing was issued, because a signatory is missing. A company admin sets the signatory on the

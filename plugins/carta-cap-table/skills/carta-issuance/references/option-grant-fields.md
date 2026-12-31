@@ -270,10 +270,10 @@ source, except when `field_spec` requires `board_approval_date` for a pending ro
 (after [companion-surface.md § 5](companion-surface.md#5-build-the-draft-set) step 6, before any
 card, § 8 or reply — on every host, app hosts included), unless the user said it has not, ask one
 `AskUserQuestion`, "Has your board already approved these grants?": "Yes — I'll give the approval
-date" / "Not yet"; never "Do they need board approval?". On "Not yet", the grants stay pending and
-the run carries on to the card and [companion-surface.md § 8](companion-surface.md#8-issue). This
-"Not yet" does not answer § 8's Issue question: with no input open, do all that § 8's
-[The review](companion-surface.md#the-review) says for this host in that turn.
+date" / "Not yet"; never "Do they need board approval?". "Not yet" answers
+only this question: the grants stay pending, and the same turn goes on to the open items or, with none,
+to § 8 (with no app, before any reply, the first step that applies in
+[issue-and-close.md § Stays a draft](issue-and-close.md#stays-a-draft)).
 *I assumed* gives [its Board approval date row](companion-surface.md#i-assumed-lines).
 
 When the user then gives the date, save the rows again with `needs_board_approval = false`, that
@@ -294,7 +294,8 @@ directly. When `missing_signatory` is true, skip this choice and follow
 Before the preview, when the draft set read's `issue_summary` has `held_for_board_rows` above 0
 and `missing_signatory` false, ask one `AskUserQuestion`, "How should these grants get board
 approval?", none recommended: "Board already approved — I'll give the date" (save them approved,
-then read the set again), unless the user said in this same turn it has not; "Publish board
+then read the set again), left out when the user said in this same turn it has not, as a `Not yet` to
+the board approval question does; "Publish board
 consent to all board members" (emails every board member), unless `publishes_board_consent` is
 false; "Don't send it yet" (they stay drafts until a board consent you create in Carta approves
 them). On any later turn when the user asks to issue again, read the set and ask this question

@@ -30,7 +30,10 @@ When the read's `status` is not `issued`, do only what that list says for it, an
    says: find it, load it, read it, show the page once and ask once (a set that is gone: its
    step 2; with files and no match, build and save it as § 5 there says, and never ask whether
    to rebuild it, start a new set or resume, such as "Do you want me to rebuild it?", also when
-   Carta's `fix` says to ask if they want to start a new draft set).
+   Carta's `fix` says to ask if they want to start a new draft set). Ask its `open_inputs`, and
+   never fill one with a default: a default, such as the issue date as the vesting start date, is
+   only for a row this run builds, or for a field that was not open until an answer set the one it
+   depends on ([§ 7](companion-surface.md#7-answers) step 1).
 
 The rows are already on the server: the issue reads them by `draft_set_id`, with no `drafts`
 payload ([hard rule 6](../SKILL.md#hard-rules)). Save, check, source and reply to an edit in the

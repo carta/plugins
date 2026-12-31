@@ -14,7 +14,7 @@ The read-only issuance page (edit via chat/Drafts) shows only as [the issuance a
 | `field_spec` | `issuance_init` (`include_bootstrap: true`) | `issuable_field_manifest` result: gaps ([§ 5](#5-build-the-draft-set)), choices ([§ 6](#6-ask-whats-missing-once)), optional columns ([§ 8](#optional-columns)) |
 | `dropped` | `draft_set_sources` results | Unstored cells + key to use ([§ 11](#11-when-a-command-is-refused)) |
 | `next_step` | `issuance_init`, `issuance_companion`, `list:draft_sets`, `list:drafts`, first `draft_set_id` result, first `draft_set_sources` after it, `draft_set_companion` reads (§ 5 step 6, existing set), `need_input` card result | Carta's steps to show the page beside the chat. Do them exactly, once, before replying. On any result, a card step is done when one in this chat asks each open input: say nothing of it. On a card result, include its lines in [The reply](#the-reply) part 2. Skip when app already shows those sets, or on `issuance_init` when resuming a named set |
-| `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: follow this file |
+| `how_to_reply` | `issuance_companion`, draft set results | With `companion.issuance_app`: follow it. Without: ignore it, also on a signatory |
 | `instructions`, `how_to_open` | `issuance_init`, `issuance_companion`, draft set results | Reference text; follow this file |
 
 ## 1. Tools
@@ -262,8 +262,8 @@ Once each:
    before the card, first `AskUserQuestion` and reply (`type_name` names the type, [§ 2](#2-per-type-values)).
    Follow its `next_step` as [What Carta returns](#what-carta-returns) says.
    Pending option grants with no date item: ask [option-grant-fields.md](option-grant-fields.md#board-approval-resolution)'s
-   board approval question now, before any card or § 8, on every host (app hosts included).
-7. Reply as [§ 6](#6-ask-whats-missing-once) says.
+   board approval question now, before any card or § 8, on every host.
+7. With no app and no open input, Read [issue-and-close.md](issue-and-close.md) and do [§ 8](#8-issue). Else see [§ 6](#6-ask-whats-missing-once).
 
 ### What the fill order never fills
 
@@ -360,8 +360,7 @@ After the card, give only these parts in order:
    `- Options: …`), or `- <set_label>:` with its numbered steps under it. Only in this reply.
 2. The lines the card result's `next_step` quotes, word for word. Without a `next_step`,
    say "N things need you, in the card above.", N the card's items ("1 thing needs you" for
-   one). The text names no item,
-   field of an item or value an item asks about: the card holds them, once. When the lines
+   one). The text names no item, its field or the value asked: the card holds them, once. When the lines
    say a set misses a signatory, they are its Missing signatory words: say no others.
 3. The close, as [§ 12](#12-end-every-turn-that-wrote) says, alone on the last line of the reply.
    Write no other sentence about the save or the draft, such as "The draft set is saved". Where
@@ -388,7 +387,7 @@ When you issue: Lena Ortiz signs each grant, then 100 holders get an email to ac
 <the close, as § 12 says>
 ```
 
-With no item, skip the card and go to [§ 8](#8-issue). With no app, write part 1 once, only when the set stays a draft (after the Issue question's `Not yet`, or when § 8 asks no Issue question); never before that question.
+With no item, skip the card and go to [§ 8](#8-issue).
 
 #### I assumed lines
 
@@ -492,9 +491,9 @@ neither names an open item.
 
 The card above stays open: the build draws it once and a card save draws none. On a later turn of
 this run, draw it again only when the message turns to its open questions ("I already answered
-them", what's left, what you need, review, issue or carry on), or a set's last read this turn
-(after any save or check it makes, else § 8's) has an `open_inputs` entry no card has asked.
-Then:
+them", what's left, what you need, review, issue or carry on), even if `next_step` says to skip it,
+or a set's last read this turn (after any save or check it makes, else § 8's) has an `open_inputs`
+entry no card has asked. Then:
 
 1. Save any answers the message gives ([§ 7](#7-answers)), never the values a `Saved in the card` block lists.
 2. One set: `cap_table:get:draft_set_companion`. Several sets: `cap_table:get:issuance_companion`, then `draft_set_companion` for each set with `open_inputs > 0`. None open → [§ 8](#8-issue).
@@ -583,7 +582,7 @@ no option), also when the user asked for it before the change, and re-send `true
 `stakeholder_id` (resolve rejected matches with `stakeholder_id: null`). On an option grant
 omitted by the consent, say it holds for board approval and offer an amended consent.
 
-End per [§ 12](#12-end-every-turn-that-wrote).
+None open: [§ 8](#8-issue) (no app: Read [issue-and-close.md](issue-and-close.md) first). End per [§ 12](#12-end-every-turn-that-wrote).
 
 ## 8. Issue
 
@@ -631,7 +630,7 @@ words for that set in place of its All set line. Other sets keep theirs.
 reads "Issue <count> <type name>" ("Issue 1 profits interest"), and with `publishes_board_consent`
 true **Publish board consent** and **Issue grants and edit board consent**. **Review and hold** opens
 one whose button reads "Hold <count> <type name> for board approval". The type name is the
-company's name for the type. Never make up a button name.
+company's name for the type.
 
 **After telling them to issue in the app**, call `cap_table:get:draft_set_companion(wait_for_issue=true)`
 once:
@@ -650,7 +649,7 @@ review as prose before the question). Once confirmed, call `apply_plan` and read
 at most 3 times (still `running`: say "The issue is still running in Carta." word for word, and apply nothing again).
 On success read `cap_table:get:draft_set_companion` with `issue_id` = `task_id`, then reply as
 [§ On success](issue-and-close.md#on-success)'s block says, also when a row has its own `url`.
-If not confirmed, or no Issue question was asked with no input open (when the preview says the set is issued, being issued or waiting for its consent, say only that): on a build turn that issued no set, the whole reply is [§ Not yet](issue-and-close.md#not-yet)'s block. On a turn that built no set, also one that resumed a saved set, do not give part 1 of [The reply](#the-reply):
+If not confirmed, or no Issue question was asked with no input open (when the preview says the set is issued, being issued or waiting for its consent, say only that): on a build turn that issued no set, the whole reply is [§ Stays a draft](issue-and-close.md#stays-a-draft). On a turn that built no set, also one that resumed a saved set, do not give part 1 of [The reply](#the-reply):
 say each sentence the turn owes (such as [§ 7](#7-answers)'s corresponding interest one), then "The draft
 set is still a draft. Nothing is issued yet.", then the close ([§ 12](#12-end-every-turn-that-wrote)).
 

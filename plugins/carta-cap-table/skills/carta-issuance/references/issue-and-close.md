@@ -37,13 +37,22 @@ not list them again ([§ On success](#on-success)).
 
 ---
 
-## Not yet
+## Stays a draft
 
-With no app, after the Issue question's `Not yet` (or when
-[companion-surface.md § 8](companion-surface.md#8-issue) asks no Issue question), on a turn that
-built a set, issued none and has no open input, the whole reply is this block, with no text before
-it. A `Not yet` to the board approval question is not this one: go on to § 8. The Issue question's
-`preview` never replaces it.
+With no app, [companion-surface.md § 8](companion-surface.md#the-review) ends here on a turn that built
+a set, issued none and has no open input. **Never write this block before § 8's own steps.** After the
+save or the last answer, a `Not yet` to the board approval question included, read each set, then
+for each do the first of these that applies:
+
+1. **No signatory** (the read's `missing_signatory`, or a check result's `signatories_url`): Read
+   [Missing signatory](mutate-recovery.md#missing-signatory) and run its one preview now. Only that
+   preview has the message this block quotes.
+2. **Option grants held for the board**: the choice of
+   [option-grant-fields.md § The preview](option-grant-fields.md#the-preview), which says if a preview follows.
+3. **Else**: the preview and, unless blocked, its Issue question.
+
+The whole reply is then this block, with no text before it. The Issue question's `preview` never
+replaces it.
 
 ```
 **What I drafted**
@@ -51,14 +60,13 @@ it. A `Not yet` to the board approval question is not this one: go on to § 8. T
 
 **I assumed**
 - <each line>
-- Board approval pending — tell me the approval date if your board already approved
 
 **Check before issuing**
 - <each line>
 
-<the When you issue lines, laid out as part 1 says for one step, several steps or several sets>
+<the When you issue lines, laid out as part 1 says; for a set with no signatory, in their place: its Missing signatory words, with their Carta says sentence when that preview has a signatory check>
 
-<each other sentence the turn owes, such as "Saved your N answers.">
+<each other sentence the turn owes, such as "Saved your N answers.", a blocked check's message, or that Carta can't send a board consent for these grants>
 
 The draft set is still a draft. Nothing is issued yet.
 
@@ -66,9 +74,7 @@ When you are ready, say "issue them".
 ```
 
 [companion-surface.md § The reply](companion-surface.md#the-reply) part 1 gives each line, and says
-when to leave one out. Keep the Board approval date line only when its
-[rule](companion-surface.md#i-assumed-lines) gives it. If the turn issued another set, reply as
-[§ On success](#on-success) says.
+when to leave one out. If the turn issued another set, reply as [§ On success](#on-success) says.
 
 ---
 
