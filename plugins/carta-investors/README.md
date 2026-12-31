@@ -84,15 +84,16 @@ For Claude for Excel, enable the Carta connector in **Settings → Connectors** 
 
 ## MCP Tools
 
-The Carta MCP server exposes these data warehouse tools:
+The skills reach Carta through these Carta MCP server tools:
 
 | Tool | Description |
 |------|-------------|
-| `list_tables` | Browse available datasets with descriptions and record counts |
-| `describe_table` | Get column names, types, and descriptions for a specific table |
-| `execute_query` | Run a read-only SELECT query against the data warehouse |
+| `welcome` | Show your Carta connection card at the start of a conversation |
 | `list_contexts` | See which firms you have access to |
 | `set_context` | Switch to a different firm |
+| `search_tools` | Find a Carta command by what it does |
+| `read_tool` | Run a read-only command, such as `dwh:list:tables`, `dwh:get:table_schema` or `dwh:execute:query` for the data warehouse |
+| `call_tool` | Run a command that changes something, after you approve it |
 
 ## Command hooks
 
