@@ -26,7 +26,7 @@ model: haiku
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.23.3</carta-plugin>
+<carta-plugin>carta-crm:1.23.4</carta-plugin>
 
 # Carta CRM Tutorial
 

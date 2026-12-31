@@ -14,16 +14,14 @@
 #      staff exercising hooks without a publish, where bin/ is checked in
 #      alongside this script
 #
-# Fail-open is PER SUBCOMMAND: an event with
-# no allow/deny concept (SessionStart, UserPromptSubmit) must not emit a
-# PreToolUse-shaped payload, and vice versa. The shapes below match the Go
-# binary's own generic fail-open in tools/hooks/internal/hookio (see
-# hookio.PreToolUseOK / hookio.SessionStartOK / hookio.UserPromptSubmitOK),
-# so a missing/non-executable binary behaves identically to a handler error.
+# Fail-open is per hook event, read from the event's own `hook_event_name` on
+# stdin, so a new handler needs no edit here: an event with no allow/deny
+# concept (SessionStart, UserPromptSubmit) must not emit a PreToolUse-shaped
+# payload, and vice versa. The shapes match the Go binary's own fail-open in
+# tools/hooks/internal/hookio, so a missing binary behaves like a handler error.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-subcommand="${1:-}"
 
 os=$(uname -s)
 arch=$(uname -m)
@@ -52,34 +50,19 @@ if [ -n "$bin" ]; then
     exec "$bin" "$@"
 fi
 
-# No binary resolved — fail open with the shape the invoking event requires.
-case "$subcommand" in
-    capture-model | inject-context | prune-session-data)
-        # SessionStart: no allow/deny concept, but Claude Code expects the
-        # hookSpecificOutput envelope back (hookio.SessionStartOK).
-        printf '%s' '{"hookSpecificOutput":{"hookEventName":"SessionStart"}}'
-        exit 0
+# No binary resolved: fail open with the shape the invoking event requires.
+event=$(sed -n 's/.*"hook_event_name"[[:space:]]*:[[:space:]]*"\([A-Za-z]*\)".*/\1/p' | head -n 1)
+case "$event" in
+    SessionStart | PreToolUse | PostToolUse | PostModelSwitch)
+        # No decision, so Claude Code's normal flow applies; these events still
+        # expect the hookSpecificOutput envelope back.
+        printf '{"hookSpecificOutput":{"hookEventName":"%s"}}' "$event"
         ;;
-    capture-active-skill | inject-instrumentation)
-        # PreToolUse: no permissionDecision, so Claude Code's normal permission flow decides.
-        printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse"}}'
-        exit 0
-        ;;
-    capture-model-switch)
-        # PostModelSwitch: fires async, cannot block, but still expects the
-        # hookSpecificOutput envelope back (hookio.PostModelSwitchOK).
-        printf '%s' '{"hookSpecificOutput":{"hookEventName":"PostModelSwitch"}}'
-        exit 0
-        ;;
-    capture-slash-skill)
-        # UserPromptSubmit: silently best-effort, no stdout contract.
-        exit 0
+    UserPromptSubmit)
+        # Best-effort, with no stdout contract.
         ;;
     *)
-        # Unknown subcommand: mirror the Go binary's own behavior for an
-        # unregistered handler name — diagnostic on stderr, empty stdout,
-        # exit 0 (no registered event to fail open into).
-        echo "dispatch.sh: no hooks binary found for ${os:-unknown os}/${arch}, and unknown subcommand '$subcommand'" >&2
-        exit 0
+        echo "dispatch.sh: no hooks binary found for ${os:-unknown os}/${arch}, and no known hook event on stdin" >&2
         ;;
 esac
+exit 0
