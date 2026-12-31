@@ -166,7 +166,9 @@ handlers below are shared.
 
 After each follow-up render, show the top-level "What next?" prompt again until the user picks "No, I'm
 done". **Start from this run's full top menu (§The menu), never from the last menu shown**, and take out
-only what this table says for the **last** thing shown:
+only what this table says for the **last** thing shown. **What an earlier menu left out is back as soon as
+something else is shown**: in chat, after `Show breakpoints` and then `Group results by security type`, offer
+`Show breakpoints` again and leave out only `Group results by security type`.
 
 | Last thing shown | Taken out of the next menu and its sub-menu |
 |---|---|
