@@ -37,7 +37,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.49</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.50</carta-plugin>
 
 # Carta Home (cap table) — Build / Redeploy / Open
 
