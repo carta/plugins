@@ -288,13 +288,15 @@ file name or a path as a key. This upload is for the actions in this file and fo
 edit adds ([change-flow.md § Documents](change-flow.md#documents)). Any other document change on an
 issued security goes to Carta.
 
-A key is needed for a warrant or note transfer, for an option or warrant exercise, and for a
-share, RSA or PIU transfer when a failed check asks for it. When a key is needed, preview only after the
-upload gives it. A buyback goes on with no agreement.
+A key is needed for a warrant or note transfer and for an option or warrant exercise: preview only
+after the upload gives it. For a share, RSA or PIU transfer, also of a US company, make the first
+preview with no key, before you check or upload the file. Get the key only when a failed check asks
+for it. A buyback goes on with no agreement.
 
 1. Bootstrap the security first ([SKILL.md § Flow](../SKILL.md#flow) step 1): a blocker or an
    action that is not available comes before the file. Then ask for the signed agreement as a
-   file. When a key is needed and this chat has no shell, or
+   file; for a share, RSA or PIU transfer, only when a failed check asks for the key.
+   When a key is needed and this chat has no shell, or
    the user has no file, apply nothing. For shares, an RSA or a PIU, give the `transfer_link`
    page; for an option exercise, the `exercise_link` page (see the rules above). For a warrant
    transfer or exercise, or a note transfer, say to do it in the Carta web app. Then stop.

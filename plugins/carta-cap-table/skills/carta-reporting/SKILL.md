@@ -61,7 +61,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.45</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.46</carta-plugin>
 
 # Custom Reports
 
