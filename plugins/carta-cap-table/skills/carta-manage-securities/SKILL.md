@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.47</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.48</carta-plugin>
 
 # Manage securities
 
@@ -340,11 +340,8 @@ OpCo PIU). A security read gives the link in `linked_security`, or null.
      exactly as the user wrote it). Send only the securities the user named, never every security of a list, unless the user named a group for an exercise period change
      ([exercise-periods.md § Inputs](references/exercise-periods.md#inputs)). To reverse a cancellation or undo a termination, send `label` or `security`: `holder` finds only
      securities held now.
-   - **An edit:** always send `look_first: true` on the first type's bootstrap, so the Change page opens before the first preview. With no field named,
-     bootstrap each type first, then ask which field in one `AskUserQuestion`, with one question
-     for each type, also for a broad request such as "fix something on ES-12"
-     ([change-flow.md § Open the page first](references/change-flow.md#open-the-page-first)), never
-     in text.
+   - **An edit:** always send `look_first: true` on the first type's bootstrap, so the Change page opens before the first preview. With no field named, bootstrap each type first, then ask which field in one `AskUserQuestion`, with one question for each type, also for a broad request such as "fix something on ES-12" ([change-flow.md § Open the page first](references/change-flow.md#open-the-page-first)), never in text.
+     When an edit spans several types with one reason, bootstrap every type before calling `modify_securities_preview` (`look_first: true` on the first type only), then send all rows together in one preview with `changes` — never preview one type alone before bootstrapping the rest.
 
    Which preview takes this bootstrap's `thread_id` is in step 4.
 2. **Read the bootstrap.**
