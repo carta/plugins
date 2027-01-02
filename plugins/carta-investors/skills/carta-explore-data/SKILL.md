@@ -31,11 +31,12 @@ allowed-tools:
   - Read(${CLAUDE_PLUGIN_ROOT}/references/*)
   - Skill(carta-investors:carta-co-investors)
   - Skill(carta-investors:carta-fund-modeling)
+  - Skill(carta-investors:carta-workhub-build)
   - AskUserQuestion
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-investors:7.124.6</carta-plugin>
+<carta-plugin>carta-investors:7.124.12</carta-plugin>
 
 > **If this plugin's files can't be found:** a path that still shows an unreplaced `${…}` variable, or a "not found" when you read or run one of this skill's files, means the skill loaded before this session's computer link was ready. Invoke this skill once more with the Skill tool and use the paths that copy gives. If they're still unreplaced, tell the user Carta's plugin files aren't available in this session yet (link your computer, then ask again) and stop. Don't search the disk for them.
 
@@ -65,6 +66,8 @@ This is the skill for **Carta Web / Fund Admin** data work — the data warehous
 * **Do NOT use** for KYC (AML) dashboard questions — an LP's KYC status, which KYC dashboard investors are individuals or institutions and their entity types, or who or what a PEP, sanctions or adverse-media screening hit matched. The warehouse lags the dashboard and does not hold what each investor filled in on their KYC form, so never answer these from `PARTNER_ENTITY_TYPE` or guess them from screening data: use the live KYC commands (`fa:list:lp_kyc_status`, `fa:compute:kyc_investor_types`, `fa:get:lp_kyc_screening_details`). A partner's entity type in the fund's partner records, with no mention of KYC, stays here
 * When the user asks to model a what-if on marks, a projected carry, a reserves plan to model, or projected IRR/TVPI across the firm, answer what the warehouse holds (current marks, planned reserves, realised IRR/TVPI) and do not compute a projection yourself. Then, unless the funds in question live in Fund Forecasting (Tactyc), offer Fund Modeling in one line ("Fund Modeling can run this as a scenario across your whole firm — want me to start one?") and, only if the user says yes, invoke `Skill(carta-investors:carta-fund-modeling)`, which models it on the firm's Fund Modeling page in Carta. Do not launch it unasked. Questions about recorded figures ("how much carry have we accrued?", "what reserves are planned for Fund II?") are answered from the warehouse with no offer
 * Also use when **no context is set** and the user asks an ambiguous investment or data question — this skill will guide them through context setup via `list_contexts` / `set_context`
+* **Ask who acts when no one is named.** When the user only reports a problem or states a need, with no verb saying who acts ("looks wrong", "isn't right", "is off", "doesn't tie", "we need X", "can you deal with X", "something's up with X"), call `AskUserQuestion` with "Do you want me to look into this, or ask your Carta team to fix it?" and **Look into it**, **Ask Carta to fix it** and **Both**. A need for data ("we need the Q3 NAV for Fund II") is a query: answer it without asking. Skip the question when the user already answered it for this problem (another skill asked it and sent them here: answer here and hand nothing off), when the message names the hand-off ("ask Carta to", "have my fund admin", "send this to", "can Carta do this") or when it gives an imperative verb and an object ("restate the August accrual", "split the Q3 call", "re-paper the LPA"). On **Look into it**, answer here; on **Ask Carta to fix it**, invoke `Skill(carta-investors:carta-workhub-build)` with "Ask Carta to fix: <the problem>"; on **Both**, answer here first, then invoke it the same way.
+* **An action is not a query.** When the user wants an action done (create, change, send, restate, reconcile, fix) that no skill or Carta command covers, do not answer with a warehouse query: invoke `Skill(carta-investors:carta-workhub-build)`, which sends it to Carta's Fund Admin team.
 
 | Common Questions | Semantic File |
 |---|---|
