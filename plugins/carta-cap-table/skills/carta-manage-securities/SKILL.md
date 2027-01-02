@@ -49,7 +49,7 @@ allowed-tools:
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-cap-table:6.138.53</carta-plugin>
+<carta-plugin>carta-cap-table:6.138.54</carta-plugin>
 
 # Manage securities
 
@@ -482,7 +482,7 @@ Quote Carta's `message` word for word in each case ([Hard rule 4](#hard-rules)).
 | `out_of_scope` | Say the user's access does not reach these securities or their plan. Stop. Do not retry. |
 | `not_found` on `thread_id` | Preview again with no `thread_id`. That opens a new thread: render the Change page app again with the new `thread_id`. With no app, show the new preview in the chat as [§ Flow](#flow) step 5 says. |
 | `not_found` on `security` or `securities` | Call the bootstrap again to get the ids. Never guess an id. |
-| `not_found` on `recipients[N].stakeholder` | Say this person is not a stakeholder of the company. In your last message, say to add the person in Carta first, and ask for the name or email as Carta shows it if the person is already there. |
+| `not_found` on `recipients[N].stakeholder` | Say this person is not a stakeholder of the company. End your last message with: *"Add <name> as a stakeholder in Carta first. If <name> is already there, send me the name or email as Carta shows it."* |
 | `invalid_argument` on a file key | Never write a key. Upload the file as [transfer-buyback-exercise.md § Agreements](references/transfer-buyback-exercise.md#agreements) says, then preview again once. |
 | Bootstrap `not_found` on `label` | Make sure `label` is a list, one label per item. Then follow [§ Actions](#actions). |
 | Bootstrap "Unknown field in `fields`" | `fields` picks bootstrap sections, not the fields to edit. Leave it out. |
