@@ -43,7 +43,7 @@ version: 1.0.0
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.23.4</carta-plugin>
+<carta-plugin>carta-crm:1.23.5</carta-plugin>
 
 # Carta CRM Home — publish
 

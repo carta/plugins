@@ -32,7 +32,7 @@ model: inherit
 ---
 
 <!-- carta:plugin-version -->
-<carta-plugin>carta-crm:1.23.4</carta-plugin>
+<carta-plugin>carta-crm:1.23.5</carta-plugin>
 
 # Adviser Tracker
 
