@@ -17,7 +17,7 @@ binaries. When they are on, it ships them in `hooks/bin/` with their Go source i
 
 | Event | Matcher | Command | Purpose |
 |-------|---------|---------|---------|
-| SessionStart | — | `dispatch.sh inject-context` | Inject skill-loading instruction |
+| SessionStart | — | `dispatch.sh inject-context` | Inject a tag with the plugin's name and version |
 | SessionStart | — | `dispatch.sh prune-session-data` | Prune session files older than 24 hours from CLAUDE_PLUGIN_DATA/sessions (when that variable is set) and from the shared session folder (`CARTA_SESSION_STATE_DIR`, or `carta-instrumentation` in the system temp folder) |
 | SessionStart | — | `dispatch.sh capture-model` | Capture the active Claude model, in the shared session folder, for later PreToolUse instrumentation |
 | PreToolUse | Skill | `dispatch.sh capture-active-skill` | Record which carta skills have been loaded this session |
